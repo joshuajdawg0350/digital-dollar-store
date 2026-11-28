@@ -20,14 +20,14 @@
 <meta name="apple-mobile-web-app-title" content="Funny Maps">
 <style>
   :root{
-    --bg:#04060a; --panel:rgba(8,13,20,.96); --panel2:rgba(13,20,30,.94);
+    --bg:#000000; --panel:rgba(8,13,20,.96); --panel2:rgba(13,20,30,.94);
     --line:#22344a; --blue:#0096FF; --blue2:#4db2ff; --txt:#eef4fb; --dim:#9db4cc;
     --good:#37d67a; --warn:#ffb340;
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
   html,body{height:100%; margin:0; background:var(--bg); color:var(--txt);
     font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif; overflow:hidden;}
-  #map{position:absolute; inset:0; background:#070b12; z-index:1;}
+  #map{position:absolute; inset:0; background:#000000; z-index:1;}
   .leaflet-control-attribution{background:rgba(4,6,10,.75)!important; color:#5f748c!important; font-size:9px!important;}
   .leaflet-control-attribution a{color:#7d97b5!important;}
   .leaflet-control-zoom a{background:#0b1017!important; color:var(--txt)!important; border-color:var(--line)!important;}
@@ -230,7 +230,7 @@
   #installBar{flex:0 0 auto;background:linear-gradient(180deg,#0d2f4d,#081c30);border-bottom:2px solid #0096FF;padding:8px 10px;z-index:45;position:relative}
   #installBtn{width:100%;min-height:48px;border:1px solid #66ccff;border-radius:12px;background:linear-gradient(180deg,#00b0ff,#0077cc);color:#fff;font-size:15px;font-weight:800;cursor:pointer;box-shadow:0 0 12px rgba(0,150,255,.5);font-family:inherit}
   #installBtn:active{transform:scale(.98)}
-  #installSteps{display:none;margin-top:8px;background:#04060A;border:1px solid #263449;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.55;color:#E8EDF2;text-align:left}
+  #installSteps{display:none;margin-top:8px;background:#000000;border:1px solid #263449;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.55;color:#E8EDF2;text-align:left}
   #installSteps b{color:#6FC3FF}
 </style>
 </head>

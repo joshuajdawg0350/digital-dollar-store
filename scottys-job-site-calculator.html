@@ -12,7 +12,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/arcade-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/arcade-180.png">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#05080E">
+<meta name="theme-color" content="#000000">
 <style>
   :root{--eb:#39C2FF;--eb-bright:#6FC3FF;--eb-deep:#2B7FD4}
   .arcade-band{padding:3.4rem 0;border-top:1px solid var(--line)}
@@ -29,7 +29,7 @@
   .steps ol,.steps ul{margin:.3rem 0 0;padding-left:1.35rem}
   .steps li{margin:.32rem 0;line-height:1.55;font-size:.97rem}
   .steps p{font-size:.97rem;line-height:1.55}
-  .arcade-foot{background:#030509;border-top:1px solid var(--line);padding:2.6rem 0 2.2rem;color:var(--muted);font-size:.93rem}
+  .arcade-foot{background:#000000;border-top:1px solid var(--line);padding:2.6rem 0 2.2rem;color:var(--muted);font-size:.93rem}
   .arcade-foot .guarantee{color:var(--body);max-width:62ch}
   .arcade-foot .tagline{font-size:1.02rem;margin-top:1.2rem}
   .arcade-foot nav{display:flex;flex-wrap:wrap;gap:.4rem 1.4rem;margin-top:1.1rem}
@@ -39,7 +39,7 @@
   @media (max-width:700px){ .arcade-band{padding:2rem 0} }
   main .arcade-band:first-child{padding-top:5.8rem}
   @media (max-width:700px){ main .arcade-band:first-child{padding-top:4.8rem} }
-.dsheet{--dsBar:#05080e;--dsBg:#05080e;--dsLine:#39c2ff;--dsInk:#93a1b5;--dsChev:#6fc3ff}
+.dsheet{--dsBar:#000000;--dsBg:#000000;--dsLine:#39c2ff;--dsInk:#93a1b5;--dsChev:#6fc3ff}
 /* ============================================================
    DRAG SHEET KIT — the Funny Maps pattern for document pages
    (Joshua's order, 2026-11-20). Mobile only (<900px): the long
@@ -56,13 +56,13 @@
 @media (max-width:899px){
   html.js .dsheet{position:fixed;left:0;right:0;bottom:0;z-index:900;
     height:var(--dsH,38px);max-height:100dvh;display:flex;flex-direction:column;
-    background:var(--dsBg,#0a0f16);border-top:2px solid var(--dsLine,#0096ff);
+    background:var(--dsBg,#000000);border-top:2px solid var(--dsLine,#0096ff);
     border-radius:18px 18px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.55);
     transition:height .3s ease;overflow:hidden}
   html.js .dsheet.dragging{transition:none}
   html.js .dsheet-handle{flex:0 0 auto;height:36px;display:flex;align-items:center;justify-content:center;
     position:relative;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;
-    background:var(--dsBar,#05080e)}
+    background:var(--dsBar,#000000)}
   html.js .dsheet-handle:active{cursor:grabbing}
   html.js .dsheet-grip{width:58px;height:6px;border-radius:3px;
     background:linear-gradient(180deg,#fdfefe,#a9c4de 50%,#63798f);

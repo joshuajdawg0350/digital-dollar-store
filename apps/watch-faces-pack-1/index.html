@@ -8,7 +8,7 @@
 <script>document.documentElement.className+=" js"</script>
 <link rel="stylesheet" href="../../assets/site.css">
 <link rel="icon" href="../../assets/favicon.ico" sizes="any">
-<meta name="theme-color" content="#05080E">
+<meta name="theme-color" content="#000000">
 <style>
   .tp-wrap{max-width:760px;margin:0 auto;padding:1.2rem 1.1rem 3rem}
   .tp-wrap h1{font-size:clamp(1.8rem,7vw,2.5rem);font-weight:800;line-height:1.08;margin:.6rem 0 .5rem}
@@ -19,7 +19,7 @@
   .tp-btn{display:block;text-align:center;min-height:52px;padding:.75rem 1rem;margin:.45rem 0;font-size:1.02rem;font-weight:800;border-radius:12px;text-decoration:none;background:linear-gradient(180deg,#6FC3FF,#2B7FD4);color:#04101F;border:1px solid rgba(111,195,255,.65)}
   .tp-alt{background:var(--panel);color:var(--ink);border:1px solid var(--line-strong)}
   @media (max-width:899px){html,body{overscroll-behavior:none}}
-.dsheet{--dsBar:#05080e;--dsBg:#05080e;--dsLine:#0096ff;--dsInk:#93a1b5;--dsChev:#6fc3ff}
+.dsheet{--dsBar:#000000;--dsBg:#000000;--dsLine:#0096ff;--dsInk:#93a1b5;--dsChev:#6fc3ff}
 /* ============================================================
    DRAG SHEET KIT — the Funny Maps pattern for document pages
    (Joshua's order, 2026-11-20). Mobile only (<900px): the long
@@ -36,13 +36,13 @@
 @media (max-width:899px){
   html.js .dsheet{position:fixed;left:0;right:0;bottom:0;z-index:900;
     height:var(--dsH,38px);max-height:100dvh;display:flex;flex-direction:column;
-    background:var(--dsBg,#0a0f16);border-top:2px solid var(--dsLine,#0096ff);
+    background:var(--dsBg,#000000);border-top:2px solid var(--dsLine,#0096ff);
     border-radius:18px 18px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.55);
     transition:height .3s ease;overflow:hidden}
   html.js .dsheet.dragging{transition:none}
   html.js .dsheet-handle{flex:0 0 auto;height:36px;display:flex;align-items:center;justify-content:center;
     position:relative;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;
-    background:var(--dsBar,#05080e)}
+    background:var(--dsBar,#000000)}
   html.js .dsheet-handle:active{cursor:grabbing}
   html.js .dsheet-grip{width:58px;height:6px;border-radius:3px;
     background:linear-gradient(180deg,#fdfefe,#a9c4de 50%,#63798f);

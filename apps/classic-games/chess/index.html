@@ -7,10 +7,10 @@
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
 [hidden]{display:none !important}
-html,body{background:#05080E;color:#e8eef7;font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif}
+html,body{background:#000000;color:#e8eef7;font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif}
 body{min-height:100dvh;display:flex;flex-direction:column;align-items:center}
 /* ---------- SKINS ---------- */
-body[data-skin="house"]{--sq-light:#b9c9de;--sq-dark:#27507e;--sq-light2:#d7e4f5;--sq-dark2:#16324f;--accent:#0096FF;--accent2:#00c2ff;--frame1:#3d4a5c;--frame2:#0a0e14;--glow:rgba(0,150,255,.45);--panel:#0b1220}
+body[data-skin="house"]{--sq-light:#b9c9de;--sq-dark:#27507e;--sq-light2:#d7e4f5;--sq-dark2:#16324f;--accent:#0096FF;--accent2:#00c2ff;--frame1:#3d4a5c;--frame2:#0a0e14;--glow:rgba(0,150,255,.45);--panel:#000000}
 body[data-skin="classic"]{--sq-light:#f0d9a8;--sq-dark:#9a652e;--sq-light2:#f7e7c3;--sq-dark2:#7a4c1e;--accent:#d9a84e;--accent2:#ffd97a;--frame1:#6e4a1f;--frame2:#241503;--glow:rgba(217,168,78,.4);--panel:#171006}
 body[data-skin="dragon"]{--sq-light:#cdb0f2;--sq-dark:#3c1760;--sq-light2:#e2ccff;--sq-dark2:#270d42;--accent:#b26bff;--accent2:#e0aaff;--frame1:#4b2170;--frame2:#12051f;--glow:rgba(178,107,255,.5);--panel:#120826}
 #app{width:100%;max-width:430px;padding:10px 10px 18px;display:flex;flex-direction:column;gap:10px}
@@ -64,7 +64,7 @@ body[data-skin="dragon"] .sq.dark{background-image:radial-gradient(circle at 70%
 .coord.f{left:3px;bottom:2px}.coord.r{right:3px;top:2px}
 .piece{width:92%;height:92%;pointer-events:none;display:flex}
 .piece svg{width:100%;height:100%;filter:drop-shadow(0 3px 3px rgba(0,0,0,.55))}
-#gameOverBanner{position:absolute;inset:8px;border-radius:8px;background:rgba(3,6,12,.82);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;z-index:5;text-align:center;padding:16px}
+#gameOverBanner{position:absolute;inset:8px;border-radius:8px;background:rgba(0,0,0,.82);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;z-index:5;text-align:center;padding:16px}
 #gameOverBanner[hidden]{display:none}
 #gameOverBanner .big{font-size:32px;font-weight:900}
 #gameOverBanner .sub{font-size:16px;color:#cfe0f2}
@@ -83,7 +83,7 @@ body[data-skin="dragon"] .sq.dark{background-image:radial-gradient(circle at 70%
 /* ---------- PROMO ---------- */
 #promoModal{position:fixed;inset:0;background:rgba(2,4,8,.78);display:flex;align-items:center;justify-content:center;z-index:50}
 #promoModal[hidden]{display:none}
-.promoBox{background:#0b1220;border:2px solid var(--accent);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:12px;align-items:center;box-shadow:0 0 34px var(--glow)}
+.promoBox{background:#000000;border:2px solid var(--accent);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:12px;align-items:center;box-shadow:0 0 34px var(--glow)}
 .promoBox h3{font-size:19px}
 .promoBtns{display:flex;gap:10px}
 .promoBtns button{width:70px;height:70px;border-radius:14px;border:1px solid #2b3c58;background:#101a2c;cursor:pointer;padding:6px}

@@ -16,10 +16,10 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/arcade-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/arcade-180.png">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#05080E">
+<meta name="theme-color" content="#000000">
 <style>
   :root{--eb:#39C2FF;--eb-bright:#6FC3FF;--eb-deep:#2B7FD4}
-  .fw-hero{padding:6.4rem 0 1.6rem;background:radial-gradient(120% 90% at 50% 0%,#0A1B31 0%,#05080E 60%)}
+  .fw-hero{padding:6.4rem 0 1.6rem;background:radial-gradient(120% 90% at 50% 0%,#0A1B31 0%,#000000 60%)}
   .chrome-text{font-family:var(--font-display);font-weight:800;font-stretch:118%;letter-spacing:-.01em;line-height:.98;
     font-size:clamp(2.4rem,10.5vw,4.6rem);margin:.2rem 0 0;text-transform:uppercase;
     background:linear-gradient(180deg,#FDFEFF 0%,#E6EEF7 30%,#8FA5BD 49%,#EEF4FB 52%,#AEBFD4 72%,#F4F8FC 100%);
@@ -37,7 +37,7 @@
   @media(min-width:1024px){.grid{grid-template-columns:repeat(4,1fr)}}
   .cell{display:block;width:100%;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;
     background:var(--panel);cursor:pointer;text-align:left}
-  .cell img{display:block;width:100%;aspect-ratio:9/20;object-fit:cover;background:#0A1626}
+  .cell img{display:block;width:100%;aspect-ratio:9/20;object-fit:cover;background:#000000}
   .cell span{display:block;padding:.5rem .6rem;font-size:.8rem;color:#C3CEDD;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .more{display:block;margin:0 auto 2.4rem;min-height:52px;padding:.7rem 2rem}
   .qr-band{display:flex;gap:1.2rem;align-items:center;background:var(--panel);border:1px solid var(--line);
@@ -45,7 +45,7 @@
   .qr-band img{width:118px;height:118px;border-radius:8px;flex:none}
   .qr-band p{margin:0;font-size:.95rem;color:#C3CEDD}
   .qr-band b{color:#fff}
-  .lb{position:fixed;inset:0;background:rgba(3,5,9,.94);display:none;z-index:60;overflow:auto}
+  .lb{position:fixed;inset:0;background:rgba(0,0,0,.94);display:none;z-index:60;overflow:auto}
   .lb.open{display:block}
   .lb-in{max-width:520px;margin:0 auto;padding:1rem 1rem 2.4rem}
   .lb img{display:block;width:100%;border-radius:12px;border:1px solid var(--line-strong)}
@@ -57,7 +57,7 @@
     border:1px solid rgba(111,195,255,.65);border-radius:10px;text-decoration:none;font-family:var(--font-display)}
   .credits{color:var(--muted);font-size:.85rem;max-width:70ch}
   /* ---------- sticky shelf bar (no-scroll rule, 2026-11-19) ---------- */
-  .chipsbar{position:sticky;top:61px;z-index:45;background:rgba(5,8,14,.97);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-bottom:1px solid var(--line-strong);padding:.55rem 0 .3rem}
+  .chipsbar{position:sticky;top:61px;z-index:45;background:rgba(0,0,0,.97);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-bottom:1px solid var(--line-strong);padding:.55rem 0 .3rem}
   .chipsbar .chips{flex-wrap:nowrap;overflow-x:auto;margin:0;padding-bottom:.4rem;scrollbar-width:none;-webkit-overflow-scrolling:touch}
   .chipsbar .chips::-webkit-scrollbar{display:none}
   .chipsbar .chip{flex:0 0 auto}
@@ -68,7 +68,7 @@
      On phones the wallpaper shelves below live in a pull-up sheet:
      chrome handle, stops full 72% / half 42% / collapsed (handle only).
      Desktop and no-JS: plain document flow, exactly as before. */
-  .dsheet{--dsBar:#05080e;--dsBg:#05080e;--dsLine:#39c2ff;--dsInk:#93a1b5;--dsChev:#6fc3ff}
+  .dsheet{--dsBar:#000000;--dsBg:#000000;--dsLine:#39c2ff;--dsInk:#93a1b5;--dsChev:#6fc3ff}
 /* ============================================================
    DRAG SHEET KIT — the Funny Maps pattern for document pages
    (Joshua's order, 2026-11-20). Mobile only (<900px): the long
@@ -85,13 +85,13 @@
 @media (max-width:899px){
   html.js .dsheet{position:fixed;left:0;right:0;bottom:0;z-index:900;
     height:var(--dsH,38px);max-height:100dvh;display:flex;flex-direction:column;
-    background:var(--dsBg,#0a0f16);border-top:2px solid var(--dsLine,#0096ff);
+    background:var(--dsBg,#000000);border-top:2px solid var(--dsLine,#0096ff);
     border-radius:18px 18px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.55);
     transition:height .3s ease;overflow:hidden}
   html.js .dsheet.dragging{transition:none}
   html.js .dsheet-handle{flex:0 0 auto;height:36px;display:flex;align-items:center;justify-content:center;
     position:relative;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;
-    background:var(--dsBar,#05080e)}
+    background:var(--dsBar,#000000)}
   html.js .dsheet-handle:active{cursor:grabbing}
   html.js .dsheet-grip{width:58px;height:6px;border-radius:3px;
     background:linear-gradient(180deg,#fdfefe,#a9c4de 50%,#63798f);
