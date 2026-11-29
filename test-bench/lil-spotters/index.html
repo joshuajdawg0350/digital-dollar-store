@@ -1519,7 +1519,7 @@ const MAP_THEMES=[
 function themeDef(id){ return MAP_THEMES.find(t=>t.id===(id||S.mapTheme)) || MAP_THEMES[0]; }
 
 /* ================= STORYBOOK MAP ENGINE =================
-   Real geography (OpenStreetMap data via CARTO Voyager tiles, OSM fallback),
+   Real geography (OpenStreetMap data via OpenStreetMap tiles),
    custom storybook treatment: popped cheerful colors, chunky cartoon balloon
    pins with the game's own drawn icons, a dashed treasure path, a friendly
    green play-zone polygon, and big rounded labels. No road-map clutter:
@@ -1546,7 +1546,7 @@ function makeMap(el, opts){
     <svg class="pathsvg"><defs><linearGradient id="${gid}" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#ff5e5e"/><stop offset="20%" stop-color="#ff9f2e"/><stop offset="40%" stop-color="#ffd23f"/><stop offset="60%" stop-color="#58c472"/><stop offset="80%" stop-color="#4db2ff"/><stop offset="100%" stop-color="#8b6fd8"/></linearGradient></defs><polygon class="bpoly" points=""/><polyline class="tpath" fill="none" stroke-linecap="round" stroke-linejoin="round"/><polyline class="draftline" fill="none" stroke-linecap="round"/></svg>
     <div class="pins"></div>
     <div class="mapbtns"><button data-mz="1" aria-label="Zoom in">＋</button><button data-mz="-1" aria-label="Zoom out">－</button><button data-mz="fit" aria-label="See everything">🎯</button></div>
-    <div class="mapnote">Map © OpenStreetMap contributors © CARTO</div>`;
+    <div class="mapnote">Map © OpenStreetMap contributors</div>`;
   const tilesEl=el.querySelector('.tiles'), tintEl=el.querySelector('.themetint'), svg=el.querySelector('.pathsvg'),
         poly=el.querySelector('.bpoly'), pathEl=el.querySelector('.tpath'), draftEl=el.querySelector('.draftline'),
         pinsEl=el.querySelector('.pins');
@@ -1571,14 +1571,21 @@ function makeMap(el, opts){
       if(ty<0||ty>maxT) continue;
       const wx=((tx%(maxT+1))+maxT+1)%(maxT+1);
       const left=tx*256-(cx-w/2), top=ty*256-(cy-h/2);
-      const sub='abcd'[(tx+ty)%4<0?0:(tx+ty)%4];
-      html+=`<img alt="" data-tx="${wx}" data-ty="${ty}" style="left:${left}px;top:${top}px" src="https://${sub}.basemaps.cartocdn.com/rastertiles/voyager/${zoom}/${wx}/${ty}.png">`;
+      html+=`<img alt="" data-tx="${wx}" data-ty="${ty}" style="left:${left}px;top:${top}px" src="https://tile.openstreetmap.org/${zoom}/${wx}/${ty}.png">`;
     }
     tilesEl.innerHTML=html;
-    tilesEl.querySelectorAll('img').forEach(img=>{
+    /* Tile failures: retry the tile once, then hide just that tile. Only
+       when EVERY tile fails (no network at all) fall back to the drawn
+       offline backdrop. (CARTO tiles used to be the fallback chain's first
+       stop — they now serve an "API KEY REQUIRED" placeholder image with
+       HTTP 200, so the error fallback never fired and maps rendered as
+       grey watermark tiles. OpenStreetMap is the tile source now.) */
+    const tileImgs=tilesEl.querySelectorAll('img'); let tileErrs=0;
+    tileImgs.forEach(img=>{
       img.addEventListener('error', ()=>{
-        if(!img.dataset.fb){ img.dataset.fb='1'; img.src=`https://tile.openstreetmap.org/${zoom}/${img.dataset.tx}/${img.dataset.ty}.png`; }
-        else { tilesBroken=true; renderTiles(); }
+        if(!img.dataset.rt){ img.dataset.rt='1'; img.src=`https://tile.openstreetmap.org/${zoom}/${img.dataset.tx}/${img.dataset.ty}.png?r=1`; return; }
+        img.style.visibility='hidden'; tileErrs++;
+        if(tileErrs>=tileImgs.length){ tilesBroken=true; renderTiles(); }
       });
     });
   }
@@ -1656,7 +1663,7 @@ function makeMap(el, opts){
     if(data.me) pts.push([data.me.lat, data.me.lon]);
     if(data.boundary && data.boundary.pts) data.boundary.pts.forEach(p=>pts.push(p));
     if(data.draft) data.draft.forEach(p=>pts.push(p));
-    if(!pts.length) return;
+    if(!pts.length){ render(); return; } /* nothing to frame yet — still draw the map itself; without this, a fresh game with no finds and no GPS fix left a blank green box (Cheryl, 2026-11-29) */
     let minLat=90,maxLat=-90,minLon=180,maxLon=-180;
     pts.forEach(p=>{ minLat=Math.min(minLat,p[0]); maxLat=Math.max(maxLat,p[0]); minLon=Math.min(minLon,p[1]); maxLon=Math.max(maxLon,p[1]); });
     center={lat:(minLat+maxLat)/2, lon:(minLon+maxLon)/2};
@@ -2232,8 +2239,7 @@ function renderStaticMap(el, pins, path, boundary){
   for(let tx=x0; tx<=x1; tx++) for(let ty=y0; ty<=y1; ty++){
     if(ty<0||ty>maxT) continue;
     const wx=((tx%(maxT+1))+maxT+1)%(maxT+1);
-    const sub='abcd'[Math.abs(tx+ty)%4];
-    tiles+=`<img alt="" data-tx="${wx}" data-ty="${ty}" style="left:${tx*256-(cx-W/2)}px;top:${ty*256-(cy-H/2)}px" src="https://${sub}.basemaps.cartocdn.com/rastertiles/voyager/${zoom}/${wx}/${ty}.png">`;
+    tiles+=`<img alt="" data-tx="${wx}" data-ty="${ty}" style="left:${tx*256-(cx-W/2)}px;top:${ty*256-(cy-H/2)}px" src="https://tile.openstreetmap.org/${zoom}/${wx}/${ty}.png">`;
   }
   /* svg overlays */
   let svgInner='';
@@ -2263,11 +2269,11 @@ function renderStaticMap(el, pins, path, boundary){
   el.innerHTML=`<div class="tiles" style="filter:${T.filter}">${tiles}</div><div class="themetint" style="background:${T.tint||'transparent'}"></div>
     <svg class="pathsvg" viewBox="0 0 ${W} ${H}" style="width:${W}px;height:${H}px">${svgInner}</svg>
     <div class="pins">${pinsHtml}</div>
-    <div class="mapnote">Map © OpenStreetMap contributors © CARTO</div>`;
+    <div class="mapnote">Map © OpenStreetMap contributors</div>`;
   const tilesEl=el.querySelector('.tiles');
   tilesEl.querySelectorAll('img').forEach(img=>{
     img.addEventListener('error', ()=>{
-      if(!img.dataset.fb){ img.dataset.fb='1'; img.src=`https://tile.openstreetmap.org/${zoom}/${img.dataset.tx}/${img.dataset.ty}.png`; }
+      if(!img.dataset.fb){ img.dataset.fb='1'; img.src=`https://tile.openstreetmap.org/${zoom}/${img.dataset.tx}/${img.dataset.ty}.png?r=1`; }
       else { img.remove(); if(!tilesEl.querySelector('img') && !tilesEl.querySelector('.tilefallback')){ const d=document.createElement('div'); d.className='tilefallback'; tilesEl.appendChild(d); } }
     });
   });
@@ -2395,7 +2401,7 @@ window.RTH={ get state(){ return S; }, saveState, zoneStatus, huntComplete, buil
    anything. That'll all be pre-planned in the game before the trip." So
    planning, the ONE-TIME camera grant, and the play zone all live in this
    pre-trip Get Ready flow — after START, the game runs kid-only. */
-const PLAN={ step:'form', fromParent:false, results:null, picked:new Set(), map:null, cache:{}, nearDest:false, gen:0, onProgress:null };
+const PLAN={ step:'form', fromParent:false, results:null, picked:new Set(), map:null, cache:{}, nearDest:false, gen:0, onProgress:null, herePos:null };
 const PLAN_AUTO={t1:5, t2:8, t3:12}; /* suggested hunt sizes by age tier */
 /* Kid-safe spot categories ONLY — a whitelist. Anything not on this list
    (bars, liquor, adult, gambling, …) can never become a target. w = how
@@ -2756,7 +2762,9 @@ async function planDestSpots(dest, route, gen){
 async function planDoSearch(fromText, toText, gen){
   const stale=()=>{ if(planStale(gen)) throw {code:'cancelled'}; };
   let from;
-  if(!fromText){
+  if(PLAN.herePos && (!fromText || fromText==='📍 Right here')){
+    from={lat:PLAN.herePos.lat, lon:PLAN.herePos.lon, name:'Right here'};
+  } else if(!fromText){
     const pos=await freshPos(7000);
     stale();
     if(!pos) throw {code:'noloc'};
@@ -2819,7 +2827,7 @@ function closePlanner(){
 function planShowErr(e){
   const err=$('#planErr'); err.hidden=false;
   if(e && e.code==='notfound') err.textContent=`🤔 We couldn't find a place called “${e.q}” on the map. Check the spelling, or add the state — like “Branson, MO”.`;
-  else if(e && e.code==='noloc') err.textContent='📍 The game could not find where “Right here” is. Type your starting town in the first box instead.';
+  else if(e && e.code==='noloc') err.textContent='📍 The game could not get your location. Location may be off, or blocked inside this app\'s browser — opening this page in Chrome or Safari usually fixes it. Or type your starting town in the first box instead.';
   else if(e && e.code==='noroute') err.textContent='🚗 No road found between those two places. Try a different town.';
   else err.textContent='📡 The map search did not answer — the free map computers are very busy right now, and planning needs the internet. Wait a little, then try again! The ready-made hunts always work, no internet needed!';
 }
@@ -2970,7 +2978,41 @@ $('#btnPlanBack').addEventListener('click', ()=>{
   closePlanner();
 });
 $('#btnPlanCancel').addEventListener('click', ()=> planCancelSearch());
-$('#btnPlanHere').addEventListener('click', ()=>{ $('#planFrom').value=''; toast('📍 Starting from right here — the game finds you when you search.'); });
+/* "📍 Right Here" captures the location ON TAP (Cheryl, 2026-11-29: the old
+   button only cleared the field and promised "the game finds you when you
+   search" — the search-time lookup then failed silently inside in-app
+   browsers, so Right Here simply never worked). Now the tap itself asks for
+   the fix, shows "Finding you…", confirms success, or explains the failure
+   with real guidance. Typing over the field cancels the captured fix. */
+let hereCaptureBusy=false;
+async function planCaptureHere(){
+  const btn=$('#btnPlanHere'), input=$('#planFrom'), err=$('#planErr');
+  if(hereCaptureBusy) return;
+  if(!('geolocation' in navigator)){
+    PLAN.herePos=null;
+    err.hidden=false;
+    err.textContent='📍 This browser does not share location at all. Type your starting town in the first box instead.';
+    return;
+  }
+  hereCaptureBusy=true;
+  const oldLabel=btn.textContent; btn.textContent='📍 Finding you…'; btn.disabled=true;
+  startGeoWatch(); /* primes currentPos too, so the map's YOU star lights up */
+  const pos=await freshPos(10000);
+  btn.textContent=oldLabel; btn.disabled=false; hereCaptureBusy=false;
+  if(pos){
+    PLAN.herePos={lat:pos.lat, lon:pos.lon};
+    input.value='📍 Right here';
+    err.hidden=true;
+    toast('📍 Got you! This trip starts from right here.');
+  } else {
+    PLAN.herePos=null;
+    err.hidden=false;
+    err.textContent='📍 The game could not get your location. Location may be off, or blocked inside this app\'s browser — opening this page in Chrome or Safari usually fixes it. Or just type your starting town in the first box.';
+    toast('📍 Could not find you — there is a note under the form.');
+  }
+}
+$('#btnPlanHere').addEventListener('click', planCaptureHere);
+$('#planFrom').addEventListener('input', ()=>{ if(PLAN.herePos && $('#planFrom').value.trim()!=='📍 Right here') PLAN.herePos=null; });
 $('#btnPlanGo').addEventListener('click', planGo);
 [$('#planFrom'), $('#planTo')].forEach(el=> el.addEventListener('keydown', e=>{ if(e.key==='Enter') planGo(); }));
 $('#btnPlanAuto').addEventListener('click', planAutoPick);
