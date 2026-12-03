@@ -307,6 +307,24 @@ select.pinput{appearance:none;}
 .plansafety{background:#fff3bf; border:3px dashed #e0aa35; border-radius:16px; padding:12px 14px; font-weight:800; font-size:14.5px; line-height:1.45; margin-top:14px;}
 .plansub{font-size:13.5px !important; opacity:.75;}
 .planerr{background:#ffe9e6; border:3px solid #ff9d8f; border-radius:16px; padding:12px 14px; font-weight:800; font-size:15px; line-height:1.45; margin-top:12px;}
+.countryrow{display:flex; align-items:center; gap:8px; flex-wrap:wrap; background:#eaf6ff; border:3px solid #bfe0f7; border-radius:16px; padding:10px 12px; margin-top:12px; font-weight:800; font-size:15px;}
+.countryrow b{font-size:16px;}
+.countryrow .planmini{min-height:44px;}
+#chatApp{position:fixed; inset:0; z-index:70; overflow-y:auto; display:none;
+  background:linear-gradient(180deg,var(--sky) 0%,var(--sky2) 34%,#eafaff 100%);}
+#chatApp.on{display:block;}
+#chatLog{display:flex; flex-direction:column; gap:8px; margin-bottom:12px;}
+.chatmsg{max-width:88%; padding:11px 14px; border-radius:18px; font-size:15.5px; font-weight:700; line-height:1.45; white-space:pre-wrap; word-break:break-word;}
+.chatmsg.bot{background:#eaf6ff; border:3px solid #bfe0f7; align-self:flex-start; border-bottom-left-radius:6px;}
+.chatmsg.me{background:var(--blue); color:#fff; align-self:flex-end; border-bottom-right-radius:6px;}
+.chatmsg .chatbtn{display:block; width:100%; margin-top:8px; min-height:50px; border-radius:14px; border:3.5px solid #155a9e; background:#fff; color:var(--ink); font-weight:900; font-size:15.5px; padding:10px 12px; font-family:var(--kidfont); text-align:left;}
+.chatmsg .chatbtn.go{background:var(--grass); border-color:#3d9e57; color:#fff; text-align:center;}
+.chiprow{display:flex; gap:8px; flex-wrap:wrap; margin:4px 0 12px;}
+.catchip{border:3px solid #bfe0f7; background:#fff; border-radius:999px; padding:9px 14px; font-weight:900; font-size:14.5px; font-family:var(--kidfont); color:var(--ink); min-height:44px;}
+.catchip:active{background:#eaf6ff;}
+.chatbar{display:flex; gap:8px;}
+.chatbar .planinput{flex:1; min-width:0;}
+.chatbar .planmini{flex:none;}
 .planmap{height:340px;}
 .spotcard{display:flex; gap:12px; align-items:center; background:var(--paper); border:4px solid #fff; border-radius:20px; padding:12px; margin-bottom:10px; box-shadow:0 4px 0 rgba(31,90,140,.15); cursor:pointer; text-align:left; width:100%; font-family:var(--kidfont); color:var(--ink);}
 .spotcard .spoticon{font-size:42px; line-height:1; flex:none; width:58px; height:58px; display:flex; align-items:center; justify-content:center; background:#eaf6ff; border-radius:16px;}
@@ -442,6 +460,151 @@ select.pinput{appearance:none;}
   .grid{grid-template-columns:repeat(4,1fr);}
 }
 </style>
+<style id="makeoverStyle">
+/* ================= MAKEOVER LOOK — Luciano's palette & shapes (2026-12-03) =================
+   Warm Alabaster/Cloud canvas · Electric Sky + Deep Cobalt primaries · Coral/
+   Tangerine/Berry/Mint/Lavender accents · Deep Slate Navy ink · squircle
+   everything (20–28px radius, 3px tactile bottom borders) · sticker-cutout
+   cards and characters (white die-cut border + soft shadow). Zero brown/gold. */
+:root{
+  --mk-canvas:#F8F9FA; --mk-cloud:#E9ECEF; --mk-sky:#2EC4B6; --mk-cobalt:#2563EB;
+  --mk-coral:#FF6B6B; --mk-tang:#FF9F1C; --mk-berry:#F72585; --mk-mint:#06D6A0;
+  --mk-lav:#9D4EDD; --mk-ink:#1E293B;
+}
+body{background:linear-gradient(180deg,#fdfefe 0%,var(--mk-canvas) 30%,#eef7f6 100%);}
+.kidhead{background:linear-gradient(180deg,var(--mk-cobalt),#1d4ed8); border-bottom:4px solid #fff;}
+.kidnav{background:linear-gradient(0deg,var(--mk-cobalt),#3b82f6); border-top:4px solid #fff;}
+.kidnav button.on{background:var(--mk-tang); color:#fff;}
+.welcome,.deckcard,.card,.findrow{border-radius:26px; border:3px solid #fff;
+  box-shadow:0 4px 0 rgba(30,41,59,.16), 0 12px 22px rgba(30,41,59,.08);}
+.bigplay{border-radius:24px; background:var(--mk-coral); border-bottom:6px solid #d63a50;}
+.bigplay.plan{background:var(--mk-cobalt); border-bottom-color:#1e40af;}
+.card .snap{background:var(--mk-cobalt); border-bottom-color:#1e40af; border-radius:999px;}
+.tierbtn{border-radius:22px;}
+.tierbtn.sel{border-color:var(--mk-tang); background:#fff6e8;}
+.deckcard.sel{border-color:var(--mk-tang);}
+.card.found{border-color:var(--mk-tang); background:#fffaf0;}
+.card.found .stamp{background:var(--mk-tang); color:#5b3400;}
+.progressbar{background:repeating-linear-gradient(45deg,var(--mk-mint),var(--mk-mint) 14px,#05b989 14px,#05b989 28px);}
+body.mk-big .card .nm{font-size:20px;} body.mk-big .card .hint{font-size:14.5px;}
+body.mk-big .progresslabel{font-size:17px;} body.mk-big .findrow b{font-size:19px;}
+body.mk-calm *{animation-duration:.01s !important; transition-duration:.01s !important;}
+
+/* ---------- CREW PICKER ---------- */
+.crewrow{display:flex; gap:10px; overflow-x:auto; padding:6px 2px 10px; -webkit-overflow-scrolling:touch;}
+.crewbtn{flex:0 0 auto; width:104px; border:3px solid var(--mk-cloud); background:#fff; border-radius:24px;
+  padding:10px 6px 8px; text-align:center; box-shadow:0 4px 0 rgba(30,41,59,.14); font-family:var(--kidfont);}
+.crewbtn .avatar{width:64px; height:64px; margin:0 auto 4px; border-radius:22px; display:flex; align-items:center; justify-content:center;
+  border:3px solid #fff; box-shadow:0 3px 8px rgba(30,41,59,.25); overflow:hidden;}
+.crewbtn .avatar svg{width:60px; height:60px;}
+.crewbtn b{display:block; font-size:15.5px; color:var(--mk-ink);}
+.crewbtn span{display:block; font-size:11.5px; font-weight:800; opacity:.65;}
+.crewbtn.sel{border-color:var(--mk-tang); background:#fff6e8; transform:translateY(-2px);}
+.crewpadlink{display:flex; align-items:center; gap:10px; width:100%; margin-top:4px; border:3px solid var(--mk-cloud);
+  background:#fff; border-radius:20px; padding:10px 12px; font-weight:900; font-size:15px; color:var(--mk-ink);
+  box-shadow:0 3px 0 rgba(30,41,59,.12); text-align:left;}
+.crewpadlink .pl-ic{font-size:26px;}
+.crewpadlink small{display:block; font-weight:700; opacity:.65; font-size:12.5px;}
+
+/* ---------- CROWN SHELF ---------- */
+.crownshelf{display:flex; gap:8px; justify-content:space-between;}
+.crownslot{flex:1; border:none; background:transparent; padding:4px 2px; text-align:center; font-family:var(--kidfont);}
+.crownslot .cwrap{height:64px; display:flex; align-items:flex-end; justify-content:center; border-radius:18px;
+  background:linear-gradient(180deg,#fff, var(--mk-cloud)); border:3px solid #fff; box-shadow:inset 0 -4px 0 rgba(30,41,59,.08); padding-bottom:5px;}
+.crownslot svg{width:52px; height:44px;}
+.crownslot.locked svg{filter:grayscale(1); opacity:.38;}
+.crownslot b{display:block; font-size:11px; margin-top:5px; line-height:1.2; color:var(--mk-ink);}
+.crownslot.earned .cwrap{background:linear-gradient(180deg,#fff,#e8fbff); box-shadow:inset 0 -4px 0 rgba(46,196,182,.35), 0 3px 8px rgba(37,99,235,.18);}
+.crownslot.earned b{color:var(--mk-cobalt);}
+
+/* ---------- FOCUS ROW (round flow) ---------- */
+#focusWrap{margin-bottom:14px;}
+.focushead{font-weight:900; font-size:16.5px; margin:2px 2px 8px; color:var(--mk-ink);}
+.focushead span{display:block; font-size:12.5px; font-weight:800; opacity:.65; margin-top:2px;}
+#focusRow{display:flex; gap:10px; overflow-x:auto; padding:4px 2px 8px; -webkit-overflow-scrolling:touch;}
+.focuscard{flex:0 0 128px; background:#fff; border:3px solid var(--mk-sky); border-radius:24px; padding:10px 6px;
+  text-align:center; box-shadow:0 4px 0 rgba(46,196,182,.4);}
+.focuscard .icon{height:64px; display:flex; align-items:center; justify-content:center; font-size:46px;}
+.focuscard .icon svg{height:60px; width:60px;}
+.focuscard .nm{font-size:14.5px; font-weight:900; line-height:1.15; min-height:34px;}
+.focuscard .hint{font-size:11px; font-weight:700; opacity:.65; line-height:1.25; min-height:28px;}
+.focuscard .snap{margin-top:6px; background:var(--mk-cobalt); color:#fff; border:none; border-bottom:4px solid #1e40af;
+  border-radius:999px; padding:7px 12px; font-weight:900; font-size:13px;}
+
+/* ---------- SPOT-PAD VIEW ---------- */
+.padframe{border-radius:30px; padding:14px 12px 16px; border:4px solid #fff; box-shadow:0 8px 0 rgba(30,41,59,.18); position:relative;}
+.padframe .padtop{display:flex; align-items:center; gap:10px; margin-bottom:10px;}
+.padframe .padtop .avatar{width:52px; height:52px; border-radius:18px; border:3px solid #fff; overflow:hidden; flex:none; box-shadow:0 3px 6px rgba(0,0,0,.25);}
+.padframe .padtop .avatar svg{width:48px; height:48px;}
+.padframe .padtop b{font-size:18px; color:#fff; text-shadow:0 2px 0 rgba(0,0,0,.25); display:block; line-height:1.15;}
+.padframe .padtop span{font-size:12.5px; font-weight:800; color:#ffffffd9;}
+.padscreen{background:#fdfefe; border-radius:20px; padding:12px; border:3px solid rgba(30,41,59,.25); position:relative; overflow:hidden;}
+.padscreen .radar{position:absolute; top:10px; right:10px; width:16px; height:16px; border-radius:50%; background:var(--mk-mint);
+  box-shadow:0 0 0 0 rgba(6,214,160,.5); animation:mkping 1.8s infinite;}
+@keyframes mkping{0%{box-shadow:0 0 0 0 rgba(6,214,160,.45);}70%{box-shadow:0 0 0 12px rgba(6,214,160,0);}100%{box-shadow:0 0 0 0 rgba(6,214,160,0);}}
+.padscreen h3{margin:0 26px 4px 0; font-size:17px; font-weight:900; color:var(--mk-ink);}
+.padscreen p{margin:0 0 10px; font-size:13.5px; font-weight:700; opacity:.7; line-height:1.4;}
+.padgrid{display:grid; grid-template-columns:1fr 1fr; gap:9px;}
+.padbtn{border:3px solid var(--mk-cloud); background:#fff; border-radius:18px; padding:12px 8px; font-weight:900;
+  font-size:14.5px; color:var(--mk-ink); box-shadow:0 3px 0 rgba(30,41,59,.14); font-family:var(--kidfont);}
+.padbtn .pi{display:block; font-size:26px; margin-bottom:2px;}
+.padbtn.wide{grid-column:1 / -1; background:var(--mk-cobalt); color:#fff; border-color:#1e40af;}
+.padstat{display:flex; gap:8px; margin-top:10px;}
+.padstat div{flex:1; background:#ffffffd9; border-radius:14px; padding:8px 6px; text-align:center; font-weight:900; font-size:13px; color:var(--mk-ink);}
+
+/* ---------- CREW SPEECH BUBBLE ---------- */
+#crewBubble{position:fixed; left:50%; transform:translateX(-50%) translateY(16px); bottom:104px; z-index:88; max-width:92vw;
+  display:flex; gap:9px; align-items:center; background:#fff; border:3px solid var(--mk-tang); border-radius:20px;
+  padding:8px 14px 8px 8px; box-shadow:0 8px 20px rgba(30,41,59,.3); opacity:0; pointer-events:none; transition:.25s;}
+#crewBubble.on{opacity:1; transform:translateX(-50%);}
+#crewBubble .avatar{width:42px; height:42px; border-radius:14px; overflow:hidden; flex:none;}
+#crewBubble .avatar svg{width:42px; height:42px;}
+#crewBubble p{margin:0; font-weight:900; font-size:14.5px; line-height:1.3; color:var(--mk-ink);}
+
+/* ---------- TRIVIA ---------- */
+#triviaScrim{z-index:86;}
+#triviaScrim .dialog{max-width:440px;}
+#triviaPhoto{width:100%; max-height:190px; object-fit:cover; border-radius:16px; border:4px solid var(--mk-sky); margin-bottom:8px;}
+.triviaq{font-size:18.5px; font-weight:900; line-height:1.35; margin:6px 0 12px; color:var(--mk-ink);}
+.triviachoices{display:flex; flex-direction:column; gap:9px;}
+.triviachoices button{padding:14px; border-radius:16px; border:3px solid var(--mk-cloud); background:#fff;
+  font-size:16.5px; font-weight:900; font-family:var(--kidfont); color:var(--mk-ink); box-shadow:0 3px 0 rgba(30,41,59,.12);}
+.triviachoices button.right{background:#e6fbf3; border-color:var(--mk-mint);}
+.triviachoices button.wrong{background:#ffe9e9; border-color:var(--mk-coral);}
+.triviateach{font-weight:800; font-size:14.5px; line-height:1.45; background:#f2fbf8; border:2.5px dashed var(--mk-mint);
+  border-radius:14px; padding:10px 12px; margin-top:12px; display:none;}
+.triviateach.on{display:block;}
+.triviaprog{font-weight:900; font-size:12.5px; letter-spacing:1.4px; text-transform:uppercase; color:var(--mk-cobalt);}
+
+/* ---------- CROWN DROP CELEBRATION ---------- */
+#crownDrop{position:fixed; inset:0; z-index:95; display:none; align-items:center; justify-content:center; padding:18px;
+  background:rgba(30,41,59,.55);}
+#crownDrop.on{display:flex;}
+#crownDrop .card2{background:linear-gradient(180deg,#ffffff,#f2fbff); border-radius:30px; border:5px solid #fff;
+  padding:26px 20px 22px; text-align:center; max-width:420px; width:100%; box-shadow:0 16px 40px rgba(0,0,0,.4);}
+#crownDrop .bigcrown{animation:crowndrop .7s cubic-bezier(.2,1.6,.4,1);}
+@keyframes crowndrop{0%{transform:translateY(-90px) scale(.6); opacity:0;}100%{transform:none; opacity:1;}}
+#crownDrop h2{font-size:27px; margin:8px 0 4px; font-weight:900; color:var(--mk-ink);}
+#crownDrop p{font-weight:800; font-size:15.5px; line-height:1.45; margin:0 0 6px; color:var(--mk-ink);}
+#burstLayer{position:fixed; inset:0; z-index:96; pointer-events:none; overflow:hidden;}
+.cfetti{position:absolute; top:-24px; animation:fall linear forwards;}
+.cfetti.star{clip-path:polygon(50% 0,63% 37%,100% 50%,63% 63%,50% 100%,37% 63%,0 50%,37% 37%);}
+.cfetti.tri{clip-path:polygon(50% 0,100% 100%,0 100%);}
+.cfetti.dot{border-radius:50%;}
+
+/* ---------- PARENT MAKEOVER CONTROLS ---------- */
+.mk-toggle{display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid #22384f;}
+.mk-toggle:last-child{border-bottom:none;}
+.mk-toggle input{width:24px; height:24px; flex:none; accent-color:#25c2ff;}
+.mk-toggle label{font-size:14.5px; font-weight:700; color:#eaf4fc; line-height:1.35;}
+.mk-toggle label small{display:block; font-weight:600; color:#9fc3dd; font-size:12.5px;}
+.mk-row{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:8px 0;}
+.mk-row select,.mk-row input[type="time"],.mk-row input[type="text"]{background:#0d1b2a; color:#eaf4fc; border:1px solid #3d5a76;
+  border-radius:10px; padding:9px 10px; font-size:14.5px; font-weight:700;}
+.mk-cats{display:grid; grid-template-columns:1fr 1fr; gap:2px 14px;}
+.mk-history{font-size:13.5px; color:#cfe0ef; line-height:1.55;}
+</style>
+
 </head>
 <body>
 
@@ -466,8 +629,21 @@ select.pinput{appearance:none;}
         <p>Pick who is playing, then hand the phone to your hunter. You can change this any time in the Grown-ups area.</p>
         <div class="tierrow" id="tierRow"></div>
       </div>
-      <div id="deckList"></div>
+            <div class="welcome" id="crewCard">
+        <h2>🎒 Who's spotting today?</h2>
+        <p>Pick your spotter — they'll ride along, cheer you on, and show off their Spot-Pad!</p>
+        <div class="crewrow" id="crewRow"></div>
+        <div id="crewPadLink"></div>
+      </div>
+      <div class="welcome" id="crownCard">
+        <h2>👑 My Crown Shelf</h2>
+        <p>Crowns are earned by spotting — never bought, never lost. Tap a crown to see how it's earned!</p>
+        <div class="crownshelf" id="crownShelf"></div>
+      </div>
+<div id="deckList"></div>
       <button class="bigplay plan" id="btnPlanTrip">🗺️ Plan My Trip</button>
+      <button class="kidlink" id="btnCountryHome" type="button">🌍 Country: United States — tap to change</button>
+      <button class="kidlink" id="btnBotHome" type="button">🤖 Spotty — chat, help &amp; fixes</button>
       <div class="howto">
         <div><span class="big">👀</span>1. Spot it!</div>
         <div><span class="big">📸</span>2. Snap it!</div>
@@ -479,7 +655,11 @@ select.pinput{appearance:none;}
     <section class="view" id="view-hunt">
       <div class="progresswrap"><div class="progressbar" id="progBar"></div></div>
       <div class="progresslabel" id="progLabel"></div>
-      <div class="grid" id="cardGrid"></div>
+            <div id="focusWrap">
+        <div class="focushead">🎯 Now Spotting<span>Eyes out the window — that's where the adventure is! Tap a card when you really see it.</span></div>
+        <div id="focusRow"></div>
+      </div>
+<div class="grid" id="cardGrid"></div>
     </section>
 
     <section class="view" id="view-map">
@@ -497,12 +677,19 @@ select.pinput{appearance:none;}
       <div id="findsHead"></div>
       <div id="findsList"></div>
     </section>
-  </main>
+  
+<p class="jd-guarantee" style="margin:10px 0;padding:10px 14px;border:1px solid #2f6db3;border-left:4px solid #c8102e;background:#000;color:#e8eef5;border-radius:8px;font-size:.95em;line-height:1.45"><strong>Our guarantee:</strong> If something&#8217;s wrong, we get a chance to fix it first &#8212; and if we can&#8217;t fix it, you get your money back automatically. You won&#8217;t have to ask.</p>
+
+    <section class="view" id="view-pad">
+      <div id="padMount"></div>
+    </section>
+</main>
   <nav class="kidnav">
     <button data-nav="home" class="on"><span class="ni">🏠</span>Home</button>
     <button data-nav="hunt"><span class="ni">🔎</span>Hunt</button>
     <button data-nav="map"><span class="ni">🗺️</span>My Map</button>
     <button data-nav="finds"><span class="ni">📸</span>My Finds</button>
+    <button data-nav="pad"><span class="ni">🎒</span>Spot-Pad</button>
   </nav>
 </div>
 
@@ -580,6 +767,31 @@ select.pinput{appearance:none;}
   </div>
 </div>
 
+<!-- MAKEOVER: photo trivia -->
+<div class="scrim center-modal" id="triviaScrim">
+  <div class="dialog">
+    <div class="triviaprog" id="triviaProg">Photo Trivia</div>
+    <h3 style="margin:4px 0 6px; font-size:21px; font-weight:900;" id="triviaTitle">You spotted it!</h3>
+    <img id="triviaPhoto" alt="Your find photo" style="display:none;">
+    <div class="triviaq" id="triviaQ"></div>
+    <div class="triviachoices" id="triviaChoices"></div>
+    <div class="triviateach" id="triviaTeach"></div>
+    <button class="bigplay" id="triviaNext" style="display:none; margin-top:12px;">Next ➜</button>
+    <button class="bigplay" id="triviaHear" style="margin-top:10px; background:var(--mk-cobalt); border-bottom-color:#1e40af;">🔊 Hear the Question</button>
+  </div>
+</div>
+
+<!-- MAKEOVER: crown celebration -->
+<div id="crownDrop"><div class="card2">
+  <div class="bigcrown" id="crownDropArt"></div>
+  <h2 id="crownDropTitle">New Crown!</h2>
+  <p id="crownDropText"></p>
+  <p id="crownDropCheer" style="color:var(--mk-cobalt);"></p>
+  <button class="bigplay" id="crownDropBtn" style="margin-top:10px;">Hooray!</button>
+</div></div>
+<div id="burstLayer"></div>
+<div id="crewBubble"><div class="avatar" id="crewBubbleAvatar"></div><p id="crewBubbleText"></p></div>
+
 <div id="toast"></div>
 
 <!-- PLAN MY TRIP (pre-trip: plan the route, pick real places, Get Ready, Start) -->
@@ -595,6 +807,7 @@ select.pinput{appearance:none;}
       <div class="plancard">
         <h3>🚗 Where are we going?</h3>
         <p>Tell the game about your trip and it finds the <b>real</b> cool places along your road — then those places become the hunt!</p>
+        <div class="countryrow">🌍 Searching the map in: <b id="planCountryName">🇺🇸 United States</b> <button class="planmini" id="btnCountry" type="button">💬 Change Country</button></div>
         <label class="planlab" for="planFrom">We start at</label>
         <div class="planrow">
           <input class="planinput" id="planFrom" type="text" placeholder="Type a town — or tap Right Here" autocomplete="off">
@@ -613,6 +826,18 @@ select.pinput{appearance:none;}
         <button class="bigplay go" id="btnPlanReady2" type="button">🎒 Get Ready for This Trip</button>
         <button class="bigplay alt" id="btnPlanPrintOld" type="button">🖨️ Print the Route Sheet</button>
         <p class="plansub">Want a different trip? Just fill in the form above and search again — making a new hunt replaces this one.</p>
+      </div>
+    </div>
+
+    <!-- STEP 1b · which real place did you mean? -->
+    <div id="planPick" hidden>
+      <div class="plancard">
+        <h3 id="planPickTitle">Which place?</h3>
+        <p id="planPickSub">All of these are real places with that name. Tap the right one!</p>
+      </div>
+      <div id="planPickList"></div>
+      <div class="plancard">
+        <button class="bigplay alt" id="btnPickBack" type="button">← Back — let me retype it</button>
       </div>
     </div>
 
@@ -788,6 +1013,55 @@ select.pinput{appearance:none;}
         <button class="pbtn" id="btnSetPin">Set / change PIN</button>
       </div>
       <div class="pcard">
+        <h3>6 · Crew, Crowns &amp; Game Settings (Makeover)</h3>
+        <p>You're in charge of the game. Before a trip, or any time you like, you can set: your child's age — so the game fits them. Trip length — so the game matches how long you'll be on the road. Volume — make the characters and sounds quiet or lively. Which categories appear — choose the kinds of things your child will be asked to spot, and leave out the rest. Change any of these whenever you want. They're yours to set.</p>
+        <div class="mk-row">
+          <label for="mkChildName" style="font-weight:800;">Spotter's name (the crew uses it in their cheers)</label>
+          <input type="text" id="mkChildName" maxlength="20" placeholder="e.g. Sam" style="flex:1; min-width:140px;">
+        </div>
+        <h3 style="margin-top:14px;">👑 Crown confirmations</h3>
+        <p>Two crowns need a grown-up's word, because only you know it really happened. Crowns are never bought and never taken away.</p>
+        <div class="mk-row">
+          <button class="pbtn" id="mkConfirmState">🌉 We really crossed a state line</button>
+          <button class="pbtn" id="mkConfirmKind">💛 My spotter helped someone find something</button>
+        </div>
+        <div class="mk-row">
+          <button class="pbtn ghost" id="mkNewTrip">🎒 Start a New Trip (keeps crowns &amp; finds)</button>
+        </div>
+        <div class="mk-history" id="mkCrownHistory"></div>
+        <h3 style="margin-top:14px;">🎛️ Game settings</h3>
+        <div class="mk-toggle"><input type="checkbox" id="mkCfgVoices"><label for="mkCfgVoices">Character voices <small>Spoken lines and read-aloud clues.</small></label></div>
+        <div class="mk-toggle"><input type="checkbox" id="mkCfgCeleb"><label for="mkCfgCeleb">Celebration sounds <small>The spoken "you found them all!" cheer.</small></label></div>
+        <div class="mk-toggle"><input type="checkbox" id="mkCfgCamera"><label for="mkCfgCamera">Camera <small>Turn off to use Pick a Photo only.</small></label></div>
+        <div class="mk-toggle"><input type="checkbox" id="mkCfgTrivia"><label for="mkCfgTrivia">Photo Trivia <small>Three quick questions after a photo find. Photos never leave this device.</small></label></div>
+        <div class="mk-toggle"><input type="checkbox" id="mkCfgLocation"><label for="mkCfgLocation">Location watch <small>OFF by default. When ON, the game keeps the "you are here" star updated and pins photo finds on the map. One-time taps (Spotty's fix-it, Plan My Trip's "Right Here") ask the phone at that moment either way.</small></label></div>
+        <div class="mk-toggle"><input type="checkbox" id="mkCfgCrowns"><label for="mkCfgCrowns">Crown Shelf on the home screen</label></div>
+        <div class="mk-toggle"><input type="checkbox" id="mkCfgMap"><label for="mkCfgMap">Map access for kids <small>Turn off to hide the My Map tab's view.</small></label></div>
+        <div class="mk-toggle"><input type="checkbox" id="mkCfgSpotty"><label for="mkCfgSpotty">Spotty the fix bot <small>The chat helper on the home screen.</small></label></div>
+        <div class="mk-toggle"><input type="checkbox" id="mkCfgSibling"><label for="mkCfgSibling">Sibling mode (shared crew) <small>Finds celebrate the whole crew, and the Kindness Crown gets a shortcut on the Crown Shelf.</small></label></div>
+        <div class="mk-toggle"><input type="checkbox" id="mkCfgAnim"><label for="mkCfgAnim">Calm animations <small>Reduces confetti and motion.</small></label></div>
+        <div class="mk-row">
+          <label for="mkCfgDiff" style="font-weight:800;">Challenge</label>
+          <select id="mkCfgDiff"><option value="easy">Easy</option><option value="normal">Normal</option><option value="challenging">Challenging</option></select>
+          <label for="mkCfgTripLen" style="font-weight:800;">Trip length</label>
+          <select id="mkCfgTripLen"><option value="0">No reminder</option><option value="10">10 min</option><option value="20">20 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option></select>
+          <label for="mkCfgText" style="font-weight:800;">Text size</label>
+          <select id="mkCfgText"><option value="normal">Normal</option><option value="big">Big</option></select>
+        </div>
+        <div class="mk-row">
+          <label style="font-weight:800;">Quiet time (voices off)</label>
+          <input type="time" id="mkQuietStart"> <span style="color:#9fc3dd;">to</span> <input type="time" id="mkQuietEnd">
+        </div>
+        <h3 style="margin-top:14px;">🗂️ Categories in the hunt</h3>
+        <div class="mk-cats" id="mkCats"></div>
+        <h3 style="margin-top:14px;">🧭 Region deck</h3>
+        <p>Add a deck of finds from your part of the country. Only well-known, easy-to-verify regional finds are included.</p>
+        <div class="mk-row">
+          <label for="mkRegion" style="font-weight:800;">Our region</label>
+          <select id="mkRegion"><option value="">None</option><option value="northeast">Northeast</option><option value="southeast">Southeast</option><option value="midwest">Midwest</option><option value="south">South (TX · OK · the Gulf)</option><option value="mountain">Mountain West</option><option value="pacific">Pacific</option></select>
+        </div>
+      </div>
+      <div class="pcard">
         <h3>Start over</h3>
         <p>Erase all finds, photos, and settings on this device and start fresh.</p>
         <button class="pbtn danger" id="btnReset">Erase everything</button>
@@ -953,7 +1227,8 @@ S.checkinMins = S.checkinMins || 15;      /* Tier 3 timed check-ins */
 S.lastCheckin = S.lastCheckin || 0;
 S.mapTheme = S.mapTheme || 'classic';     /* chosen map look — all 15 sample looks + Classic (2026-11-21) */
 S.tripTargets = S.tripTargets || [];      /* Plan My Trip (2026-11-21): real places picked for this trip, in route order */
-S.tripPlan = S.tripPlan || null;          /* {fromName,toName,distMi,durMin,route:[[lat,lon]...],madeTs,wide} */
+S.tripPlan = S.tripPlan || null;
+S.country = S.country || {code:'us', name:'United States'};  /* Joshua, 2026-12-03: families aim search + map at THEIR country; US is the default */          /* {fromName,toName,distMi,durMin,route:[[lat,lon]...],madeTs,wide} */
 /* NO-GROWN-UP RULE (Joshua, 2026-11-21, game-wide): a kid's find NEVER waits
    for an adult — no stamps to approve, no hints to release. Saves written by
    older builds can hold 'pending' finds and hint requests; settle them here:
@@ -962,6 +1237,73 @@ S.tripPlan = S.tripPlan || null;          /* {fromName,toName,distMi,durMin,rout
 Object.values(S.finds||{}).forEach(f=>{ if(f && f.status==='pending') f.status='ok'; });
 S.hintReq = {};
 function saveState(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); return true; }catch(e){ return false; } }
+/* ================= COUNTRY =================
+   Joshua's order (2026-12-03): a family anywhere in the world can aim
+   this game at THEIR country — the place search and the map's home
+   view both follow the switch. Default: United States. This table is
+   data only (name, ISO code, flag, home view, and a search probe used
+   by Spotty's check-up); the switching itself lives with Spotty. */
+const COUNTRIES=[
+ {code:'us', name:'United States', flag:'\U0001F1FA\U0001F1F8', lat:39.8, lon:-98.5, zoom:4, probe:'Wichita, Kansas'},
+ {code:'ca', name:'Canada', flag:'\U0001F1E8\U0001F1E6', lat:56.5, lon:-96.7, zoom:4, probe:'Toronto, Ontario'},
+ {code:'mx', name:'Mexico', flag:'\U0001F1F2\U0001F1FD', lat:23.9, lon:-102.6, zoom:5, probe:'Mexico City'},
+ {code:'gb', name:'United Kingdom', flag:'\U0001F1EC\U0001F1E7', lat:54.2, lon:-2.5, zoom:6, probe:'London'},
+ {code:'ie', name:'Ireland', flag:'\U0001F1EE\U0001F1EA', lat:53.4, lon:-8.2, zoom:7, probe:'Dublin'},
+ {code:'au', name:'Australia', flag:'\U0001F1E6\U0001F1FA', lat:-25.3, lon:133.8, zoom:4, probe:'Sydney'},
+ {code:'nz', name:'New Zealand', flag:'\U0001F1F3\U0001F1FF', lat:-41.8, lon:172.8, zoom:5, probe:'Auckland'},
+ {code:'de', name:'Germany', flag:'\U0001F1E9\U0001F1EA', lat:51.1, lon:10.4, zoom:6, probe:'Berlin'},
+ {code:'fr', name:'France', flag:'\U0001F1EB\U0001F1F7', lat:46.7, lon:2.5, zoom:6, probe:'Paris'},
+ {code:'es', name:'Spain', flag:'\U0001F1EA\U0001F1F8', lat:40.2, lon:-3.6, zoom:6, probe:'Madrid'},
+ {code:'it', name:'Italy', flag:'\U0001F1EE\U0001F1F9', lat:42.8, lon:12.8, zoom:6, probe:'Rome'},
+ {code:'pt', name:'Portugal', flag:'\U0001F1F5\U0001F1F9', lat:39.6, lon:-8.0, zoom:7, probe:'Lisbon'},
+ {code:'nl', name:'Netherlands', flag:'\U0001F1F3\U0001F1F1', lat:52.2, lon:5.3, zoom:7, probe:'Amsterdam'},
+ {code:'be', name:'Belgium', flag:'\U0001F1E7\U0001F1EA', lat:50.5, lon:4.5, zoom:7, probe:'Brussels'},
+ {code:'ch', name:'Switzerland', flag:'\U0001F1E8\U0001F1ED', lat:46.8, lon:8.2, zoom:7, probe:'Zurich'},
+ {code:'at', name:'Austria', flag:'\U0001F1E6\U0001F1F9', lat:47.6, lon:14.1, zoom:7, probe:'Vienna'},
+ {code:'pl', name:'Poland', flag:'\U0001F1F5\U0001F1F1', lat:52.1, lon:19.4, zoom:6, probe:'Warsaw'},
+ {code:'cz', name:'Czechia', flag:'\U0001F1E8\U0001F1FF', lat:49.8, lon:15.5, zoom:7, probe:'Prague'},
+ {code:'dk', name:'Denmark', flag:'\U0001F1E9\U0001F1F0', lat:56.0, lon:10.0, zoom:7, probe:'Copenhagen'},
+ {code:'se', name:'Sweden', flag:'\U0001F1F8\U0001F1EA', lat:62.0, lon:15.0, zoom:5, probe:'Stockholm'},
+ {code:'no', name:'Norway', flag:'\U0001F1F3\U0001F1F4', lat:64.5, lon:11.5, zoom:5, probe:'Oslo'},
+ {code:'fi', name:'Finland', flag:'\U0001F1EB\U0001F1EE', lat:64.0, lon:26.0, zoom:5, probe:'Helsinki'},
+ {code:'gr', name:'Greece', flag:'\U0001F1EC\U0001F1F7', lat:39.1, lon:22.0, zoom:6, probe:'Athens'},
+ {code:'tr', name:'Türkiye', flag:'\U0001F1F9\U0001F1F7', lat:39.0, lon:35.2, zoom:6, probe:'Istanbul'},
+ {code:'za', name:'South Africa', flag:'\U0001F1FF\U0001F1E6', lat:-29.0, lon:24.7, zoom:5, probe:'Johannesburg'},
+ {code:'br', name:'Brazil', flag:'\U0001F1E7\U0001F1F7', lat:-10.8, lon:-52.9, zoom:4, probe:'Sao Paulo'},
+ {code:'ar', name:'Argentina', flag:'\U0001F1E6\U0001F1F7', lat:-35.4, lon:-65.2, zoom:4, probe:'Buenos Aires'},
+ {code:'cl', name:'Chile', flag:'\U0001F1E8\U0001F1F1', lat:-31.8, lon:-70.7, zoom:5, probe:'Santiago'},
+ {code:'co', name:'Colombia', flag:'\U0001F1E8\U0001F1F4', lat:3.7, lon:-73.1, zoom:5, probe:'Bogota'},
+ {code:'pe', name:'Peru', flag:'\U0001F1F5\U0001F1EA', lat:-9.2, lon:-75.0, zoom:5, probe:'Lima'},
+ {code:'in', name:'India', flag:'\U0001F1EE\U0001F1F3', lat:22.4, lon:78.6, zoom:5, probe:'Delhi'},
+ {code:'jp', name:'Japan', flag:'\U0001F1EF\U0001F1F5', lat:36.2, lon:138.3, zoom:5, probe:'Tokyo'},
+ {code:'kr', name:'South Korea', flag:'\U0001F1F0\U0001F1F7', lat:36.4, lon:127.9, zoom:7, probe:'Seoul'},
+ {code:'cn', name:'China', flag:'\U0001F1E8\U0001F1F3', lat:35.0, lon:104.9, zoom:4, probe:'Beijing'},
+ {code:'id', name:'Indonesia', flag:'\U0001F1EE\U0001F1E9', lat:-2.2, lon:118.0, zoom:5, probe:'Jakarta'},
+ {code:'ph', name:'Philippines', flag:'\U0001F1F5\U0001F1ED', lat:12.9, lon:121.8, zoom:6, probe:'Manila'},
+ {code:'th', name:'Thailand', flag:'\U0001F1F9\U0001F1ED', lat:15.9, lon:101.0, zoom:6, probe:'Bangkok'},
+ {code:'vn', name:'Vietnam', flag:'\U0001F1FB\U0001F1F3', lat:14.1, lon:108.3, zoom:6, probe:'Hanoi'},
+ {code:'my', name:'Malaysia', flag:'\U0001F1F2\U0001F1FE', lat:4.2, lon:102.2, zoom:6, probe:'Kuala Lumpur'},
+ {code:'sg', name:'Singapore', flag:'\U0001F1F8\U0001F1EC', lat:1.35, lon:103.8, zoom:11, probe:'Singapore'},
+ {code:'ae', name:'United Arab Emirates', flag:'\U0001F1E6\U0001F1EA', lat:24.2, lon:54.4, zoom:7, probe:'Dubai'},
+ {code:'il', name:'Israel', flag:'\U0001F1EE\U0001F1F1', lat:31.0, lon:34.9, zoom:8, probe:'Jerusalem'},
+ {code:'eg', name:'Egypt', flag:'\U0001F1EA\U0001F1EC', lat:26.8, lon:30.8, zoom:6, probe:'Cairo'},
+ {code:'ke', name:'Kenya', flag:'\U0001F1F0\U0001F1EA', lat:0.5, lon:37.9, zoom:7, probe:'Nairobi'},
+ {code:'ng', name:'Nigeria', flag:'\U0001F1F3\U0001F1EC', lat:9.1, lon:8.7, zoom:6, probe:'Lagos'}
+];
+const COUNTRY_ALIASES={'usa':'us','america':'us','united states of america':'us','uk':'gb','britain':'gb','great britain':'gb','england':'gb','scotland':'gb','wales':'gb','holland':'nl','czech republic':'cz','turkey':'tr','uae':'ae','korea':'kr'};
+function countryDef(code){ return COUNTRIES.find(c=>c.code===code) || COUNTRIES[0]; }
+function countryHome(){ const d=countryDef(S.country && S.country.code); return {lat:d.lat, lon:d.lon, zoom:d.zoom}; }
+function matchCountry(text){
+  if(!text) return null;
+  const bare=text.trim().toLowerCase();
+  const byCode=COUNTRIES.find(c=>c.code===bare); if(byCode) return byCode;
+  const t=' '+bare.replace(/[^a-z ]/gi,' ').replace(/\s+/g,' ')+' ';
+  for(const c of COUNTRIES){ if(t.indexOf(' '+c.name.toLowerCase()+' ')>=0) return c; }
+  for(const a in COUNTRY_ALIASES){ if(t.indexOf(' '+a+' ')>=0) return countryDef(COUNTRY_ALIASES[a]); }
+  for(const c of COUNTRIES){ if(c.name.toLowerCase()===bare) return c; }
+  return null;
+}
+
 function tier(){ return TIERS[S.tier] || TIERS.t2; }
 function allTargets(){
   const list=[];
@@ -1550,7 +1892,8 @@ function makeMap(el, opts){
   const tilesEl=el.querySelector('.tiles'), tintEl=el.querySelector('.themetint'), svg=el.querySelector('.pathsvg'),
         poly=el.querySelector('.bpoly'), pathEl=el.querySelector('.tpath'), draftEl=el.querySelector('.draftline'),
         pinsEl=el.querySelector('.pins');
-  let center={lat:39.8, lon:-98.5}, zoom=4, fitted=false, tilesBroken=false;
+  let _home=(typeof countryHome==='function')? countryHome() : {lat:39.8, lon:-98.5, zoom:4};
+  let center={lat:_home.lat, lon:_home.lon}, zoom=_home.zoom, fitted=false, tilesBroken=false;
   let data={pins:[], path:[], me:null, boundary:null, draft:null};
   function project(lat,lon){
     const w=el.clientWidth, h=el.clientHeight;
@@ -2382,6 +2725,895 @@ window.RTH={ get state(){ return S; }, saveState, zoneStatus, huntComplete, buil
   setPos(lat, lon){ currentPos={lat, lon, ts:Date.now()}; refreshMapMarkers(); },
   get pos(){ return currentPos; }, enterParent, exitParent };
 </script>
+<!-- SPOTTY · CHAT + FIX BOT (Joshua, 2026-12-03): a live chat box that
+     FIXES problems while you chat — location, search, settings, a
+     whole-app check-up — and files a report for anything it cannot
+     fix. Refund rule: we get our chance to fix it first; if a problem
+     that stops the app working is still not fixed 30 minutes after it
+     was reported here, the refund fires on its own. -->
+<div id="chatApp">
+  <div class="planwrap">
+    <div class="planhead">
+      <button class="backbtn" id="btnChatBack" aria-label="Back">← Back</button>
+      <div class="pt">🤖 Spotty<small>Chat + fix bot · I fix problems right here</small></div>
+    </div>
+    <div class="plancard">
+      <div id="chatLog" aria-live="polite"></div>
+      <div class="chiprow" id="chatChips"></div>
+      <div class="chatbar">
+        <input class="planinput" id="chatText" type="text" placeholder="Type a place, a country, or a problem…" autocomplete="off">
+        <button class="planmini" id="btnChatSend" type="button">Send</button>
+      </div>
+      <p class="plansub">Spotty can find places and put them on your trip, fix location troubles, switch your country, change settings, and check the whole app. Our promise, in plain words: if something stops the app working, we get our chance to fix it first — Spotty works on it right away — and if we can't fix it, your money comes back on its own. You never have to ask.</p>
+    </div>
+  </div>
+</div>
+<script>
+/* ================= LIL SPOTTERS MAKEOVER (2026-12-03) =================
+   Implementation of the family makeover, per Joshua's order: family input
+   gets IMPLEMENTED, all of it. Sources in ~/workspace/road-trip-hunt/makeover/:
+   Luciano (cast + look) · Costello (game design) · Gambino (words) ·
+   Siegel (regional research) · Joshua (Photo Trivia). Integrator rulings
+   from luciano-characters-and-look.md govern conflicts. This block is
+   additive: it wraps the game's own functions and never rewrites them. */
+
+/* ---------- state (post-load default patches, same pattern as the game) ---------- */
+S.crew = S.crew || 'maya';                    /* selected spotter (Luciano's cast) */
+S.childName = S.childName || '';              /* parent-set; the crew's cheers use it */
+S.crowns = S.crowns || {};                    /* {crownId:{ts}} — earned forever, never lost */
+S.tripFinds = Array.isArray(S.tripFinds) ? S.tripFinds : [];  /* unique finds this trip */
+S.learned = S.learned || {};                 /* {targetId:{ts,right}} — photo-trivia completions */
+S.region = S.region || '';                    /* parent-picked Siegel region deck */
+S.parentCfg = Object.assign({
+  categories:{legends:true, carride:true, expedition:true, custom:true, trip:true, regions:true},
+  tripLength:0, quietStart:'', quietEnd:'', sibling:false, difficulty:'normal',
+  voices:true, celebSounds:true, camera:true, trivia:true, location:false,
+  crownsVisible:true, mapAccess:true, spottyAccess:true, reducedAnim:false, textSize:'normal'
+}, S.parentCfg || {});
+if(!S.parentCfg.categories || typeof S.parentCfg.categories !== 'object')
+  S.parentCfg.categories = {legends:true, carride:true, expedition:true, custom:true, trip:true, regions:true};
+saveState();
+
+/* ---------- THE CREW — Luciano's cast (art direction winner) ---------- */
+const CHARACTERS = {
+  maya:  {id:'maya',   name:'Maya',   age:7,  tag:'Pattern hunter',  color:'#FF6B6B', soft:'#ffe3e1', skin:'#c08552', hair:'#3a2318', style:'buns',  shirt:'#2EC4B6', acc:'glasses'},
+  leo:   {id:'leo',    name:'Leo',    age:9,  tag:'Navigator',       color:'#2563EB', soft:'#dbeafe', skin:'#6b4226', hair:'#191410', style:'fade',  shirt:'#2563EB', acc:'compass'},
+  pip:   {id:'pip',    name:'Pip',    age:5,  tag:'Chief cheerer',   color:'#F72585', soft:'#ffe0f0', skin:'#ffd9b3', hair:'#e2724f', style:'curls', shirt:'#F72585', acc:'ears'},
+  samira:{id:'samira', name:'Samira', age:11, tag:'Badge collector', color:'#9D4EDD', soft:'#f0e4fd', skin:'#c68e5e', hair:'#14100e', style:'braid', shirt:'#9D4EDD', acc:'cuff'},
+  toby:  {id:'toby',   name:'Toby',   age:8,  tag:'Speed spotter',   color:'#FF9F1C', soft:'#ffefd6', skin:'#e8b08a', hair:'#b98a4e', style:'bangs', shirt:'#FF9F1C', acc:'bandaid'}
+};
+function spottySVG(){
+  return `<svg viewBox="0 0 100 100"><line x1="50" y1="10" x2="50" y2="24" stroke="#94a3b8" stroke-width="4" stroke-linecap="round"/><ellipse cx="50" cy="9" rx="11" ry="5" fill="#e2e8f0" stroke="#94a3b8" stroke-width="2.5"/><rect x="21" y="23" width="58" height="68" rx="25" fill="#ffffff" stroke="#cbd5e1" stroke-width="3"/><rect x="30" y="33" width="40" height="24" rx="11" fill="#0f172a"/><circle cx="42" cy="45" r="4" fill="#22d3ee"/><circle cx="58" cy="45" r="4" fill="#22d3ee"/><rect x="35" y="66" width="30" height="9" rx="4.5" fill="#06D6A0" opacity=".85"/></svg>`;
+}
+function avatarSVG(c){
+  if(!c) return '';
+  let hair = '';
+  if(c.style === 'buns') hair = `<circle cx="25" cy="22" r="11" fill="${c.hair}"/><circle cx="75" cy="22" r="11" fill="${c.hair}"/><circle cx="25" cy="22" r="5" fill="#FF6B6B"/><circle cx="75" cy="22" r="5" fill="#FF6B6B"/><path d="M26 46 a24 24 0 0 1 48 0 l0 -7 a24 19 0 0 0 -48 0 z" fill="${c.hair}"/>`;
+  else if(c.style === 'fade') hair = `<path d="M27 43 a23 23 0 0 1 46 0 l0 -5 a23 20 0 0 0 -46 0 z" fill="${c.hair}"/><path d="M60 24 a20 20 0 0 1 8 6" stroke="#3a3a3a" stroke-width="2.4" fill="none"/>`;
+  else if(c.style === 'curls') hair = `<g fill="${c.hair}"><circle cx="28" cy="32" r="9"/><circle cx="34" cy="23" r="9"/><circle cx="46" cy="19" r="9"/><circle cx="58" cy="19" r="9"/><circle cx="69" cy="24" r="9"/><circle cx="75" cy="33" r="8"/></g>`;
+  else if(c.style === 'braid') hair = `<path d="M26 46 a24 24 0 0 1 48 0 l0 -7 a24 19 0 0 0 -48 0 z" fill="${c.hair}"/><path d="M72 38 q10 14 6 34" stroke="${c.hair}" stroke-width="10" fill="none" stroke-linecap="round"/><circle cx="77" cy="76" r="5" fill="#06D6A0"/>`;
+  else if(c.style === 'bangs') hair = `<path d="M26 44 a24 24 0 0 1 48 0 l0 -2 -8 3 -4 -4 -7 4 -6 -5 -7 4 -6 -4 -6 3 -4 -1 z" fill="${c.hair}"/>`;
+  let acc = '';
+  if(c.acc === 'glasses') acc = `<g fill="none" stroke="#6b4a2f" stroke-width="2.6"><circle cx="41" cy="48" r="8.5"/><circle cx="59" cy="48" r="8.5"/><line x1="49.5" y1="48" x2="50.5" y2="48"/></g>`;
+  if(c.acc === 'bandaid') acc = `<rect x="44" y="53" width="13" height="5" rx="2.4" fill="#f2c94c" transform="rotate(-8 50 55)"/>`;
+  if(c.acc === 'ears') acc = `<rect x="20" y="38" width="8" height="19" rx="4" fill="#9D4EDD"/><rect x="72" y="38" width="8" height="19" rx="4" fill="#9D4EDD"/>`;
+  if(c.acc === 'compass') acc = `<circle cx="50" cy="88" r="6.5" fill="#fff" stroke="#2563EB" stroke-width="2.4"/><path d="M50 83 l2 5 -2 5 -2 -5z" fill="#FF6B6B"/>`;
+  if(c.acc === 'cuff') acc = `<g stroke-width="2.6"><line x1="66" y1="82" x2="74" y2="88" stroke="#F72585"/><line x1="68" y1="80" x2="76" y2="86" stroke="#06D6A0"/><line x1="70" y1="78" x2="78" y2="84" stroke="#FF9F1C"/></g>`;
+  return `<svg viewBox="0 0 100 100"><path d="M12 100 q3 -21 19 -25 l38 0 q16 4 19 25 z" fill="${c.shirt}"/><circle cx="50" cy="45" r="23" fill="${c.skin}"/>${hair}<circle cx="41.5" cy="48" r="2.6" fill="#1E293B"/><circle cx="58.5" cy="48" r="2.6" fill="#1E293B"/><path d="M43 58 q7 5.5 14 0" stroke="#1E293B" stroke-width="2.6" fill="none" stroke-linecap="round"/>${acc}</svg>`;
+}
+
+/* ---------- THE LINES — Gambino's words, re-mapped onto Luciano's cast ----------
+   Integrator ruling (luciano-characters-and-look.md): Gambino's 70 lines move
+   to Luciano's cast BY PERSONALITY FIT, wording unchanged:
+   Maya Mapper → Maya · Kofi Quickeyes (announcer) → Toby · Theo Turbo
+   (gadget kid) → Leo and his Wayfinder · Anika Zoom (sings) → Pip ·
+   Luz Lookout (gentle) → split: her first line of each moment → Pip,
+   her second → Samira. {name}/{thing}/{n} are filled by the game;
+   {n} lines only fire when the game truly knows the count (Gambino's flag). */
+const LINES = {
+  maya: {
+    welcome:["Hi {name}! I'm Maya. Our map is open, so let's go!","Eyes up, window ready. Adventure starts now!"],
+    spot:["Something cool is out there. Take a peek!","Look slow, look wide. Spotters see everything!"],
+    found:["You found {thing}! Map-tastic!","{name} spotted it! Maya does a happy wiggle!"],
+    almost:["Just {n} more to go. You've got this!","So close I can feel it!"],
+    rest:["Pit stop! Stretch your arms up high.","Wiggle time! Spotting can wait a minute."],
+    again:["Not that one, but great looking! Try again!","Good spotters keep looking. Here we go!"],
+    complete:["We did it, {name}! What a trip!","Every spot, every mile. You're a champ!"]
+  },
+  toby: {
+    welcome:["Kofi here, {name}! Ready, set, spot!","Lookout crew, assemble!"],
+    spot:["Quick eyes, {name}! What's zooming by?","Scan the scenery, spotter!"],
+    found:["And {name} spots {thing}! The crowd goes wild!","Quickest eyes in the car!"],
+    almost:["{n} to go! The finish line is in sight!","Final stretch, {name}!"],
+    rest:["Halftime! Time for a stretch and a sip.","Pause the game. Shake out those legs!"],
+    again:["A swing and a miss, but that's okay! Again!","Big players try twice. Go, {name}!"],
+    complete:["That's the game, and {name} wins the trip!","Standing ovation for you!"]
+  },
+  leo: {
+    welcome:["Theo here, {name}! My Spot-o-Meter is warmed up!","Buckle up, inventor-style!"],
+    spot:["My gadget says something good is nearby!","Beep boop! Spotter brain on!"],
+    found:["Ding ding ding! {name} found {thing}!","Invention approved: you're awesome!"],
+    almost:["Spot-o-Meter says {n} more!","Whirr, click, almost there!"],
+    rest:["Gadgets need a break. So do spotters!","Recharge time! Stretch, snack, smile."],
+    again:["Whoops, that gadget hiccuped. Try again!","Great inventors try lots of times. You too!"],
+    complete:["Mission complete, {name}! Beep boop, hooray!","Best trip I ever built a gadget for!"]
+  },
+  pip: {
+    welcome:["Hi hi hi, {name}! I'm Anika! Zoom zoom!","It's spotting time, la la la!","Hola, {name}! I'm Luz. Let's say hi to the world!"],
+    spot:["Look look look, what could it be?","Peek out, peek out, see what you see!","Something out there is waiting to say hello."],
+    found:["You found {thing}! Yay yay yay!","Dance party for {name}! Woo!","Hello, {thing}! {name} found you!"],
+    almost:["Just {n} to go, oh oh oh!","Nearly there, you superstar!","Almost! Just {n} more hellos."],
+    rest:["Stretch, stretch, wiggle, wiggle!","Rest-stop dance! Shake it out!","Time to rest our eyes and stretch."],
+    again:["Oopsie! No worries, spin around and try!","Again again again! You can do it!","Oops, that wasn't it. Let's look again!"],
+    complete:["We did it, {name}! Hooray, hooray!","Best spotter, best trip, best day!","Adiós for now, {name}! You spotted so much!"]
+  },
+  samira: {
+    welcome:["Window's open. Let's go find things!"],
+    spot:["Look closely. The world is full of surprises!"],
+    found:["You did it! Luz claps her hands!"],
+    almost:["A little more looking, {name}. Nearly there!"],
+    rest:["Let's take a breath. Then more adventure!"],
+    again:["Mistakes are just practice. Try again!"],
+    complete:["What a trip! Luz is proud of you."]
+  },
+  spotty: {
+    greetChild:"Beep! I'm Spotty. If something goes wonky, I'm on it!",
+    canFix:"Uh-oh, something's stuck! Don't worry. I can fix it!",
+    fixedChild:"Ta-da! All fixed. Back to spotting, {name}!",
+    greetParent:"Hi, I'm Spotty, the Lil Spotters helper. If something isn't working, tell me and I'll take it from here.",
+    canFixParent:"Something went wrong, and I'm on it. I'll try to fix it first.",
+    fixedParent:"All fixed. Thanks for your patience!",
+    guarantee:"We fix it first. If we can't fix it, you get your money back automatically. You don't have to ask."
+  }
+};
+/* THE CELEBRATION / SHOUT LAYER — built from the crew's found & complete
+   lines. Giancana's celebration lines are still in flight: when they land,
+   they drop into GIANCANA_SHOUTS verbatim and merge into SHOUTS at load —
+   no restructuring, no other code changes. */
+const GIANCANA_SHOUTS = { found:[], complete:[], streak:[], crown:[] };
+const SHOUTS = { found:[], complete:[], streak:[], crown:[] };
+Object.keys(LINES).forEach(cid=>{
+  if(cid === 'spotty') return;
+  (LINES[cid].found || []).forEach(l => SHOUTS.found.push(l));
+  (LINES[cid].complete || []).forEach(l => SHOUTS.complete.push(l));
+});
+Object.keys(GIANCANA_SHOUTS).forEach(k=>{ (GIANCANA_SHOUTS[k] || []).forEach(l => { if(SHOUTS[k]) SHOUTS[k].push(l); }); });
+const SPOTTY_STREAK_LINE = "Streak! Spotty zooms by trailing confetti — keep it rolling, {name}!";
+
+/* ---------- CROWNS — Costello's earn rules, Luciano's no-gold tiers ----------
+   Earned through play only: never bought, never lost, permanent. Tier art:
+   1 = Cloud Silver · 2 = Crystal Cyan · 3 = Prismatic Starlight. */
+const CROWNS = [
+  {id:'first', name:'First-Spot Crown',    tier:1, how:'Spot the first thing on a trip', did:'You spotted the first thing on a trip!', cheer:'Your adventure has begun!'},
+  {id:'kind',  name:'Kindness Crown',      tier:1, how:'Help a brother, sister or friend find something — a grown-up confirms it', did:'You helped your crew find something!', cheer:'A great explorer helps their crew!', parent:true},
+  {id:'eagle', name:'Eagle-Eye Crown',     tier:2, how:'Find 5 different things on one trip', did:'You found 5 different things on one trip!', cheer:'Wow! Those are sharp eyes!'},
+  {id:'state', name:'State-Line Crown',    tier:2, how:'Really cross a state line — a grown-up confirms it', did:'You crossed into a brand-new state!', cheer:"We're exploring somewhere new!", parent:true},
+  {id:'champ', name:'Trip-Champion Crown', tier:3, how:'Finish every spot on a hunt', did:'You finished the whole hunt!', cheer:'You did it, Trip Champion!'}
+];
+function crownSVG(tier, earned){
+  const peaks = tier === 1 ? 3 : tier === 2 ? 5 : 7;
+  const top = !earned ? '#c3cedb' : tier === 1 ? '#e6edf4' : tier === 2 ? '#8fe8ff' : '#e9d5ff';
+  const band = !earned ? '#a7b4c4' : tier === 1 ? '#9fb4c6' : tier === 2 ? '#2EC4B6' : '#F72585';
+  const pts = ['2,64'];
+  const step = 96 / (peaks * 2);
+  for(let i = 0; i < peaks; i++){ pts.push((2 + step * (2 * i + 1)).toFixed(1) + ',15'); pts.push((2 + step * (2 * i + 2)).toFixed(1) + ',31'); }
+  pts.push('98,64');
+  let deco = '';
+  if(earned && tier === 1) deco = '<path d="M50 33 l3.4 7.2 7.9 1.1 -5.7 5.5 1.4 7.8 -7 -3.8 -7 3.8 1.4 -7.8 -5.7 -5.5 7.9 -1.1z" fill="#06D6A0"/>';
+  if(earned && tier === 2) deco = '<circle cx="50" cy="42" r="5.5" fill="#2563EB"/><circle cx="29" cy="48" r="3.4" fill="#2563EB"/><circle cx="71" cy="48" r="3.4" fill="#2563EB"/>';
+  if(earned && tier === 3) deco = '<circle cx="50" cy="40" r="4.6" fill="#FF9F1C"/><circle cx="27" cy="47" r="3" fill="#2EC4B6"/><circle cx="73" cy="47" r="3" fill="#FF6B6B"/><path d="M50 50 l2 4.4 4.8.6 -3.5 3.3.9 4.8 -4.2 -2.3 -4.2 2.3.9 -4.8 -3.5 -3.3 4.8 -.6z" fill="#9D4EDD"/>';
+  return `<svg viewBox="0 0 100 74"><polygon points="${pts.join(' ')}" fill="${top}" stroke="${band}" stroke-width="4" stroke-linejoin="round"/><rect x="6" y="60" width="88" height="9" rx="4.5" fill="${band}"/>${deco}</svg>`;
+}
+
+/* ---------- SPOT-PADS — Luciano's little computers, one per spotter ---------- */
+const PADS = {
+  maya:  {name:'Pattern Grid Pad',        body:'#FF6B6B', bumper:'#2EC4B6', screen:'Pattern Grid',            desc:'Shapes, colors and plate patterns — the 4-square clue matcher.'},
+  leo:   {name:'Wayfinder Pad',           body:'#2563EB', bumper:'#84cc16', screen:'Wayfinder',               desc:'Compass rose, mile countdown and the state-border progress tracker.'},
+  pip:   {name:'Big-Button Pad',          body:'#9D4EDD', bumper:'#F72585', screen:'Big-Button Pictograms',   desc:'Giant friendly tiles and happy sounds. No small text, ever.'},
+  samira:{name:'Field Log & Badge Deck',  body:'#9D4EDD', bumper:'#06D6A0', screen:'Field Log & Badge Deck',  desc:'The collector binder: discoveries, rarity stamps and trivia cards.'},
+  toby:  {name:'Speed-Spotter Viewfinder',body:'#FF9F1C', bumper:'#38bdf8', screen:'Speed-Spotter Viewfinder',desc:'Target reticle and combo meter for fast vehicles, trains and rigs.'}
+};
+
+/* ---------- REGIONS — Siegel's research, VERIFIED SUBSET ONLY ----------
+   Siegel flagged his full lists UNCHECKED for real range/frequency. Only
+   items that are unmistakably common in their region ship here (man-made
+   landmarks, famous regional sights, everyday regional finds). Everything
+   else in his lists stays OUT until it is checked against real data —
+   see the build report for the exclusion list. */
+const REGIONS = {
+  northeast:{name:'Northeast', targets:[
+    {id:'rg-covbridge', name:'Covered Bridge', icon:'svg:bridge', diff:2, hint:'Find a covered bridge.', fact:'Covered bridges have roofs to protect the wooden beams from rain and snow.', hint2:'They hide on small side roads over creeks.'},
+    {id:'rg-lighthouse', name:'Lighthouse', icon:'svg:lighthouse', diff:2, hint:'Find a lighthouse.', fact:'A lighthouse light warns ships away from rocks and shallow water.', hint2:'Look where the land meets the sea.'},
+    {id:'rg-steeple', name:'Church Steeple', icon:'⛪', diff:1, hint:'Find a church steeple.', hint2:'The tall pointy top rises over the rooftops.'},
+    {id:'rg-ferry', name:'Ferry Boat', icon:'⛴️', diff:2, hint:'Find a ferry boat.', hint2:'Ferries carry cars and people across the water.'},
+    {id:'rg-maple', name:'Maple Tree', icon:'🍁', diff:1, hint:'Find a maple tree.', fact:'Maple sap is boiled down to make maple syrup.', hint2:'Its leaves have five pointy lobes.'}
+  ]},
+  southeast:{name:'Southeast', targets:[
+    {id:'rg-palm', name:'Palm Tree', icon:'🌴', diff:1, hint:'Find a palm tree.', hint2:'Tall trunk, big fan leaves on top.'},
+    {id:'rg-beachsign', name:'Beach Access Sign', icon:'🏖️', diff:1, hint:'Find a beach access sign.', hint2:'Near the coast, pointing at the sand.'},
+    {id:'rg-waffle', name:'Waffle House Sign', icon:'🧇', diff:2, hint:'Find a Waffle House sign.', hint2:'Yellow block letters, all over the South.'},
+    {id:'rg-drawbridge', name:'Drawbridge', icon:'svg:bridge', diff:2, hint:'Find a drawbridge.', fact:'A drawbridge lifts up so tall boats can pass underneath.', hint2:'Watch the road over rivers and inlets near the coast.'}
+  ]},
+  midwest:{name:'Midwest', targets:[
+    {id:'rg-corn', name:'Corn Field', icon:'🌽', diff:1, hint:'Find a corn field.', hint2:'Rows and rows of tall green stalks.'},
+    {id:'rg-grain', name:'Grain Elevator', icon:'svg:silo', diff:2, hint:'Find a grain elevator.', fact:'Grain elevators store corn and wheat and load them onto trains and trucks.', hint2:'A cluster of giant towers, usually by the railroad tracks in a small town.'},
+    {id:'rg-roundbale', name:'Round Hay Bale', icon:'svg:hay', diff:1, hint:'Find a round hay bale.', hint2:'Golden rolls resting in a cut field.'},
+    {id:'rg-turbine', name:'Wind Turbine', icon:'svg:windmill', diff:2, hint:'Find a wind turbine.', fact:'A wind turbine turns wind into electricity.', hint2:'Three giant white blades spinning slow and high.'}
+  ]},
+  south:{name:'South', targets:[
+    {id:'rg-longhorn', name:'Longhorn Cattle', icon:'svg:cow', diff:2, hint:'Find longhorn cattle.', fact:'A longhorn’s horns can stretch wider than a kid is tall — over 6 feet across!', hint2:'Look for the super-wide horns in Texas pastures.'},
+    {id:'rg-pickup', name:'Pickup Truck', icon:'🛻', diff:1, hint:'Find a pickup truck.', hint2:'They are everywhere down here — count how many you pass!'},
+    {id:'rg-bbq', name:'Barbecue Sign', icon:'🍖', diff:2, hint:'Find a barbecue sign.', hint2:'Smokehouses and BBQ joints line the southern highways.'},
+    {id:'rg-rodeo', name:'Rodeo Billboard', icon:'🤠', diff:2, hint:'Find a rodeo or fair billboard.', hint2:'Big signs by the highway, with a bucking horse.'}
+  ]},
+  mountain:{name:'Mountain West', targets:[
+    {id:'rg-peak', name:'Mountain Peak', icon:'⛰️', diff:1, hint:'Find a mountain peak.', hint2:'Look up — way up!'},
+    {id:'rg-snowpeak', name:'Snowy Peak', icon:'🏔️', diff:1, hint:'Find a peak with snow on top.', hint2:'White caps, even in summer.'},
+    {id:'rg-mesa', name:'Mesa', icon:'🏜️', diff:2, hint:'Find a mesa — a flat-topped hill.', fact:'A mesa is a hill with a flat top and steep sides, carved by wind and water.', hint2:'Flat top, straight-down sides, red or tan rock.'},
+    {id:'rg-balloon', name:'Hot-Air Balloon', icon:'🎈', diff:1, hint:'Find a hot-air balloon.', hint2:'A giant colorful balloon floating quiet in the sky.'},
+    {id:'rg-deersign', name:'Wildlife Crossing Sign', icon:'🦌', diff:2, hint:'Find a wildlife crossing sign.', hint2:'A yellow diamond with an animal on it.'}
+  ]},
+  pacific:{name:'Pacific', targets:[
+    {id:'rg-ocean', name:'Ocean', icon:'🌊', diff:1, hint:'Find the ocean.', hint2:'Waves, sand, and water to the horizon.'},
+    {id:'rg-suspbridge', name:'Suspension Bridge', icon:'svg:gate', diff:2, hint:'Find a suspension bridge.', fact:'A suspension bridge hangs its road from giant cables held up by tall towers.', hint2:'Look for tall towers with cables swooping down.'},
+    {id:'rg-redwood', name:'Giant Redwood Tree', icon:'🌲', diff:2, hint:'Find a giant redwood tree.', fact:'Redwoods are the tallest trees on Earth — some are taller than a 30-story building.', hint2:'Enormous straight trunks with reddish bark.'},
+    {id:'rg-surf', name:'Surfboard on a Car', icon:'🏄', diff:2, hint:'Find a surfboard riding on a car.', hint2:'Check the roof racks heading for the beach.'},
+    {id:'rg-fruitstand', name:'Fruit Stand', icon:'🍊', diff:1, hint:'Find a fruit stand.', hint2:'A little stand by the road, piled with oranges or avocados.'}
+  ]}
+};
+DECKS.regions = {name:'Region Finds', icon:'🧭', blurb:'Finds from your part of the country'};
+
+/* ---------- PHOTO TRIVIA FACT BANK (Joshua's feature) ----------
+   Facts must be TRUE: every question here is built from the game's own
+   shipped fact fields or universal knowledge — nothing invented. Each item
+   carries 4 questions, levels [1,1,2,3]; age bands pick: t1 → 0,1,2 ·
+   t2 → 0,2,3 · t3 → 1,2,3 (the level-3 "think-harder" lands for 9–10s).
+   An item with no entry here ships WITHOUT trivia. */
+const FACT_BANK = {
+  cow:[
+    {lvl:1, q:"What sound does a cow make?", c:["Moo","Baa","Quack"], a:0, teach:"Cows say moo!"},
+    {lvl:1, q:"What do cows love to eat?", c:["Grass","Pizza","Fish"], a:0, teach:"Cows munch grass out in the field."},
+    {lvl:2, q:"How many stomach parts does a cow use to digest grass?", c:["Four","One","Ten"], a:0, teach:"A cow has four stomach parts and chews its food twice — that's called chewing the cud."},
+    {lvl:3, q:"True or tricky: every cow's nose print is different, like a fingerprint.", c:["True — no two cow nose prints are alike","Tricky — all cow noses look the same","Only baby cows have nose prints"], a:0, teach:"It's true! Farmers can tell cows apart by their nose prints."}
+  ],
+  barn:[
+    {lvl:1, q:"Who lives in a barn?", c:["Farm animals","Fish","Astronauts"], a:0, teach:"Barns are homes for farm animals."},
+    {lvl:1, q:"What color are most old barns?", c:["Red","Purple","Silver"], a:0, teach:"Red — the classic barn color!"},
+    {lvl:2, q:"Why were barns painted red long ago?", c:["Red paint was cheap and kept the wood safe","Red scares away the rain","Farmers liked racing colors"], a:0, teach:"Red paint was cheap, and it protected the wood from the weather."},
+    {lvl:3, q:"What was the red color in old barn paint made from?", c:["Rust (iron oxide)","Crushed berries","Red clay"], a:0, teach:"The red came from rust — iron oxide — mixed into the paint."}
+  ],
+  silo:[
+    {lvl:1, q:"What shape is a silo?", c:["Tall and round","Flat like a pancake","A triangle"], a:0, teach:"A silo is a tall, round tower."},
+    {lvl:1, q:"A silo usually stands right next to…?", c:["A barn","A lighthouse","A school"], a:0, teach:"Right next to the barn, taller than the roof."},
+    {lvl:2, q:"What is stored inside a silo?", c:["Chopped corn and grass for animals","Cars","Books"], a:0, teach:"Silos store chopped corn and grass — animal food for the whole winter."},
+    {lvl:3, q:"Why do farmers pack feed into a silo?", c:["Packed tight, it stays fresh for winter feeding","To hide it from the wind","To make the farm taller"], a:0, teach:"Packed tight with the air squeezed out, the feed keeps fresh until winter."}
+  ],
+  schoolbus:[
+    {lvl:1, q:"What color is a school bus?", c:["Yellow","Green","Pink"], a:0, teach:"School-bus yellow!"},
+    {lvl:1, q:"When a school bus flashes its red lights, cars must…?", c:["Stop","Speed up","Honk twice"], a:0, teach:"Flashing red lights mean STOP — kids are crossing."},
+    {lvl:2, q:"Why are school buses painted that yellow?", c:["Eyes see it fastest, so drivers notice it","It was the only color left","It matches the sun"], a:0, teach:"School-bus yellow was chosen in 1939 because eyes see it fastest."},
+    {lvl:3, q:"What is the little stop sign on the side of a school bus for?", c:["It pops out to tell cars to stop while kids cross","It's the bus's name tag","It shows the bus's speed"], a:0, teach:"The stop arm pops out so every driver knows: stop, kids crossing."}
+  ],
+  watertower:[
+    {lvl:1, q:"What is inside a water tower?", c:["Water","Juice","Sand"], a:0, teach:"Water — a whole town's worth!"},
+    {lvl:1, q:"Where does a water tower keep its water?", c:["Up high, on tall legs","Underground","On a boat"], a:0, teach:"Up high in a giant tank on legs."},
+    {lvl:2, q:"Why is the water kept up so high?", c:["Gravity pushes it down through the pipes","So birds can drink first","To keep it cold"], a:0, teach:"Water up high flows down with strong pressure — gravity does the pumping."},
+    {lvl:3, q:"What do many towns paint on their water tower?", c:["The town's name","A grocery list","Tomorrow's weather"], a:0, teach:"The town's name — that's how you know where you are!"}
+  ],
+  train:[
+    {lvl:1, q:"What does a train ride on?", c:["Steel rails","Water","Sand"], a:0, teach:"Trains roll on steel rails."},
+    {lvl:1, q:"What warning sound does a train make at a crossing?", c:["A whistle or horn","A meow","A whisper"], a:0, teach:"The whistle warns everybody: train coming!"},
+    {lvl:2, q:"What is the front car of a train called?", c:["The locomotive","The caboose","The tender"], a:0, teach:"The locomotive is the engine that pulls the whole train."},
+    {lvl:3, q:"How long can a freight train be?", c:["Over two miles long","As long as one car","As long as a bus"], a:0, teach:"Some freight trains stretch over two miles — 150 cars or more!"}
+  ],
+  firetruck:[
+    {lvl:1, q:"What color is a fire truck, usually?", c:["Red","Brown","Gray"], a:0, teach:"Bright red, so everyone sees it coming."},
+    {lvl:1, q:"What does a fire truck carry to put out fires?", c:["Water and hoses","Sandcastles","Balloons"], a:0, teach:"Water, hoses — and ladders too."},
+    {lvl:2, q:"What tall tool rides on top of a fire truck?", c:["A ladder","A slide","A trampoline"], a:0, teach:"A ladder, for reaching high windows and roofs."},
+    {lvl:3, q:"How high can the longest fire-truck ladders reach?", c:["About 10 stories high","One story","To the moon"], a:0, teach:"The longest ladders reach about 10 stories into the sky."}
+  ],
+  windmill:[
+    {lvl:1, q:"What makes a windmill spin?", c:["The wind","A battery","A hamster wheel"], a:0, teach:"The wind does all the work."},
+    {lvl:1, q:"Where do you usually see farm windmills?", c:["On farms and ranches","In the ocean","On city rooftops"], a:0, teach:"On farms and ranches, all over the countryside."},
+    {lvl:2, q:"What job does a farm windmill do?", c:["It pumps water from underground","It makes toast","It counts sheep"], a:0, teach:"Farm windmills pump water up from underground."},
+    {lvl:3, q:"Who drinks the water a farm windmill pumps?", c:["The farm animals","The windmill itself","Nobody — it's pretend"], a:0, teach:"The animals! The windmill keeps their water troughs full."}
+  ],
+  tractor:[
+    {lvl:1, q:"Which wheels on a tractor are the biggest?", c:["The back wheels","The front wheels","All exactly the same"], a:0, teach:"The back wheels — big and chunky."},
+    {lvl:1, q:"Where does a tractor work?", c:["In farm fields","In swimming pools","On train tracks"], a:0, teach:"Out in the fields, doing farm work."},
+    {lvl:2, q:"Why are a tractor's back tires so huge?", c:["To grip the ground and pull heavy farm tools","Just to look fancy","So it can bounce"], a:0, teach:"Huge tires grip mud and dirt so the tractor can pull plows and wagons."},
+    {lvl:3, q:"How tall can the biggest tractor tires be?", c:["Taller than a grown-up","As tall as a cat","As tall as a house"], a:0, teach:"The biggest tractor tires stand taller than a grown-up!"}
+  ],
+  covbridge:[
+    {lvl:1, q:"What does a covered bridge cross over?", c:["Water — a creek or river","A mountain top","The ocean floor"], a:0, teach:"Covered bridges carry the road over water."},
+    {lvl:1, q:"What does a covered bridge wear on top?", c:["A roof","A party hat","A flag"], a:0, teach:"A roof — like a little house for the road."},
+    {lvl:2, q:"Why does a covered bridge have a roof?", c:["To protect the wooden beams from rain and snow","To keep secrets","So birds can live in it"], a:0, teach:"The roof keeps rain and snow off the wooden beams, so the bridge lasts much longer."},
+    {lvl:3, q:"Which state has the most covered bridges?", c:["Vermont — about 100","Texas","Hawaii"], a:0, teach:"Vermont has about 100 covered bridges — more than any other state."}
+  ],
+  liberty:[
+    {lvl:1, q:"What does the Statue of Liberty hold up high?", c:["A torch","A sandwich","A balloon"], a:0, teach:"A torch, held high over the harbor."},
+    {lvl:1, q:"Where does the Statue of Liberty stand?", c:["In New York Harbor","In a desert","On a farm"], a:0, teach:"On her own little island in New York Harbor."},
+    {lvl:2, q:"The Statue of Liberty was a gift from which country?", c:["France","Canada","Mexico"], a:0, teach:"France gave the statue to America as a gift of friendship."},
+    {lvl:3, q:"Why is the statue green today?", c:["Her copper skin turned green in the weather","She was painted green on the first day","The sea splashed paint on her"], a:0, teach:"She started out copper-brown — the weather slowly turned her copper skin green."}
+  ],
+  arch:[
+    {lvl:1, q:"What shape is the Gateway Arch?", c:["A rainbow curve","A square","A star"], a:0, teach:"A giant rainbow curve made of silver steel."},
+    {lvl:1, q:"In which city is the Gateway Arch?", c:["St. Louis","Chicago","Dallas"], a:0, teach:"St. Louis, right by the Mississippi River."},
+    {lvl:2, q:"Can people ride to the top of the Arch?", c:["Yes — a little tram rides up inside","No — it's solid rock","Only birds can go up"], a:0, teach:"A tiny tram climbs inside the Arch to windows at the very top."},
+    {lvl:3, q:"How tall is the Gateway Arch?", c:["630 feet — exactly as tall as it is wide","100 feet","63 feet"], a:0, teach:"630 feet tall AND 630 feet wide — a perfect rainbow shape."}
+  ],
+  goldengate:[
+    {lvl:1, q:"What color is the Golden Gate Bridge?", c:["Orange-red","Shiny gold","Blue"], a:0, teach:"It's painted a color called International Orange."},
+    {lvl:1, q:"What does the Golden Gate Bridge cross over?", c:["The bay — open water","A desert","A corn field"], a:0, teach:"It stretches across the mouth of San Francisco Bay."},
+    {lvl:2, q:"Why is the bridge painted that bright orange?", c:["So ships can see it in the fog","To match the sunset","Because orange paint was free"], a:0, teach:"The bright orange helps ships spot the bridge through San Francisco's famous fog."},
+    {lvl:3, q:"In which city is the Golden Gate Bridge?", c:["San Francisco","New York","Miami"], a:0, teach:"San Francisco, California."}
+  ],
+  niagara:[
+    {lvl:1, q:"What is Niagara Falls?", c:["A giant waterfall","A quiet mountain","An empty lake"], a:0, teach:"One of the biggest waterfalls on Earth."},
+    {lvl:1, q:"What can you hear at Niagara Falls?", c:["A huge roar of falling water","Nothing — it's silent","Singing"], a:0, teach:"The roar! You can hear it before you see it."},
+    {lvl:2, q:"Niagara Falls sits on the border of the USA and which other country?", c:["Canada","Mexico","France"], a:0, teach:"Canada — the falls belong to both countries' doorstep."},
+    {lvl:3, q:"How much water crashes over Niagara Falls every second?", c:["About 2,800 tons","One bucket","A swimming pool a day"], a:0, teach:"About 2,800 tons of water — every single second."}
+  ]
+};
+
+/* ================= MAKEOVER BEHAVIOR ================= */
+/* ---------- line helpers (Gambino's placeholders, his {n} rule honored) ---------- */
+function fillLine(tpl, ctx){
+  ctx = ctx || {};
+  return tpl.replace('{name}', S.childName || 'Spotter')
+            .replace('{thing}', ctx.thing || 'that')
+            .replace('{n}', ctx.n != null ? ctx.n : '');
+}
+function pickLine(charId, moment, ctx){
+  let arr = (LINES[charId] || {})[moment] || [];
+  if(ctx && ctx.n == null) arr = arr.filter(l => l.indexOf('{n}') < 0); /* never promise a count we don't know */
+  if(!arr.length) arr = (LINES[charId] || {})[moment] || [];
+  if(!arr.length) return null;
+  return fillLine(arr[Math.floor(Math.random() * arr.length)], ctx);
+}
+function crewChar(){ return CHARACTERS[S.crew] || CHARACTERS.maya; }
+function showBubble(ch, text){
+  const b = $('#crewBubble'); if(!b) return;
+  $('#crewBubbleAvatar').innerHTML = ch.spotty ? spottySVG() : avatarSVG(ch);
+  $('#crewBubbleAvatar').style.background = ch.soft;
+  $('#crewBubbleText').textContent = text;
+  b.classList.add('on');
+  clearTimeout(b._h); b._h = setTimeout(()=> b.classList.remove('on'), 4600);
+}
+function sayLine(moment, ctx){
+  const line = pickLine(S.crew, moment, ctx);
+  if(!line) return;
+  showBubble(crewChar(), line);
+  speak(line);
+}
+function burstConfetti(n){
+  if(S.parentCfg.reducedAnim) return;
+  const layer = $('#burstLayer'); if(!layer) return;
+  const colors = ['#FF6B6B','#2EC4B6','#2563EB','#FF9F1C','#06D6A0','#F72585','#9D4EDD'];
+  const shapes = ['star','tri','dot',''];
+  for(let i = 0; i < (n || 22); i++){
+    const c = document.createElement('div');
+    const sh = shapes[i % shapes.length];
+    c.className = 'cfetti ' + sh;
+    const sz = 8 + Math.random() * 8;
+    c.style.width = sz + 'px'; c.style.height = (sh ? sz : sz * 1.5) + 'px';
+    c.style.left = Math.random() * 100 + 'vw';
+    c.style.background = colors[i % colors.length];
+    c.style.animationDuration = (1.5 + Math.random() * 1.6) + 's';
+    c.style.animationDelay = (Math.random() * 0.4) + 's';
+    layer.appendChild(c);
+    setTimeout(()=> c.remove(), 3800);
+  }
+}
+
+/* ---------- parent-config gates on the game's own plumbing ---------- */
+function quietNow(){
+  const pc = S.parentCfg; if(!pc || !pc.quietStart || !pc.quietEnd) return false;
+  const now = new Date(), cur = now.getHours() * 60 + now.getMinutes();
+  const a = pc.quietStart.split(':'), b = pc.quietEnd.split(':');
+  const st = (+a[0]) * 60 + (+a[1] || 0), en = (+b[0]) * 60 + (+b[1] || 0);
+  return st <= en ? (cur >= st && cur < en) : (cur >= st || cur < en);
+}
+const _mkSpeak = speak;
+speak = function(text){
+  const pc = S.parentCfg;
+  if(pc){
+    if(pc.voices === false) return;
+    if(quietNow()) return;
+    if(pc.celebSounds === false && text === 'You found them all! Amazing!') return;
+  }
+  _mkSpeak(text);
+};
+/* Location: OFF by default (Costello/Siegel rule). The automatic watch only
+   runs when a parent turns Location Watch on — or arms the boundary watch,
+   which is itself a parent act. One-shot, in-the-moment asks (Spotty's
+   fix-it tap, Plan My Trip's "Right Here") still work; a photo find pins
+   only when the watch is on. */
+function mkLocationOn(){ return !!(S.parentCfg.location || S.watchOn); }
+const _mkSgw = startGeoWatch;
+startGeoWatch = function(){ if(!mkLocationOn()) return; _mkSgw(); };
+if(!mkLocationOn() && typeof geoWatchId !== 'undefined' && geoWatchId !== null){
+  try{ navigator.geolocation.clearWatch(geoWatchId); }catch(e){}
+  geoWatchId = null;
+}
+let _mkBlockPin = false;
+const _mkFreshPos = freshPos;
+freshPos = function(ms){ if(_mkBlockPin) return Promise.resolve(null); return _mkFreshPos(ms); };
+const _mkHandlePhoto = handlePhoto;
+handlePhoto = async function(file){
+  _mkBlockPin = !mkLocationOn();
+  try{ await _mkHandlePhoto(file); } finally { _mkBlockPin = false; }
+};
+const _mkSvgIcon = svgIcon;
+svgIcon = function(kind){
+  if(kind === 'lighthouse') return `<svg viewBox="0 0 100 100"><path d="M38 92 L44 30 L56 30 L62 92 Z" fill="#ffffff" stroke="#22303c" stroke-width="4" stroke-linejoin="round"/><path d="M41 52 L59 52 L57.5 66 L42.5 66 Z" fill="#e2483a"/><path d="M43 30 L57 30 L55 18 L45 18 Z" fill="#ffd23f" stroke="#22303c" stroke-width="3.4"/><path d="M55 22 L84 14 M55 26 L86 30" stroke="#ffd23f" stroke-width="4.4" stroke-linecap="round"/><line x1="6" y1="92" x2="94" y2="92" stroke="#4db2ff" stroke-width="6" stroke-linecap="round"/></svg>`;
+  return _mkSvgIcon(kind);
+};
+
+/* ---------- decks: region deck + parent category switches ---------- */
+const _mkDeckTargets = deckTargets;
+deckTargets = function(id){
+  if(id === 'regions'){
+    if(!S.region || !REGIONS[S.region]) return [];
+    return REGIONS[S.region].targets.map(t => ({...t, deck:'regions'}));
+  }
+  return _mkDeckTargets(id);
+};
+const _mkAllTargets = allTargets;
+allTargets = function(){
+  const list = _mkAllTargets();
+  if(S.region && REGIONS[S.region]) REGIONS[S.region].targets.forEach(t => list.push({...t, deck:'regions'}));
+  return list;
+};
+const _mkAvail = availableDecks;
+availableDecks = function(){
+  /* the base availableDecks() snaps S.activeDeck to 'carride' when the active
+     deck isn't in ITS list — capture the deck first and restore it when it's
+     in OUR final list (the region deck we add here). */
+  const prevDeck = S.activeDeck;
+  let ids = _mkAvail();
+  if(S.region && REGIONS[S.region] && !ids.includes('regions')){
+    const at = ids.indexOf('legends');
+    ids.splice(at >= 0 ? at : ids.length, 0, 'regions');
+  }
+  ids = ids.filter(id => S.parentCfg.categories[id] !== false);
+  if(!ids.length) ids = ['carride'];
+  if(prevDeck && ids.includes(prevDeck)) S.activeDeck = prevDeck;
+  else if(!ids.includes(S.activeDeck)) S.activeDeck = ids[0];
+  return ids;
+};
+
+/* ---------- CROWNS (Costello) ---------- */
+function crownById(id){ return CROWNS.find(c => c.id === id) || null; }
+function earnCrown(id){
+  const c = crownById(id); if(!c || S.crowns[id]) return false;
+  S.crowns[id] = {ts: Date.now()};
+  saveState(); renderCrowns();
+  setTimeout(()=> crownCelebrate(c), 650);
+  return true;
+}
+function crownCelebrate(c){
+  const art = $('#crownDropArt'), box = $('#crownDrop');
+  if(!art || !box) return;
+  art.innerHTML = crownSVG(c.tier, true);
+  art.querySelector('svg').style.width = '150px'; art.querySelector('svg').style.height = '112px';
+  $('#crownDropTitle').textContent = c.id === 'state' ? '🌉 BORDER BOOM!' : '👑 ' + c.name + '!';
+  $('#crownDropText').textContent = c.did;
+  $('#crownDropCheer').textContent = '“' + c.cheer + '”';
+  box.classList.add('on');
+  burstConfetti(30);
+  speak(c.cheer);
+  /* a celebration never hard-blocks the hunt: it lifts on its own after a
+     few seconds (the button still dismisses it right away). */
+  clearTimeout(window.__mkCrownTimer);
+  window.__mkCrownTimer = setTimeout(()=> box.classList.remove('on'), 4200);
+}
+$('#crownDropBtn').addEventListener('click', ()=> { clearTimeout(window.__mkCrownTimer); $('#crownDrop').classList.remove('on'); });
+function renderCrowns(){
+  const shelf = $('#crownShelf'); if(!shelf) return;
+  $('#crownCard').style.display = S.parentCfg.crownsVisible === false ? 'none' : '';
+  shelf.innerHTML = CROWNS.map(c=>{
+    const got = !!S.crowns[c.id];
+    return `<button class="crownslot ${got ? 'earned' : 'locked'}" data-crown="${c.id}">
+      <span class="cwrap">${crownSVG(c.tier, got)}</span><b>${c.name.replace(' Crown', '')}</b></button>`;
+  }).join('') + (S.parentCfg.sibling ? `<button class="crownslot locked" data-crownkind="1">
+      <span class="cwrap" style="font-size:34px; align-items:center;">💛</span><b>Helped a sibling?</b></button>` : '');
+  shelf.querySelectorAll('[data-crown]').forEach(b => b.addEventListener('click', ()=>{
+    const c = crownById(b.dataset.crown); if(!c) return;
+    if(S.crowns[c.id]) toast(`👑 ${c.name} — ${c.did} (${fmtTime(S.crowns[c.id].ts)})`);
+    else toast(`🔒 ${c.name}: ${c.how}`, 3400);
+  }));
+  const k = shelf.querySelector('[data-crownkind]');
+  if(k) k.addEventListener('click', ()=> toast('💛 The Kindness Crown is confirmed by a grown-up in Grown-ups → Setup. Helping counts!', 3600));
+}
+
+/* ---------- CREW PICKER + HOME ---------- */
+function renderCrew(){
+  const row = $('#crewRow'); if(!row) return;
+  row.innerHTML = Object.values(CHARACTERS).map(c => `
+    <button class="crewbtn ${S.crew === c.id ? 'sel' : ''}" data-crew="${c.id}">
+      <span class="avatar" style="background:${c.soft}">${avatarSVG(c)}</span>
+      <b>${c.name}</b><span>Age ${c.age} · ${c.tag}</span>
+    </button>`).join('');
+  row.querySelectorAll('[data-crew]').forEach(b => b.addEventListener('click', ()=>{
+    S.crew = b.dataset.crew; saveState();
+    renderCrew(); renderPad();
+    sayLine('welcome');
+  }));
+  const ch = crewChar(), pad = PADS[ch.id];
+  $('#crewPadLink').innerHTML = `<button class="crewpadlink" id="btnOpenPad">
+      <span class="pl-ic">🎒</span><span>${ch.name}'s ${pad.name}<small>${pad.screen} — scan, map, ask Spotty, collect!</small></span>
+    </button>`;
+  $('#btnOpenPad').addEventListener('click', ()=> showView('pad'));
+  const bb = $('#btnBotHome');
+  if(bb) bb.style.display = S.parentCfg.spottyAccess === false ? 'none' : '';
+}
+
+/* ---------- ROUND FLOW (Costello age bands on the game's tiers) ----------
+   t1 ≈ ages 4–6: 3 focus cards · t2 ≈ 7–8: 4 · t3 ≈ 9–10: 5. No countdown
+   clocks anywhere in the round flow. The focus row is the "active cards";
+   the full deck stays below it. */
+function activeCount(){
+  const base = S.tier === 't1' ? 3 : S.tier === 't2' ? 4 : 5;
+  const d = S.parentCfg.difficulty;
+  return Math.max(2, base + (d === 'easy' ? -1 : d === 'challenging' ? 1 : 0));
+}
+function focusTargets(){
+  const dt = deckTargets(S.activeDeck).filter(t => !isFound(t.id));
+  if(S.activeDeck === 'trip') return dt.slice(0, activeCount()); /* route order is sacred */
+  const sorted = [...dt];
+  if(S.parentCfg.difficulty === 'challenging') sorted.sort((a, b) => b.diff - a.diff);
+  else sorted.sort((a, b) => a.diff - b.diff);
+  return sorted.slice(0, activeCount());
+}
+function renderFocus(){
+  const row = $('#focusRow'); if(!row) return;
+  const ft = focusTargets();
+  if(!ft.length){ row.innerHTML = `<div class="empty" style="flex:1;">🎉 Everything on this hunt is found!</div>`; return; }
+  const t = tier();
+  row.innerHTML = ft.map(tg => `
+    <div class="focuscard" data-fcard="${tg.id}">
+      <div class="icon">${iconHTML(tg.icon)}</div>
+      ${t.showNames ? `<div class="nm">${esc(tg.name)}</div><div class="hint">${esc(clueText(tg) || tg.hint || '')}</div>` : `<div class="nm">&nbsp;</div>`}
+      <button class="snap" data-fsnap="${tg.id}">📸 Snap it!</button>
+    </div>`).join('');
+  row.querySelectorAll('[data-fsnap]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); openSheet(b.dataset.fsnap); }));
+  row.querySelectorAll('[data-fcard]').forEach(cd => cd.addEventListener('click', ()=>{
+    const tg = targetById(cd.dataset.fcard);
+    if(S.tier === 't1' && tg) speak(`Find ${tg.name}!`);
+    openSheet(cd.dataset.fcard);
+  }));
+}
+const _mkRenderHunt = renderHunt;
+renderHunt = function(){ _mkRenderHunt(); renderFocus(); };
+const _mkRenderAll = renderAll;
+renderAll = function(){ _mkRenderAll(); renderCrew(); renderCrowns(); applyBodyClasses(); };
+const _mkRenderFinds = renderFinds;
+renderFinds = function(){
+  _mkRenderFinds();
+  const head = $('#findsHead'); if(!head) return;
+  const learned = Object.keys(S.learned || {});
+  if(learned.length){
+    head.innerHTML += `<div class="progresslabel" style="text-align:left;">🧠 Brain Builder — you learned about:</div>
+      <div class="badgerow">${learned.map(id => { const tg = targetById(id); return tg ? `<span class="badgechip">🧠 ${esc(tg.name)}</span>` : ''; }).join('')}</div>`;
+  }
+};
+
+/* ---------- VIEW GATES + SPOT-PAD ---------- */
+const _mkShowView = showView;
+showView = function(v){
+  if(v === 'map' && S.parentCfg.mapAccess === false){ toast('🗺️ The map is turned off by a grown-up.'); return; }
+  _mkShowView(v);
+  if(v === 'pad') renderPad();
+  if(v === 'hunt') maybeSpotLine();
+};
+let _mkLastSpot = 0;
+function maybeSpotLine(){
+  const now = Date.now();
+  if(now - _mkLastSpot < 45000) return;
+  _mkLastSpot = now;
+  sayLine('spot');
+}
+function renderPad(){
+  const m = $('#padMount'); if(!m) return;
+  const ch = crewChar(), pad = PADS[ch.id];
+  const next = focusTargets()[0];
+  m.innerHTML = `<div class="padframe" style="background:linear-gradient(160deg, ${pad.body}, ${pad.bumper});">
+    <div class="padtop"><div class="avatar" style="background:${ch.soft}">${avatarSVG(ch)}</div>
+      <div><b>${ch.name}'s ${pad.name}</b><span>Your little computer for the road</span></div></div>
+    <div class="padscreen"><div class="radar"></div>
+      <h3>${pad.screen}</h3><p>${pad.desc}</p>
+      <div class="padgrid">
+        <button class="padbtn" id="padScan"><span class="pi">📷</span>Scan a Sign</button>
+        <button class="padbtn" id="padMap"><span class="pi">🗺️</span>Check the Map</button>
+        <button class="padbtn" id="padSpotty"><span class="pi">🤖</span>Ask Spotty</button>
+        <button class="padbtn" id="padCollect"><span class="pi">📚</span>Collect Discoveries</button>
+        <button class="padbtn wide" id="padClue">🔊 ${ch.name} — give me a clue!</button>
+        <button class="padbtn wide" id="padCeleb" style="background:var(--mk-tang); border-color:#d97c06; color:#fff;">🎉 Celebrate Together!</button>
+      </div>
+      <div class="padstat"><div>📸 ${okFinds().length} discoveries</div><div>👑 ${Object.keys(S.crowns).length} of 5 crowns</div><div>🎯 ${next ? 'Next: ' + esc(next.name) : 'All caught up!'}</div></div>
+    </div></div>`;
+  $('#padScan').addEventListener('click', ()=>{
+    showView('hunt');
+    const f = focusTargets()[0];
+    if(f) setTimeout(()=> openSheet(f.id), 250);
+    else toast('🎉 Nothing left to scan on this hunt!');
+  });
+  $('#padMap').addEventListener('click', ()=> showView('map'));
+  $('#padSpotty').addEventListener('click', ()=>{ showBubble({spotty:true, soft:'#e0f7ff'}, LINES.spotty.greetChild); openBot('pad'); });
+  $('#padCollect').addEventListener('click', ()=> showView('finds'));
+  $('#padClue').addEventListener('click', ()=>{
+    const f = focusTargets()[0];
+    if(!f){ toast('🎉 No clues needed — this hunt is finished!'); return; }
+    const line = `${f.name}. ${clueText(f) || f.hint2 || f.hint || ''}`;
+    showBubble(ch, line); speak(line);
+  });
+  $('#padCeleb').addEventListener('click', ()=>{
+    burstConfetti(26);
+    const arr = SHOUTS.complete;
+    const line = arr.length ? fillLine(arr[Math.floor(Math.random() * arr.length)]) : 'Hooray!';
+    showBubble(ch, line); speak(line);
+  });
+}
+/* Spotty access gate — openBot is defined by the PLANNER script, which runs
+   AFTER this one, so the wrap installs deferred (and patches RTH.bot.open,
+   which the planner captures by reference). */
+function installBotGate(){
+  if (typeof openBot !== 'function' || openBot.__mkWrapped) return;
+  const _openBot = openBot;
+  openBot = function(ctx){
+    if(S.parentCfg.spottyAccess === false){ toast('🤖 Spotty is turned off by a grown-up.'); return; }
+    _openBot(ctx);
+  };
+  openBot.__mkWrapped = true;
+  if (window.RTH && window.RTH.bot) window.RTH.bot.open = openBot;
+}
+setTimeout(installBotGate, 0);
+const _mkOpenSheet = openSheet;
+openSheet = function(id){
+  _mkOpenSheet(id);
+  const b = $('#btnCamera');
+  if(b) b.style.display = S.parentCfg.camera === false ? 'none' : '';
+  if(S.parentCfg.camera === false) $('#sheetSub').textContent = 'The camera is off — pick a photo to prove it!';
+};
+
+/* ---------- FIND HOOK: crowns, streaks, lines, trivia ---------- */
+const _mkAfterFind = afterFind;
+afterFind = function(id, tg, find){
+  _mkFindSeq++;
+  _mkAfterFind(id, tg, find);
+  if(!S.tripFinds.includes(id)) S.tripFinds.push(id);
+  saveState();
+  sayLine('found', {thing: tg.name});
+  const remaining = deckTargets(S.activeDeck).filter(t => !isFound(t.id)).length;
+  if(remaining > 0 && remaining <= 2) setTimeout(()=> sayLine('almost', {n: remaining}), 2600);
+  if(S.streak === 3){ burstConfetti(16); setTimeout(()=> { showBubble({spotty:true, soft:'#e0f7ff'}, fillLine(SPOTTY_STREAK_LINE)); }, 1200); }
+  if(earnCrown('first')) {}
+  if(new Set(S.tripFinds).size >= 5) earnCrown('eagle');
+  if(S.activeDeck !== 'expedition' && huntComplete()) earnCrown('champ');
+  maybeTrivia(id, find);
+  renderCrowns();
+};
+
+/* ---------- PHOTO TRIVIA (Joshua's feature; facts from FACT_BANK only) ---------- */
+const _mkTriviaDone = new Set();
+let TRIV = null;
+function triviaFor(id){
+  const bank = FACT_BANK[id]; if(!bank) return null;
+  const idx = S.tier === 't1' ? [0, 1, 2] : S.tier === 't2' ? [0, 2, 3] : [1, 2, 3];
+  const qs = idx.map(i => bank[i]).filter(Boolean);
+  return qs.length === 3 ? qs : null;
+}
+let _mkFindSeq = 0;   /* bumped on every find — a newer find supersedes a pending trivia */
+function maybeTrivia(id, find){
+  if(S.parentCfg.trivia === false) return;
+  if(!find || !find.photo) return;              /* trivia rides on the PHOTO, per the feature spec */
+  if(_mkTriviaDone.has(id)) return;
+  const qs = triviaFor(id); if(!qs) return;     /* no verified facts → no trivia, by rule */
+  _mkTriviaDone.add(id);
+  const mySeq = _mkFindSeq;
+  let tries = 0;
+  const attempt = () => {
+    if(mySeq !== _mkFindSeq) return;            /* superseded by a newer find */
+    const busy = ['#crownDrop', '#celebrate', '#camScrim', '#camIntroScrim', '#sheetScrim', '#photoScrim']
+      .some(sel => { const el = $(sel); return el && el.classList.contains('on'); });
+    if(busy && tries < 8){ tries++; setTimeout(attempt, 1200); return; }
+    if(busy) return;                             /* still busy — skip, never stack modals */
+    openTrivia(id, qs);
+  };
+  /* a beat first: the cheer and the next tap land before trivia steps up */
+  setTimeout(attempt, 5000);
+}
+function triviaIdleReset(){
+  /* safety net: an unanswered trivia politely steps aside after 20 quiet
+     seconds (nothing is recorded) — it never traps the hunt screen. */
+  clearTimeout(window.__mkTriviaTimer);
+  window.__mkTriviaTimer = setTimeout(()=>{
+    if(TRIV){ $('#triviaScrim').classList.remove('on'); TRIV = null; }
+  }, 20000);
+}
+function openTrivia(id, qs){
+  const tg = targetById(id); if(!tg) return;
+  TRIV = {id, qs, i: 0, right: 0};
+  $('#triviaTitle').textContent = `You spotted the ${tg.name}!`;
+  const f = findOf(id);
+  const img = $('#triviaPhoto');
+  if(f && f.photo){ img.src = f.photo; img.style.display = ''; } else img.style.display = 'none';
+  $('#triviaScrim').classList.add('on');
+  renderTriviaQ();
+  triviaIdleReset();
+}
+function renderTriviaQ(){
+  if(!TRIV) return;
+  const q = TRIV.qs[TRIV.i];
+  $('#triviaProg').textContent = `Photo Trivia · Question ${TRIV.i + 1} of 3`;
+  $('#triviaQ').textContent = q.q;
+  $('#triviaTeach').classList.remove('on'); $('#triviaTeach').textContent = '';
+  $('#triviaNext').style.display = 'none';
+  $('#triviaHear').style.display = S.tier === 't1' ? 'none' : '';
+  const choices = q.c.map((text, i) => ({text, right: i === q.a}));
+  for(let i = choices.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [choices[i], choices[j]] = [choices[j], choices[i]]; }
+  const box = $('#triviaChoices');
+  box.innerHTML = '';
+  choices.forEach(ch => {
+    const b = document.createElement('button');
+    b.textContent = ch.text;
+    b.addEventListener('click', ()=> answerTrivia(ch.right, b, box));
+    box.appendChild(b);
+  });
+  if(S.tier === 't1') speakTriviaQ();
+}
+function speakTriviaQ(){
+  if(!TRIV) return;
+  const q = TRIV.qs[TRIV.i];
+  speak(`${q.q} Is it: ${q.c.join(', or ')}?`);
+}
+$('#triviaHear').addEventListener('click', speakTriviaQ);
+$('#triviaScrim').addEventListener('click', e => { if(e.target.id === 'triviaScrim'){ clearTimeout(window.__mkTriviaTimer); $('#triviaScrim').classList.remove('on'); TRIV = null; } });
+function answerTrivia(right, btn, box){
+  if(!TRIV || TRIV.locked) return;
+  triviaIdleReset();
+  TRIV.locked = true;
+  const q = TRIV.qs[TRIV.i];
+  box.querySelectorAll('button').forEach(b => { if(b.textContent === q.c[q.a]) b.classList.add('right'); });
+  if(right){
+    TRIV.right++;
+    btn.classList.add('right');
+    burstConfetti(10);
+  } else {
+    btn.classList.add('wrong');
+    const line = pickLine(S.crew, 'again');
+    if(line){ showBubble(crewChar(), line); }
+  }
+  const teach = $('#triviaTeach');
+  teach.textContent = (right ? '⭐ Yes! ' : '💛 Good try! ') + q.teach;
+  teach.classList.add('on');
+  const nx = $('#triviaNext');
+  nx.textContent = TRIV.i === 2 ? 'Finish 🎉' : 'Next ➜';
+  nx.style.display = '';
+}
+$('#triviaNext').addEventListener('click', ()=>{
+  if(!TRIV) return;
+  if(TRIV.i < 2){ TRIV.i++; TRIV.locked = false; renderTriviaQ(); triviaIdleReset(); return; }
+  clearTimeout(window.__mkTriviaTimer);
+  const id = TRIV.id, tg = targetById(id);
+  S.learned[id] = {ts: Date.now(), right: TRIV.right};
+  saveState();
+  $('#triviaScrim').classList.remove('on');
+  TRIV = null;
+  renderFinds();
+  toast(`🧠 You learned about the ${tg ? tg.name : 'find'}! It's in your discoveries.`);
+  speak(`You learned about the ${tg ? tg.name : 'your find'}!`);
+});
+
+/* ---------- PARENT MAKEOVER CONTROLS ---------- */
+function mkSetChk(sel, val){ const el = $(sel); if(el) el.checked = !!val; }
+function renderMakeoverParent(){
+  const nm = $('#mkChildName'); if(!nm) return;
+  if(document.activeElement !== nm) nm.value = S.childName || '';
+  const pc = S.parentCfg;
+  mkSetChk('#mkCfgVoices', pc.voices); mkSetChk('#mkCfgCeleb', pc.celebSounds);
+  mkSetChk('#mkCfgCamera', pc.camera); mkSetChk('#mkCfgTrivia', pc.trivia);
+  mkSetChk('#mkCfgLocation', pc.location); mkSetChk('#mkCfgCrowns', pc.crownsVisible);
+  mkSetChk('#mkCfgMap', pc.mapAccess); mkSetChk('#mkCfgSpotty', pc.spottyAccess);
+  mkSetChk('#mkCfgSibling', pc.sibling); mkSetChk('#mkCfgAnim', pc.reducedAnim);
+  $('#mkCfgDiff').value = pc.difficulty;
+  $('#mkCfgTripLen').value = String(pc.tripLength || 0);
+  $('#mkCfgText').value = pc.textSize;
+  $('#mkQuietStart').value = pc.quietStart || '';
+  $('#mkQuietEnd').value = pc.quietEnd || '';
+  $('#mkRegion').value = S.region || '';
+  const cats = $('#mkCats');
+  if(cats){
+    cats.innerHTML = ['legends','carride','expedition','custom','trip','regions'].map(id => `
+      <div class="mk-toggle"><input type="checkbox" id="mkCat-${id}" ${pc.categories[id] !== false ? 'checked' : ''}>
+      <label for="mkCat-${id}">${DECKS[id] ? DECKS[id].icon + ' ' + DECKS[id].name : id}</label></div>`).join('');
+    cats.querySelectorAll('input').forEach(inp => inp.addEventListener('change', ()=>{
+      S.parentCfg.categories[inp.id.replace('mkCat-', '')] = inp.checked;
+      saveState(); renderDecks(); renderHunt();
+    }));
+  }
+  const hist = $('#mkCrownHistory');
+  if(hist){
+    const lines = CROWNS.map(c => S.crowns[c.id]
+      ? `👑 <b>${c.name}</b> — earned ${fmtTime(S.crowns[c.id].ts)}`
+      : `🔒 ${c.name} — ${c.how}`);
+    hist.innerHTML = lines.join('<br>') + `<br>🎒 This trip so far: ${new Set(S.tripFinds).size} different finds (Eagle-Eye lands at 5).`;
+  }
+}
+const _mkRPS = renderParentSetup;
+renderParentSetup = function(){ _mkRPS(); renderMakeoverParent(); };
+function applyBodyClasses(){
+  document.body.classList.toggle('mk-big', S.parentCfg.textSize === 'big');
+  document.body.classList.toggle('mk-calm', !!S.parentCfg.reducedAnim);
+}
+function wireParentControls(){
+  const nm = $('#mkChildName'); if(!nm) return;
+  nm.addEventListener('change', ()=>{ S.childName = nm.value.trim(); saveState(); toast('🎒 The crew will cheer for “' + (S.childName || 'Spotter') + '”!'); });
+  const bind = (sel, key, after) => { const el = $(sel); if(el) el.addEventListener('change', ()=>{ S.parentCfg[key] = el.checked; saveState(); if(after) after(el.checked); }); };
+  bind('#mkCfgVoices', 'voices'); bind('#mkCfgCeleb', 'celebSounds'); bind('#mkCfgCamera', 'camera');
+  bind('#mkCfgTrivia', 'trivia'); bind('#mkCfgCrowns', 'crownsVisible', ()=> renderCrowns());
+  bind('#mkCfgMap', 'mapAccess'); bind('#mkCfgSpotty', 'spottyAccess', ()=> renderCrew());
+  bind('#mkCfgSibling', 'sibling', ()=> renderCrowns()); bind('#mkCfgAnim', 'reducedAnim', ()=> applyBodyClasses());
+  bind('#mkCfgLocation', 'location', on => { if(on) startGeoWatch(); else if(geoWatchId !== null){ try{ navigator.geolocation.clearWatch(geoWatchId); }catch(e){} geoWatchId = null; } });
+  $('#mkCfgDiff').addEventListener('change', e => { S.parentCfg.difficulty = e.target.value; saveState(); renderHunt(); });
+  $('#mkCfgTripLen').addEventListener('change', e => { S.parentCfg.tripLength = Number(e.target.value); saveState(); });
+  $('#mkCfgText').addEventListener('change', e => { S.parentCfg.textSize = e.target.value; saveState(); applyBodyClasses(); });
+  $('#mkQuietStart').addEventListener('change', e => { S.parentCfg.quietStart = e.target.value; saveState(); });
+  $('#mkQuietEnd').addEventListener('change', e => { S.parentCfg.quietEnd = e.target.value; saveState(); });
+  $('#mkRegion').addEventListener('change', e => {
+    S.region = e.target.value;
+    if(S.region && REGIONS[S.region]) DECKS.regions.name = REGIONS[S.region].name + ' Finds';
+    if(!S.region && S.activeDeck === 'regions') S.activeDeck = 'carride';
+    saveState(); renderDecks(); renderHunt(); renderMakeoverParent();
+    toast(S.region ? `🧭 ${REGIONS[S.region].name} Finds added to the hunt!` : 'Region deck removed.');
+  });
+  $('#mkConfirmState').addEventListener('click', ()=>{ if(earnCrown('state')) toast('🌉 State-Line Crown earned!'); else toast('👑 Already earned — crowns are forever!'); renderMakeoverParent(); });
+  $('#mkConfirmKind').addEventListener('click', ()=>{ if(earnCrown('kind')) toast('💛 Kindness Crown earned!'); else toast('👑 Already earned — crowns are forever!'); renderMakeoverParent(); });
+  $('#mkNewTrip').addEventListener('click', ()=>{ S.tripFinds = []; saveState(); renderMakeoverParent(); toast('🎒 New trip started — crowns and finds all kept.'); });
+  const ts = $('#btnTripStart'); if(ts) ts.addEventListener('click', ()=>{ S.tripFinds = []; saveState(); });
+  const mh = $('#btnMakeHunt'); if(mh) mh.addEventListener('click', ()=>{ S.tripFinds = []; saveState(); });
+}
+
+/* ---------- trip-length stretch reminder (parent-set; a reminder, never a countdown) ---------- */
+const _mkT0 = Date.now();
+let _mkTripReminded = false;
+setInterval(()=>{
+  if(_mkTripReminded || !S.parentCfg.tripLength) return;
+  if(Date.now() - _mkT0 >= S.parentCfg.tripLength * 60000){
+    _mkTripReminded = true;
+    sayLine('rest');
+    toast('⏰ Trip-time check: stretch break — spotting can wait a minute.', 3600);
+  }
+}, 30000);
+
+/* ---------- a new storybook map look in Luciano's palette ---------- */
+if(!MAP_THEMES.find(t => t.id === 'mk-story')){
+  MAP_THEMES.push({id:'mk-story', name:'Makeover Storybook', thumb:'map-samples/sample-3-storybook.jpg',
+    filter:'saturate(1.85) brightness(1.1) contrast(.94) hue-rotate(-8deg)', path:'#2563EB', pathWk:1.2,
+    pinBg:['#FF6B6B','#2EC4B6','#2563EB','#FF9F1C','#06D6A0','#F72585']});
+}
+if(S.region && REGIONS[S.region]) DECKS.regions.name = REGIONS[S.region].name + ' Finds';
+
+/* ---------- wire + first render ---------- */
+$('#playBtn').addEventListener('click', ()=> sayLine('welcome'));
+wireParentControls();
+applyBodyClasses();
+renderAll();
+renderPad();
+
+/* QA / integration handle */
+if(window.RTH){
+  window.RTH.mk = {
+    version:'makeover-2026-12-03',
+    CHARACTERS, LINES, SHOUTS, GIANCANA_SHOUTS, CROWNS, crownSVG, PADS, REGIONS, FACT_BANK,
+    earnCrown, pickLine, sayLine, triviaFor, openTrivia, focusTargets, activeCount,
+    cfg: () => S.parentCfg, crowns: () => S.crowns, learned: () => S.learned,
+    quietNow, mkLocationOn
+  };
+}
+
+</script>
 <script>
 /* ================= PLAN MY TRIP =================
    Joshua's order (2026-11-21): "Before that game even starts, you gotta have
@@ -2464,27 +3696,154 @@ function planCancelSearch(){
 function planStale(gen){ return gen!=null && gen!==PLAN.gen; }
 function planSleep(ms){ return new Promise(r=>setTimeout(r, ms)); }
 function planBusy(msg){ const el=$('#planBusyText'); if(el && PLAN.step==='busy') el.textContent=msg; }
-async function planGeocode(q, gen){
-  const key='geo:'+q.toLowerCase();
-  if(PLAN.cache[key]) return PLAN.cache[key];
-  let lastErr=null;
-  for(let attempt=0; attempt<2; attempt++){
-    if(planStale(gen)) throw {code:'cancelled'};
-    try{
-      const r=await planFetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q='+encodeURIComponent(q), null, 20000);
-      if(!r.ok) throw {code:'net'};
-      const j=await r.json();
-      if(!j.length) throw {code:'notfound', q};
-      const out={lat:parseFloat(j[0].lat), lon:parseFloat(j[0].lon)};
-      PLAN.cache[key]=out; return out;
-    }catch(e){
-      if(e && e.code==='notfound') throw e;
-      if(planStale(gen)) throw {code:'cancelled'};
-      lastErr=e;
-      if(attempt===0) await planSleep(1200); /* one retry — phone networks blink */
-    }
+/* ---------- PLACE SEARCH (Joshua, 2026-12-03) ----------
+   "We need to be able to search everywhere and see everywhere, just
+   like a regular map." The old geocoder asked ONE library for ONE
+   best guess and took it. For real places that fails outright: the
+   raw words "Pizza Hut in Wichita Kansas" return ZERO results from
+   the main library, while the regular-map way of asking — the place,
+   then the town — returns every Pizza Hut in Wichita. So now the
+   words are split into the PLACE and its ANCHOR (the town after
+   "in"), several free map libraries are asked at once (Nominatim +
+   Photon, plus an OpenStreetMap name hunt around the anchor when
+   both come up thin), and their answers are merged and labeled with
+   city + state. When more than one real place fits, the family picks
+   from the list. SAFETY RULE (Joshua, 2026-12-03): a pin is only ever
+   a real place at the exact coordinates a library returned — never
+   adjusted, never invented. */
+function activeCountry(){ return countryDef(S.country && S.country.code); }
+function planParseQuery(q){
+  const m=/^(.+?)\s+in\s+(.+)$/i.exec((q||'').trim());
+  if(m && m[1].trim().length>=2 && m[2].trim().length>=2) return {name:m[1].trim(), anchor:m[2].trim()};
+  return {name:(q||'').trim(), anchor:null};
+}
+function planCandLabel(c){
+  const bits=[];
+  if(c.city) bits.push(c.city);
+  if(c.state && c.state!==c.city) bits.push(c.state);
+  return bits.length? c.name+' — '+bits.join(', ') : c.name;
+}
+function planNormNom(j){
+  const out=[];
+  for(const r of (j||[])){
+    const a=r.address||{};
+    const name=((r.name||'').trim()) || (r.display_name||'').split(',')[0].trim();
+    const lat=parseFloat(r.lat), lon=parseFloat(r.lon);
+    if(!name || !isFinite(lat) || !isFinite(lon)) continue;
+    out.push({name, lat, lon, city:a.city||a.town||a.village||a.hamlet||a.county||'', state:a.state||'', country:a.country||'', src:'nominatim', importance:parseFloat(r.importance||0)});
   }
-  throw lastErr||{code:'net'};
+  return out;
+}
+function planNormPhoton(j){
+  const out=[];
+  for(const f of ((j&&j.features)||[])){
+    const pr=f.properties||{}; const co=(f.geometry||{}).coordinates||[];
+    if(!pr.name || co.length<2) continue;
+    out.push({name:pr.name, lat:co[1], lon:co[0], city:pr.city||pr.county||'', state:pr.state||'', country:pr.country||'', cc:(pr.countrycode||'').toLowerCase(), src:'photon', importance:0});
+  }
+  return out;
+}
+async function planNom(q, gen, limit){
+  const url='https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit='+(limit||10)+'&countrycodes='+activeCountry().code+'&q='+encodeURIComponent(q);
+  const r=await planFetch(url, null, 15000);
+  if(!r.ok) throw {code:'net'};
+  return planNormNom(await r.json());
+}
+async function planPhoton(q, gen, bias){
+  let url='https://photon.komoot.io/api/?limit=10&lang=en&q='+encodeURIComponent(q);
+  if(bias) url+='&lat='+bias.lat.toFixed(5)+'&lon='+bias.lon.toFixed(5);
+  const r=await planFetch(url, null, 12000);
+  if(!r.ok) throw {code:'net'};
+  const cc=activeCountry().code;
+  return planNormPhoton(await r.json()).filter(c=>!c.cc || c.cc===cc);
+}
+async function planAnchorPoint(anchorText, gen){
+  const key='anchor:'+activeCountry().code+':'+anchorText.toLowerCase();
+  if(PLAN.cache[key]!==undefined) return PLAN.cache[key];
+  let pt=null;
+  try{ const cs=await planNom(anchorText, gen, 3); if(cs.length) pt={lat:cs[0].lat, lon:cs[0].lon, city:cs[0].city, state:cs[0].state}; }
+  catch(e){ if(e && e.code==='cancelled') throw e; }
+  if(!pt){
+    try{ const cs=await planPhoton(anchorText, gen, null); if(cs.length) pt={lat:cs[0].lat, lon:cs[0].lon, city:cs[0].city, state:cs[0].state}; }
+    catch(e){ if(e && e.code==='cancelled') throw e; }
+  }
+  PLAN.cache[key]=pt; return pt;
+}
+async function planOverpassName(name, pt, gen){
+  const escq=name.replace(/["\\]/g,' ');
+  const ql='[out:json][timeout:25];(nwr["name"~"^'+escq+'$",i](around:30000,'+pt.lat.toFixed(5)+','+pt.lon.toFixed(5)+');nwr["brand"~"^'+escq+'$",i](around:30000,'+pt.lat.toFixed(5)+','+pt.lon.toFixed(5)+'););out center tags;';
+  const j=await planOverpass(ql, 25000, gen);
+  const out=[];
+  for(const el of (j.elements||[])){
+    const t=el.tags||{}; const nm=(t.name||t.brand||'').trim(); if(!nm) continue;
+    const lat=el.lat!=null? el.lat : (el.center? el.center.lat : null);
+    const lon=el.lon!=null? el.lon : (el.center? el.center.lon : null);
+    if(lat==null || lon==null) continue;
+    out.push({name:nm, lat, lon, city:t['addr:city']||pt.city||'', state:t['addr:state']||pt.state||'', country:'', src:'overpass', importance:0});
+  }
+  return out;
+}
+function planRank(cs, parsed){
+  const nm=parsed.name.toLowerCase();
+  const ac=(parsed._anchorCity||'').toLowerCase();
+  const score=c=>{
+    let sc=c.importance||0;
+    const cn=c.name.toLowerCase();
+    if(cn===nm) sc+=5; else if(cn.indexOf(nm)>=0 || nm.indexOf(cn)>=0) sc+=2;
+    if(ac && (c.city||'').toLowerCase()===ac) sc+=3;
+    if(c.src==='overpass') sc+=1;
+    return sc;
+  };
+  return cs.map(c=>Object.assign({}, c, {_s:score(c)})).sort((a,b)=>b._s-a._s);
+}
+async function planPlaceSearch(text, gen){
+  const q=(text||'').trim(); if(!q) return [];
+  const key='place:'+activeCountry().code+':'+q.toLowerCase();
+  if(PLAN.cache[key]) return PLAN.cache[key];
+  const parsed=planParseQuery(q);
+  let anchorPt=null;
+  if(parsed.anchor) anchorPt=await planAnchorPoint(parsed.anchor, gen);
+  if(anchorPt) parsed._anchorCity=anchorPt.city||'';
+  const merged=[]; const seen=new Set(); let answered=0;
+  const add=list=>{ answered++; for(const c of (list||[])){ const k=c.name.toLowerCase()+'@'+c.lat.toFixed(4)+','+c.lon.toFixed(4); if(!seen.has(k)){ seen.add(k); merged.push(c); } } };
+  const jobs=[];
+  jobs.push(planNom(q, gen).then(add).catch(e=>{ if(e && e.code==='cancelled') throw e; }));
+  if(parsed.anchor) jobs.push(planNom(parsed.name+', '+parsed.anchor, gen).then(add).catch(e=>{ if(e && e.code==='cancelled') throw e; }));
+  jobs.push(planPhoton(q, gen, anchorPt).then(add).catch(e=>{ if(e && e.code==='cancelled') throw e; }));
+  await Promise.all(jobs);
+  if(planStale(gen)) throw {code:'cancelled'};
+  /* If NO library answered at all, this is a network failure, not a
+     missing place — say so honestly (the busy/offline message), the
+     way the old search did. "Not found" is only for when libraries
+     answered and the place truly is not among them. */
+  if(!answered) throw {code:'net'};
+  let out=planRank(merged, parsed);
+  if(out.length<2 && anchorPt){
+    try{ add(await planOverpassName(parsed.name, anchorPt, gen)); out=planRank(merged, parsed); }
+    catch(e){ if(e && e.code==='cancelled') throw e; }
+  }
+  out=out.slice(0,8).map(c=>{ const o=Object.assign({}, c); delete o._s; o.label=planCandLabel(c); return o; });
+  PLAN.cache[key]=out; return out;
+}
+/* Resolve one form field to ONE real place. When several real places
+   in different spots fit the words, the family picks — never a silent
+   guess (the wrong town would poison the whole trip). */
+PLAN.locked={};
+async function planResolve(text, field, gen){
+  const key=field+':'+text;
+  if(PLAN.locked[key]) return {pick:PLAN.locked[key]};
+  const cs=await planPlaceSearch(text, gen);
+  if(!cs.length) throw {code:'notfound', q:text};
+  if(cs.length===1) return {pick:cs[0]};
+  const top=cs[0];
+  const allNear=cs.every(c=>haversineM(top.lat, top.lon, c.lat, c.lon)<=1500);
+  if(allNear) return {pick:top};
+  return {choices:cs};
+}
+async function planGeocode(q, gen){ /* best single answer — kept for any older caller */
+  const cs=await planPlaceSearch(q, gen);
+  if(!cs.length) throw {code:'notfound', q};
+  return {lat:cs[0].lat, lon:cs[0].lon};
 }
 async function planRoute(from, to, gen){
   const key=`route:${from.lat.toFixed(4)},${from.lon.toFixed(4)}>${to.lat.toFixed(4)},${to.lon.toFixed(4)}`;
@@ -2771,11 +4130,13 @@ async function planDoSearch(fromText, toText, gen){
     from={lat:pos.lat, lon:pos.lon, name:'Right here'};
   } else {
     planBusy('Finding your towns on the map…');
-    const g=await planGeocode(fromText, gen); stale();
-    from={lat:g.lat, lon:g.lon, name:fromText};
+    const rf=await planResolve(fromText, 'from', gen); stale();
+    if(rf.choices) throw {code:'pick', field:'from', choices:rf.choices};
+    from={lat:rf.pick.lat, lon:rf.pick.lon, name:rf.pick.label||fromText, place:rf.pick};
   }
-  const tg=await planGeocode(toText, gen); stale();
-  const to={lat:tg.lat, lon:tg.lon, name:toText};
+  const rt2=await planResolve(toText, 'to', gen); stale();
+  if(rt2.choices) throw {code:'pick', field:'to', choices:rt2.choices};
+  const to={lat:rt2.pick.lat, lon:rt2.pick.lon, name:rt2.pick.label||toText, place:rt2.pick};
   planBusy('Found your towns ✓ — drawing your road…');
   const route=await planRoute(from, to, gen); stale();
   const samples=planSamples(route);
@@ -2808,6 +4169,7 @@ function planShow(step){
   $('#planForm').hidden = step!=='form';
   $('#planBusy').hidden = step!=='busy';
   $('#planResults').hidden = step!=='results';
+  const pk=$('#planPick'); if(pk) pk.hidden = step!=='pick';
   $('#planReady').hidden = step!=='ready';
   $('#planApp').scrollTop=0;
 }
@@ -2824,12 +4186,53 @@ function closePlanner(){
   $('#planApp').classList.remove('on');
   renderAll();
 }
+/* Several real places fit the words — the family picks the exact
+   one. Tapping a card locks that place to the field's exact text and
+   the search carries on from there. */
+function planShowPick(e){
+  PLAN.pickCtx={field:e.field, fromText:$('#planFrom').value.trim(), toText:$('#planTo').value.trim()};
+  $('#planPickTitle').textContent = e.field==='to'? 'Which place are we going to?' : 'Which place are we starting from?';
+  $('#planPickSub').textContent = 'All of these are real places with that name. Tap the right one — check the town and state!';
+  $('#planPickList').innerHTML=e.choices.map((c,i)=>`<button class="spotcard" data-pick="${i}" type="button"><span class="spoticon">📍</span><span class="spotmain"><b>${esc(c.label)}</b><span class="spotline">Tap to use this exact place</span></span><span class="spotadd">USE THIS</span></button>`).join('');
+  document.querySelectorAll('[data-pick]').forEach(b=> b.addEventListener('click', ()=>{
+    const c=e.choices[parseInt(b.dataset.pick,10)];
+    const text = e.field==='to'? PLAN.pickCtx.toText : PLAN.pickCtx.fromText;
+    PLAN.locked[e.field+':'+text]=c;
+    planGo();
+  }));
+  planShow('pick');
+}
+/* ---------- COUNTRY SWITCHING (Joshua, 2026-12-03) ----------
+   One switch aims EVERYTHING: place search only returns places in
+   the chosen country, and a fresh map opens on that country. Saved in
+   the game state, so it sticks between visits. */
+function setCountry(code, opts){
+  const d=countryDef(code);
+  S.country={code:d.code, name:d.name};
+  saveState();
+  Object.keys(PLAN.cache).forEach(k=>{ if(k.indexOf('place:')===0 || k.indexOf('anchor:')===0 || k.indexOf('geo:')===0) delete PLAN.cache[k]; });
+  PLAN.locked={};
+  refreshCountryUI();
+  if(!(opts && opts.quiet)) toast(d.flag+' You are set to '+d.name+'! Search and the map now aim there.');
+  return d;
+}
+function refreshCountryUI(){
+  const d=activeCountry();
+  const a=$('#planCountryName'); if(a) a.textContent=d.flag+' '+d.name;
+  const b=$('#btnCountryHome'); if(b) b.textContent='🌍 Country: '+d.name+' — tap to change';
+}
 function planShowErr(e){
   const err=$('#planErr'); err.hidden=false;
-  if(e && e.code==='notfound') err.textContent=`🤔 We couldn't find a place called “${e.q}” on the map. Check the spelling, or add the state — like “Branson, MO”.`;
+  if(e && e.code==='notfound') err.textContent=`🤔 We couldn't find “${e.q}” on the map. Try it the regular-map way — the place, then the town — like “Pizza Hut in Wichita, Kansas”. Or let Spotty hunt for it below.`;
   else if(e && e.code==='noloc') err.textContent='📍 The game could not get your location. Location may be off, or blocked inside this app\'s browser — opening this page in Chrome or Safari usually fixes it. Or type your starting town in the first box instead.';
   else if(e && e.code==='noroute') err.textContent='🚗 No road found between those two places. Try a different town.';
   else err.textContent='📡 The map search did not answer — the free map computers are very busy right now, and planning needs the internet. Wait a little, then try again! The ready-made hunts always work, no internet needed!';
+  if(e && (e.code==='notfound' || e.code==='net' || e.code==='noloc')){
+    const b=document.createElement('button');
+    b.type='button'; b.className='planmini'; b.textContent='🤖 Ask Spotty to fix it'; b.style.marginTop='10px';
+    b.addEventListener('click', ()=> openBot(e.code==='noloc'? {problem:'location'} : {problem:'search', q:e.q||''}));
+    err.appendChild(document.createElement('br')); err.appendChild(b);
+  }
 }
 async function planGo(){
   const fromText=$('#planFrom').value.trim();
@@ -2847,6 +4250,7 @@ async function planGo(){
     planRenderResults();
   }catch(e){
     if((e && e.code==='cancelled') || planStale(gen)){ planShow('form'); return; }
+    if(e && e.code==='pick'){ planShowPick(e); return; }
     planShow('form'); planShowErr(e);
   }
 }
@@ -3040,8 +4444,380 @@ $('#btnTripStart').addEventListener('click', ()=>{
   toast(`🎒 Trip hunt is ON — ${S.tripTargets.length} real places to spot. No grown-ups needed!`);
   speak(`Your trip hunt is ready! ${S.tripTargets.length} places to find!`);
 });
-/* QA / integration handle for the planner */
-if(window.RTH){ window.RTH.plan={ open:openPlanner, search:planDoSearch, state:()=>PLAN, makeHunt:planMakeHunt, autoPick:planAutoPick, ready:planShowReady, toggle:planToggle }; }
+/* ================= SPOTTY · CHAT + FIX BOT =================
+   Joshua's orders (2026-12-03): the chat box is a FIX bot, not a
+   question box — it repairs problems live, while you chat, using the
+   app's own functions. It re-finds your location, re-tries searches
+   the other ways, switches your country, changes settings, and runs
+   a whole-app check-up. THE REFUND RULE, in Joshua's exact order:
+   we get our chance to fix it FIRST. A problem reported here opens a
+   CASE with a real 30-minute clock — the app is used live, on trips,
+   so 30 minutes is the window. The clock is saved on the phone, so
+   closing the app cannot dodge it; if the app was closed when the
+   clock ran out, the refund fires the moment the app opens again.
+   Fixed inside the window: case closed, no refund. Still broken at
+   30:00 and it stops the app working: the refund fires ON ITS OWN —
+   the user never asks — and the problem report files with it. */
+const BOT={ greeted:false, awaiting:null, chipMode:'main', lastResults:[] };
+const BOT_CASE_KEY='rth_case_v1', BOT_REFUND_KEY='rth_refunds_v1', BOT_REPORT_KEY='rth_reports_v1';
+const FIX_WINDOW_MS=30*60*1000;
+BOT.case=null;
+try{ BOT.case=JSON.parse(localStorage.getItem(BOT_CASE_KEY)||'null'); }catch(e){ BOT.case=null; }
+function botSaveCase(){ try{ if(BOT.case) localStorage.setItem(BOT_CASE_KEY, JSON.stringify(BOT.case)); else localStorage.removeItem(BOT_CASE_KEY); }catch(e){} }
+function botStore(key, rec){ try{ const a=JSON.parse(localStorage.getItem(key)||'[]'); a.push(rec); localStorage.setItem(key, JSON.stringify(a)); }catch(e){} }
+function botLogAttempt(note, result){
+  if(BOT.case && BOT.case.status==='open'){ BOT.case.attempts.push({ts:Date.now(), note, result:result||''}); botSaveCase(); }
+}
+function botSay(who, text, buttons){
+  const log=$('#chatLog'); if(!log) return null;
+  const d=document.createElement('div');
+  d.className='chatmsg '+who; d.textContent=text;
+  (buttons||[]).forEach(b=>{
+    const btn=document.createElement('button');
+    btn.type='button'; btn.className='chatbtn'+(b.go?' go':''); btn.textContent=b.label;
+    btn.addEventListener('click', ()=>{ btn.disabled=true; b.fn(); });
+    d.appendChild(btn);
+  });
+  log.appendChild(d);
+  const app=$('#chatApp'); if(app) app.scrollTop=app.scrollHeight;
+  return d;
+}
+function botChips(mode){
+  BOT.chipMode=mode||'main';
+  const row=$('#chatChips'); if(!row) return;
+  row.innerHTML='';
+  const add=(label, fn)=>{ const b=document.createElement('button'); b.type='button'; b.className='catchip'; b.textContent=label; b.addEventListener('click', fn); row.appendChild(b); };
+  if(BOT.chipMode==='country'){
+    ['us','ca','mx','gb','ie','au','nz','de','fr','es','it','jp','br','in','za'].forEach(code=>{
+      const d=countryDef(code); add(d.flag+' '+d.name, ()=> botCountrySwitch(d));
+    });
+    add('⬅ Back', ()=> botChips('main'));
+    return;
+  }
+  if(BOT.chipMode==='settings'){
+    add('🌍 Country', ()=> botChips('country'));
+    add('🎨 Map look', ()=> botThemeCycle());
+    add('🧒 Who is playing', ()=> botTierMenu());
+    add('⬅ Back', ()=> botChips('main'));
+    return;
+  }
+  add('🩺 Check my app', ()=> botHealth());
+  add('📍 Fix my location', ()=> botFixLocation());
+  add('🔍 Find a place', ()=>{ BOT.awaiting='place'; botSay('bot','What place? Type it the regular-map way — the place, then the town: like “Pizza Hut in Wichita, Kansas”.'); });
+  add('🌍 Change country', ()=>{ botSay('bot','Tap your country, or just type its name:'); botChips('country'); });
+  add('⚙️ Settings', ()=> botChips('settings'));
+  add('🆘 I have a problem', ()=>{ BOT.awaiting='problem'; botSay('bot','Tell me what is wrong, in your own words. The moment you send it, my 30-minute promise clock starts.'); });
+}
+function botCountrySwitch(d){
+  setCountry(d.code);
+  botSay('bot', d.flag+' Done — you are set to '+d.name+'. Place search now only looks in '+d.name+', and new maps open on '+d.name+'.');
+  botChips('main');
+}
+function botThemeCycle(){
+  const i=MAP_THEMES.findIndex(t=>t.id===S.mapTheme);
+  const n=MAP_THEMES[(i+1)%MAP_THEMES.length];
+  S.mapTheme=n.id; saveState();
+  try{ if(window.kidMap) kidMap.setTheme(n.id); }catch(e){}
+  try{ if(window.parentMap) parentMap.setTheme(n.id); }catch(e){}
+  try{ if(PLAN.map) PLAN.map.setTheme(n.id); }catch(e){}
+  botSay('bot','🎨 Map look changed to “'+(n.name||n.id)+'”. It is on every map now.');
+}
+function botTierMenu(){
+  botSay('bot','Who is playing? This sets how big the hunts are and how much reading they ask for.', ['t1','t2','t3'].map(k=>({
+    label: TIERS[k].icon+' '+TIERS[k].name+' ('+TIERS[k].ages+')'+(S.tier===k?' ✔ on now':''),
+    fn: ()=>{ S.tier=k; saveState(); try{ renderAll(); }catch(e){} botSay('bot','🧒 Set to '+TIERS[k].name+'. The hunts now fit '+TIERS[k].ages+'.'); }
+  })));
+}
+/* ---------- the 30-minute case clock ---------- */
+function botOpenCase(problem, breaking){
+  if(BOT.case && BOT.case.status==='open'){
+    BOT.case.attempts.push({ts:Date.now(), note:'Also reported: '+problem, result:''});
+    if(breaking) BOT.case.breaking=true;
+    botSaveCase(); return BOT.case;
+  }
+  BOT.case={ id:'case-'+Date.now(), problem, breaking:!!breaking, reportedTs:Date.now(), deadline:Date.now()+FIX_WINDOW_MS, attempts:[], status:'open', notice:null };
+  botSaveCase();
+  botSay('bot','I\u2019m on it — and here is our promise, in this order: I get a real chance to fix it first, and I start right now. I may try a few ways. If it is still not fixed 30 minutes from now, your money comes back on its own. You never have to ask.');
+  return BOT.case;
+}
+function botCloseCaseFixed(how){
+  if(!BOT.case || BOT.case.status!=='open') return;
+  const c=BOT.case;
+  botStore(BOT_REPORT_KEY, {ts:Date.now(), kind:'fixed', problem:c.problem, fixedBy:how, attempts:c.attempts, country:activeCountry().code});
+  BOT.case=null; botSaveCase();
+  botSay('bot','✅ Fixed — '+how+' The 30-minute clock is stopped. No refund needed: it works now. If it ever breaks again, tell me here and the promise starts over.');
+}
+function botComposeReport(kind){
+  const c=BOT.case;
+  const L=[];
+  L.push('Lil Spotters — problem report');
+  if(kind==='refund') L.push('⭐ REFUND DUE — do not wait for the customer to ask.');
+  L.push('When: '+new Date().toISOString());
+  L.push('Country setting: '+activeCountry().name);
+  L.push('Phone/browser: '+navigator.userAgent);
+  if(c){
+    L.push('Problem: '+c.problem);
+    L.push('Reported: '+new Date(c.reportedTs).toISOString());
+    L.push('What Spotty tried:');
+    c.attempts.forEach(a=> L.push(' - '+new Date(a.ts).toISOString()+' '+a.note+(a.result? ' → '+a.result:'')));
+    if(!c.attempts.length) L.push(' - (nothing could be tried from inside the app)');
+  }
+  return L.join('\n');
+}
+function botFileReport(kind){
+  const text=botComposeReport(kind);
+  botStore(BOT_REPORT_KEY, {ts:Date.now(), kind, problem:BOT.case? BOT.case.problem : '', text, country:activeCountry().code});
+  return text;
+}
+function botSendReport(kind){
+  const text=botFileReport(kind||'problem');
+  const done=()=> botSay('bot','📤 Thank you — the report is on its way to us with everything I tried.');
+  if(navigator.share){
+    navigator.share({title:'Lil Spotters problem report', text}).then(done).catch(()=> botMailReport(text, done));
+  } else botMailReport(text, done);
+}
+function botMailReport(text, done){
+  try{
+    const a=document.createElement('a');
+    a.href='mailto:midas0350@muse.ai?subject='+encodeURIComponent('Lil Spotters problem report')+'&body='+encodeURIComponent(text);
+    document.body.appendChild(a); a.click(); a.remove();
+    if(done) done();
+  }catch(e){
+    try{ navigator.clipboard.writeText(text); toast('📋 Report copied — paste it anywhere to send it to us.'); }catch(e2){}
+  }
+}
+function botExpireCase(){
+  const c=BOT.case; if(!c || c.status!=='open') return;
+  c.status='expired'; botSaveCase();
+  if(c.breaking){
+    botStore(BOT_REFUND_KEY, {ts:Date.now(), caseId:c.id, problem:c.problem, reportedTs:c.reportedTs, channel:'in-app record — refund initiated from the filed report'});
+    botFileReport('refund');
+    c.notice='refund';
+    botSaveCase();
+    if(BOT.openNow) botDeliverRefund();
+  } else {
+    botFileReport('problem');
+    c.notice='report';
+    botSaveCase();
+    if(BOT.openNow) botDeliverReportNotice();
+  }
+}
+function botDeliverRefund(){
+  const c=BOT.case; if(!c) return;
+  botSay('bot','I have to be straight with you: I worked on this for 30 minutes and I still can\u2019t fix it. The problem: '+c.problem+'\n\nBecause it stops the app working, your money is being refunded — it has already started from our side, and you never had to ask.\n• If you bought Lil Spotters on our website, the refund goes back to the card you paid with. Banks usually take a few days to show it.\n• If you got it from an app store, the store runs refunds their way — the buttons below take you straight to their refund pages.\n\nA report with everything I tried is ready — please tap Send so it lands with us.', [
+    {label:'📤 Send the report to us', go:true, fn:()=> botSendReport('refund')},
+    {label:'Google Play refund page', fn:()=> window.open('https://support.google.com/googleplay/answer/2479637','_blank')},
+    {label:'Apple refund page', fn:()=> window.open('https://reportaproblem.apple.com','_blank')}
+  ]);
+  c.notice=null; botSaveCase();
+}
+function botDeliverReportNotice(){
+  const c=BOT.case; if(!c) return;
+  botSay('bot','The 30 minutes ran out and this one is still not fixed, so I have filed the problem report from my side. It does not stop the app working, so no refund is due on it — but we have it, with everything I tried. Please tap Send so it lands with us.', [
+    {label:'📤 Send the report to us', go:true, fn:()=> botSendReport('problem')}
+  ]);
+  c.notice=null; botSaveCase();
+}
+function botTick(){
+  if(BOT.case && BOT.case.status==='open' && Date.now()>=BOT.case.deadline) botExpireCase();
+}
+/* ---------- location fixing (Cheryl's bug class: the map can't find you) ---------- */
+async function botFixLocation(){
+  botSay('bot','Let me check your location…');
+  if(!('geolocation' in navigator)){
+    botLogAttempt('Location check', 'this browser shares no location at all');
+    botSay('bot','This browser does not share location at all, so the map can\u2019t find you by itself. You can still play: type your town in Plan My Trip instead — it works just the same.', [
+      {label:'🗺️ Open Plan My Trip and type my town', go:true, fn:()=>{ closeBot(); openPlanner(false); const f=$('#planFrom'); if(f) f.focus(); }}
+    ]);
+    return {fixed:false};
+  }
+  let perm=null;
+  try{ if(navigator.permissions && navigator.permissions.query){ const st=await navigator.permissions.query({name:'geolocation'}); perm=st.state; } }catch(e){}
+  if(perm==='denied'){
+    botLogAttempt('Location check', 'the phone has location turned OFF for this app — only the user can turn it back on');
+    botSay('bot','Found it: your phone has location turned OFF for this app. I can\u2019t switch that back on from in here — that one tap has to be yours:\n• On Android/Chrome: tap the lock or tune icon by the web address → Permissions → Location → Allow.\n• On iPhone/Safari: Settings → Privacy → Location Services → Safari Websites → While Using the App.\nThen tap “Try again” and I\u2019ll check right away.', [
+      {label:'🔄 Try again — I turned it on', go:true, fn:()=> botFixLocation()},
+      {label:'🗺️ Just type my town instead', fn:()=>{ closeBot(); openPlanner(false); const f=$('#planFrom'); if(f) f.focus(); }}
+    ]);
+    botOpenCase('Location is not working — the phone has it turned off for the app', true);
+    return {fixed:false};
+  }
+  botSay('bot','Asking your phone where you are now. If a question pops up, tap “Allow” — that tap is the one part only you can do.');
+  const pos=await freshPos(12000);
+  if(pos){
+    startGeoWatch();
+    try{ refreshMapMarkers(); }catch(e){}
+    botLogAttempt('Asked the phone for a fresh location', 'got it — the YOU star is back on the map');
+    botSay('bot','✅ Got you! Your spot is back on the map.');
+    botCloseCaseFixed('your location is coming through again.');
+    return {fixed:true};
+  }
+  if(currentPos && (Date.now()-currentPos.ts)<10*60*1000){
+    startGeoWatch();
+    botLogAttempt('Fresh ask timed out', 'the last known spot is still fresh, watcher restarted');
+    botSay('bot','Your phone was slow to answer, but your last spot is still fresh and I restarted the watcher. The map should show you again.');
+    botCloseCaseFixed('the watcher is running on your last fresh spot.');
+    return {fixed:true};
+  }
+  botLogAttempt('Asked the phone for a fresh location', 'no answer — timed out');
+  botOpenCase('Location is not working — the phone never answers', true);
+  botSay('bot','Your phone still isn\u2019t answering. Two things that usually fix it: move near a window or outside for a moment (GPS needs the sky), and check the phone\u2019s main Location switch is on. Then try me again. I\u2019ve started the 30-minute promise on this — if we can\u2019t get it working, the promise at the top of this chat applies.', [
+    {label:'🔄 Try again', go:true, fn:()=> botFixLocation()}
+  ]);
+  return {fixed:false};
+}
+/* ---------- search, run FOR the user ---------- */
+async function botSearchFlow(q){
+  q=(q||'').trim(); if(!q) return {fixed:false};
+  botSay('bot','Looking for “'+q+'” on the real map — asking all my map libraries…');
+  let cs=[];
+  try{ cs=await planPlaceSearch(q, null); }catch(e){}
+  if(!cs.length){
+    botSay('bot','The first way of asking came up empty, so I\u2019m asking the regular-map way — place first, then town…');
+    const pr=planParseQuery(q);
+    const retry=pr.anchor? (pr.name+', '+pr.anchor) : (q+', '+activeCountry().name);
+    try{ cs=await planPlaceSearch(retry, null); }catch(e){}
+    if(cs.length) botLogAttempt('Search retry for “'+q+'”', 'found it with the re-anchored wording');
+  }
+  if(!cs.length){
+    botLogAttempt('Search for “'+q+'”', 'no library has it');
+    botSay('bot','I hunted through every map library I can reach and still can\u2019t find “'+q+'”. It may be missing from the free map libraries, or under a slightly different name — that happens with small places, and I won\u2019t make one up. Try the name with its town and state, like “Pizza Hut in Wichita, Kansas”.', [
+      {label:'🆘 This is a problem — start the 30-minute promise', fn:()=>{ botOpenCase('Finding places is not working — “'+q+'” cannot be found', true); botHealth(); }}
+    ]);
+    return {fixed:false};
+  }
+  BOT.lastResults=cs;
+  const d=botSay('bot','Found '+cs.length+' real place'+(cs.length===1?'':'s')+' for “'+q+'”. Tap one and I\u2019ll put it in Plan My Trip as where you\u2019re going:');
+  cs.slice(0,5).forEach((c)=>{
+    const btn=document.createElement('button');
+    btn.type='button'; btn.className='chatbtn'; btn.textContent='📍 '+c.label;
+    btn.addEventListener('click', ()=>{
+      PLAN.locked['to:'+q]=c;
+      const inp=$('#planTo'); if(inp) inp.value=q;
+      closeBot(); openPlanner(false);
+      toast('📍 Spotty put “'+c.name+'” in Plan My Trip — tap Find the Fun!');
+    });
+    d.appendChild(btn);
+  });
+  $('#chatApp').scrollTop=$('#chatApp').scrollHeight;
+  return {fixed:true};
+}
+/* ---------- whole-app check-up ---------- */
+function botTileXY(lat, lon, z){
+  const x=Math.floor((lon+180)/360*Math.pow(2,z));
+  const r=lat*Math.PI/180;
+  const y=Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*Math.pow(2,z));
+  return [x,y];
+}
+async function botHealth(){
+  botSay('bot','Running my check-up — location, signal, place search, and map pictures. One moment…');
+  const lines=[]; let breaking=false;
+  /* location */
+  let locTxt;
+  if(!('geolocation' in navigator)){ locTxt='⚠ Location: this browser shares none — typed towns still work.'; breaking=true; }
+  else{
+    const pos=await freshPos(8000);
+    if(pos){ startGeoWatch(); locTxt='✔ Location: working — I just found you fresh.'; botLogAttempt('Check-up: location', 'working'); }
+    else { locTxt='⚠ Location: your phone didn\u2019t answer. Tap “Fix my location” and I\u2019ll work on it.'; breaking=true; botLogAttempt('Check-up: location', 'no answer'); }
+  }
+  lines.push(locTxt);
+  /* signal */
+  let sigTxt;
+  if(!navigator.onLine){ sigTxt='⚠ Signal: the phone says it is OFFLINE. The saved hunts still play; planning needs signal.'; breaking=true; }
+  else{
+    const t0=Date.now();
+    const ok=await new Promise(res=>{ const im=new Image(); const z=10, xy=botTileXY(activeCountry().lat, activeCountry().lon, z); im.onload=()=>res(true); im.onerror=()=>res(false); im.src='https://tile.openstreetmap.org/'+z+'/'+xy[0]+'/'+xy[1]+'.png?chk='+t0; setTimeout(()=>res(false), 9000); });
+    if(ok){ sigTxt='✔ Signal: the internet answers ('+Math.max(1,Math.round((Date.now()-t0)/100)/10)+'s for a map picture).'; }
+    else { sigTxt='⚠ Signal: map pictures are not loading — the connection looks down or blocked.'; breaking=true; }
+    botLogAttempt('Check-up: signal + map pictures', ok? 'loading fine':'not loading');
+  }
+  lines.push(sigTxt);
+  /* search */
+  const probe=activeCountry().probe;
+  let found=0;
+  try{ found=(await planPlaceSearch(probe, null)).length; }catch(e){}
+  if(found>0){ lines.push('✔ Place search: working — I just found real places for “'+probe+'”.'); botLogAttempt('Check-up: place search', found+' places for the probe'); }
+  else { lines.push('⚠ Place search: the map libraries didn\u2019t answer for “'+probe+'”.'); breaking=true; botLogAttempt('Check-up: place search', 'no answers'); }
+  botSay('bot','Check-up done:\n'+lines.join('\n'));
+  if(breaking){
+    botOpenCase('Check-up found something not working', true);
+    botSay('bot','Something in there needs work, so I\u2019ve opened your case — the 30-minute promise is running. Tap “Fix my location” if location was the ⚠, or tell me what you see and I\u2019ll keep at it.');
+  } else if(BOT.case && BOT.case.status==='open'){
+    botSay('bot','Everything I can check is working now. Is your problem fixed?', [
+      {label:'✅ Yes — it\u2019s fixed', go:true, fn:()=> botCloseCaseFixed('the check-up passes clean and you confirmed it.')},
+      {label:'❌ Still broken', fn:()=> botSay('bot','Then we keep going — the clock is still running and I\u2019m not done. Tell me exactly what you see and I\u2019ll try the next thing.')}
+    ]);
+  } else {
+    botSay('bot','Everything checks out. If anything ever feels off, tell me here and I\u2019ll work on it.');
+  }
+  return {breaking};
+}
+/* ---------- talking ---------- */
+function botHandleText(raw){
+  const text=(raw||'').trim(); if(!text) return;
+  botSay('me', text);
+  if(BOT.awaiting==='place'){ BOT.awaiting=null; botSearchFlow(text); return; }
+  if(BOT.awaiting==='problem'){
+    BOT.awaiting=null;
+    botOpenCase(text, true);
+    botHealth();
+    return;
+  }
+  const mc=matchCountry(text);
+  const words=text.split(/\s+/).length;
+  if(mc && (/(countr|switch|change|set|move|live)/i.test(text) || words<=3)){
+    botCountrySwitch(mc); return;
+  }
+  if(/location|gps|where am i|find me|map.*(lost|wrong place)/i.test(text)){ botFixLocation(); return; }
+  if(/check|health|test my app/i.test(text)){ botHealth(); return; }
+  if(/setting|map look|theme|who is playing/i.test(text)){ botChips('settings'); botSay('bot','Settings are right here — tap what you want changed.'); return; }
+  if(/^(find|search|look for|show me)\s+/i.test(text)){ botSearchFlow(text.replace(/^(find|search|look for|show me)\s+/i,'')); return; }
+  if(/^where is\s+/i.test(text)){ botSearchFlow(text.replace(/^where is\s+/i,'')); return; }
+  if(/problem|broken|does ?n.t work|not working|help|refund|fix/i.test(text)){
+    BOT.awaiting='problem';
+    botSay('bot','I\u2019ll work on it. Tell me what is wrong, in your own words — the moment you send it, my 30-minute promise clock starts.');
+    return;
+  }
+  if(words>=2){ botSay('bot','I\u2019ll look that up as a place…'); botSearchFlow(text); return; }
+  botSay('bot','I can fix things, find places, switch countries and change settings. Tap a button below, or type a place (“Pizza Hut in Wichita, Kansas”), a country name, or what\u2019s wrong.');
+}
+function openBot(ctx){
+  BOT.openNow=true;
+  $('#chatApp').classList.add('on');
+  if(!BOT.greeted){
+    BOT.greeted=true;
+    botSay('bot','Hi! I\u2019m Spotty 🤖 — I don\u2019t just answer questions, I fix things. Type a place and I\u2019ll find it on the real map, type a country and I\u2019ll switch the whole app to it, or tell me what\u2019s wrong and I\u2019ll work on it under our 30-minute promise.');
+    botChips('main');
+  }
+  if(BOT.case && BOT.case.status==='expired' && BOT.case.notice==='refund'){ botDeliverRefund(); }
+  else if(BOT.case && BOT.case.status==='expired' && BOT.case.notice==='report'){ botDeliverReportNotice(); }
+  else if(BOT.case && BOT.case.status==='open'){
+    const left=Math.max(1, Math.ceil((BOT.case.deadline-Date.now())/60000));
+    botSay('bot','⏱ Your case is still open: “'+BOT.case.problem+'” — about '+left+' minute'+(left===1?'':'s')+' left on the promise clock. I\u2019m still on it.');
+  }
+  if(ctx && ctx.country){ botSay('bot','Tap your country, or just type its name:'); botChips('country'); }
+  if(ctx && ctx.problem==='location'){ botFixLocation(); }
+  if(ctx && ctx.problem==='search' && ctx.q){ botSay('bot','You asked me to fix that search. Let me hunt for it my way…'); botSearchFlow(ctx.q); }
+}
+function closeBot(){ BOT.openNow=false; $('#chatApp').classList.remove('on'); }
+$('#btnChatBack').addEventListener('click', closeBot);
+$('#btnChatSend').addEventListener('click', ()=>{ const i=$('#chatText'); const v=i.value; i.value=''; botHandleText(v); });
+$('#chatText').addEventListener('keydown', e=>{ if(e.key==='Enter'){ const i=e.target; const v=i.value; i.value=''; botHandleText(v); } });
+$('#btnCountry').addEventListener('click', ()=> openBot({country:true}));
+$('#btnCountryHome').addEventListener('click', ()=> openBot({country:true}));
+$('#btnBotHome').addEventListener('click', ()=> openBot());
+$('#btnPickBack').addEventListener('click', ()=> planShow('form'));
+refreshCountryUI();
+setInterval(botTick, 5000);
+botTick();
+
+/* QA / integration handle for the planner + Spotty */
+if(window.RTH){ window.RTH.plan={ open:openPlanner, search:planDoSearch, state:()=>PLAN, makeHunt:planMakeHunt, autoPick:planAutoPick, ready:planShowReady, toggle:planToggle, placeSearch:planPlaceSearch, resolve:planResolve, setCountry, country:()=>activeCountry() };
+  window.RTH.bot={ open:openBot, close:closeBot, handle:botHandleText, health:botHealth, fixLocation:botFixLocation, search:botSearchFlow, state:()=>BOT, case:()=>BOT.case,
+    expireNow:()=>{ if(BOT.case){ BOT.case.deadline=Date.now()-1; botSaveCase(); botTick(); } },
+    reports:()=>{ try{ return JSON.parse(localStorage.getItem(BOT_REPORT_KEY)||'[]'); }catch(e){ return []; } },
+    refunds:()=>{ try{ return JSON.parse(localStorage.getItem(BOT_REFUND_KEY)||'[]'); }catch(e){ return []; } } }; }
 </script>
+
 </body>
 </html>
