@@ -303,6 +303,7 @@ select.pinput{appearance:none;}
 .planinput:focus{outline:none; border-color:var(--sun);}
 .planrow{display:flex; gap:8px;}
 .planrow .planinput{flex:1; min-width:0;}
+.planstart{flex:1; min-width:0; border:3.5px solid #bfe0f7; border-radius:16px; padding:14px; font-size:16px; font-weight:800; font-family:var(--kidfont); color:var(--ink); background:#eaf6ff; min-height:56px; display:flex; align-items:center;}
 .planmini{flex:none; min-height:56px; border-radius:16px; border:3.5px solid #bfe0f7; background:#eaf6ff; font-weight:900; font-size:15px; padding:10px 12px; font-family:var(--kidfont); color:var(--ink);}
 .plansafety{background:#fff3bf; border:3px dashed #e0aa35; border-radius:16px; padding:12px 14px; font-weight:800; font-size:14.5px; line-height:1.45; margin-top:14px;}
 .plansub{font-size:13.5px !important; opacity:.75;}
@@ -808,10 +809,10 @@ body.mk-calm *{animation-duration:.01s !important; transition-duration:.01s !imp
         <h3>🚗 Where are we going?</h3>
         <p>Tell the game about your trip and it finds the <b>real</b> cool places along your road — then those places become the hunt!</p>
         <div class="countryrow">🌍 Searching the map in: <b id="planCountryName">🇺🇸 United States</b> <button class="planmini" id="btnCountry" type="button">💬 Change Country</button></div>
-        <label class="planlab" for="planFrom">We start at</label>
+        <div class="planlab">We start at</div>
         <div class="planrow">
-          <input class="planinput" id="planFrom" type="text" placeholder="Type a town — or tap Right Here" autocomplete="off">
-          <button class="planmini" id="btnPlanHere" type="button">📍 Right Here</button>
+          <div class="planstart" id="planStartStatus">📍 Right here — every trip starts where you are standing.</div>
+          <button class="planmini" id="btnPlanHere" type="button">📍 Find Me</button>
         </div>
         <label class="planlab" for="planTo">We are going to</label>
         <input class="planinput" id="planTo" type="text" placeholder="A town or place — like Branson, MO" autocomplete="off">
@@ -1088,7 +1089,7 @@ body.mk-calm *{animation-duration:.01s !important; transition-duration:.01s !imp
           <li>3. Hand the phone to your hunter. They tap a card when they spot the thing, then snap its picture.</li>
           <li>4. Open this Parent View any time (tap “Grown-ups”) to watch the treasure map fill in.</li>
         </ul>
-        <p class="small">J-Dawgs Lil Spotters™ · © 2026 J-Dawgs Industries LLC. Big dreams for a small world.</p>
+        <p class="small">J-Dawgs Lil Spotters™ · © 2026 Joshua Dawson — J-Dawgs Industries LLC. All rights reserved. · Big dreams for a small world.</p>
       </div>
     </div>
   </div>
@@ -2509,7 +2510,7 @@ function scrapbookText(){
   });
   const bd=badges(); if(bd.length) lines.push('', 'Badges: '+bd.map(b=>`${b.icon} ${b.name}`).join(' · '));
   if(S.boundary) lines.push('', `Play zone: “${S.boundary.name}” (${S.boundary.pts.length} boundary points)`);
-  lines.push('', '© 2026 J-Dawgs Industries LLC · J-Dawgs Lil Spotters');
+  lines.push('', '© 2026 Joshua Dawson — J-Dawgs Industries LLC. All rights reserved. · J-Dawgs Lil Spotters™');
   return lines.join('\n');
 }
 function downloadFile(name, content, type){
@@ -2656,7 +2657,7 @@ function buildPrintSheet(mode){
       <p class="cert-body">who found <b>all ${dt.length} spots</b> on the <b>${esc(DECKS[S.activeDeck].name)}</b> hunt${tier().points? ` and scored <b>${score()} points</b>`:''}!</p>
       <p class="cert-meta">${fmtDateLong(last.ts)}${dur? ` · Hunt time: ${dur}`:''} · ${esc(tier().name)} (${esc(tier().ages)}) · Map style: ${esc(T.name)}</p>
       <div class="cert-seal"><span class="sstar">⭐</span><small>OFFICIAL<br>LIL SPOTTER</small></div>
-      <p class="cert-foot">J-Dawgs Lil Spotters™ · © 2026 J-Dawgs Industries LLC · Big dreams for a small world.</p>
+      <p class="cert-foot">J-Dawgs Lil Spotters™ · © 2026 Joshua Dawson — J-Dawgs Industries LLC. All rights reserved. · Big dreams for a small world.</p>
     </div></div>`;
   })() : '';
   /* route sheet */
@@ -2671,7 +2672,7 @@ function buildPrintSheet(mode){
       ${trip? `<ol class="rs-list">${S.tripTargets.map(tg=>{ const f=findOf(tg.id); const gotF=f&&f.status==='ok'; return `<li class="rs-item"><b>${esc(tg.name)}</b> <small>— ${gotF? 'found at '+fmtTime(f.ts) : 'not found yet — keep looking!'}</small></li>`; }).join('')}</ol>`
         : ids.length? `<ol class="rs-list">${ids.map(id=>{ const tg=targetById(id); const f=findOf(id); return `<li class="rs-item"><b>${esc(tg?tg.name:id)}</b> <small>— ${fmtTime(f.ts)}${f.lat!=null?'':' · no location saved'}</small></li>`; }).join('')}</ol>`
         : `<p class="rs-meta">No finds yet — the adventure map fills in with every spot you find!</p>`}
-      <p class="rs-foot">${trip? 'The line is your planned road — every spot on the hunt, in trip order.' : 'The dashed line is the trip path — the spots in the order they were found.'} J-Dawgs Lil Spotters™ · © 2026 J-Dawgs Industries LLC · Big dreams for a small world.</p>
+      <p class="rs-foot">${trip? 'The line is your planned road — every spot on the hunt, in trip order.' : 'The dashed line is the trip path — the spots in the order they were found.'} J-Dawgs Lil Spotters™ · © 2026 Joshua Dawson — J-Dawgs Industries LLC. All rights reserved. · Big dreams for a small world.</p>
     </div>`;
   renderStaticMap($('#printMap'), pins, path, S.boundary? {pts:S.boundary.pts} : null);
   return {complete, count:ids.length, cert:showCert};
@@ -4118,22 +4119,26 @@ async function planDestSpots(dest, route, gen){
   const spots=planSpotsFrom(j, null, route? route.totalM:0);
   PLAN.cache[key]=spots; return spots;
 }
-async function planDoSearch(fromText, toText, gen){
+async function planDoSearch(toText, gen){
   const stale=()=>{ if(planStale(gen)) throw {code:'cancelled'}; };
+  /* START IS ALWAYS THE LIVE LOCATION (Joshua, 2026-12-03 — the Funny Maps
+     law, applied to Lil Spotters): there is no starting-from field and no
+     start search anywhere. The only search is the destination. No live
+     fix -> no fake start: the search stops with 'noloc' and Spotty walks
+     the grown-up through the one OS tap that turns location on. */
   let from;
-  if(PLAN.herePos && (!fromText || fromText==='📍 Right here')){
+  planBusy('Finding you — every trip starts right where you are…');
+  if(PLAN.herePos){
     from={lat:PLAN.herePos.lat, lon:PLAN.herePos.lon, name:'Right here'};
-  } else if(!fromText){
+  } else {
     const pos=await freshPos(7000);
     stale();
     if(!pos) throw {code:'noloc'};
+    PLAN.herePos={lat:pos.lat, lon:pos.lon};
+    planStartNote();
     from={lat:pos.lat, lon:pos.lon, name:'Right here'};
-  } else {
-    planBusy('Finding your towns on the map…');
-    const rf=await planResolve(fromText, 'from', gen); stale();
-    if(rf.choices) throw {code:'pick', field:'from', choices:rf.choices};
-    from={lat:rf.pick.lat, lon:rf.pick.lon, name:rf.pick.label||fromText, place:rf.pick};
   }
+  planBusy('Found you ✓ — finding your destination on the map…');
   const rt2=await planResolve(toText, 'to', gen); stale();
   if(rt2.choices) throw {code:'pick', field:'to', choices:rt2.choices};
   const to={lat:rt2.pick.lat, lon:rt2.pick.lon, name:rt2.pick.label||toText, place:rt2.pick};
@@ -4176,6 +4181,10 @@ function planShow(step){
 function openPlanner(fromParent){
   PLAN.fromParent=!!fromParent;
   $('#planApp').classList.add('on');
+  /* If the map watcher already holds a fresh live fix, the planner's
+     start is that fix — the start is always the live location. */
+  if(!PLAN.herePos && typeof currentPos!=='undefined' && currentPos && (Date.now()-currentPos.ts)<10*60*1000) PLAN.herePos={lat:currentPos.lat, lon:currentPos.lon};
+  planStartNote();
   const has=S.tripPlan && S.tripTargets.length;
   $('#planOld').hidden=!has;
   if(has) $('#planOldText').textContent=`${S.tripPlan.fromName} → ${S.tripPlan.toName} · about ${Math.round(S.tripPlan.distMi)} miles · ${S.tripTargets.length} spots on the hunt.`;
@@ -4190,14 +4199,15 @@ function closePlanner(){
    one. Tapping a card locks that place to the field's exact text and
    the search carries on from there. */
 function planShowPick(e){
-  PLAN.pickCtx={field:e.field, fromText:$('#planFrom').value.trim(), toText:$('#planTo').value.trim()};
-  $('#planPickTitle').textContent = e.field==='to'? 'Which place are we going to?' : 'Which place are we starting from?';
+  /* The pick is ALWAYS for the destination — the start is the live
+     location and is never searched, so it never needs a pick. */
+  PLAN.pickCtx={field:'to', toText:$('#planTo').value.trim()};
+  $('#planPickTitle').textContent = 'Which place are we going to?';
   $('#planPickSub').textContent = 'All of these are real places with that name. Tap the right one — check the town and state!';
   $('#planPickList').innerHTML=e.choices.map((c,i)=>`<button class="spotcard" data-pick="${i}" type="button"><span class="spoticon">📍</span><span class="spotmain"><b>${esc(c.label)}</b><span class="spotline">Tap to use this exact place</span></span><span class="spotadd">USE THIS</span></button>`).join('');
   document.querySelectorAll('[data-pick]').forEach(b=> b.addEventListener('click', ()=>{
     const c=e.choices[parseInt(b.dataset.pick,10)];
-    const text = e.field==='to'? PLAN.pickCtx.toText : PLAN.pickCtx.fromText;
-    PLAN.locked[e.field+':'+text]=c;
+    PLAN.locked['to:'+PLAN.pickCtx.toText]=c;
     planGo();
   }));
   planShow('pick');
@@ -4224,7 +4234,7 @@ function refreshCountryUI(){
 function planShowErr(e){
   const err=$('#planErr'); err.hidden=false;
   if(e && e.code==='notfound') err.textContent=`🤔 We couldn't find “${e.q}” on the map. Try it the regular-map way — the place, then the town — like “Pizza Hut in Wichita, Kansas”. Or let Spotty hunt for it below.`;
-  else if(e && e.code==='noloc') err.textContent='📍 The game could not get your location. Location may be off, or blocked inside this app\'s browser — opening this page in Chrome or Safari usually fixes it. Or type your starting town in the first box instead.';
+  else if(e && e.code==='noloc') err.textContent='📍 The game could not get your location, so this trip can\'t start — every trip starts right where you are, and the game never makes up a starting place. Location may be off, or blocked for this page. Tap “Ask Spotty to fix it” below and Spotty will walk you through the one tap that turns it on — or open this page in Chrome or Safari and tap Allow when it asks.';
   else if(e && e.code==='noroute') err.textContent='🚗 No road found between those two places. Try a different town.';
   else err.textContent='📡 The map search did not answer — the free map computers are very busy right now, and planning needs the internet. Wait a little, then try again! The ready-made hunts always work, no internet needed!';
   if(e && (e.code==='notfound' || e.code==='net' || e.code==='noloc')){
@@ -4235,15 +4245,14 @@ function planShowErr(e){
   }
 }
 async function planGo(){
-  const fromText=$('#planFrom').value.trim();
   const toText=$('#planTo').value.trim();
   const err=$('#planErr'); err.hidden=true;
-  if(!toText){ err.textContent='Tell the game where you are going first — type the town or place in the second box. 🗺️'; err.hidden=false; return; }
+  if(!toText){ err.textContent='Tell the game where you are going — type the town or place in the box. The trip starts right where you are standing. 🗺️'; err.hidden=false; return; }
   const gen=++PLAN.gen;
   planShow('busy');
   $('#planBusyText').textContent='Drawing your road and looking for fun places along the way. This can take a little while — the map is big!';
   try{
-    const res=await planDoSearch(fromText, toText, gen);
+    const res=await planDoSearch(toText, gen);
     if(planStale(gen)) return; /* a cancel or a newer search owns the screen now */
     PLAN.results=res; PLAN.nearDest=false; PLAN.picked=new Set();
     planShow('results');
@@ -4382,20 +4391,29 @@ $('#btnPlanBack').addEventListener('click', ()=>{
   closePlanner();
 });
 $('#btnPlanCancel').addEventListener('click', ()=> planCancelSearch());
-/* "📍 Right Here" captures the location ON TAP (Cheryl, 2026-11-29: the old
-   button only cleared the field and promised "the game finds you when you
-   search" — the search-time lookup then failed silently inside in-app
-   browsers, so Right Here simply never worked). Now the tap itself asks for
-   the fix, shows "Finding you…", confirms success, or explains the failure
-   with real guidance. Typing over the field cancels the captured fix. */
+/* The start-status line: the start is ALWAYS the live location (Joshua,
+   2026-12-03). This line only ever reports the state of the live fix —
+   it is never a field and never accepts a typed place. */
+function planStartNote(){
+  const s=$('#planStartStatus'); if(!s) return;
+  s.textContent = PLAN.herePos
+    ? '📍 Right here — got you! This trip starts where you are standing.'
+    : '📍 Right here — every trip starts where you are standing.';
+}
+/* "📍 Find Me" captures the location ON TAP (Cheryl, 2026-11-29: a button
+   that only promises "the game finds you when you search" fails silently
+   inside in-app browsers). The tap itself asks for the fix, shows
+   "Finding you…", confirms success, or explains the failure with real
+   guidance — and on failure Spotty walks the grown-up through the one
+   OS tap. There is NO typed-start fallback: no fix, no fake start. */
 let hereCaptureBusy=false;
 async function planCaptureHere(){
-  const btn=$('#btnPlanHere'), input=$('#planFrom'), err=$('#planErr');
+  const btn=$('#btnPlanHere'), err=$('#planErr');
   if(hereCaptureBusy) return;
   if(!('geolocation' in navigator)){
     PLAN.herePos=null;
     err.hidden=false;
-    err.textContent='📍 This browser does not share location at all. Type your starting town in the first box instead.';
+    err.textContent='📍 This browser does not share location at all, so a trip can\'t start here. Open this page in Chrome or Safari — those browsers can share your spot, and tap Allow when the page asks.';
     return;
   }
   hereCaptureBusy=true;
@@ -4405,20 +4423,23 @@ async function planCaptureHere(){
   btn.textContent=oldLabel; btn.disabled=false; hereCaptureBusy=false;
   if(pos){
     PLAN.herePos={lat:pos.lat, lon:pos.lon};
-    input.value='📍 Right here';
+    planStartNote();
     err.hidden=true;
     toast('📍 Got you! This trip starts from right here.');
   } else {
     PLAN.herePos=null;
     err.hidden=false;
-    err.textContent='📍 The game could not get your location. Location may be off, or blocked inside this app\'s browser — opening this page in Chrome or Safari usually fixes it. Or just type your starting town in the first box.';
+    err.textContent='📍 The game could not get your location. Location may be off, or blocked for this page — tap “Ask Spotty to fix it” and Spotty will walk you through the one tap that turns it on.';
+    const b=document.createElement('button');
+    b.type='button'; b.className='planmini'; b.textContent='🤖 Ask Spotty to fix it'; b.style.marginTop='10px';
+    b.addEventListener('click', ()=> openBot({problem:'location'}));
+    err.appendChild(document.createElement('br')); err.appendChild(b);
     toast('📍 Could not find you — there is a note under the form.');
   }
 }
 $('#btnPlanHere').addEventListener('click', planCaptureHere);
-$('#planFrom').addEventListener('input', ()=>{ if(PLAN.herePos && $('#planFrom').value.trim()!=='📍 Right here') PLAN.herePos=null; });
 $('#btnPlanGo').addEventListener('click', planGo);
-[$('#planFrom'), $('#planTo')].forEach(el=> el.addEventListener('keydown', e=>{ if(e.key==='Enter') planGo(); }));
+$('#planTo').addEventListener('keydown', e=>{ if(e.key==='Enter') planGo(); });
 $('#btnPlanAuto').addEventListener('click', planAutoPick);
 $('#btnMakeHunt').addEventListener('click', planMakeHunt);
 $('#btnPlanWider').addEventListener('click', planWider);
@@ -4626,8 +4647,8 @@ async function botFixLocation(){
   botSay('bot','Let me check your location…');
   if(!('geolocation' in navigator)){
     botLogAttempt('Location check', 'this browser shares no location at all');
-    botSay('bot','This browser does not share location at all, so the map can\u2019t find you by itself. You can still play: type your town in Plan My Trip instead — it works just the same.', [
-      {label:'🗺️ Open Plan My Trip and type my town', go:true, fn:()=>{ closeBot(); openPlanner(false); const f=$('#planFrom'); if(f) f.focus(); }}
+    botSay('bot','This browser does not share location at all, so the map can\u2019t find you — and trips in Lil Spotters always start right where you are, so there is no typed starting place to fall back on. The fix is one move: open this page in Chrome or Safari instead — those browsers can share your spot. When the page asks about location, tap \u201CAllow\u201D — that one tap is the only part I can\u2019t do for you. Ready-made hunts still play fine right here, no location needed.', [
+      {label:'🔄 Try again — I opened it in Chrome or Safari', go:true, fn:()=> botFixLocation()}
     ]);
     return {fixed:false};
   }
@@ -4635,9 +4656,8 @@ async function botFixLocation(){
   try{ if(navigator.permissions && navigator.permissions.query){ const st=await navigator.permissions.query({name:'geolocation'}); perm=st.state; } }catch(e){}
   if(perm==='denied'){
     botLogAttempt('Location check', 'the phone has location turned OFF for this app — only the user can turn it back on');
-    botSay('bot','Found it: your phone has location turned OFF for this app. I can\u2019t switch that back on from in here — that one tap has to be yours:\n• On Android/Chrome: tap the lock or tune icon by the web address → Permissions → Location → Allow.\n• On iPhone/Safari: Settings → Privacy → Location Services → Safari Websites → While Using the App.\nThen tap “Try again” and I\u2019ll check right away.', [
-      {label:'🔄 Try again — I turned it on', go:true, fn:()=> botFixLocation()},
-      {label:'🗺️ Just type my town instead', fn:()=>{ closeBot(); openPlanner(false); const f=$('#planFrom'); if(f) f.focus(); }}
+    botSay('bot','Found it: your phone has location turned OFF for this app. I can\u2019t switch that back on from in here — that one tap has to be yours:\n• On Android/Chrome: tap the lock or tune icon by the web address → Permissions → Location → Allow.\n• On iPhone/Safari: Settings → Privacy → Location Services → Safari Websites → While Using the App.\nThen tap “Try again” and I\u2019ll check right away. Trips always start right where you are, so until that tap happens the trip can\u2019t start — I won\u2019t make up a starting place.', [
+      {label:'🔄 Try again — I turned it on', go:true, fn:()=> botFixLocation()}
     ]);
     botOpenCase('Location is not working — the phone has it turned off for the app', true);
     return {fixed:false};
@@ -4714,7 +4734,7 @@ async function botHealth(){
   const lines=[]; let breaking=false;
   /* location */
   let locTxt;
-  if(!('geolocation' in navigator)){ locTxt='⚠ Location: this browser shares none — typed towns still work.'; breaking=true; }
+  if(!('geolocation' in navigator)){ locTxt='⚠ Location: this browser shares none — trips start at your live spot, so open this page in Chrome or Safari to plan one.'; breaking=true; }
   else{
     const pos=await freshPos(8000);
     if(pos){ startGeoWatch(); locTxt='✔ Location: working — I just found you fresh.'; botLogAttempt('Check-up: location', 'working'); }
