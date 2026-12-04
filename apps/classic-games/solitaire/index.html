@@ -15,12 +15,12 @@
 }
 /* ============ SKINS ============ */
 body[data-skin="house"]{
-  --bg:#000000; --bg2:#0b1018; --felt:radial-gradient(120% 90% at 50% 0%, #101a29 0%, #06080c 70%);
+  --bg:#05080E; --bg2:#000000; --felt:radial-gradient(120% 90% at 50% 0%, #101a29 0%, #06080c 70%);
   --panel:#000000; --panel-edge:#2b3c55; --ink:#eaf2ff; --muted:#8fb0d8; --accent:#0096FF; --accent2:#6FC3FF;
   --card-face:linear-gradient(160deg,#fdfdff,#dfe7f2 70%,#c9d6ea); --card-edge:#9fb4cf; --card-shadow:0 2px 6px rgba(0,0,0,.65), inset 0 0 0 1px #fff;
   --card-back:repeating-linear-gradient(45deg,#0d2c5c 0 6px,#123f86 6px 12px),linear-gradient(160deg,#1b56c4,#0a2350);
   --slot:rgba(0,150,255,.10); --slot-edge:rgba(111,195,255,.45);
-  --btn:linear-gradient(180deg,#35496A,#16233A); --btn-edge:#5B82B8; --btn-ink:#eaf2ff;
+  --btn:linear-gradient(180deg,#000000,#000000); --btn-edge:#5B82B8; --btn-ink:#eaf2ff;
   --red:#d92b3a; --black:#141a26; --court:linear-gradient(150deg,#ffe9a8,#f5b942 55%,#b97e14); --sel:#0096FF;
 }
 body[data-skin="classic"]{
@@ -88,7 +88,7 @@ button:disabled{opacity:.45}
 .card.court .pip small{position:absolute;bottom:1px;font-size:9px;letter-spacing:.08em}
 .card.down{background:var(--card-back);border-color:rgba(255,255,255,.25);cursor:default}
 .card.down::after{content:"";position:absolute;inset:4px;border:1.5px solid rgba(255,255,255,.4);border-radius:4px}
-.card.imgcard,.card.down.imgback{background-size:cover;background-position:center;background-repeat:no-repeat;background-color:#000000}
+.card.imgcard,.card.down.imgback{background-size:cover;background-position:center;background-repeat:no-repeat;background-color:#0a0f16}
 .card.down.imgback::after{display:none}
 .card.sel{outline:3px solid var(--sel);outline-offset:1px;transform:translateY(-5px);z-index:60!important}
 .card.hint{outline:3px solid #3ecf6e;outline-offset:1px}
