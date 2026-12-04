@@ -218,7 +218,7 @@
     'background:#000000;border:1px solid #33435e;border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.65);',
     'font:400 15px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#eef2f8}',
     '#jdchat-panel.jdchat-open{display:flex}',
-    '#jdchat-head{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:9px 12px;background:linear-gradient(180deg,#000000,#000000);border-bottom:1px solid #33435e}',
+    '#jdchat-head{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:9px 12px;background:#000000;border-bottom:1px solid #33435e}',
     '#jdchat-head .jdchat-title{font-weight:800;letter-spacing:.04em;font-size:14px;text-transform:uppercase;',
     'background:linear-gradient(180deg,#fdfeff 0%,#e6eef7 30%,#8fa5bd 49%,#eef4fb 52%,#aebfd4 72%,#f4f8fc 100%);',
     '-webkit-background-clip:text;background-clip:text;color:transparent}',
