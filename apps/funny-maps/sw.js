@@ -30,7 +30,7 @@
    spoken from pre-recorded fragments in each character's own picked voice
    (audio/frag/<char>/, 77 clips x 8 characters, transcription-verified);
    the fragment audio rides along on demand like the lines, not in the shell. */
-const SHELL_CACHE = 'funny-maps-shell-v8';
+const SHELL_CACHE = 'funny-maps-shell-v9';
 const SHELL = [
   './',
   './index.html',
