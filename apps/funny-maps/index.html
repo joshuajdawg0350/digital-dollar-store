@@ -7,7 +7,7 @@
 <title>Funny Maps — Right directions. Funny voices.</title>
 <link rel="stylesheet" href="vendor/leaflet.css">
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#0096FF">
+<meta name="theme-color" content="#000000">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -24,10 +24,10 @@
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
   html,body{height:100%; margin:0; background:var(--bg); color:var(--txt);
     font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif; overflow:hidden;}
-  #map{position:absolute; inset:0; background:#070b12; z-index:1;}
+  #map{position:absolute; inset:0; background:#000000; z-index:1;}
   .leaflet-control-attribution{background:rgba(4,6,10,.75)!important; color:#5f748c!important; font-size:9px!important;}
   .leaflet-control-attribution a{color:#7d97b5!important;}
-  .leaflet-control-zoom a{background:#0b1017!important; color:var(--txt)!important; border-color:var(--line)!important;}
+  .leaflet-control-zoom a{background:#000000!important; color:var(--txt)!important; border-color:var(--line)!important;}
 
   /* ---------- Guidance banner ---------- */
   #banner{position:absolute; top:0; left:0; right:0; z-index:900; display:none;
@@ -37,7 +37,7 @@
   #banner.show{display:block;}
   #bannerMain{display:flex; align-items:center; gap:14px;}
   #arrowCircle{flex:0 0 auto; width:88px; height:88px; border-radius:50%;
-    border:3px solid var(--blue); background:radial-gradient(circle at 35% 30%, #1b2f47, #0a1220);
+    border:3px solid var(--blue); background:radial-gradient(circle at 35% 30%, #000000, #000000);
     display:flex; align-items:center; justify-content:center;
     font-size:52px; font-weight:800; color:#fff; text-shadow:0 0 14px var(--blue);}
   #bannerText{flex:1 1 auto; min-width:0;}
@@ -79,16 +79,16 @@
     background:linear-gradient(180deg,#ffffff 20%,#9fc3e8 55%,#e8f3ff 80%); -webkit-background-clip:text; background-clip:text; color:transparent;}
   #tagline{text-align:center; color:var(--blue2); font-size:14.5px; margin:2px 0 10px; font-weight:600;}
   #searchRow{display:flex; gap:8px;}
-  #searchInput{flex:1; min-height:56px; border-radius:12px; border:1.5px solid var(--line); background:#0a111c;
+  #searchInput{flex:1; min-height:56px; border-radius:12px; border:1.5px solid var(--line); background:#000000;
     color:var(--txt); font-size:17px; padding:0 14px; outline:none;}
   #searchInput:focus{border-color:var(--blue);}
   .bigBtn{min-height:56px; border-radius:12px; border:none; font-size:17px; font-weight:800; cursor:pointer; padding:0 18px;}
-  #searchBtn{background:linear-gradient(180deg,#2ea8ff,#0077d4); color:#fff;}
+  #searchBtn{background:linear-gradient(180deg,#000000,#000000); color:#fff;}
   #results{display:none; margin-top:8px; border:1px solid var(--line); border-radius:12px; overflow:hidden;}
-  .result{padding:13px 14px; font-size:16px; border-bottom:1px solid var(--line); background:#0a111c; cursor:pointer;}
+  .result{padding:13px 14px; font-size:16px; border-bottom:1px solid var(--line); background:#000000; cursor:pointer;}
   .result:last-child{border-bottom:none;}
   .result small{display:block; color:var(--dim); font-size:12.5px; margin-top:2px;}
-  #destLine{display:none; margin-top:10px; font-size:15.5px; background:#0a111c; border:1px solid var(--line); border-radius:12px; padding:11px 13px; line-height:1.35;}
+  #destLine{display:none; margin-top:10px; font-size:15.5px; background:#000000; border:1px solid var(--line); border-radius:12px; padding:11px 13px; line-height:1.35;}
   #destLine b{color:var(--blue2);}
   #routeSummary{display:none; margin-top:8px; font-size:16px; color:var(--good); font-weight:700;}
   .secLabel{font-size:13px; letter-spacing:1.6px; color:var(--dim); font-weight:800; margin:14px 0 8px;}
@@ -97,9 +97,9 @@
   @keyframes pickerPulse{ 0%,100%{ box-shadow:0 0 0 0 rgba(0,150,255,0); } 50%{ box-shadow:0 0 0 3px rgba(0,150,255,.85), 0 0 22px rgba(0,150,255,.45); } }
   .charCard{border:2px solid var(--line); border-radius:14px; background:var(--panel2); padding:11px 12px; cursor:pointer; min-height:76px;}
   .charCard.on{border-color:var(--blue); background:rgba(0,150,255,.14); box-shadow:0 0 12px rgba(0,150,255,.3);}
-  .charCard .avatar{width:58px; height:58px; border-radius:50%; object-fit:cover; float:left; margin-right:10px; border:2px solid var(--line); background:#1a2432;}
+  .charCard .avatar{width:58px; height:58px; border-radius:50%; object-fit:cover; float:left; margin-right:10px; border:2px solid var(--line); background:#000000;}
   .charCard.on .avatar{border-color:var(--blue);}
-  .charCard .avatar.pinAv{display:flex; align-items:center; justify-content:center; font-size:31px; background:#0d1622;}
+  .charCard .avatar.pinAv{display:flex; align-items:center; justify-content:center; font-size:31px; background:#000000;}
   .charCard.regularCard{grid-column:1 / -1; min-height:64px;}
   .chipPin{font-size:16px; margin-right:4px; vertical-align:-2px;}
   .chipAv{width:26px; height:26px; border-radius:50%; object-fit:cover; vertical-align:-7px; margin-right:4px; border:1.5px solid var(--line);}
@@ -122,7 +122,7 @@
   .tog.on{border-color:var(--blue); background:rgba(0,150,255,.16);}
   .tog small{display:block; font-size:12px; color:var(--dim); font-weight:600;}
   #actionRow{display:flex; gap:9px; margin-top:12px;}
-  #goBtn{flex:1.2; background:linear-gradient(180deg,#2ea8ff,#0077d4); color:#fff;}
+  #goBtn{flex:1.2; background:linear-gradient(180deg,#000000,#000000); color:#fff;}
   #demoBtn{flex:1; background:linear-gradient(180deg,#e8eef5,#9db4cc); color:#0a1220;}
   #startBtn{flex:1; background:linear-gradient(180deg,#37d67a,#1d9e50); color:#fff; display:none;}
   #statusLine{margin-top:10px; font-size:13.5px; color:var(--dim); text-align:center; line-height:1.4;}
@@ -160,12 +160,12 @@
   #locPill .dot{display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--good); margin-right:6px;}
   #locPill.stale .dot{background:var(--warn);}
   #locPill.off .dot{background:#e5484d;}
-  #deniedCard{position:absolute; left:12px; right:12px; bottom:14px; z-index:990; background:#151c28;
+  #deniedCard{position:absolute; left:12px; right:12px; bottom:14px; z-index:990; background:#000000;
     border:2px solid var(--warn); border-radius:14px; padding:14px 16px; display:none; font-size:15px; line-height:1.45;}
   #deniedCard.show{display:block;}
   #deniedCard b{color:var(--warn);}
   #deniedCard button{margin-top:10px; min-height:46px; border-radius:10px; border:none; padding:0 16px;
-    background:linear-gradient(180deg,#2ea8ff,#0077d4); color:#fff; font-size:15px; font-weight:800; cursor:pointer;}
+    background:linear-gradient(180deg,#000000,#000000); color:#fff; font-size:15px; font-weight:800; cursor:pointer;}
   #scrollFx{position:absolute; inset:0; z-index:450; pointer-events:none; display:none;
     background:
       radial-gradient(ellipse at 50% 42%, rgba(0,0,0,0) 55%, rgba(101,67,33,.30) 100%),
@@ -220,8 +220,8 @@
   }
 
   /* ---------- install bar (home-screen icon) ---------- */
-  #installBar{flex:0 0 auto;background:linear-gradient(180deg,#0d2f4d,#081c30);border-bottom:2px solid #0096FF;padding:8px 10px;z-index:45;position:relative}
-  #installBtn{width:100%;min-height:48px;border:1px solid #66ccff;border-radius:12px;background:linear-gradient(180deg,#00b0ff,#0077cc);color:#fff;font-size:15px;font-weight:800;cursor:pointer;box-shadow:0 0 12px rgba(0,150,255,.5);font-family:inherit}
+  #installBar{flex:0 0 auto;background:linear-gradient(180deg,#000000,#000000);border-bottom:2px solid #0096FF;padding:8px 10px;z-index:45;position:relative}
+  #installBtn{width:100%;min-height:48px;border:1px solid #66ccff;border-radius:12px;background:linear-gradient(180deg,#000000,#000000);color:#fff;font-size:15px;font-weight:800;cursor:pointer;box-shadow:0 0 12px rgba(0,150,255,.5);font-family:inherit}
   #installBtn:active{transform:scale(.98)}
   #installSteps{display:none;margin-top:8px;background:#04060A;border:1px solid #263449;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.55;color:#E8EDF2;text-align:left}
   #installSteps b{color:#6FC3FF}
@@ -248,7 +248,7 @@
     border-top:none; box-shadow:0 -14px 44px rgba(0,0,0,.75), 0 -2px 0 0 var(--blue), 0 -3px 18px rgba(0,150,255,.35); }
   #sheetBody{ scrollbar-width:thin; scrollbar-color:#2c4a6b transparent; }
   #sheetBody::-webkit-scrollbar{ width:5px; }
-  #sheetBody::-webkit-scrollbar-thumb{ background:linear-gradient(180deg,#3d6ea5,#22344a); border-radius:3px; }
+  #sheetBody::-webkit-scrollbar-thumb{ background:linear-gradient(180deg,#000000,#000000); border-radius:3px; }
   #sheetBody::-webkit-scrollbar-track{ background:transparent; }
 
   .secLabel{ position:relative; padding-left:13px; color:#c7d9ec; }
@@ -256,18 +256,18 @@
     background:linear-gradient(180deg, var(--blue) 55%, #e5484d); box-shadow:0 0 8px rgba(0,150,255,.5); }
 
   /* search */
-  #searchInput{ background:linear-gradient(180deg,#0a1322,#0d1828); border:1.5px solid #2c4a6b;
+  #searchInput{ background:linear-gradient(180deg,#000000,#000000); border:1.5px solid #2c4a6b;
     box-shadow:inset 0 2px 8px rgba(0,0,0,.6), 0 1px 0 rgba(120,180,255,.08); transition:border-color .2s, box-shadow .2s; }
   #searchInput:focus{ border-color:var(--blue); box-shadow:inset 0 2px 8px rgba(0,0,0,.6), 0 0 0 3px rgba(0,150,255,.18), 0 0 16px rgba(0,150,255,.25); }
-  #searchBtn, #goBtn{ background:linear-gradient(180deg,#45b6ff,#0077d4 55%,#005ea8);
+  #searchBtn, #goBtn{ background:linear-gradient(180deg,#000000,#000000 55%,#000000);
     box-shadow:0 4px 16px rgba(0,119,212,.45), inset 0 1px 0 rgba(255,255,255,.35); text-shadow:0 1px 2px rgba(0,0,0,.35); }
   #demoBtn{ background:linear-gradient(180deg,#fdfefe,#b9cfe4 55%,#8fa9c4); color:#0a1420;
     box-shadow:0 4px 14px rgba(0,0,0,.4), inset 0 1px 0 #fff; }
   #startBtn{ background:linear-gradient(180deg,#4fe38c,#1d9e50 60%,#157a3c);
     box-shadow:0 4px 16px rgba(29,158,80,.4), inset 0 1px 0 rgba(255,255,255,.35); }
-  .result{ background:linear-gradient(180deg,#0c1624,#0a111c); transition:background .15s; }
+  .result{ background:linear-gradient(180deg,#000000,#000000); transition:background .15s; }
   .result:active{ background:rgba(0,150,255,.18); }
-  #destLine{ background:linear-gradient(180deg,#0c1624,#0a111c); border-left:4px solid var(--blue);
+  #destLine{ background:linear-gradient(180deg,#000000,#000000); border-left:4px solid var(--blue);
     box-shadow:0 3px 12px rgba(0,0,0,.35); }
   #routeSummary{ background:rgba(55,214,122,.08); border:1px solid rgba(55,214,122,.35); border-radius:12px; padding:9px 12px; }
 
@@ -332,9 +332,9 @@
   .lmPin .lmCam{ font-size:17px; filter:drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
   .lmPin .lmDot{ position:absolute; top:-3px; right:-3px; width:11px; height:11px; border-radius:50%;
     background:#e5484d; border:2px solid #fff; box-shadow:0 2px 6px rgba(0,0,0,.5); }
-  .leaflet-popup-content-wrapper{ background:linear-gradient(180deg,#101c2c,#0a111c); color:var(--txt);
+  .leaflet-popup-content-wrapper{ background:linear-gradient(180deg,#000000,#000000); color:var(--txt);
     border:1.5px solid var(--blue); border-radius:14px; box-shadow:0 10px 30px rgba(0,0,0,.65); }
-  .leaflet-popup-tip{ background:#0a111c; border:1px solid var(--blue); }
+  .leaflet-popup-tip{ background:#000000; border:1px solid var(--blue); }
   .leaflet-popup-content{ margin:13px 15px; font-family:inherit; }
   .lmPop b{ font-size:16.5px; display:block; line-height:1.25; }
   .lmPop .lmCity{ color:var(--blue2); font-size:12.5px; font-weight:700; letter-spacing:.4px; }
@@ -359,7 +359,7 @@
   /* emergency + install polish */
   .stBtn{ border-radius:12px; background:linear-gradient(180deg, rgba(30,48,72,.7), rgba(11,19,30,.95)); }
   #emergBtn{ box-shadow:0 4px 14px rgba(0,0,0,.4), inset 0 1px 0 #fff; }
-  #installBtn{ background:linear-gradient(180deg,#45b6ff,#0077cc 60%,#005ea8);
+  #installBtn{ background:linear-gradient(180deg,#000000,#000000 60%,#000000);
     box-shadow:0 4px 16px rgba(0,150,255,.45), inset 0 1px 0 rgba(255,255,255,.35); border-color:#8fd0ff; }
   @media (min-width:900px){
     #sheet{ border-left:none; box-shadow:-14px 0 44px rgba(0,0,0,.7), -2px 0 0 0 var(--blue), -3px 0 18px rgba(0,150,255,.3); }
@@ -426,7 +426,7 @@
   .msg{ max-width:88%; padding:11px 13px; border-radius:15px; font-size:15.5px; line-height:1.45; }
   .msg.bot{ align-self:flex-start; background:linear-gradient(160deg, rgba(38,58,84,.75), rgba(12,20,32,.97));
     border:1.5px solid #2c4a6b; border-bottom-left-radius:5px; }
-  .msg.user{ align-self:flex-end; background:linear-gradient(180deg,#2ea8ff,#0077d4); color:#fff;
+  .msg.user{ align-self:flex-end; background:linear-gradient(180deg,#000000,#000000); color:#fff;
     border-bottom-right-radius:5px; box-shadow:0 3px 10px rgba(0,119,212,.35); }
   .msg a{ color:var(--blue2); font-weight:700; }
   .msgActs{ display:flex; flex-wrap:wrap; gap:7px; margin-top:9px; }
@@ -438,9 +438,9 @@
     border:1.5px solid #2c4a6b; background:var(--panel2); color:var(--txt); font-size:13.5px; font-weight:700; }
   #chatRow{ display:flex; gap:8px; padding:10px 12px calc(10px + env(safe-area-inset-bottom)); background:var(--panel); border-top:2px solid var(--blue); }
   #chatInput{ flex:1; min-height:52px; border-radius:12px; border:1.5px solid #2c4a6b; padding:0 13px;
-    background:linear-gradient(180deg,#0a1322,#0d1828); color:var(--txt); font-size:16px; outline:none; }
+    background:linear-gradient(180deg,#000000,#000000); color:var(--txt); font-size:16px; outline:none; }
   #chatInput:focus{ border-color:var(--blue); }
-  #chatSend{ background:linear-gradient(180deg,#2ea8ff,#0077d4); color:#fff; }
+  #chatSend{ background:linear-gradient(180deg,#000000,#000000); color:#fff; }
 
 </style>
 </head>
