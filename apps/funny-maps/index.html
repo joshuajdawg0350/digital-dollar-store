@@ -93,6 +93,8 @@
   #routeSummary{display:none; margin-top:8px; font-size:16px; color:var(--good); font-weight:700;}
   .secLabel{font-size:13px; letter-spacing:1.6px; color:var(--dim); font-weight:800; margin:14px 0 8px;}
   #picker{display:grid; grid-template-columns:1fr 1fr; gap:9px;}
+  #picker.pickerPulse{ animation:pickerPulse 1.2s ease-in-out 2; border-radius:14px; }
+  @keyframes pickerPulse{ 0%,100%{ box-shadow:0 0 0 0 rgba(0,150,255,0); } 50%{ box-shadow:0 0 0 3px rgba(0,150,255,.85), 0 0 22px rgba(0,150,255,.45); } }
   .charCard{border:2px solid var(--line); border-radius:14px; background:var(--panel2); padding:11px 12px; cursor:pointer; min-height:76px;}
   .charCard.on{border-color:var(--blue); background:rgba(0,150,255,.14); box-shadow:0 0 12px rgba(0,150,255,.3);}
   .charCard .avatar{width:58px; height:58px; border-radius:50%; object-fit:cover; float:left; margin-right:10px; border:2px solid var(--line); background:#1a2432;}
@@ -382,6 +384,14 @@
     box-shadow:0 8px 26px rgba(29,158,80,.55), inset 0 1px 0 rgba(255,255,255,.4), 0 0 22px rgba(55,214,122,.3);
     text-shadow:0 1px 3px rgba(0,0,0,.4); }
   #mapStartBtn:active{ transform:translateX(-50%) scale(.985); }
+  /* Pre-trip trip facts ON THE MAP (ETA + arrival clock + distance),
+     sitting just above START JOURNEY in the ready state. */
+  #tripMeta{ position:absolute; left:50%; transform:translateX(-50%);
+    bottom:calc(130px + env(safe-area-inset-bottom)); z-index:960; display:none;
+    padding:8px 18px; border-radius:999px; white-space:nowrap;
+    background:var(--panel); border:1.5px solid var(--blue); color:#fff;
+    font-size:16px; font-weight:800; letter-spacing:.4px;
+    box-shadow:0 4px 14px rgba(0,0,0,.5); }
   /* Ready-state way back to the plan panel (change destination/co-pilot). */
   #planBtn{ position:absolute; left:10px; top:10px; z-index:960; display:none;
     min-height:44px; padding:0 15px; border-radius:999px; cursor:pointer;
@@ -447,6 +457,7 @@
 <!-- Ready state (destination picked, view flipped to the map):
      START JOURNEY on the map itself + a way back to the plan panel. -->
 <button id="mapStartBtn">🚗 START JOURNEY</button>
+<div id="tripMeta"></div>
 <button id="planBtn">✎ Plan</button>
 
 <!-- Guidance banner (navigation mode) -->
@@ -763,6 +774,26 @@ const CHARS = {
     lines:{} }
 };
 const CHAR_ORDER = ["bubba","jermaine","hurt","doright","steve","nora","smiri","dislexa"];
+
+/* ---------- recorded character lines ----------
+   The approved line books in Joshua's picked voices (rendered
+   2026-11-20 from the saved avocado_v2 samples: Bubba=briggs,
+   Jermaine=miles attitude, Hurt=hubert angry, Do-right=qvd_00325,
+   Steve=qvd_03619, Nora=qvd_01739, Smiri/Dislexa=pb1_android_06).
+   LINE_AUDIO[char][key][i] is the recording of CHARS[char].lines[key][i].
+   Garnish is played from these files, never from the device synth.
+   The 'traffic' and 'speed' banks are recorded and shipped, but no
+   app event fires them yet (no traffic/speed data source in the app). */
+const LINE_AUDIO = {
+  bubba: { depart: ["audio/lines/bubba-depart-1.mp3", "audio/lines/bubba-depart-2.mp3"], straight: ["audio/lines/bubba-straight-1.mp3", "audio/lines/bubba-straight-2.mp3", "audio/lines/bubba-straight-3.mp3", "audio/lines/bubba-straight-4.mp3", "audio/lines/bubba-straight-5.mp3", "audio/lines/bubba-straight-6.mp3"], left: ["audio/lines/bubba-left-1.mp3", "audio/lines/bubba-left-2.mp3"], slightLeft: ["audio/lines/bubba-slightLeft-1.mp3"], slightRight: ["audio/lines/bubba-slightRight-1.mp3"], uturn: ["audio/lines/bubba-uturn-1.mp3"], roundabout: ["audio/lines/bubba-roundabout-1.mp3"], exit: ["audio/lines/bubba-exit-1.mp3"], recalc: ["audio/lines/bubba-recalc-1.mp3", "audio/lines/bubba-recalc-2.mp3"], traffic: ["audio/lines/bubba-traffic-1.mp3"], speed: ["audio/lines/bubba-speed-1.mp3", "audio/lines/bubba-speed-2.mp3"], arrive: ["audio/lines/bubba-arrive-1.mp3", "audio/lines/bubba-arrive-2.mp3", "audio/lines/bubba-arrive-3.mp3", "audio/lines/bubba-arrive-4.mp3", "audio/lines/bubba-arrive-5.mp3"] },
+  jermaine: { straight: ["audio/lines/jermaine-straight-1.mp3"], right: ["audio/lines/jermaine-right-1.mp3"], slightRight: ["audio/lines/jermaine-slightRight-1.mp3"], uturn: ["audio/lines/jermaine-uturn-1.mp3"], merge: ["audio/lines/jermaine-merge-1.mp3"], recalc: ["audio/lines/jermaine-recalc-1.mp3"] },
+  hurt: { depart: ["audio/lines/hurt-depart-1.mp3"], straight: ["audio/lines/hurt-straight-1.mp3"], left: ["audio/lines/hurt-left-1.mp3", "audio/lines/hurt-left-2.mp3"], right: ["audio/lines/hurt-right-1.mp3"], slightRight: ["audio/lines/hurt-slightRight-1.mp3"], uturn: ["audio/lines/hurt-uturn-1.mp3"], roundabout: ["audio/lines/hurt-roundabout-1.mp3"], merge: ["audio/lines/hurt-merge-1.mp3"], exit: ["audio/lines/hurt-exit-1.mp3"], recalc: ["audio/lines/hurt-recalc-1.mp3", "audio/lines/hurt-recalc-2.mp3"], traffic: ["audio/lines/hurt-traffic-1.mp3"], speed: ["audio/lines/hurt-speed-1.mp3"], arrive: ["audio/lines/hurt-arrive-1.mp3", "audio/lines/hurt-arrive-2.mp3"] },
+  doright: { depart: ["audio/lines/doright-depart-1.mp3"], straight: ["audio/lines/doright-straight-1.mp3"], left: ["audio/lines/doright-left-1.mp3", "audio/lines/doright-left-2.mp3"], right: ["audio/lines/doright-right-1.mp3"], slightRight: ["audio/lines/doright-slightRight-1.mp3"], roundabout: ["audio/lines/doright-roundabout-1.mp3"], merge: ["audio/lines/doright-merge-1.mp3"], exit: ["audio/lines/doright-exit-1.mp3"], recalc: ["audio/lines/doright-recalc-1.mp3", "audio/lines/doright-recalc-2.mp3"], traffic: ["audio/lines/doright-traffic-1.mp3"], speed: ["audio/lines/doright-speed-1.mp3"], arrive: ["audio/lines/doright-arrive-1.mp3", "audio/lines/doright-arrive-2.mp3", "audio/lines/doright-arrive-3.mp3"] },
+  steve: { depart: ["audio/lines/steve-depart-1.mp3"], straight: ["audio/lines/steve-straight-1.mp3"], left: ["audio/lines/steve-left-1.mp3", "audio/lines/steve-left-2.mp3"], right: ["audio/lines/steve-right-1.mp3"], slightRight: ["audio/lines/steve-slightRight-1.mp3"], uturn: ["audio/lines/steve-uturn-1.mp3"], roundabout: ["audio/lines/steve-roundabout-1.mp3"], merge: ["audio/lines/steve-merge-1.mp3"], exit: ["audio/lines/steve-exit-1.mp3"], recalc: ["audio/lines/steve-recalc-1.mp3", "audio/lines/steve-recalc-2.mp3"], traffic: ["audio/lines/steve-traffic-1.mp3"], speed: ["audio/lines/steve-speed-1.mp3"], arrive: ["audio/lines/steve-arrive-1.mp3", "audio/lines/steve-arrive-2.mp3"] },
+  nora: { depart: ["audio/lines/nora-depart-1.mp3"], straight: ["audio/lines/nora-straight-1.mp3"], left: ["audio/lines/nora-left-1.mp3", "audio/lines/nora-left-2.mp3"], right: ["audio/lines/nora-right-1.mp3"], slightRight: ["audio/lines/nora-slightRight-1.mp3"], uturn: ["audio/lines/nora-uturn-1.mp3"], roundabout: ["audio/lines/nora-roundabout-1.mp3"], merge: ["audio/lines/nora-merge-1.mp3"], exit: ["audio/lines/nora-exit-1.mp3"], recalc: ["audio/lines/nora-recalc-1.mp3", "audio/lines/nora-recalc-2.mp3"], traffic: ["audio/lines/nora-traffic-1.mp3"], speed: ["audio/lines/nora-speed-1.mp3"], arrive: ["audio/lines/nora-arrive-1.mp3", "audio/lines/nora-arrive-2.mp3"] },
+  smiri: { depart: ["audio/lines/smiri-depart-1.mp3"], straight: ["audio/lines/smiri-straight-1.mp3"], left: ["audio/lines/smiri-left-1.mp3", "audio/lines/smiri-left-2.mp3"], right: ["audio/lines/smiri-right-1.mp3"], slightRight: ["audio/lines/smiri-slightRight-1.mp3"], uturn: ["audio/lines/smiri-uturn-1.mp3"], roundabout: ["audio/lines/smiri-roundabout-1.mp3"], merge: ["audio/lines/smiri-merge-1.mp3"], exit: ["audio/lines/smiri-exit-1.mp3"], recalc: ["audio/lines/smiri-recalc-1.mp3", "audio/lines/smiri-recalc-2.mp3"], traffic: ["audio/lines/smiri-traffic-1.mp3"], speed: ["audio/lines/smiri-speed-1.mp3"], arrive: ["audio/lines/smiri-arrive-1.mp3", "audio/lines/smiri-arrive-2.mp3"] },
+  dislexa: { depart: ["audio/lines/dislexa-depart-1.mp3"], straight: ["audio/lines/dislexa-straight-1.mp3"], left: ["audio/lines/dislexa-left-1.mp3", "audio/lines/dislexa-left-2.mp3"], right: ["audio/lines/dislexa-right-1.mp3"], slightRight: ["audio/lines/dislexa-slightRight-1.mp3"], uturn: ["audio/lines/dislexa-uturn-1.mp3"], roundabout: ["audio/lines/dislexa-roundabout-1.mp3"], merge: ["audio/lines/dislexa-merge-1.mp3"], exit: ["audio/lines/dislexa-exit-1.mp3"], recalc: ["audio/lines/dislexa-recalc-1.mp3", "audio/lines/dislexa-recalc-2.mp3"], traffic: ["audio/lines/dislexa-traffic-1.mp3"], speed: ["audio/lines/dislexa-speed-1.mp3"], arrive: ["audio/lines/dislexa-arrive-1.mp3", "audio/lines/dislexa-arrive-2.mp3"] },
+};
 const REGULAR_KEY = 'regular';
 function isRegular(){ return charKey === REGULAR_KEY; }
 function isSmiri(){ return charKey === 'smiri'; }
@@ -1000,6 +1031,7 @@ function fmtDistShort(m){
   if (units === 'metric'){ if (m < 950) return Math.round(m/10)*10 + ' m'; return (m/1000).toFixed(1) + ' km'; }
   if (m < 300) return Math.round(m*3.28084/10)*10 + ' ft'; return (m/1609.34).toFixed(1) + ' mi'; }
 function fmtDur(s){ const m = Math.round(s/60); return m >= 60 ? Math.floor(m/60) + ' hr ' + (m%60) + ' min' : m + ' min'; }
+function fmtClock(ts){ try { return new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); } catch(e){ return ''; } }
 function cap(s){ return s.charAt(0).toUpperCase() + s.slice(1); }
 function esc(s){ return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 /* fetch with a hard timeout on EVERY browser (audit #10): AbortSignal.timeout
@@ -1167,13 +1199,35 @@ function reverseRoute(rt){
 /* ---------- speech: instruction first, garnish after ---------- */
 const speechQ = []; let speaking = false, speechToken = 0;
 const lastLineIdx = {};
-function pickLine(charK, key){
-  const lines = CHARS[charK].lines[key]; if (!lines || !lines.length) return null;
+function pickLineIdx(charK, key){
+  const lines = CHARS[charK].lines[key]; if (!lines || !lines.length) return -1;
   let i = Math.floor(Math.random() * lines.length);
   const lk = charK + ':' + key;
   if (lines.length > 1 && lastLineIdx[lk] === i) i = (i + 1) % lines.length;
-  lastLineIdx[lk] = i; return lines[i];
+  lastLineIdx[lk] = i; return i;
 }
+function pickLine(charK, key){
+  const i = pickLineIdx(charK, key);
+  return i < 0 ? null : CHARS[charK].lines[key][i];
+}
+/* A picked line WITH its recording. Garnish is always one of these —
+   the character's approved lines in their picked voice. A key with no
+   approved line returns null and stays silent; the device synth never
+   improvises a character line. */
+function pickLineEntry(charK, key){
+  const i = pickLineIdx(charK, key);
+  if (i < 0) return null;
+  const bank = (LINE_AUDIO[charK] || {})[key] || [];
+  return { text: CHARS[charK].lines[key][i], audio: bank[i] || null };
+}
+function speakLine(charK, entry, kind, meta){
+  if (entry) enqueueSpeech(entry.text, kind, meta, charK, entry.audio);
+}
+/* Voice picking: the character's named voice if this device has it, else
+   the device's first English voice, else NO voice set at all (the device
+   default) — with the character's pitch/rate applied in every case.
+   A missing named voice must never mean silence. */
+
 /* Voice picking: the character's named voice if this device has it, else
    the device's first English voice, else NO voice set at all (the device
    default) — with the character's pitch/rate applied in every case.
@@ -1198,14 +1252,43 @@ window.__speechErrors = [];
 window.addEventListener('pointerdown', () => { try { if ('speechSynthesis' in window) speechSynthesis.resume(); } catch(e){} }, { passive: true });
 function speak(text, kind, meta){ enqueueSpeech(text, kind, meta, charKey); }
 function speakAs(charK, text, kind){ enqueueSpeech(text, kind, null, charK); }
-function enqueueSpeech(text, kind, meta, charK){
+function enqueueSpeech(text, kind, meta, charK, audio){
   const entry = { char: charK, kind: kind, text: text };
+  if (audio) entry.audio = audio;
   if (meta) Object.assign(entry, meta);
   window.__spoken.push(entry);
   $('qa-log').textContent += '[' + kind + '] ' + text + '\n';
   if (!soundOn) return;
-  speechQ.push({ text: text, charK: charK }); pumpSpeech();
+  speechQ.push({ text: text, charK: charK, audio: audio || null }); pumpSpeech();
 }
+/* Recorded-line playback: one shared element, stopped by the same
+   cancel paths that stop the synth (Hear me, character switch, Voice
+   toggle). If a recording cannot play (missing file, blocked), the
+   line falls back to the synth for that one line — a voice problem
+   must never become silence. */
+let lineAudioEl = null;
+function stopLineAudio(){
+  if (!lineAudioEl) return;
+  try { lineAudioEl.onended = null; lineAudioEl.onerror = null; lineAudioEl.pause(); lineAudioEl.removeAttribute('src'); lineAudioEl.load(); } catch(e){}
+}
+function playLineAudio(item, tok, done){
+  try {
+    if (!lineAudioEl) lineAudioEl = new Audio();
+    const el = lineAudioEl;
+    el.onended = done;
+    el.onerror = () => {
+      if (tok !== speechToken) return;
+      el.onended = null; el.onerror = null;
+      window.__speechErrors.push({ error: 'audio-file', text: item.text });
+      speakWithSynth(item, tok, done);
+    };
+    el.src = item.audio;
+    const pr = el.play();
+    if (pr && pr.catch) pr.catch(() => { if (el.onerror) el.onerror(); });
+    setTimeout(done, isQA ? 150 : 25000);  /* safety: the queue can never wedge */
+  } catch(e){ speakWithSynth(item, tok, done); }
+}
+
 function pumpSpeech(){
   if (speaking) return;
   const item = speechQ.shift(); if (!item) return;
@@ -1215,8 +1298,13 @@ function pumpSpeech(){
     if (!n){ voicesWaited = true; speechQ.unshift(item); setTimeout(pumpSpeech, 650); return; }
     voicesWaited = true;
   }
-  speaking = true; const tok = ++speechToken, ch = CHARS[item.charK];
+  speaking = true; const tok = ++speechToken;
   const done = () => { if (tok === speechToken){ speaking = false; pumpSpeech(); } };
+  if (item.audio){ playLineAudio(item, tok, done); return; }
+  speakWithSynth(item, tok, done);
+}
+function speakWithSynth(item, tok, done){
+  const ch = CHARS[item.charK];
   try {
     speechSynthesis.resume();  /* Android Chrome parks the queue; wake it every time */
     const u = new SpeechSynthesisUtterance(item.text);
@@ -1239,10 +1327,117 @@ function pumpSpeech(){
     setTimeout(done, isQA ? 150 : Math.max(4000, 1500 + item.text.length * 85 / (ch.rate || 1)));
   } catch(e){ speaking = false; pumpSpeech(); }
 }
+
 /* The one and only way guidance is spoken. Instruction. Then joke.
    REGULAR MAPS MODE: the instruction is spoken and that is ALL — the
    garnish branch is refused outright while Regular is active, on top of
    Regular's line book being empty. Plain in, plain out. */
+/* ---------- DIRECTION FRAGMENTS — directions in the character's own voice ----------
+   Joshua's order (2026-11-20 19:36): the turn-by-turn DIRECTIONS themselves
+   are spoken in the selected character's picked voice — the device synth is
+   no longer any character's direction voice. Every spoken direction is
+   assembled from pre-recorded fragments in that character's voice
+   (audio/frag/<char>/): an advance call is [distance fragment] + [action
+   fragment], the final call is the action's "now." fragment, departure is a
+   compass fragment, and arrival / recalc lead-in / off-route are fixed
+   fragments. Street names are not spoken — they stay on the banner, exactly
+   as displayed (the recorded-voice GPS design). A character or maneuver
+   with no fragment falls back to the previous text path for that one
+   instruction — a voice gap must never become silence. Smiri's wrongness
+   is applied at fragment level (mirrored action, inflated distance,
+   mirrored compass); the map stays true. Dislexa's route itself is built
+   backwards by the app (see buildRoute); her fragments speak that route's
+   maneuvers in her own voice. ROLLOUT (2026-11-20 21:30, Joshua's go):
+   all 8 characters carry the full 77-fragment bank, every clip
+   transcription-verified word-for-word. */
+const FRAG_PREFIX = 'audio/frag/';
+const FRAG_AUDIO = { bubba: { d100: 'd100.mp3', d200: 'd200.mp3', d300: 'd300.mp3', d400: 'd400.mp3', d500: 'd500.mp3', d600: 'd600.mp3', d700: 'd700.mp3', d800: 'd800.mp3', d900: 'd900.mp3', d1000: 'd1000.mp3', m03: 'm03.mp3', m04: 'm04.mp3', m05: 'm05.mp3', m06: 'm06.mp3', m07: 'm07.mp3', m08: 'm08.mp3', m09: 'm09.mp3', m10: 'm10.mp3', m15: 'm15.mp3', m20: 'm20.mp3', m30: 'm30.mp3', m50: 'm50.mp3', left: 'left.mp3', right: 'right.mp3', sharpLeft: 'sharpLeft.mp3', sharpRight: 'sharpRight.mp3', slightLeft: 'slightLeft.mp3', slightRight: 'slightRight.mp3', turnBare: 'turnBare.mp3', endLeft: 'endLeft.mp3', endRight: 'endRight.mp3', continue: 'continue.mp3', merge: 'merge.mp3', keepLeft: 'keepLeft.mp3', keepRight: 'keepRight.mp3', ramp: 'ramp.mp3', uturn: 'uturn.mp3', rb1: 'rb1.mp3', rb2: 'rb2.mp3', rb3: 'rb3.mp3', rb4: 'rb4.mp3', rb5: 'rb5.mp3', rb6: 'rb6.mp3', arriveTail: 'arriveTail.mp3', leftNow: 'leftNow.mp3', rightNow: 'rightNow.mp3', sharpLeftNow: 'sharpLeftNow.mp3', sharpRightNow: 'sharpRightNow.mp3', slightLeftNow: 'slightLeftNow.mp3', slightRightNow: 'slightRightNow.mp3', turnBareNow: 'turnBareNow.mp3', endLeftNow: 'endLeftNow.mp3', endRightNow: 'endRightNow.mp3', continueNow: 'continueNow.mp3', mergeNow: 'mergeNow.mp3', keepLeftNow: 'keepLeftNow.mp3', keepRightNow: 'keepRightNow.mp3', rampNow: 'rampNow.mp3', uturnNow: 'uturnNow.mp3', rb1Now: 'rb1Now.mp3', rb2Now: 'rb2Now.mp3', rb3Now: 'rb3Now.mp3', rb4Now: 'rb4Now.mp3', rb5Now: 'rb5Now.mp3', rb6Now: 'rb6Now.mp3', headNorth: 'headNorth.mp3', headNortheast: 'headNortheast.mp3', headEast: 'headEast.mp3', headSoutheast: 'headSoutheast.mp3', headSouth: 'headSouth.mp3', headSouthwest: 'headSouthwest.mp3', headWest: 'headWest.mp3', headNorthwest: 'headNorthwest.mp3', headRoute: 'headRoute.mp3', arrived: 'arrived.mp3', recalcLead: 'recalcLead.mp3', offroute: 'offroute.mp3' }, jermaine: { d100: 'd100.mp3', d200: 'd200.mp3', d300: 'd300.mp3', d400: 'd400.mp3', d500: 'd500.mp3', d600: 'd600.mp3', d700: 'd700.mp3', d800: 'd800.mp3', d900: 'd900.mp3', d1000: 'd1000.mp3', m03: 'm03.mp3', m04: 'm04.mp3', m05: 'm05.mp3', m06: 'm06.mp3', m07: 'm07.mp3', m08: 'm08.mp3', m09: 'm09.mp3', m10: 'm10.mp3', m15: 'm15.mp3', m20: 'm20.mp3', m30: 'm30.mp3', m50: 'm50.mp3', left: 'left.mp3', right: 'right.mp3', sharpLeft: 'sharpLeft.mp3', sharpRight: 'sharpRight.mp3', slightLeft: 'slightLeft.mp3', slightRight: 'slightRight.mp3', turnBare: 'turnBare.mp3', endLeft: 'endLeft.mp3', endRight: 'endRight.mp3', continue: 'continue.mp3', merge: 'merge.mp3', keepLeft: 'keepLeft.mp3', keepRight: 'keepRight.mp3', ramp: 'ramp.mp3', uturn: 'uturn.mp3', rb1: 'rb1.mp3', rb2: 'rb2.mp3', rb3: 'rb3.mp3', rb4: 'rb4.mp3', rb5: 'rb5.mp3', rb6: 'rb6.mp3', arriveTail: 'arriveTail.mp3', leftNow: 'leftNow.mp3', rightNow: 'rightNow.mp3', sharpLeftNow: 'sharpLeftNow.mp3', sharpRightNow: 'sharpRightNow.mp3', slightLeftNow: 'slightLeftNow.mp3', slightRightNow: 'slightRightNow.mp3', turnBareNow: 'turnBareNow.mp3', endLeftNow: 'endLeftNow.mp3', endRightNow: 'endRightNow.mp3', continueNow: 'continueNow.mp3', mergeNow: 'mergeNow.mp3', keepLeftNow: 'keepLeftNow.mp3', keepRightNow: 'keepRightNow.mp3', rampNow: 'rampNow.mp3', uturnNow: 'uturnNow.mp3', rb1Now: 'rb1Now.mp3', rb2Now: 'rb2Now.mp3', rb3Now: 'rb3Now.mp3', rb4Now: 'rb4Now.mp3', rb5Now: 'rb5Now.mp3', rb6Now: 'rb6Now.mp3', headNorth: 'headNorth.mp3', headNortheast: 'headNortheast.mp3', headEast: 'headEast.mp3', headSoutheast: 'headSoutheast.mp3', headSouth: 'headSouth.mp3', headSouthwest: 'headSouthwest.mp3', headWest: 'headWest.mp3', headNorthwest: 'headNorthwest.mp3', headRoute: 'headRoute.mp3', arrived: 'arrived.mp3', recalcLead: 'recalcLead.mp3', offroute: 'offroute.mp3' }, hurt: { d100: 'd100.mp3', d200: 'd200.mp3', d300: 'd300.mp3', d400: 'd400.mp3', d500: 'd500.mp3', d600: 'd600.mp3', d700: 'd700.mp3', d800: 'd800.mp3', d900: 'd900.mp3', d1000: 'd1000.mp3', m03: 'm03.mp3', m04: 'm04.mp3', m05: 'm05.mp3', m06: 'm06.mp3', m07: 'm07.mp3', m08: 'm08.mp3', m09: 'm09.mp3', m10: 'm10.mp3', m15: 'm15.mp3', m20: 'm20.mp3', m30: 'm30.mp3', m50: 'm50.mp3', left: 'left.mp3', right: 'right.mp3', sharpLeft: 'sharpLeft.mp3', sharpRight: 'sharpRight.mp3', slightLeft: 'slightLeft.mp3', slightRight: 'slightRight.mp3', turnBare: 'turnBare.mp3', endLeft: 'endLeft.mp3', endRight: 'endRight.mp3', continue: 'continue.mp3', merge: 'merge.mp3', keepLeft: 'keepLeft.mp3', keepRight: 'keepRight.mp3', ramp: 'ramp.mp3', uturn: 'uturn.mp3', rb1: 'rb1.mp3', rb2: 'rb2.mp3', rb3: 'rb3.mp3', rb4: 'rb4.mp3', rb5: 'rb5.mp3', rb6: 'rb6.mp3', arriveTail: 'arriveTail.mp3', leftNow: 'leftNow.mp3', rightNow: 'rightNow.mp3', sharpLeftNow: 'sharpLeftNow.mp3', sharpRightNow: 'sharpRightNow.mp3', slightLeftNow: 'slightLeftNow.mp3', slightRightNow: 'slightRightNow.mp3', turnBareNow: 'turnBareNow.mp3', endLeftNow: 'endLeftNow.mp3', endRightNow: 'endRightNow.mp3', continueNow: 'continueNow.mp3', mergeNow: 'mergeNow.mp3', keepLeftNow: 'keepLeftNow.mp3', keepRightNow: 'keepRightNow.mp3', rampNow: 'rampNow.mp3', uturnNow: 'uturnNow.mp3', rb1Now: 'rb1Now.mp3', rb2Now: 'rb2Now.mp3', rb3Now: 'rb3Now.mp3', rb4Now: 'rb4Now.mp3', rb5Now: 'rb5Now.mp3', rb6Now: 'rb6Now.mp3', headNorth: 'headNorth.mp3', headNortheast: 'headNortheast.mp3', headEast: 'headEast.mp3', headSoutheast: 'headSoutheast.mp3', headSouth: 'headSouth.mp3', headSouthwest: 'headSouthwest.mp3', headWest: 'headWest.mp3', headNorthwest: 'headNorthwest.mp3', headRoute: 'headRoute.mp3', arrived: 'arrived.mp3', recalcLead: 'recalcLead.mp3', offroute: 'offroute.mp3' }, doright: { d100: 'd100.mp3', d200: 'd200.mp3', d300: 'd300.mp3', d400: 'd400.mp3', d500: 'd500.mp3', d600: 'd600.mp3', d700: 'd700.mp3', d800: 'd800.mp3', d900: 'd900.mp3', d1000: 'd1000.mp3', m03: 'm03.mp3', m04: 'm04.mp3', m05: 'm05.mp3', m06: 'm06.mp3', m07: 'm07.mp3', m08: 'm08.mp3', m09: 'm09.mp3', m10: 'm10.mp3', m15: 'm15.mp3', m20: 'm20.mp3', m30: 'm30.mp3', m50: 'm50.mp3', left: 'left.mp3', right: 'right.mp3', sharpLeft: 'sharpLeft.mp3', sharpRight: 'sharpRight.mp3', slightLeft: 'slightLeft.mp3', slightRight: 'slightRight.mp3', turnBare: 'turnBare.mp3', endLeft: 'endLeft.mp3', endRight: 'endRight.mp3', continue: 'continue.mp3', merge: 'merge.mp3', keepLeft: 'keepLeft.mp3', keepRight: 'keepRight.mp3', ramp: 'ramp.mp3', uturn: 'uturn.mp3', rb1: 'rb1.mp3', rb2: 'rb2.mp3', rb3: 'rb3.mp3', rb4: 'rb4.mp3', rb5: 'rb5.mp3', rb6: 'rb6.mp3', arriveTail: 'arriveTail.mp3', leftNow: 'leftNow.mp3', rightNow: 'rightNow.mp3', sharpLeftNow: 'sharpLeftNow.mp3', sharpRightNow: 'sharpRightNow.mp3', slightLeftNow: 'slightLeftNow.mp3', slightRightNow: 'slightRightNow.mp3', turnBareNow: 'turnBareNow.mp3', endLeftNow: 'endLeftNow.mp3', endRightNow: 'endRightNow.mp3', continueNow: 'continueNow.mp3', mergeNow: 'mergeNow.mp3', keepLeftNow: 'keepLeftNow.mp3', keepRightNow: 'keepRightNow.mp3', rampNow: 'rampNow.mp3', uturnNow: 'uturnNow.mp3', rb1Now: 'rb1Now.mp3', rb2Now: 'rb2Now.mp3', rb3Now: 'rb3Now.mp3', rb4Now: 'rb4Now.mp3', rb5Now: 'rb5Now.mp3', rb6Now: 'rb6Now.mp3', headNorth: 'headNorth.mp3', headNortheast: 'headNortheast.mp3', headEast: 'headEast.mp3', headSoutheast: 'headSoutheast.mp3', headSouth: 'headSouth.mp3', headSouthwest: 'headSouthwest.mp3', headWest: 'headWest.mp3', headNorthwest: 'headNorthwest.mp3', headRoute: 'headRoute.mp3', arrived: 'arrived.mp3', recalcLead: 'recalcLead.mp3', offroute: 'offroute.mp3' }, steve: { d100: 'd100.mp3', d200: 'd200.mp3', d300: 'd300.mp3', d400: 'd400.mp3', d500: 'd500.mp3', d600: 'd600.mp3', d700: 'd700.mp3', d800: 'd800.mp3', d900: 'd900.mp3', d1000: 'd1000.mp3', m03: 'm03.mp3', m04: 'm04.mp3', m05: 'm05.mp3', m06: 'm06.mp3', m07: 'm07.mp3', m08: 'm08.mp3', m09: 'm09.mp3', m10: 'm10.mp3', m15: 'm15.mp3', m20: 'm20.mp3', m30: 'm30.mp3', m50: 'm50.mp3', left: 'left.mp3', right: 'right.mp3', sharpLeft: 'sharpLeft.mp3', sharpRight: 'sharpRight.mp3', slightLeft: 'slightLeft.mp3', slightRight: 'slightRight.mp3', turnBare: 'turnBare.mp3', endLeft: 'endLeft.mp3', endRight: 'endRight.mp3', continue: 'continue.mp3', merge: 'merge.mp3', keepLeft: 'keepLeft.mp3', keepRight: 'keepRight.mp3', ramp: 'ramp.mp3', uturn: 'uturn.mp3', rb1: 'rb1.mp3', rb2: 'rb2.mp3', rb3: 'rb3.mp3', rb4: 'rb4.mp3', rb5: 'rb5.mp3', rb6: 'rb6.mp3', arriveTail: 'arriveTail.mp3', leftNow: 'leftNow.mp3', rightNow: 'rightNow.mp3', sharpLeftNow: 'sharpLeftNow.mp3', sharpRightNow: 'sharpRightNow.mp3', slightLeftNow: 'slightLeftNow.mp3', slightRightNow: 'slightRightNow.mp3', turnBareNow: 'turnBareNow.mp3', endLeftNow: 'endLeftNow.mp3', endRightNow: 'endRightNow.mp3', continueNow: 'continueNow.mp3', mergeNow: 'mergeNow.mp3', keepLeftNow: 'keepLeftNow.mp3', keepRightNow: 'keepRightNow.mp3', rampNow: 'rampNow.mp3', uturnNow: 'uturnNow.mp3', rb1Now: 'rb1Now.mp3', rb2Now: 'rb2Now.mp3', rb3Now: 'rb3Now.mp3', rb4Now: 'rb4Now.mp3', rb5Now: 'rb5Now.mp3', rb6Now: 'rb6Now.mp3', headNorth: 'headNorth.mp3', headNortheast: 'headNortheast.mp3', headEast: 'headEast.mp3', headSoutheast: 'headSoutheast.mp3', headSouth: 'headSouth.mp3', headSouthwest: 'headSouthwest.mp3', headWest: 'headWest.mp3', headNorthwest: 'headNorthwest.mp3', headRoute: 'headRoute.mp3', arrived: 'arrived.mp3', recalcLead: 'recalcLead.mp3', offroute: 'offroute.mp3' }, nora: { d100: 'd100.mp3', d200: 'd200.mp3', d300: 'd300.mp3', d400: 'd400.mp3', d500: 'd500.mp3', d600: 'd600.mp3', d700: 'd700.mp3', d800: 'd800.mp3', d900: 'd900.mp3', d1000: 'd1000.mp3', m03: 'm03.mp3', m04: 'm04.mp3', m05: 'm05.mp3', m06: 'm06.mp3', m07: 'm07.mp3', m08: 'm08.mp3', m09: 'm09.mp3', m10: 'm10.mp3', m15: 'm15.mp3', m20: 'm20.mp3', m30: 'm30.mp3', m50: 'm50.mp3', left: 'left.mp3', right: 'right.mp3', sharpLeft: 'sharpLeft.mp3', sharpRight: 'sharpRight.mp3', slightLeft: 'slightLeft.mp3', slightRight: 'slightRight.mp3', turnBare: 'turnBare.mp3', endLeft: 'endLeft.mp3', endRight: 'endRight.mp3', continue: 'continue.mp3', merge: 'merge.mp3', keepLeft: 'keepLeft.mp3', keepRight: 'keepRight.mp3', ramp: 'ramp.mp3', uturn: 'uturn.mp3', rb1: 'rb1.mp3', rb2: 'rb2.mp3', rb3: 'rb3.mp3', rb4: 'rb4.mp3', rb5: 'rb5.mp3', rb6: 'rb6.mp3', arriveTail: 'arriveTail.mp3', leftNow: 'leftNow.mp3', rightNow: 'rightNow.mp3', sharpLeftNow: 'sharpLeftNow.mp3', sharpRightNow: 'sharpRightNow.mp3', slightLeftNow: 'slightLeftNow.mp3', slightRightNow: 'slightRightNow.mp3', turnBareNow: 'turnBareNow.mp3', endLeftNow: 'endLeftNow.mp3', endRightNow: 'endRightNow.mp3', continueNow: 'continueNow.mp3', mergeNow: 'mergeNow.mp3', keepLeftNow: 'keepLeftNow.mp3', keepRightNow: 'keepRightNow.mp3', rampNow: 'rampNow.mp3', uturnNow: 'uturnNow.mp3', rb1Now: 'rb1Now.mp3', rb2Now: 'rb2Now.mp3', rb3Now: 'rb3Now.mp3', rb4Now: 'rb4Now.mp3', rb5Now: 'rb5Now.mp3', rb6Now: 'rb6Now.mp3', headNorth: 'headNorth.mp3', headNortheast: 'headNortheast.mp3', headEast: 'headEast.mp3', headSoutheast: 'headSoutheast.mp3', headSouth: 'headSouth.mp3', headSouthwest: 'headSouthwest.mp3', headWest: 'headWest.mp3', headNorthwest: 'headNorthwest.mp3', headRoute: 'headRoute.mp3', arrived: 'arrived.mp3', recalcLead: 'recalcLead.mp3', offroute: 'offroute.mp3' }, smiri: { d100: 'd100.mp3', d200: 'd200.mp3', d300: 'd300.mp3', d400: 'd400.mp3', d500: 'd500.mp3', d600: 'd600.mp3', d700: 'd700.mp3', d800: 'd800.mp3', d900: 'd900.mp3', d1000: 'd1000.mp3', m03: 'm03.mp3', m04: 'm04.mp3', m05: 'm05.mp3', m06: 'm06.mp3', m07: 'm07.mp3', m08: 'm08.mp3', m09: 'm09.mp3', m10: 'm10.mp3', m15: 'm15.mp3', m20: 'm20.mp3', m30: 'm30.mp3', m50: 'm50.mp3', left: 'left.mp3', right: 'right.mp3', sharpLeft: 'sharpLeft.mp3', sharpRight: 'sharpRight.mp3', slightLeft: 'slightLeft.mp3', slightRight: 'slightRight.mp3', turnBare: 'turnBare.mp3', endLeft: 'endLeft.mp3', endRight: 'endRight.mp3', continue: 'continue.mp3', merge: 'merge.mp3', keepLeft: 'keepLeft.mp3', keepRight: 'keepRight.mp3', ramp: 'ramp.mp3', uturn: 'uturn.mp3', rb1: 'rb1.mp3', rb2: 'rb2.mp3', rb3: 'rb3.mp3', rb4: 'rb4.mp3', rb5: 'rb5.mp3', rb6: 'rb6.mp3', arriveTail: 'arriveTail.mp3', leftNow: 'leftNow.mp3', rightNow: 'rightNow.mp3', sharpLeftNow: 'sharpLeftNow.mp3', sharpRightNow: 'sharpRightNow.mp3', slightLeftNow: 'slightLeftNow.mp3', slightRightNow: 'slightRightNow.mp3', turnBareNow: 'turnBareNow.mp3', endLeftNow: 'endLeftNow.mp3', endRightNow: 'endRightNow.mp3', continueNow: 'continueNow.mp3', mergeNow: 'mergeNow.mp3', keepLeftNow: 'keepLeftNow.mp3', keepRightNow: 'keepRightNow.mp3', rampNow: 'rampNow.mp3', uturnNow: 'uturnNow.mp3', rb1Now: 'rb1Now.mp3', rb2Now: 'rb2Now.mp3', rb3Now: 'rb3Now.mp3', rb4Now: 'rb4Now.mp3', rb5Now: 'rb5Now.mp3', rb6Now: 'rb6Now.mp3', headNorth: 'headNorth.mp3', headNortheast: 'headNortheast.mp3', headEast: 'headEast.mp3', headSoutheast: 'headSoutheast.mp3', headSouth: 'headSouth.mp3', headSouthwest: 'headSouthwest.mp3', headWest: 'headWest.mp3', headNorthwest: 'headNorthwest.mp3', headRoute: 'headRoute.mp3', arrived: 'arrived.mp3', recalcLead: 'recalcLead.mp3', offroute: 'offroute.mp3' }, dislexa: { d100: 'd100.mp3', d200: 'd200.mp3', d300: 'd300.mp3', d400: 'd400.mp3', d500: 'd500.mp3', d600: 'd600.mp3', d700: 'd700.mp3', d800: 'd800.mp3', d900: 'd900.mp3', d1000: 'd1000.mp3', m03: 'm03.mp3', m04: 'm04.mp3', m05: 'm05.mp3', m06: 'm06.mp3', m07: 'm07.mp3', m08: 'm08.mp3', m09: 'm09.mp3', m10: 'm10.mp3', m15: 'm15.mp3', m20: 'm20.mp3', m30: 'm30.mp3', m50: 'm50.mp3', left: 'left.mp3', right: 'right.mp3', sharpLeft: 'sharpLeft.mp3', sharpRight: 'sharpRight.mp3', slightLeft: 'slightLeft.mp3', slightRight: 'slightRight.mp3', turnBare: 'turnBare.mp3', endLeft: 'endLeft.mp3', endRight: 'endRight.mp3', continue: 'continue.mp3', merge: 'merge.mp3', keepLeft: 'keepLeft.mp3', keepRight: 'keepRight.mp3', ramp: 'ramp.mp3', uturn: 'uturn.mp3', rb1: 'rb1.mp3', rb2: 'rb2.mp3', rb3: 'rb3.mp3', rb4: 'rb4.mp3', rb5: 'rb5.mp3', rb6: 'rb6.mp3', arriveTail: 'arriveTail.mp3', leftNow: 'leftNow.mp3', rightNow: 'rightNow.mp3', sharpLeftNow: 'sharpLeftNow.mp3', sharpRightNow: 'sharpRightNow.mp3', slightLeftNow: 'slightLeftNow.mp3', slightRightNow: 'slightRightNow.mp3', turnBareNow: 'turnBareNow.mp3', endLeftNow: 'endLeftNow.mp3', endRightNow: 'endRightNow.mp3', continueNow: 'continueNow.mp3', mergeNow: 'mergeNow.mp3', keepLeftNow: 'keepLeftNow.mp3', keepRightNow: 'keepRightNow.mp3', rampNow: 'rampNow.mp3', uturnNow: 'uturnNow.mp3', rb1Now: 'rb1Now.mp3', rb2Now: 'rb2Now.mp3', rb3Now: 'rb3Now.mp3', rb4Now: 'rb4Now.mp3', rb5Now: 'rb5Now.mp3', rb6Now: 'rb6Now.mp3', headNorth: 'headNorth.mp3', headNortheast: 'headNortheast.mp3', headEast: 'headEast.mp3', headSoutheast: 'headSoutheast.mp3', headSouth: 'headSouth.mp3', headSouthwest: 'headSouthwest.mp3', headWest: 'headWest.mp3', headNorthwest: 'headNorthwest.mp3', headRoute: 'headRoute.mp3', arrived: 'arrived.mp3', recalcLead: 'recalcLead.mp3', offroute: 'offroute.mp3' } };
+const FRAG_TEXT = { d100: "In 100 feet,", d200: "In 200 feet,", d300: "In 300 feet,", d400: "In 400 feet,", d500: "In 500 feet,", d600: "In 600 feet,", d700: "In 700 feet,", d800: "In 800 feet,", d900: "In 900 feet,", d1000: "In 1000 feet,", m03: "In 0.3 miles,", m04: "In 0.4 miles,", m05: "In 0.5 miles,", m06: "In 0.6 miles,", m07: "In 0.7 miles,", m08: "In 0.8 miles,", m09: "In 0.9 miles,", m10: "In 1 mile,", m15: "In 1.5 miles,", m20: "In 2 miles,", m30: "In 3 miles,", m50: "In 5 miles,", left: "turn left.", right: "turn right.", sharpLeft: "turn sharp left.", sharpRight: "turn sharp right.", slightLeft: "bear left.", slightRight: "bear right.", turnBare: "turn.", endLeft: "at the end of the road, turn left.", endRight: "at the end of the road, turn right.", continue: "continue straight.", merge: "merge.", keepLeft: "keep left.", keepRight: "keep right.", ramp: "take the ramp.", uturn: "make a U-turn.", rb1: "at the roundabout, take the first exit.", rb2: "at the roundabout, take the second exit.", rb3: "at the roundabout, take the third exit.", rb4: "at the roundabout, take the fourth exit.", rb5: "at the roundabout, take the fifth exit.", rb6: "at the roundabout, take the sixth exit.", arriveTail: "you will arrive at your destination.", leftNow: "Turn left now.", rightNow: "Turn right now.", sharpLeftNow: "Turn sharp left now.", sharpRightNow: "Turn sharp right now.", slightLeftNow: "Bear left now.", slightRightNow: "Bear right now.", turnBareNow: "Turn now.", endLeftNow: "At the end of the road, turn left now.", endRightNow: "At the end of the road, turn right now.", continueNow: "Continue straight now.", mergeNow: "Merge now.", keepLeftNow: "Keep left now.", keepRightNow: "Keep right now.", rampNow: "Take the ramp now.", uturnNow: "Make a U-turn now.", rb1Now: "At the roundabout, take the first exit now.", rb2Now: "At the roundabout, take the second exit now.", rb3Now: "At the roundabout, take the third exit now.", rb4Now: "At the roundabout, take the fourth exit now.", rb5Now: "At the roundabout, take the fifth exit now.", rb6Now: "At the roundabout, take the sixth exit now.", headNorth: "Head north.", headNortheast: "Head northeast.", headEast: "Head east.", headSoutheast: "Head southeast.", headSouth: "Head south.", headSouthwest: "Head southwest.", headWest: "Head west.", headNorthwest: "Head northwest.", headRoute: "Head toward your route.", arrived: "You have arrived at your destination.", recalcLead: "Recalculating. New route found.", offroute: "You're off the route. I'll guide you back to it." };
+const FRAG_MIRROR = { left: 'right', right: 'left', sharpLeft: 'sharpRight', sharpRight: 'sharpLeft',
+  slightLeft: 'slightRight', slightRight: 'slightLeft', endLeft: 'endRight', endRight: 'endLeft',
+  keepLeft: 'keepRight', keepRight: 'keepLeft' };
+const FRAG_COMPASS_MIRROR = { North: 'South', South: 'North', East: 'West', West: 'East',
+  Northeast: 'Southwest', Southwest: 'Northeast', Northwest: 'Southeast', Southeast: 'Northwest' };
+const FRAG_MI_RUNGS = [[0.3, 'm03'], [0.4, 'm04'], [0.5, 'm05'], [0.6, 'm06'], [0.7, 'm07'],
+  [0.8, 'm08'], [0.9, 'm09'], [1.0, 'm10'], [1.5, 'm15'], [2, 'm20'], [3, 'm30'], [5, 'm50']];
+function fragDistKey(d){
+  if (d < 320){ const f = Math.min(1000, Math.max(100, Math.round(d * 3.28084 / 100) * 100)); return 'd' + f; }
+  const mi = d / 1609.34; let best = FRAG_MI_RUNGS[FRAG_MI_RUNGS.length - 1];
+  for (const r of FRAG_MI_RUNGS) if (Math.abs(mi - r[0]) < Math.abs(mi - best[0])) best = r;
+  return best[1];
+}
+function fragActionKey(step){
+  const m = step.maneuver, mod = m.modifier || '';
+  if (mod === 'uturn') return 'uturn';
+  switch (m.type){
+    case 'turn':
+      if (mod === 'sharp left') return 'sharpLeft';
+      if (mod === 'sharp right') return 'sharpRight';
+      if (mod === 'slight left') return 'slightLeft';
+      if (mod === 'slight right') return 'slightRight';
+      if (mod.includes('left')) return 'left';
+      if (mod.includes('right')) return 'right';
+      return 'turnBare';
+    case 'end of road': return mod.includes('left') ? 'endLeft' : 'endRight';
+    case 'new name': case 'continue': return 'continue';
+    case 'merge': return 'merge';
+    case 'roundabout': case 'rotary': return 'rb' + Math.min(6, Math.max(1, m.exit || 1));
+    case 'fork': return mod.includes('left') ? 'keepLeft' : 'keepRight';
+    case 'on ramp': case 'off ramp': return 'ramp';
+    default:
+      if (mod.includes('left')) return 'left';
+      if (mod.includes('right')) return 'right';
+      return 'continue';
+  }
+}
+function fragEntry(charK, key){
+  const bank = FRAG_AUDIO[charK];
+  if (!bank || !bank[key]) return null;
+  return { audio: FRAG_PREFIX + charK + '/' + bank[key], text: FRAG_TEXT[key] || '' };
+}
+/* The fragment playlist for one instruction, or null when this character
+   cannot speak it in-voice (the caller falls back to the text path). */
+function fragList(charK, step, stage, d){
+  if (!FRAG_AUDIO[charK] || !step) return null;
+  const type = step.maneuver.type;
+  let key = fragActionKey(step);
+  if (charK === 'smiri' && FRAG_MIRROR[key]) key = FRAG_MIRROR[key];
+  if (stage === 'final'){
+    if (type === 'arrive'){ const e = fragEntry(charK, 'arrived'); return e ? [e] : null; }
+    const e = fragEntry(charK, key + 'Now'); return e ? [e] : null;
+  }
+  let dd = d;
+  if (charK === 'smiri' && dd != null) dd = dd * 1.8 + 120;
+  const dist = fragEntry(charK, fragDistKey(Math.max(0, dd || 0)));
+  const tail = fragEntry(charK, type === 'arrive' ? 'arriveTail' : key);
+  return (dist && tail) ? [dist, tail] : null;
+}
+function fragDepart(charK, step){
+  if (!FRAG_AUDIO[charK]) return null;
+  const b = step && step.maneuver ? step.maneuver.bearing_after : null;
+  if (b != null){
+    let c = cap(compass(b));
+    if (charK === 'smiri' && FRAG_COMPASS_MIRROR[c]) c = FRAG_COMPASS_MIRROR[c];
+    const e = fragEntry(charK, 'head' + c); if (e) return [e];
+  }
+  const e2 = fragEntry(charK, 'headRoute'); return e2 ? [e2] : null;
+}
+function speakFrags(frags, displayText, meta){
+  frags.forEach((f, i) => enqueueSpeech(i === 0 && displayText ? displayText : f.text,
+    'instruction', i === 0 ? meta : undefined, charKey, f.audio));
+}
+function speakInstrV(step, stage, d, meta){
+  const fl = fragList(charKey, step, stage, d);
+  const text = flavorInstruction(instrWithDist({ step: step }, d), step, d);
+  if (fl){ speakFrags(fl, text, meta); return; }
+  speak(text, 'instruction', meta);
+}
+function speakFixedV(key, text, meta){
+  const e = fragEntry(charKey, key);
+  if (e){ enqueueSpeech(text, 'instruction', meta, charKey, e.audio); return; }
+  speak(text, 'instruction', meta);
+}
+
 /* Line-book tokens (v2 sets): {exit} renders as a complete sentence
    fragment — "Second exit." WITH its own period (any punctuation the line
    already carries after the token is adopted, never doubled). {distance}
@@ -1257,14 +1452,31 @@ function renderTokens(text, step, distM){
   if (t.includes('{distance}')) t = t.split('{distance}').join(distM != null ? fmtDist(distM) : 'a short stretch');
   return t;
 }
+/* speakGuidance with the instruction spoken from the character's fragments
+   when this character has them; otherwise the original function, untouched. */
+function speakGuidanceV(text, gKey, meta, step, distM, stage){
+  const fl = isRegular() ? null :
+    (stage === 'depart' ? fragDepart(charKey, step) : fragList(charKey, step, stage || 'final', distM));
+  if (!fl){ speakGuidance(text, gKey, meta, step, distM); return; }
+  speakFrags(fl, text, meta);
+  if (funny && gKey){ const e = pickLineEntry(charKey, gKey); if (e){ if (e.audio) speakLine(charKey, e, 'garnish', meta ? { ev: meta.ev, stage: 'garnish' } : undefined); else speak(renderTokens(e.text, step, distM), 'garnish', meta ? { ev: meta.ev, stage: 'garnish' } : undefined); } }
+}
+
 function speakGuidance(instrText, gKey, meta, step, distM){
   speak(flavorInstruction(instrText, step, distM), 'instruction', meta);
-  if (funny && !isRegular() && gKey){ const g = pickLine(charKey, gKey); if (g) speak(renderTokens(g, step, distM), 'garnish', meta ? { ev: meta.ev, stage: 'garnish' } : undefined); }
+  if (funny && !isRegular() && gKey){ const e = pickLineEntry(charKey, gKey); if (e){ if (e.audio) speakLine(charKey, e, 'garnish', meta ? { ev: meta.ev, stage: 'garnish' } : undefined); else speak(renderTokens(e.text, step, distM), 'garnish', meta ? { ev: meta.ev, stage: 'garnish' } : undefined); } }
 }
 function speakRecalc(firstInstr, step, distM){
-  speak('Recalculating. New route found.', 'instruction');
-  speak(flavorInstruction(firstInstr, step, distM), 'instruction');
-  if (funny && !isRegular()){ const g = pickLine(charKey, 'recalc'); if (g) speak(g, 'garnish'); }
+  const fl = (step && distM != null) ? fragList(charKey, step, 'advance', distM) : null;
+  const lead = fragEntry(charKey, 'recalcLead');
+  if (fl && lead){
+    enqueueSpeech('Recalculating. New route found.', 'instruction', null, charKey, lead.audio);
+    speakFrags(fl, firstInstr, null);
+  } else {
+    speak('Recalculating. New route found.', 'instruction');
+    speak(flavorInstruction(firstInstr, step, distM), 'instruction');
+  }
+  if (funny && !isRegular()){ const e = pickLineEntry(charKey, 'recalc'); if (e){ if (e.audio) speakLine(charKey, e, 'garnish'); else speak(renderTokens(e.text, step, distM), 'garnish'); } }
 }
 
 /* ---------- JOURNEY OPENER (2026-12-03, Joshua's order) ----------
@@ -1451,9 +1663,11 @@ async function fetchRoute(){
 
   const sum = $('routeSummary');
   sum.style.display = 'block';
-  sum.textContent = fmtDist(rt.distance) + ' · ' + fmtDur(rt.duration) + ' — from ' + origin.label + ' to ' + destination.label + '.';
+  sum.textContent = fmtDist(rt.distance) + ' · ' + fmtDur(rt.duration) + ' · arrive ' + fmtClock(Date.now() + rt.duration * 1000) + ' — from ' + origin.label + ' to ' + destination.label + '.';
   setStatus(steveNote || window.__dislexaNote || 'Route is real and ready. Start it live, or run the Demo Drive to hear your co-pilot work.');
+  if (!charPicked && destination && !nav) promptCoPilot();  /* the co-pilot prompt is the last word until one is picked */
   $('startBtn').style.display = 'block';
+  refreshMapStart();  /* route landed — if we're flipped to the map, START JOURNEY + ETA show now */
   stopScan();  /* landmark photo stops along this route */
   preloadTrip();  /* offline trips: save the whole trip onto the phone */
   return route;
@@ -1620,6 +1834,19 @@ function renderTripStops(){
 }
 
 /* ---------- destination & search ---------- */
+/* Fault fix (Joshua's live test, 2026-12-03): after a destination pick,
+   the co-pilot picker sat below the fold with nothing pointing to it —
+   the flow stalled there. Bring the picker to the user and say plainly
+   what the next step is. Called on the pick and again when the route
+   lands, so the prompt is the last word until a co-pilot is chosen. */
+function promptCoPilot(){
+  if (!destination) return;
+  setStatus('Destination set: ' + destination.label + '. Now pick your co-pilot below — they ride shotgun and call the turns.');
+  const pk = $('picker');
+  if (pk){ const lab = pk.previousElementSibling || pk;
+    setTimeout(() => { try { lab.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch(e){} }, 60);
+    pk.classList.add('pickerPulse'); setTimeout(() => pk.classList.remove('pickerPulse'), 2600); }
+}
 function setDestination(d){
   /* The start of every trip is the driver's live position: when GPS
      has a fix, it — not a stale earlier origin — is the start. There
@@ -1636,6 +1863,7 @@ function setDestination(d){
   /* Flow step 3: if the co-pilot was already picked this session, the
      destination pick completes the setup — flip straight to the map. */
   if (charPicked && !nav) flipToMap();
+  else if (!nav) promptCoPilot();
   refreshMapStart();
 }
 /* ---------- SEARCH — works like a regular map, anywhere ----------
@@ -1834,9 +2062,11 @@ async function doSearch(){
 let mapFlipped = false;   /* the view has flipped to the map (ready state) */
 let charPicked = false;   /* a co-pilot was explicitly picked this session */
 function refreshMapStart(){
-  const ready = !!destination && mapFlipped && !nav;
+  const ready = !!destination && !!route && mapFlipped && !nav;
   const b = $('mapStartBtn'); if (b) b.style.display = ready ? 'block' : 'none';
   const p = $('planBtn'); if (p) p.style.display = ready ? 'block' : 'none';
+  const tm = $('tripMeta');
+  if (tm){ if (ready){ tm.textContent = '🕒 ' + fmtDur(route.duration) + ' · ' + fmtDist(route.distance) + ' · arrive ' + fmtClock(Date.now() + route.duration * 1000); tm.style.display = 'block'; } else tm.style.display = 'none'; }
 }
 function flipToMap(){
   if (!destination || nav) return;
@@ -1936,7 +2166,8 @@ function beginNav(mode){
   renderPos(route.coords[0], null, false);
   map.setView(route.coords[0], 16);
   speakOpener();  /* the trip is announced first — start and destination by name */
-  speakGuidance(departInstruction(), 'depart', { stage: 'depart' }, route.steps[0], null);
+  if (FRAG_AUDIO[charKey]) Object.values(FRAG_AUDIO[charKey]).forEach(f => { const a = new Audio(); a.preload = 'auto'; a.src = FRAG_PREFIX + charKey + '/' + f; });
+  speakGuidanceV(departInstruction(), 'depart', { stage: 'depart' }, route.steps[0], null, 'depart');
   if (offlineMode) speak("You're offline. This trip is saved on your phone — guidance keeps working.", 'notice');
   updateBanner();
 }
@@ -1945,6 +2176,7 @@ function endNav(){
      keep playing after End/arrival. Same triple-clear as setChar. */
   if ('speechSynthesis' in window){ try { speechSynthesis.cancel(); } catch(e){} }
   speechQ.length = 0; speaking = false; speechToken++;
+  stopLineAudio();
   if (nav && nav.raf) cancelAnimationFrame(nav.raf);
   if (nav && nav.demoInt) clearInterval(nav.demoInt);
   nav = null;
@@ -1982,7 +2214,7 @@ function updateBanner(){
     : (isDislexa() ? dislexaText(cap(actionPhrase(ev.step)) + '.', ev.step) : cap(actionPhrase(ev.step)) + '.');
   const remain = Math.max(0, route.distance - nav.traveled);
   const eta = route.distance > 0 ? route.duration * (remain / route.distance) : 0;  /* zero-length route guard (audit #9) */
-  $('etaLine').textContent = fmtDistShort(remain) + ' left · about ' + fmtDur(eta);
+  $('etaLine').textContent = fmtDistShort(remain) + ' left · about ' + fmtDur(eta) + ' · arrive ' + fmtClock(Date.now() + eta * 1000);
   placePill();
 }
 function checkEvents(){
@@ -2010,16 +2242,16 @@ function checkEvents(){
            (audit #8): a "turn now" here would land AFTER the turn, so
            the stage is marked announced and skipped — never spoken late. */
       } else if (isArr){
-        speakGuidance('You have arrived at your destination.', 'arrive', meta('final'), ev.step, null);
+        speakGuidanceV('You have arrived at your destination.', 'arrive', meta('final'), ev.step, null, 'final');
         updateBanner();
         setTimeout(() => { endNav(); if (isQA) qaRecalc(); else setStatus('Arrived. ' + (destination ? destination.label : '') + ' — nice driving.'); }, 600);
       } else {
-        speakGuidance(cap(actionPhrase(ev.step)) + ' now.', garnishKey(ev.step), meta('final'), ev.step, null);
+        speakGuidanceV(cap(actionPhrase(ev.step)) + ' now.', garnishKey(ev.step), meta('final'), ev.step, null, 'final');
       }
     } else if (prep && d <= prep && d > 25 && !st.has(idx + ':prep')){
-      st.add(idx + ':prep'); speak(flavorInstruction(instrWithDist(ev, d), ev.step, d), 'instruction', meta('prepare'));
+      st.add(idx + ':prep'); speakInstrV(ev.step, 'prepare', d, meta('prepare'));
     } else if (d <= adv && d > (prep || 25) && !st.has(idx + ':adv')){
-      st.add(idx + ':adv'); if (!isArr) speak(flavorInstruction(instrWithDist(ev, d), ev.step, d), 'instruction', meta('advance'));
+      st.add(idx + ':adv'); if (!isArr) speakInstrV(ev.step, 'advance', d, meta('advance'));
     }
   });
   /* Landmark photo stops: the character calls each one out as the driver
@@ -2283,7 +2515,9 @@ function enterRejoinMode(latlng){
   if (!nav || nav.rejoining) return;
   nav.rejoining = true;
   const proj = projectOntoRoute(latlng);
-  speak("You're off the route, and we're offline. Head " + compass(bearingTo(latlng, proj.point)) +
+  const offE = fragEntry(charKey, 'offroute');
+  if (offE) enqueueSpeech("You're off the route. I'll guide you back to it.", 'instruction', null, charKey, offE.audio);
+  else speak("You're off the route, and we're offline. Head " + compass(bearingTo(latlng, proj.point)) +
         " — the route is " + fmtDist(proj.dist) + " that way. I'll guide you back to it.", 'instruction');
   updateRejoinBanner(latlng, proj);
 }
@@ -2554,11 +2788,22 @@ function avatarHTML(k){ return '<img class="avatar" src="' + FACES[k] + '" alt="
    whatever was queued so the sample is immediate, and reports synth
    errors on screen — a voice problem must never be a silent nothing. */
 function hearMe(k){
-  if (!('speechSynthesis' in window)){ setStatus('This browser has no voice built in — directions will still show on screen.'); return; }
   if (!soundOn){ setStatus('Voice is OFF right now — tap the Voice toggle below, then try Hear me again.'); return; }
-  try { speechSynthesis.cancel(); speechSynthesis.resume(); } catch(e){}
+  if ('speechSynthesis' in window){ try { speechSynthesis.cancel(); speechSynthesis.resume(); } catch(e){} }
+  stopLineAudio();
   speechQ.length = 0; speaking = false; speechToken++;
   const c = CHARS[k];
+  /* Hear the REAL voice: the character's own recorded line in their
+     picked voice — not the device synth. Synth is only the fallback
+     for a character with no recorded line at all. */
+  const entry = pickLineEntry(k, 'depart') || pickLineEntry(k, 'straight') ||
+                pickLineEntry(k, 'left') || pickLineEntry(k, 'arrive');
+  if (entry && entry.audio){
+    setStatus('That\'s ' + c.name + ' talking. If you heard that, your sound works.');
+    enqueueSpeech(entry.text, 'sample', null, k, entry.audio);
+    return;
+  }
+  if (!('speechSynthesis' in window)){ setStatus('This browser has no voice built in — directions will still show on screen.'); return; }
   const sample = pickLine(k, 'depart') || 'Follow my directions and we will get there.';
   const errBase = window.__speechErrors.length;
   setStatus('That\'s ' + c.name + ' talking. If you heard that, your sound works.');
@@ -2634,7 +2879,7 @@ async function setChar(k){
   if (el){ const wrap = el.querySelector('.posWrap');
     if (wrap){ wrap.style.transform = lastHeading != null ? 'rotate(' + lastHeading + 'deg)' : ''; wrap.classList.toggle('stale', markerStale); } }
   try { localStorage.setItem('fm-char', k); } catch(e) {}
-  if ('speechSynthesis' in window){ speechSynthesis.cancel(); speechQ.length = 0; speaking = false; speechToken++; }
+  if ('speechSynthesis' in window){ speechSynthesis.cancel(); speechQ.length = 0; speaking = false; speechToken++; stopLineAudio(); }
   if (route && !nav){ await fetchRoute(); }  /* Steve changes the route itself */
 }
 $('funnyTog').onclick = () => { if (isRegular()) return;  /* nothing to toggle in plain mode */
@@ -2642,7 +2887,7 @@ $('funnyTog').onclick = () => { if (isRegular()) return;  /* nothing to toggle i
   $('funnyTog').firstChild.textContent = funny ? '😂 Funny: ON' : '😐 Straight talk: ON'; };
 $('soundTog').onclick = () => { soundOn = !soundOn; $('soundTog').classList.toggle('on', soundOn);
   $('soundTog').firstChild.textContent = soundOn ? '🔊 Voice: ON' : '🔇 Voice: OFF';
-  if (!soundOn && 'speechSynthesis' in window){ speechSynthesis.cancel(); speechQ.length = 0; speaking = false; speechToken++; } };
+  if (!soundOn && 'speechSynthesis' in window){ speechSynthesis.cancel(); speechQ.length = 0; speaking = false; speechToken++; stopLineAudio(); } };
 $('searchBtn').onclick = doSearch;
 $('searchInput').addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
 $('mapStartBtn').onclick = () => startJourney();
