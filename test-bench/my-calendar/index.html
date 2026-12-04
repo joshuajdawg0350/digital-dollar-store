@@ -6,10 +6,10 @@
 <title>Joshua's Content Calendar</title>
 <style>
 :root{
-  --bg:#05070a; --panel:#000000; --panel2:#101623; --line:#232c3d;
-  --chrome1:#e8edf5; --chrome2:#9aa7ba; --chrome3:#5b6a80;
+  --bg:#000000; --panel:#000000; --panel2:#000000; --line:#333333;
+  --chrome1:#ffffff; --chrome2:#cccccc; --chrome3:#888888;
   --blue:#2f9dff; --blue2:#0077e6; --glow:0 0 12px rgba(47,157,255,.45);
-  --text:#e8edf5; --muted:#9aa7ba; --danger:#ff5d6c; --ok:#39d98a;
+  --text:#ffffff; --muted:#b5b5b5; --danger:#ff5d6c; --ok:#2f9dff;
   --radius:14px;
 }
 *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
@@ -17,9 +17,9 @@ html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   max-width:100%; overflow-x:hidden}
 button{font-family:inherit; cursor:pointer}
-.chrome-text{background:linear-gradient(180deg,#ffffff 0%,#c7d2e0 45%,#7e8ea6 55%,#dfe7f2 100%);
+.chrome-text{background:linear-gradient(180deg,#ffffff 0%,#d9d9d9 45%,#8a8a8a 55%,#e8e8e8 100%);
   -webkit-background-clip:text; background-clip:text; color:transparent}
-header{padding:14px 14px 8px; background:linear-gradient(180deg,#0d1320,#05070a);
+header{padding:14px 14px 8px; background:#000000;
   border-bottom:1px solid var(--line); position:sticky; top:0; z-index:30}
 h1{margin:0; font-size:22px; letter-spacing:.4px}
 .tagline{color:var(--muted); font-size:12px; margin-top:2px}
@@ -27,7 +27,7 @@ h1{margin:0; font-size:22px; letter-spacing:.4px}
   border-radius:var(--radius); padding:10px 12px; font-size:13px; color:var(--chrome1)}
 .howto b{color:var(--blue)}
 .toolbar{display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:10px 14px 4px}
-.navbtn,.tabbtn,.actbtn{border:1px solid var(--line); background:linear-gradient(180deg,#1a2334,#0d1320);
+.navbtn,.tabbtn,.actbtn{border:1px solid var(--line); background:#000000;
   color:var(--text); border-radius:10px; padding:9px 12px; font-size:14px; min-height:42px}
 .navbtn:active,.tabbtn:active,.actbtn:active{transform:translateY(1px)}
 .tabbtn.active{background:linear-gradient(180deg,var(--blue),var(--blue2)); border-color:var(--blue);
@@ -46,7 +46,7 @@ main{padding:6px 10px 120px}
 .day .dnum{font-size:12px; font-weight:700; color:var(--chrome1)}
 .day.dragover{outline:2px dashed var(--blue)}
 .chip{display:block; margin-top:3px; font-size:10.5px; line-height:1.25; padding:3px 5px; border-radius:6px;
-  color:#04101f; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:grab}
+  color:#000000; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:grab}
 .more{font-size:10px; color:var(--blue); margin-top:2px}
 /* week view */
 .wgrid{display:flex; flex-direction:column; gap:8px}
@@ -68,22 +68,22 @@ main{padding:6px 10px 120px}
 .sheet-wrap.open{display:block}
 .sheet-bg{position:absolute; inset:0; background:rgba(0,0,0,.65)}
 .sheet{position:absolute; left:0; right:0; bottom:0; max-height:92vh; overflow-y:auto;
-  background:linear-gradient(180deg,#131b2c,#0a0f18); border-top:2px solid var(--blue);
+  background:#000000; border-top:2px solid var(--blue);
   border-radius:20px 20px 0 0; padding:6px 16px calc(18px + env(safe-area-inset-bottom));
   box-shadow:0 -8px 40px rgba(0,0,0,.7); touch-action:pan-y}
 .handle{width:52px; height:5px; border-radius:3px; background:var(--chrome3); margin:8px auto 4px}
 .sheet h2{margin:6px 0 10px; font-size:18px}
 label{display:block; font-size:12px; color:var(--muted); margin:12px 0 4px; text-transform:uppercase; letter-spacing:.5px}
-input,select,textarea{width:100%; background:#060a11; color:var(--text); border:1px solid var(--line);
+input,select,textarea{width:100%; background:#000000; color:var(--text); border:1px solid var(--line);
   border-radius:10px; padding:11px; font-size:15px; font-family:inherit}
 textarea{min-height:96px; resize:vertical}
 .row2{display:grid; grid-template-columns:1fr 1fr; gap:10px}
 .sheet-btns{display:flex; gap:8px; margin-top:18px; flex-wrap:wrap}
 .sheet-btns button{flex:1; min-height:46px; border-radius:10px; font-size:15px; border:1px solid var(--line);
-  background:linear-gradient(180deg,#1a2334,#0d1320); color:var(--text)}
+  background:#000000; color:var(--text)}
 #saveBtn{background:linear-gradient(180deg,var(--blue),var(--blue2)); color:#fff; font-weight:700; border-color:var(--blue)}
 #deleteBtn{color:var(--danger); border-color:#4a232a}
-.toast{position:fixed; left:50%; transform:translateX(-50%); bottom:22px; z-index:80; background:#0d1524;
+.toast{position:fixed; left:50%; transform:translateX(-50%); bottom:22px; z-index:80; background:#000000;
   border:1px solid var(--blue); color:var(--text); padding:10px 16px; border-radius:24px; font-size:14px;
   box-shadow:var(--glow); display:none; max-width:92vw; text-align:center}
 footer{color:var(--chrome3); font-size:11px; text-align:center; padding:0 14px 26px}
@@ -746,9 +746,9 @@ var SEED_ITEMS = [
  }
 ];
 var PLATFORM_COLORS = {
-  "Facebook":"#7db8ff","Instagram":"#ff9de2","YouTube":"#ff8a80","TikTok":"#8ef6ff",
-  "X":"#d7dee9","Bluesky":"#6fc3ff","Moltbook":"#ffd97d","Blog":"#b6ffb0",
-  "Email":"#ffc48f","Other":"#c9b8ff"
+  "Facebook":"#6fc3ff","Instagram":"#ff5d6c","YouTube":"#ff2d40","TikTok":"#ffffff",
+  "X":"#e8e8e8","Bluesky":"#2f9dff","Moltbook":"#7db8ff","Blog":"#cccccc",
+  "Email":"#ff8a80","Other":"#9ecfff"
 };
 var items = load();
 var view = "month";
