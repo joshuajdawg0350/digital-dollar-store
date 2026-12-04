@@ -10,7 +10,7 @@ body{max-width:860px;margin:0 auto;padding:0 12px 28px;overflow-x:hidden}
 .topbar h1{font-size:19px;font-weight:700;letter-spacing:.2px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 button,.btn{min-height:44px;min-width:44px;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--silver);color:var(--txt);font-size:15px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;text-decoration:none}
 button:active,.btn:active{filter:brightness(1.25)}
-button.primary,.btn.primary{background:linear-gradient(180deg,#2aa5ff,#0077d4);border-color:#54b6ff;color:#fff}
+button.primary,.btn.primary{background:linear-gradient(180deg,#000000,#000000);border-color:#54b6ff;color:#fff}
 button.danger{background:linear-gradient(180deg,#5a2326,#3a1517);border-color:#8a3a3e}
 button:disabled{opacity:.45;cursor:not-allowed}
 .helpbtn{border-radius:50%;width:44px;height:44px;padding:0;font-size:18px;flex:0 0 auto}
@@ -35,7 +35,7 @@ footer{text-align:center;color:#6d7078;font-size:12px;margin-top:26px;padding-to
 .sheet ol{margin:0 0 12px 20px}
 .sheet ol li{margin-bottom:7px}
 .sheet p{margin-bottom:10px;color:var(--mut)}
-.msg{margin-top:10px;padding:10px 12px;border-radius:10px;background:#0e2233;border:1px solid #155a8a;color:#cfeaff;font-size:14px;display:none;word-break:break-word}
+.msg{margin-top:10px;padding:10px 12px;border-radius:10px;background:#000000;border:1px solid #155a8a;color:#cfeaff;font-size:14px;display:none;word-break:break-word}
 .msg.show{display:block}
 .msg.err{background:#33131a;border-color:#8a2536;color:#ffd7de}
 canvas{max-width:100%}
@@ -140,7 +140,7 @@ function render(){
   $("editor").style.display=(sel>=0&&pages[sel])?"block":"none";
   pages.forEach(function(pg,i){
     var row=document.createElement("div");
-    row.style.cssText="display:flex;gap:10px;align-items:center;background:"+(i===sel?"#0e2233":"var(--panel2)")+";border:1px solid "+(i===sel?"var(--blue)":"var(--line)")+";border-radius:10px;padding:8px;margin-top:8px;cursor:pointer;min-height:64px";
+    row.style.cssText="display:flex;gap:10px;align-items:center;background:"+(i===sel?"#000000":"var(--panel2)")+";border:1px solid "+(i===sel?"var(--blue)":"var(--line)")+";border-radius:10px;padding:8px;margin-top:8px;cursor:pointer;min-height:64px";
     var cv=document.createElement("canvas"); drawPage(pg,cv,90);
     cv.style.cssText="width:54px;height:auto;border-radius:6px;flex:0 0 auto;background:#fff";
     var lab=document.createElement("div"); lab.style.flex="1"; lab.innerHTML="<b>Page "+(i+1)+"</b><br><span class='mut'>"+(i===sel?"Selected — use the tools below":"Tap to select")+"</span>";
