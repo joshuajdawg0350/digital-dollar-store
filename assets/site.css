@@ -153,7 +153,7 @@ main{display:block}
   font-size:clamp(2.2rem,4.8vw,3.9rem);line-height:.99;max-width:13ch;margin:0;
 }
 .hero h1.display{font-size:clamp(2.4rem,5vw,4.2rem);max-width:11ch}
-.hero .lead{color:#D7DEE9;max-width:57ch;margin-top:1.4rem;text-shadow:0 1px 12px rgba(5,8,14,.45)}
+.hero .lead{color:#D7DEE9;max-width:57ch;margin-top:1.4rem;text-shadow:0 1px 12px rgba(0,0,0,.45)}
 .hero-actions{display:flex;flex-wrap:wrap;gap:.8rem;margin-top:2.1rem}
 .hero .eyebrow{color:#fff}
 .hero .eyebrow::before{background:#fff}
