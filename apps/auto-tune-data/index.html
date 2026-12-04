@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-title" content="Auto Tune Data">
     <style>
       :root{
-        --bg:#000000; --bg2:#090E18; --panel:#0C1320; --panel2:#101A2C;
+        --bg:#05080E; --bg2:#000000; --panel:#000000; --panel2:#000000;
         --line:#1E2C44; --line2:#2A3D5E;
         --chrome:#C9D4E2; --chrome-dim:#8FA1B8; --head:#EDF3FA;
         --blue:#38B6FF; --blue-deep:#1B7FD4; --blue-soft:rgba(56,182,255,.12);
@@ -37,7 +37,7 @@
       header{
         flex:0 0 auto; display:flex; align-items:center; gap:8px;
         padding:8px 10px; padding-top:calc(8px + env(safe-area-inset-top,0px));
-        background:linear-gradient(180deg,#131E31,#0A111E);
+        background:linear-gradient(180deg,#000000,#000000);
         border-bottom:1px solid var(--line2);
       }
       #backBtn{
@@ -114,7 +114,7 @@
         background:var(--panel2); color:var(--head); border:1px solid var(--line2);
         border-radius:10px; font-size:15.5px; font-weight:700; cursor:pointer; text-align:center;
       }
-      .btn.primary{ background:linear-gradient(180deg,#1E6FB8,#14568F); border-color:#2E9BFF; color:#fff; }
+      .btn.primary{ background:linear-gradient(180deg,#000000,#000000); border-color:#2E9BFF; color:#fff; }
       .btn.go{ background:linear-gradient(180deg,#1F8A46,#146332); border-color:#3ECF6F; color:#fff; font-size:17px; min-height:56px; }
       .btn.stop{ background:linear-gradient(180deg,#A62B23,#7E1D17); border-color:#FF4D42; color:#fff; font-size:17px; min-height:56px; }
       .btn:active{ filter:brightness(1.2); }
@@ -239,10 +239,10 @@
       .shootrow.na-row .sv{ font-size:16px; }
     
   /* ---------- install bar (home-screen icon) ---------- */
-  #installBar{flex:0 0 auto;background:linear-gradient(180deg,#0d2f4d,#081c30);border-bottom:2px solid #0096FF;padding:8px 10px;z-index:45;position:relative}
-  #installBtn{width:100%;min-height:48px;border:1px solid #66ccff;border-radius:12px;background:linear-gradient(180deg,#00b0ff,#0077cc);color:#fff;font-size:15px;font-weight:800;cursor:pointer;box-shadow:0 0 12px rgba(0,150,255,.5);font-family:inherit}
+  #installBar{flex:0 0 auto;background:linear-gradient(180deg,#000000,#000000);border-bottom:2px solid #0096FF;padding:8px 10px;z-index:45;position:relative}
+  #installBtn{width:100%;min-height:48px;border:1px solid #66ccff;border-radius:12px;background:linear-gradient(180deg,#000000,#000000);color:#fff;font-size:15px;font-weight:800;cursor:pointer;box-shadow:0 0 12px rgba(0,150,255,.5);font-family:inherit}
   #installBtn:active{transform:scale(.98)}
-  #installSteps{display:none;margin-top:8px;background:#000000;border:1px solid #263449;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.55;color:#E8EDF2;text-align:left}
+  #installSteps{display:none;margin-top:8px;background:#04060A;border:1px solid #263449;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.55;color:#E8EDF2;text-align:left}
   #installSteps b{color:#6FC3FF}
 </style>
   </head>
