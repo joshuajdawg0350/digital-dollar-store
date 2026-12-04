@@ -784,17 +784,43 @@ const CHAR_ORDER = ["bubba","jermaine","hurt","doright","steve","nora","smiri","
    (2026-12-04 voice fix: every book line re-recorded in the picked voice
    above and paired by exact index — see goals/funny-maps/voice-fix-2026-12-04/.)
    Garnish is played from these files, never from the device synth.
-   The 'traffic' and 'speed' banks are recorded and shipped, but no
-   app event fires them yet (no traffic/speed data source in the app). */
+   The 'traffic' bank is recorded and shipped, but no app event fires
+   it yet (no traffic data source in the app). Lines whose text
+   carries a {exit} or {distance} token are NOT in this bank: they
+   live in LINE_AUDIO_TOKENS below, one recording per token value,
+   because a token line spoken with a baked-in substitute value would
+   be a lie (2026-12-04 wiring fix, Gambino spec: no substitutions,
+   no synth fallback -- a line with no matching recording stays
+   silent and is logged in window.__missingAudio). */
 const LINE_AUDIO = {
-  bubba: { depart: ["audio/lines/bubba-depart-1.mp3?v=2", "audio/lines/bubba-depart-2.mp3?v=2", "audio/lines/bubba-depart-3.mp3?v=2"], straight: ["audio/lines/bubba-straight-1.mp3?v=2", "audio/lines/bubba-straight-2.mp3?v=2"], left: ["audio/lines/bubba-left-1.mp3?v=2", "audio/lines/bubba-left-2.mp3?v=2", "audio/lines/bubba-left-3.mp3?v=2"], right: ["audio/lines/bubba-right-1.mp3?v=2", "audio/lines/bubba-right-2.mp3?v=2", "audio/lines/bubba-right-3.mp3?v=2"], slightLeft: ["audio/lines/bubba-slightLeft-1.mp3?v=2", "audio/lines/bubba-slightLeft-2.mp3?v=2"], slightRight: ["audio/lines/bubba-slightRight-1.mp3?v=2", "audio/lines/bubba-slightRight-2.mp3?v=2"], sharpLeft: ["audio/lines/bubba-sharpLeft-1.mp3?v=2", "audio/lines/bubba-sharpLeft-2.mp3?v=2"], sharpRight: ["audio/lines/bubba-sharpRight-1.mp3?v=2", "audio/lines/bubba-sharpRight-2.mp3?v=2"], uturn: ["audio/lines/bubba-uturn-1.mp3?v=2", "audio/lines/bubba-uturn-2.mp3?v=2", "audio/lines/bubba-uturn-3.mp3?v=2"], roundabout: ["audio/lines/bubba-roundabout-1.mp3?v=2", "audio/lines/bubba-roundabout-2.mp3?v=2", "audio/lines/bubba-roundabout-3.mp3?v=2"], merge: ["audio/lines/bubba-merge-1.mp3?v=2", "audio/lines/bubba-merge-2.mp3?v=2"], recalc: ["audio/lines/bubba-recalc-1.mp3?v=2", "audio/lines/bubba-recalc-2.mp3?v=2", "audio/lines/bubba-recalc-3.mp3?v=2"], traffic: ["audio/lines/bubba-traffic-1.mp3?v=2", "audio/lines/bubba-traffic-2.mp3?v=2", "audio/lines/bubba-traffic-3.mp3?v=2"], arrive: ["audio/lines/bubba-arrive-1.mp3?v=2", "audio/lines/bubba-arrive-2.mp3?v=2", "audio/lines/bubba-arrive-3.mp3?v=2"] },
-  jermaine: { depart: ["audio/lines/jermaine-depart-1.mp3?v=2", "audio/lines/jermaine-depart-2.mp3?v=2", "audio/lines/jermaine-depart-3.mp3?v=2"], straight: ["audio/lines/jermaine-straight-1.mp3?v=2", "audio/lines/jermaine-straight-2.mp3?v=2"], left: ["audio/lines/jermaine-left-1.mp3?v=2", "audio/lines/jermaine-left-2.mp3?v=2", "audio/lines/jermaine-left-3.mp3?v=2"], right: ["audio/lines/jermaine-right-1.mp3?v=2", "audio/lines/jermaine-right-2.mp3?v=2", "audio/lines/jermaine-right-3.mp3?v=2"], slightLeft: ["audio/lines/jermaine-slightLeft-1.mp3?v=2", "audio/lines/jermaine-slightLeft-2.mp3?v=2"], slightRight: ["audio/lines/jermaine-slightRight-1.mp3?v=2", "audio/lines/jermaine-slightRight-2.mp3?v=2"], sharpLeft: ["audio/lines/jermaine-sharpLeft-1.mp3?v=2", "audio/lines/jermaine-sharpLeft-2.mp3?v=2"], sharpRight: ["audio/lines/jermaine-sharpRight-1.mp3?v=2", "audio/lines/jermaine-sharpRight-2.mp3?v=2"], uturn: ["audio/lines/jermaine-uturn-1.mp3?v=2", "audio/lines/jermaine-uturn-2.mp3?v=2", "audio/lines/jermaine-uturn-3.mp3?v=2"], roundabout: ["audio/lines/jermaine-roundabout-1.mp3?v=2", "audio/lines/jermaine-roundabout-2.mp3?v=2", "audio/lines/jermaine-roundabout-3.mp3?v=2"], merge: ["audio/lines/jermaine-merge-1.mp3?v=2", "audio/lines/jermaine-merge-2.mp3?v=2"], recalc: ["audio/lines/jermaine-recalc-1.mp3?v=2", "audio/lines/jermaine-recalc-2.mp3?v=2", "audio/lines/jermaine-recalc-3.mp3?v=2"], traffic: ["audio/lines/jermaine-traffic-1.mp3?v=2", "audio/lines/jermaine-traffic-2.mp3?v=2", "audio/lines/jermaine-traffic-3.mp3?v=2"], arrive: ["audio/lines/jermaine-arrive-1.mp3?v=2", "audio/lines/jermaine-arrive-2.mp3?v=2", "audio/lines/jermaine-arrive-3.mp3?v=2"] },
-  hurt: { depart: ["audio/lines/hurt-depart-1.mp3?v=2", "audio/lines/hurt-depart-2.mp3?v=2", "audio/lines/hurt-depart-3.mp3?v=2"], straight: ["audio/lines/hurt-straight-1.mp3?v=2", "audio/lines/hurt-straight-2.mp3?v=2"], left: ["audio/lines/hurt-left-1.mp3?v=2", "audio/lines/hurt-left-2.mp3?v=2", "audio/lines/hurt-left-3.mp3?v=2"], right: ["audio/lines/hurt-right-1.mp3?v=2", "audio/lines/hurt-right-2.mp3?v=2", "audio/lines/hurt-right-3.mp3?v=2"], slightLeft: ["audio/lines/hurt-slightLeft-1.mp3?v=2", "audio/lines/hurt-slightLeft-2.mp3?v=2"], slightRight: ["audio/lines/hurt-slightRight-1.mp3?v=2", "audio/lines/hurt-slightRight-2.mp3?v=2"], sharpLeft: ["audio/lines/hurt-sharpLeft-1.mp3?v=2", "audio/lines/hurt-sharpLeft-2.mp3?v=2"], sharpRight: ["audio/lines/hurt-sharpRight-1.mp3?v=2", "audio/lines/hurt-sharpRight-2.mp3?v=2"], uturn: ["audio/lines/hurt-uturn-1.mp3?v=2", "audio/lines/hurt-uturn-2.mp3?v=2", "audio/lines/hurt-uturn-3.mp3?v=2"], roundabout: ["audio/lines/hurt-roundabout-1.mp3?v=2", "audio/lines/hurt-roundabout-2.mp3?v=2", "audio/lines/hurt-roundabout-3.mp3?v=2"], merge: ["audio/lines/hurt-merge-1.mp3?v=2", "audio/lines/hurt-merge-2.mp3?v=2", "audio/lines/hurt-merge-3.mp3?v=2"], recalc: ["audio/lines/hurt-recalc-1.mp3?v=2", "audio/lines/hurt-recalc-2.mp3?v=2", "audio/lines/hurt-recalc-3.mp3?v=2"], traffic: ["audio/lines/hurt-traffic-1.mp3?v=2", "audio/lines/hurt-traffic-2.mp3?v=2", "audio/lines/hurt-traffic-3.mp3?v=2"], arrive: ["audio/lines/hurt-arrive-1.mp3?v=2", "audio/lines/hurt-arrive-2.mp3?v=2", "audio/lines/hurt-arrive-3.mp3?v=2"] },
-  doright: { depart: ["audio/lines/doright-depart-1.mp3?v=2", "audio/lines/doright-depart-2.mp3?v=2", "audio/lines/doright-depart-3.mp3?v=2"], straight: ["audio/lines/doright-straight-1.mp3?v=2", "audio/lines/doright-straight-2.mp3?v=2"], left: ["audio/lines/doright-left-1.mp3?v=2", "audio/lines/doright-left-2.mp3?v=2", "audio/lines/doright-left-3.mp3?v=2"], right: ["audio/lines/doright-right-1.mp3?v=2", "audio/lines/doright-right-2.mp3?v=2", "audio/lines/doright-right-3.mp3?v=2"], slightLeft: ["audio/lines/doright-slightLeft-1.mp3?v=2", "audio/lines/doright-slightLeft-2.mp3?v=2"], slightRight: ["audio/lines/doright-slightRight-1.mp3?v=2", "audio/lines/doright-slightRight-2.mp3?v=2"], sharpLeft: ["audio/lines/doright-sharpLeft-1.mp3?v=2", "audio/lines/doright-sharpLeft-2.mp3?v=2"], sharpRight: ["audio/lines/doright-sharpRight-1.mp3?v=2", "audio/lines/doright-sharpRight-2.mp3?v=2"], uturn: ["audio/lines/doright-uturn-1.mp3?v=2", "audio/lines/doright-uturn-2.mp3?v=2", "audio/lines/doright-uturn-3.mp3?v=2"], roundabout: ["audio/lines/doright-roundabout-1.mp3?v=2", "audio/lines/doright-roundabout-2.mp3?v=2", "audio/lines/doright-roundabout-3.mp3?v=2"], merge: ["audio/lines/doright-merge-1.mp3?v=2", "audio/lines/doright-merge-2.mp3?v=2"], recalc: ["audio/lines/doright-recalc-1.mp3?v=2", "audio/lines/doright-recalc-2.mp3?v=2", "audio/lines/doright-recalc-3.mp3?v=2"], traffic: ["audio/lines/doright-traffic-1.mp3?v=2", "audio/lines/doright-traffic-2.mp3?v=2", "audio/lines/doright-traffic-3.mp3?v=2"], arrive: ["audio/lines/doright-arrive-1.mp3?v=2", "audio/lines/doright-arrive-2.mp3?v=2", "audio/lines/doright-arrive-3.mp3?v=2"] },
-  steve: { depart: ["audio/lines/steve-depart-1.mp3?v=2", "audio/lines/steve-depart-2.mp3?v=2", "audio/lines/steve-depart-3.mp3?v=2"], straight: ["audio/lines/steve-straight-1.mp3?v=2", "audio/lines/steve-straight-2.mp3?v=2"], left: ["audio/lines/steve-left-1.mp3?v=2", "audio/lines/steve-left-2.mp3?v=2", "audio/lines/steve-left-3.mp3?v=2"], right: ["audio/lines/steve-right-1.mp3?v=2", "audio/lines/steve-right-2.mp3?v=2", "audio/lines/steve-right-3.mp3?v=2"], slightLeft: ["audio/lines/steve-slightLeft-1.mp3?v=2", "audio/lines/steve-slightLeft-2.mp3?v=2"], slightRight: ["audio/lines/steve-slightRight-1.mp3?v=2", "audio/lines/steve-slightRight-2.mp3?v=2"], sharpLeft: ["audio/lines/steve-sharpLeft-1.mp3?v=2", "audio/lines/steve-sharpLeft-2.mp3?v=2"], sharpRight: ["audio/lines/steve-sharpRight-1.mp3?v=2", "audio/lines/steve-sharpRight-2.mp3?v=2"], uturn: ["audio/lines/steve-uturn-1.mp3?v=2", "audio/lines/steve-uturn-2.mp3?v=2", "audio/lines/steve-uturn-3.mp3?v=2"], roundabout: ["audio/lines/steve-roundabout-1.mp3?v=2", "audio/lines/steve-roundabout-2.mp3?v=2", "audio/lines/steve-roundabout-3.mp3?v=2"], merge: ["audio/lines/steve-merge-1.mp3?v=2", "audio/lines/steve-merge-2.mp3?v=2"], recalc: ["audio/lines/steve-recalc-1.mp3?v=2", "audio/lines/steve-recalc-2.mp3?v=2", "audio/lines/steve-recalc-3.mp3?v=2"], traffic: ["audio/lines/steve-traffic-1.mp3?v=2", "audio/lines/steve-traffic-2.mp3?v=2", "audio/lines/steve-traffic-3.mp3?v=2"], arrive: ["audio/lines/steve-arrive-1.mp3?v=2", "audio/lines/steve-arrive-2.mp3?v=2", "audio/lines/steve-arrive-3.mp3?v=2"] },
-  nora: { depart: ["audio/lines/nora-depart-1.mp3?v=2", "audio/lines/nora-depart-2.mp3?v=2", "audio/lines/nora-depart-3.mp3?v=2"], straight: ["audio/lines/nora-straight-1.mp3?v=2", "audio/lines/nora-straight-2.mp3?v=2"], left: ["audio/lines/nora-left-1.mp3?v=2", "audio/lines/nora-left-2.mp3?v=2", "audio/lines/nora-left-3.mp3?v=2"], right: ["audio/lines/nora-right-1.mp3?v=2", "audio/lines/nora-right-2.mp3?v=2", "audio/lines/nora-right-3.mp3?v=2"], slightLeft: ["audio/lines/nora-slightLeft-1.mp3?v=2", "audio/lines/nora-slightLeft-2.mp3?v=2"], slightRight: ["audio/lines/nora-slightRight-1.mp3?v=2", "audio/lines/nora-slightRight-2.mp3?v=2"], sharpLeft: ["audio/lines/nora-sharpLeft-1.mp3?v=2", "audio/lines/nora-sharpLeft-2.mp3?v=2"], sharpRight: ["audio/lines/nora-sharpRight-1.mp3?v=2", "audio/lines/nora-sharpRight-2.mp3?v=2"], uturn: ["audio/lines/nora-uturn-1.mp3?v=2", "audio/lines/nora-uturn-2.mp3?v=2", "audio/lines/nora-uturn-3.mp3?v=2"], roundabout: ["audio/lines/nora-roundabout-1.mp3?v=2", "audio/lines/nora-roundabout-2.mp3?v=2", "audio/lines/nora-roundabout-3.mp3?v=2"], merge: ["audio/lines/nora-merge-1.mp3?v=2", "audio/lines/nora-merge-2.mp3?v=2"], recalc: ["audio/lines/nora-recalc-1.mp3?v=2", "audio/lines/nora-recalc-2.mp3?v=2", "audio/lines/nora-recalc-3.mp3?v=2"], traffic: ["audio/lines/nora-traffic-1.mp3?v=2", "audio/lines/nora-traffic-2.mp3?v=2", "audio/lines/nora-traffic-3.mp3?v=2"], arrive: ["audio/lines/nora-arrive-1.mp3?v=2", "audio/lines/nora-arrive-2.mp3?v=2", "audio/lines/nora-arrive-3.mp3?v=2"] },
-  smiri: { depart: ["audio/lines/smiri-depart-1.mp3?v=2", "audio/lines/smiri-depart-2.mp3?v=2", "audio/lines/smiri-depart-3.mp3?v=2"], straight: ["audio/lines/smiri-straight-1.mp3?v=2", "audio/lines/smiri-straight-2.mp3?v=2"], left: ["audio/lines/smiri-left-1.mp3?v=2", "audio/lines/smiri-left-2.mp3?v=2", "audio/lines/smiri-left-3.mp3?v=2"], right: ["audio/lines/smiri-right-1.mp3?v=2", "audio/lines/smiri-right-2.mp3?v=2", "audio/lines/smiri-right-3.mp3?v=2"], slightLeft: ["audio/lines/smiri-slightLeft-1.mp3?v=2", "audio/lines/smiri-slightLeft-2.mp3?v=2"], slightRight: ["audio/lines/smiri-slightRight-1.mp3?v=2", "audio/lines/smiri-slightRight-2.mp3?v=2"], sharpLeft: ["audio/lines/smiri-sharpLeft-1.mp3?v=2", "audio/lines/smiri-sharpLeft-2.mp3?v=2"], sharpRight: ["audio/lines/smiri-sharpRight-1.mp3?v=2", "audio/lines/smiri-sharpRight-2.mp3?v=2"], uturn: ["audio/lines/smiri-uturn-1.mp3?v=2", "audio/lines/smiri-uturn-2.mp3?v=2", "audio/lines/smiri-uturn-3.mp3?v=2"], roundabout: ["audio/lines/smiri-roundabout-1.mp3?v=2", "audio/lines/smiri-roundabout-2.mp3?v=2", "audio/lines/smiri-roundabout-3.mp3?v=2"], merge: ["audio/lines/smiri-merge-1.mp3?v=2", "audio/lines/smiri-merge-2.mp3?v=2"], recalc: ["audio/lines/smiri-recalc-1.mp3?v=2", "audio/lines/smiri-recalc-2.mp3?v=2", "audio/lines/smiri-recalc-3.mp3?v=2"], traffic: ["audio/lines/smiri-traffic-1.mp3?v=2", "audio/lines/smiri-traffic-2.mp3?v=2", "audio/lines/smiri-traffic-3.mp3?v=2"], arrive: ["audio/lines/smiri-arrive-1.mp3?v=2", "audio/lines/smiri-arrive-2.mp3?v=2", "audio/lines/smiri-arrive-3.mp3?v=2"] },
-  dislexa: { depart: ["audio/lines/dislexa-depart-1.mp3?v=2", "audio/lines/dislexa-depart-2.mp3?v=2", "audio/lines/dislexa-depart-3.mp3?v=2"], straight: ["audio/lines/dislexa-straight-1.mp3?v=2", "audio/lines/dislexa-straight-2.mp3?v=2"], left: ["audio/lines/dislexa-left-1.mp3?v=2", "audio/lines/dislexa-left-2.mp3?v=2", "audio/lines/dislexa-left-3.mp3?v=2"], right: ["audio/lines/dislexa-right-1.mp3?v=2", "audio/lines/dislexa-right-2.mp3?v=2", "audio/lines/dislexa-right-3.mp3?v=2"], slightLeft: ["audio/lines/dislexa-slightLeft-1.mp3?v=2", "audio/lines/dislexa-slightLeft-2.mp3?v=2"], slightRight: ["audio/lines/dislexa-slightRight-1.mp3?v=2", "audio/lines/dislexa-slightRight-2.mp3?v=2"], sharpLeft: ["audio/lines/dislexa-sharpLeft-1.mp3?v=2", "audio/lines/dislexa-sharpLeft-2.mp3?v=2"], sharpRight: ["audio/lines/dislexa-sharpRight-1.mp3?v=2", "audio/lines/dislexa-sharpRight-2.mp3?v=2"], uturn: ["audio/lines/dislexa-uturn-1.mp3?v=2", "audio/lines/dislexa-uturn-2.mp3?v=2", "audio/lines/dislexa-uturn-3.mp3?v=2"], roundabout: ["audio/lines/dislexa-roundabout-1.mp3?v=2", "audio/lines/dislexa-roundabout-2.mp3?v=2", "audio/lines/dislexa-roundabout-3.mp3?v=2"], merge: ["audio/lines/dislexa-merge-1.mp3?v=2", "audio/lines/dislexa-merge-2.mp3?v=2"], recalc: ["audio/lines/dislexa-recalc-1.mp3?v=2", "audio/lines/dislexa-recalc-2.mp3?v=2", "audio/lines/dislexa-recalc-3.mp3?v=2"], traffic: ["audio/lines/dislexa-traffic-1.mp3?v=2", "audio/lines/dislexa-traffic-2.mp3?v=2", "audio/lines/dislexa-traffic-3.mp3?v=2"], arrive: ["audio/lines/dislexa-arrive-1.mp3?v=2", "audio/lines/dislexa-arrive-2.mp3?v=2", "audio/lines/dislexa-arrive-3.mp3?v=2"] }
+  bubba: { depart: ["audio/lines/bubba-depart-1.mp3?v=2", "audio/lines/bubba-depart-2.mp3?v=2", "audio/lines/bubba-depart-3.mp3?v=2"], straight: ["audio/lines/bubba-straight-1.mp3?v=2", "audio/lines/bubba-straight-2.mp3?v=2"], left: ["audio/lines/bubba-left-1.mp3?v=2", "audio/lines/bubba-left-2.mp3?v=2", "audio/lines/bubba-left-3.mp3?v=2"], right: ["audio/lines/bubba-right-1.mp3?v=2", "audio/lines/bubba-right-2.mp3?v=2", "audio/lines/bubba-right-3.mp3?v=2"], slightLeft: ["audio/lines/bubba-slightLeft-1.mp3?v=2", "audio/lines/bubba-slightLeft-2.mp3?v=2"], slightRight: ["audio/lines/bubba-slightRight-1.mp3?v=2", "audio/lines/bubba-slightRight-2.mp3?v=2"], sharpLeft: ["audio/lines/bubba-sharpLeft-1.mp3?v=2", "audio/lines/bubba-sharpLeft-2.mp3?v=2"], sharpRight: ["audio/lines/bubba-sharpRight-1.mp3?v=2", "audio/lines/bubba-sharpRight-2.mp3?v=2"], uturn: ["audio/lines/bubba-uturn-1.mp3?v=2", "audio/lines/bubba-uturn-2.mp3?v=2", "audio/lines/bubba-uturn-3.mp3?v=2"], merge: ["audio/lines/bubba-merge-1.mp3?v=2", "audio/lines/bubba-merge-2.mp3?v=2"], recalc: ["audio/lines/bubba-recalc-1.mp3?v=2", "audio/lines/bubba-recalc-2.mp3?v=2", "audio/lines/bubba-recalc-3.mp3?v=2"], traffic: ["audio/lines/bubba-traffic-1.mp3?v=2", "audio/lines/bubba-traffic-2.mp3?v=2", "audio/lines/bubba-traffic-3.mp3?v=2"], arrive: ["audio/lines/bubba-arrive-1.mp3?v=2", "audio/lines/bubba-arrive-2.mp3?v=2", "audio/lines/bubba-arrive-3.mp3?v=2"] },
+  jermaine: { depart: ["audio/lines/jermaine-depart-1.mp3?v=2", "audio/lines/jermaine-depart-2.mp3?v=2", "audio/lines/jermaine-depart-3.mp3?v=2"], straight: ["audio/lines/jermaine-straight-1.mp3?v=2", "audio/lines/jermaine-straight-2.mp3?v=2"], left: ["audio/lines/jermaine-left-1.mp3?v=2", "audio/lines/jermaine-left-2.mp3?v=2", "audio/lines/jermaine-left-3.mp3?v=2"], right: ["audio/lines/jermaine-right-1.mp3?v=2", "audio/lines/jermaine-right-2.mp3?v=2", "audio/lines/jermaine-right-3.mp3?v=2"], slightLeft: ["audio/lines/jermaine-slightLeft-1.mp3?v=2", "audio/lines/jermaine-slightLeft-2.mp3?v=2"], slightRight: ["audio/lines/jermaine-slightRight-1.mp3?v=2", "audio/lines/jermaine-slightRight-2.mp3?v=2"], sharpLeft: ["audio/lines/jermaine-sharpLeft-1.mp3?v=2", "audio/lines/jermaine-sharpLeft-2.mp3?v=2"], sharpRight: ["audio/lines/jermaine-sharpRight-1.mp3?v=2", "audio/lines/jermaine-sharpRight-2.mp3?v=2"], uturn: ["audio/lines/jermaine-uturn-1.mp3?v=2", "audio/lines/jermaine-uturn-2.mp3?v=2", "audio/lines/jermaine-uturn-3.mp3?v=2"], merge: ["audio/lines/jermaine-merge-1.mp3?v=2", "audio/lines/jermaine-merge-2.mp3?v=2"], recalc: ["audio/lines/jermaine-recalc-1.mp3?v=2", "audio/lines/jermaine-recalc-2.mp3?v=2", "audio/lines/jermaine-recalc-3.mp3?v=2"], traffic: ["audio/lines/jermaine-traffic-1.mp3?v=2", "audio/lines/jermaine-traffic-2.mp3?v=2", "audio/lines/jermaine-traffic-3.mp3?v=2"], arrive: ["audio/lines/jermaine-arrive-1.mp3?v=2", "audio/lines/jermaine-arrive-2.mp3?v=2", "audio/lines/jermaine-arrive-3.mp3?v=2"] },
+  hurt: { depart: ["audio/lines/hurt-depart-1.mp3?v=2", "audio/lines/hurt-depart-2.mp3?v=2", "audio/lines/hurt-depart-3.mp3?v=2"], straight: ["audio/lines/hurt-straight-1.mp3?v=2", "audio/lines/hurt-straight-2.mp3?v=2"], left: ["audio/lines/hurt-left-1.mp3?v=2", "audio/lines/hurt-left-2.mp3?v=2", "audio/lines/hurt-left-3.mp3?v=2"], right: ["audio/lines/hurt-right-1.mp3?v=2", "audio/lines/hurt-right-2.mp3?v=2", "audio/lines/hurt-right-3.mp3?v=2"], slightLeft: ["audio/lines/hurt-slightLeft-1.mp3?v=2", "audio/lines/hurt-slightLeft-2.mp3?v=2"], slightRight: ["audio/lines/hurt-slightRight-1.mp3?v=2", "audio/lines/hurt-slightRight-2.mp3?v=2"], sharpLeft: ["audio/lines/hurt-sharpLeft-1.mp3?v=2", "audio/lines/hurt-sharpLeft-2.mp3?v=2"], sharpRight: ["audio/lines/hurt-sharpRight-1.mp3?v=2", "audio/lines/hurt-sharpRight-2.mp3?v=2"], uturn: ["audio/lines/hurt-uturn-1.mp3?v=2", "audio/lines/hurt-uturn-2.mp3?v=2", "audio/lines/hurt-uturn-3.mp3?v=2"], merge: ["audio/lines/hurt-merge-1.mp3?v=2", "audio/lines/hurt-merge-2.mp3?v=2", "audio/lines/hurt-merge-3.mp3?v=2"], recalc: ["audio/lines/hurt-recalc-1.mp3?v=2", "audio/lines/hurt-recalc-2.mp3?v=2", "audio/lines/hurt-recalc-3.mp3?v=2"], traffic: ["audio/lines/hurt-traffic-1.mp3?v=2", "audio/lines/hurt-traffic-2.mp3?v=2", "audio/lines/hurt-traffic-3.mp3?v=2"], arrive: ["audio/lines/hurt-arrive-1.mp3?v=2", "audio/lines/hurt-arrive-2.mp3?v=2", "audio/lines/hurt-arrive-3.mp3?v=2"] },
+  doright: { depart: ["audio/lines/doright-depart-1.mp3?v=2", "audio/lines/doright-depart-2.mp3?v=2", "audio/lines/doright-depart-3.mp3?v=2"], straight: ["audio/lines/doright-straight-1.mp3?v=2", "audio/lines/doright-straight-2.mp3?v=2"], left: ["audio/lines/doright-left-1.mp3?v=2", "audio/lines/doright-left-2.mp3?v=2", "audio/lines/doright-left-3.mp3?v=2"], right: ["audio/lines/doright-right-1.mp3?v=2", "audio/lines/doright-right-2.mp3?v=2", "audio/lines/doright-right-3.mp3?v=2"], slightLeft: ["audio/lines/doright-slightLeft-1.mp3?v=2", "audio/lines/doright-slightLeft-2.mp3?v=2"], slightRight: ["audio/lines/doright-slightRight-1.mp3?v=2", "audio/lines/doright-slightRight-2.mp3?v=2"], sharpLeft: ["audio/lines/doright-sharpLeft-1.mp3?v=2", "audio/lines/doright-sharpLeft-2.mp3?v=2"], sharpRight: ["audio/lines/doright-sharpRight-1.mp3?v=2", "audio/lines/doright-sharpRight-2.mp3?v=2"], uturn: ["audio/lines/doright-uturn-1.mp3?v=2", "audio/lines/doright-uturn-2.mp3?v=2", "audio/lines/doright-uturn-3.mp3?v=2"], merge: ["audio/lines/doright-merge-1.mp3?v=2", "audio/lines/doright-merge-2.mp3?v=2"], recalc: ["audio/lines/doright-recalc-1.mp3?v=2", "audio/lines/doright-recalc-2.mp3?v=2", "audio/lines/doright-recalc-3.mp3?v=2"], traffic: ["audio/lines/doright-traffic-1.mp3?v=2", "audio/lines/doright-traffic-2.mp3?v=2", "audio/lines/doright-traffic-3.mp3?v=2"], arrive: ["audio/lines/doright-arrive-1.mp3?v=2", "audio/lines/doright-arrive-2.mp3?v=2", "audio/lines/doright-arrive-3.mp3?v=2"] },
+  steve: { depart: ["audio/lines/steve-depart-1.mp3?v=2", "audio/lines/steve-depart-2.mp3?v=2", "audio/lines/steve-depart-3.mp3?v=2"], straight: ["audio/lines/steve-straight-1.mp3?v=2", "audio/lines/steve-straight-2.mp3?v=2"], left: ["audio/lines/steve-left-1.mp3?v=2", "audio/lines/steve-left-2.mp3?v=2", "audio/lines/steve-left-3.mp3?v=2"], right: ["audio/lines/steve-right-1.mp3?v=2", "audio/lines/steve-right-2.mp3?v=2", "audio/lines/steve-right-3.mp3?v=2"], slightLeft: ["audio/lines/steve-slightLeft-1.mp3?v=2", "audio/lines/steve-slightLeft-2.mp3?v=2"], slightRight: ["audio/lines/steve-slightRight-1.mp3?v=2", "audio/lines/steve-slightRight-2.mp3?v=2"], sharpLeft: ["audio/lines/steve-sharpLeft-1.mp3?v=2", "audio/lines/steve-sharpLeft-2.mp3?v=2"], sharpRight: ["audio/lines/steve-sharpRight-1.mp3?v=2", "audio/lines/steve-sharpRight-2.mp3?v=2"], uturn: ["audio/lines/steve-uturn-1.mp3?v=2", "audio/lines/steve-uturn-2.mp3?v=2", "audio/lines/steve-uturn-3.mp3?v=2"], merge: ["audio/lines/steve-merge-1.mp3?v=2", "audio/lines/steve-merge-2.mp3?v=2"], recalc: ["audio/lines/steve-recalc-1.mp3?v=2", "audio/lines/steve-recalc-2.mp3?v=2", "audio/lines/steve-recalc-3.mp3?v=2"], traffic: ["audio/lines/steve-traffic-1.mp3?v=2", "audio/lines/steve-traffic-2.mp3?v=2", "audio/lines/steve-traffic-3.mp3?v=2"], arrive: ["audio/lines/steve-arrive-1.mp3?v=2", "audio/lines/steve-arrive-2.mp3?v=2", "audio/lines/steve-arrive-3.mp3?v=2"] },
+  nora: { depart: ["audio/lines/nora-depart-1.mp3?v=2", "audio/lines/nora-depart-2.mp3?v=2", "audio/lines/nora-depart-3.mp3?v=2"], straight: ["audio/lines/nora-straight-1.mp3?v=2", "audio/lines/nora-straight-2.mp3?v=2"], left: ["audio/lines/nora-left-1.mp3?v=2", "audio/lines/nora-left-2.mp3?v=2", "audio/lines/nora-left-3.mp3?v=2"], right: ["audio/lines/nora-right-1.mp3?v=2", "audio/lines/nora-right-2.mp3?v=2", "audio/lines/nora-right-3.mp3?v=2"], slightLeft: ["audio/lines/nora-slightLeft-1.mp3?v=2", "audio/lines/nora-slightLeft-2.mp3?v=2"], slightRight: ["audio/lines/nora-slightRight-1.mp3?v=2", "audio/lines/nora-slightRight-2.mp3?v=2"], sharpLeft: ["audio/lines/nora-sharpLeft-1.mp3?v=2", "audio/lines/nora-sharpLeft-2.mp3?v=2"], sharpRight: ["audio/lines/nora-sharpRight-1.mp3?v=2", "audio/lines/nora-sharpRight-2.mp3?v=2"], uturn: ["audio/lines/nora-uturn-1.mp3?v=2", "audio/lines/nora-uturn-2.mp3?v=2", "audio/lines/nora-uturn-3.mp3?v=2"], merge: ["audio/lines/nora-merge-1.mp3?v=2", "audio/lines/nora-merge-2.mp3?v=2"], recalc: ["audio/lines/nora-recalc-1.mp3?v=2", "audio/lines/nora-recalc-2.mp3?v=2", "audio/lines/nora-recalc-3.mp3?v=2"], traffic: ["audio/lines/nora-traffic-1.mp3?v=2", "audio/lines/nora-traffic-2.mp3?v=2", "audio/lines/nora-traffic-3.mp3?v=2"], arrive: ["audio/lines/nora-arrive-1.mp3?v=2", "audio/lines/nora-arrive-2.mp3?v=2", "audio/lines/nora-arrive-3.mp3?v=2"] },
+  smiri: { depart: ["audio/lines/smiri-depart-1.mp3?v=2", "audio/lines/smiri-depart-2.mp3?v=2", "audio/lines/smiri-depart-3.mp3?v=2"], straight: ["audio/lines/smiri-straight-1.mp3?v=2", "audio/lines/smiri-straight-2.mp3?v=2"], left: ["audio/lines/smiri-left-1.mp3?v=2", "audio/lines/smiri-left-2.mp3?v=2", "audio/lines/smiri-left-3.mp3?v=2"], right: ["audio/lines/smiri-right-1.mp3?v=2", "audio/lines/smiri-right-2.mp3?v=2", "audio/lines/smiri-right-3.mp3?v=2"], slightLeft: ["audio/lines/smiri-slightLeft-1.mp3?v=2", "audio/lines/smiri-slightLeft-2.mp3?v=2"], slightRight: ["audio/lines/smiri-slightRight-1.mp3?v=2", "audio/lines/smiri-slightRight-2.mp3?v=2"], sharpLeft: ["audio/lines/smiri-sharpLeft-1.mp3?v=2", "audio/lines/smiri-sharpLeft-2.mp3?v=2"], sharpRight: ["audio/lines/smiri-sharpRight-1.mp3?v=2", "audio/lines/smiri-sharpRight-2.mp3?v=2"], uturn: ["audio/lines/smiri-uturn-1.mp3?v=2", "audio/lines/smiri-uturn-2.mp3?v=2", "audio/lines/smiri-uturn-3.mp3?v=2"], merge: ["audio/lines/smiri-merge-1.mp3?v=2", "audio/lines/smiri-merge-2.mp3?v=2"], recalc: ["audio/lines/smiri-recalc-1.mp3?v=2", "audio/lines/smiri-recalc-2.mp3?v=2", "audio/lines/smiri-recalc-3.mp3?v=2"], traffic: ["audio/lines/smiri-traffic-1.mp3?v=2", "audio/lines/smiri-traffic-2.mp3?v=2", "audio/lines/smiri-traffic-3.mp3?v=2"], arrive: ["audio/lines/smiri-arrive-1.mp3?v=2", "audio/lines/smiri-arrive-2.mp3?v=2", "audio/lines/smiri-arrive-3.mp3?v=2"] },
+  dislexa: { depart: ["audio/lines/dislexa-depart-1.mp3?v=2", "audio/lines/dislexa-depart-2.mp3?v=2", "audio/lines/dislexa-depart-3.mp3?v=2"], straight: ["audio/lines/dislexa-straight-1.mp3?v=2", "audio/lines/dislexa-straight-2.mp3?v=2"], left: ["audio/lines/dislexa-left-1.mp3?v=2", "audio/lines/dislexa-left-2.mp3?v=2", "audio/lines/dislexa-left-3.mp3?v=2"], right: ["audio/lines/dislexa-right-1.mp3?v=2", "audio/lines/dislexa-right-2.mp3?v=2", "audio/lines/dislexa-right-3.mp3?v=2"], slightLeft: ["audio/lines/dislexa-slightLeft-1.mp3?v=2", "audio/lines/dislexa-slightLeft-2.mp3?v=2"], slightRight: ["audio/lines/dislexa-slightRight-1.mp3?v=2", "audio/lines/dislexa-slightRight-2.mp3?v=2"], sharpLeft: ["audio/lines/dislexa-sharpLeft-1.mp3?v=2", "audio/lines/dislexa-sharpLeft-2.mp3?v=2"], sharpRight: ["audio/lines/dislexa-sharpRight-1.mp3?v=2", "audio/lines/dislexa-sharpRight-2.mp3?v=2"], uturn: ["audio/lines/dislexa-uturn-1.mp3?v=2", "audio/lines/dislexa-uturn-2.mp3?v=2", "audio/lines/dislexa-uturn-3.mp3?v=2"], merge: ["audio/lines/dislexa-merge-1.mp3?v=2", "audio/lines/dislexa-merge-2.mp3?v=2"], recalc: ["audio/lines/dislexa-recalc-1.mp3?v=2", "audio/lines/dislexa-recalc-2.mp3?v=2", "audio/lines/dislexa-recalc-3.mp3?v=2"], traffic: ["audio/lines/dislexa-traffic-1.mp3?v=2", "audio/lines/dislexa-traffic-2.mp3?v=2", "audio/lines/dislexa-traffic-3.mp3?v=2"], arrive: ["audio/lines/dislexa-arrive-1.mp3?v=2", "audio/lines/dislexa-arrive-2.mp3?v=2", "audio/lines/dislexa-arrive-3.mp3?v=2"] }
+};
+/* ---------- recorded token lines ----------
+   A book line whose text carries {exit} or {distance} has no single
+   recording: it has one recording per token value, rendered from the
+   line's own text with the token rendered exactly the way
+   renderTokens() renders it -- the roundabout's real exit ordinal
+   ("Second exit." with its own period) or the real distance rung.
+   Keyed [char][key][line index][token value]: exit number 1..6 for
+   {exit}; fragDistKey() rung for {distance}. If the live value has
+   no recording, the line is not spoken at all and the miss is
+   logged -- never a baked-in substitute, never the device synth. */
+const LINE_AUDIO_TOKENS = {
+  bubba: { roundabout: { 0: { 1: "audio/lines/bubba-roundabout-1-x1.mp3?v=2", 2: "audio/lines/bubba-roundabout-1-x2.mp3?v=2", 3: "audio/lines/bubba-roundabout-1-x3.mp3?v=2", 4: "audio/lines/bubba-roundabout-1-x4.mp3?v=2", 5: "audio/lines/bubba-roundabout-1-x5.mp3?v=2", 6: "audio/lines/bubba-roundabout-1-x6.mp3?v=2" }, 1: { 1: "audio/lines/bubba-roundabout-2-x1.mp3?v=2", 2: "audio/lines/bubba-roundabout-2-x2.mp3?v=2", 3: "audio/lines/bubba-roundabout-2-x3.mp3?v=2", 4: "audio/lines/bubba-roundabout-2-x4.mp3?v=2", 5: "audio/lines/bubba-roundabout-2-x5.mp3?v=2", 6: "audio/lines/bubba-roundabout-2-x6.mp3?v=2" }, 2: { 1: "audio/lines/bubba-roundabout-3-x1.mp3?v=2", 2: "audio/lines/bubba-roundabout-3-x2.mp3?v=2", 3: "audio/lines/bubba-roundabout-3-x3.mp3?v=2", 4: "audio/lines/bubba-roundabout-3-x4.mp3?v=2", 5: "audio/lines/bubba-roundabout-3-x5.mp3?v=2", 6: "audio/lines/bubba-roundabout-3-x6.mp3?v=2" } } },
+  jermaine: { roundabout: { 0: { 1: "audio/lines/jermaine-roundabout-1-x1.mp3?v=2", 2: "audio/lines/jermaine-roundabout-1-x2.mp3?v=2", 3: "audio/lines/jermaine-roundabout-1-x3.mp3?v=2", 4: "audio/lines/jermaine-roundabout-1-x4.mp3?v=2", 5: "audio/lines/jermaine-roundabout-1-x5.mp3?v=2", 6: "audio/lines/jermaine-roundabout-1-x6.mp3?v=2" }, 1: { 1: "audio/lines/jermaine-roundabout-2-x1.mp3?v=2", 2: "audio/lines/jermaine-roundabout-2-x2.mp3?v=2", 3: "audio/lines/jermaine-roundabout-2-x3.mp3?v=2", 4: "audio/lines/jermaine-roundabout-2-x4.mp3?v=2", 5: "audio/lines/jermaine-roundabout-2-x5.mp3?v=2", 6: "audio/lines/jermaine-roundabout-2-x6.mp3?v=2" }, 2: { 1: "audio/lines/jermaine-roundabout-3-x1.mp3?v=2", 2: "audio/lines/jermaine-roundabout-3-x2.mp3?v=2", 3: "audio/lines/jermaine-roundabout-3-x3.mp3?v=2", 4: "audio/lines/jermaine-roundabout-3-x4.mp3?v=2", 5: "audio/lines/jermaine-roundabout-3-x5.mp3?v=2", 6: "audio/lines/jermaine-roundabout-3-x6.mp3?v=2" } } },
+  hurt: { left: { 0: { m03: "audio/lines/hurt-left-1-m03.mp3?v=2", m04: "audio/lines/hurt-left-1-m04.mp3?v=2", m05: "audio/lines/hurt-left-1-m05.mp3?v=2", m06: "audio/lines/hurt-left-1-m06.mp3?v=2", m07: "audio/lines/hurt-left-1-m07.mp3?v=2", m08: "audio/lines/hurt-left-1-m08.mp3?v=2", m09: "audio/lines/hurt-left-1-m09.mp3?v=2", m10: "audio/lines/hurt-left-1-m10.mp3?v=2", m15: "audio/lines/hurt-left-1-m15.mp3?v=2", m20: "audio/lines/hurt-left-1-m20.mp3?v=2", m30: "audio/lines/hurt-left-1-m30.mp3?v=2", m50: "audio/lines/hurt-left-1-m50.mp3?v=2", d100: "audio/lines/hurt-left-1-d100.mp3?v=2", d200: "audio/lines/hurt-left-1-d200.mp3?v=2", d300: "audio/lines/hurt-left-1-d300.mp3?v=2", d400: "audio/lines/hurt-left-1-d400.mp3?v=2", d500: "audio/lines/hurt-left-1-d500.mp3?v=2", d600: "audio/lines/hurt-left-1-d600.mp3?v=2", d700: "audio/lines/hurt-left-1-d700.mp3?v=2", d800: "audio/lines/hurt-left-1-d800.mp3?v=2", d900: "audio/lines/hurt-left-1-d900.mp3?v=2", d1000: "audio/lines/hurt-left-1-d1000.mp3?v=2" } }, roundabout: { 0: { 1: "audio/lines/hurt-roundabout-1-x1.mp3?v=2", 2: "audio/lines/hurt-roundabout-1-x2.mp3?v=2", 3: "audio/lines/hurt-roundabout-1-x3.mp3?v=2", 4: "audio/lines/hurt-roundabout-1-x4.mp3?v=2", 5: "audio/lines/hurt-roundabout-1-x5.mp3?v=2", 6: "audio/lines/hurt-roundabout-1-x6.mp3?v=2" }, 1: { 1: "audio/lines/hurt-roundabout-2-x1.mp3?v=2", 2: "audio/lines/hurt-roundabout-2-x2.mp3?v=2", 3: "audio/lines/hurt-roundabout-2-x3.mp3?v=2", 4: "audio/lines/hurt-roundabout-2-x4.mp3?v=2", 5: "audio/lines/hurt-roundabout-2-x5.mp3?v=2", 6: "audio/lines/hurt-roundabout-2-x6.mp3?v=2" }, 2: { 1: "audio/lines/hurt-roundabout-3-x1.mp3?v=2", 2: "audio/lines/hurt-roundabout-3-x2.mp3?v=2", 3: "audio/lines/hurt-roundabout-3-x3.mp3?v=2", 4: "audio/lines/hurt-roundabout-3-x4.mp3?v=2", 5: "audio/lines/hurt-roundabout-3-x5.mp3?v=2", 6: "audio/lines/hurt-roundabout-3-x6.mp3?v=2" } } },
+  doright: { roundabout: { 0: { 1: "audio/lines/doright-roundabout-1-x1.mp3?v=2", 2: "audio/lines/doright-roundabout-1-x2.mp3?v=2", 3: "audio/lines/doright-roundabout-1-x3.mp3?v=2", 4: "audio/lines/doright-roundabout-1-x4.mp3?v=2", 5: "audio/lines/doright-roundabout-1-x5.mp3?v=2", 6: "audio/lines/doright-roundabout-1-x6.mp3?v=2" }, 1: { 1: "audio/lines/doright-roundabout-2-x1.mp3?v=2", 2: "audio/lines/doright-roundabout-2-x2.mp3?v=2", 3: "audio/lines/doright-roundabout-2-x3.mp3?v=2", 4: "audio/lines/doright-roundabout-2-x4.mp3?v=2", 5: "audio/lines/doright-roundabout-2-x5.mp3?v=2", 6: "audio/lines/doright-roundabout-2-x6.mp3?v=2" }, 2: { 1: "audio/lines/doright-roundabout-3-x1.mp3?v=2", 2: "audio/lines/doright-roundabout-3-x2.mp3?v=2", 3: "audio/lines/doright-roundabout-3-x3.mp3?v=2", 4: "audio/lines/doright-roundabout-3-x4.mp3?v=2", 5: "audio/lines/doright-roundabout-3-x5.mp3?v=2", 6: "audio/lines/doright-roundabout-3-x6.mp3?v=2" } } },
+  steve: { roundabout: { 0: { 1: "audio/lines/steve-roundabout-1-x1.mp3?v=2", 2: "audio/lines/steve-roundabout-1-x2.mp3?v=2", 3: "audio/lines/steve-roundabout-1-x3.mp3?v=2", 4: "audio/lines/steve-roundabout-1-x4.mp3?v=2", 5: "audio/lines/steve-roundabout-1-x5.mp3?v=2", 6: "audio/lines/steve-roundabout-1-x6.mp3?v=2" }, 1: { 1: "audio/lines/steve-roundabout-2-x1.mp3?v=2", 2: "audio/lines/steve-roundabout-2-x2.mp3?v=2", 3: "audio/lines/steve-roundabout-2-x3.mp3?v=2", 4: "audio/lines/steve-roundabout-2-x4.mp3?v=2", 5: "audio/lines/steve-roundabout-2-x5.mp3?v=2", 6: "audio/lines/steve-roundabout-2-x6.mp3?v=2" }, 2: { 1: "audio/lines/steve-roundabout-3-x1.mp3?v=2", 2: "audio/lines/steve-roundabout-3-x2.mp3?v=2", 3: "audio/lines/steve-roundabout-3-x3.mp3?v=2", 4: "audio/lines/steve-roundabout-3-x4.mp3?v=2", 5: "audio/lines/steve-roundabout-3-x5.mp3?v=2", 6: "audio/lines/steve-roundabout-3-x6.mp3?v=2" } } },
+  nora: { roundabout: { 0: { 1: "audio/lines/nora-roundabout-1-x1.mp3?v=2", 2: "audio/lines/nora-roundabout-1-x2.mp3?v=2", 3: "audio/lines/nora-roundabout-1-x3.mp3?v=2", 4: "audio/lines/nora-roundabout-1-x4.mp3?v=2", 5: "audio/lines/nora-roundabout-1-x5.mp3?v=2", 6: "audio/lines/nora-roundabout-1-x6.mp3?v=2" }, 1: { 1: "audio/lines/nora-roundabout-2-x1.mp3?v=2", 2: "audio/lines/nora-roundabout-2-x2.mp3?v=2", 3: "audio/lines/nora-roundabout-2-x3.mp3?v=2", 4: "audio/lines/nora-roundabout-2-x4.mp3?v=2", 5: "audio/lines/nora-roundabout-2-x5.mp3?v=2", 6: "audio/lines/nora-roundabout-2-x6.mp3?v=2" }, 2: { 1: "audio/lines/nora-roundabout-3-x1.mp3?v=2", 2: "audio/lines/nora-roundabout-3-x2.mp3?v=2", 3: "audio/lines/nora-roundabout-3-x3.mp3?v=2", 4: "audio/lines/nora-roundabout-3-x4.mp3?v=2", 5: "audio/lines/nora-roundabout-3-x5.mp3?v=2", 6: "audio/lines/nora-roundabout-3-x6.mp3?v=2" } } },
+  smiri: { roundabout: { 0: { 1: "audio/lines/smiri-roundabout-1-x1.mp3?v=2", 2: "audio/lines/smiri-roundabout-1-x2.mp3?v=2", 3: "audio/lines/smiri-roundabout-1-x3.mp3?v=2", 4: "audio/lines/smiri-roundabout-1-x4.mp3?v=2", 5: "audio/lines/smiri-roundabout-1-x5.mp3?v=2", 6: "audio/lines/smiri-roundabout-1-x6.mp3?v=2" }, 1: { 1: "audio/lines/smiri-roundabout-2-x1.mp3?v=2", 2: "audio/lines/smiri-roundabout-2-x2.mp3?v=2", 3: "audio/lines/smiri-roundabout-2-x3.mp3?v=2", 4: "audio/lines/smiri-roundabout-2-x4.mp3?v=2", 5: "audio/lines/smiri-roundabout-2-x5.mp3?v=2", 6: "audio/lines/smiri-roundabout-2-x6.mp3?v=2" }, 2: { 1: "audio/lines/smiri-roundabout-3-x1.mp3?v=2", 2: "audio/lines/smiri-roundabout-3-x2.mp3?v=2", 3: "audio/lines/smiri-roundabout-3-x3.mp3?v=2", 4: "audio/lines/smiri-roundabout-3-x4.mp3?v=2", 5: "audio/lines/smiri-roundabout-3-x5.mp3?v=2", 6: "audio/lines/smiri-roundabout-3-x6.mp3?v=2" } } },
+  dislexa: { roundabout: { 0: { 1: "audio/lines/dislexa-roundabout-1-x1.mp3?v=2", 2: "audio/lines/dislexa-roundabout-1-x2.mp3?v=2", 3: "audio/lines/dislexa-roundabout-1-x3.mp3?v=2", 4: "audio/lines/dislexa-roundabout-1-x4.mp3?v=2", 5: "audio/lines/dislexa-roundabout-1-x5.mp3?v=2", 6: "audio/lines/dislexa-roundabout-1-x6.mp3?v=2" }, 1: { 1: "audio/lines/dislexa-roundabout-2-x1.mp3?v=2", 2: "audio/lines/dislexa-roundabout-2-x2.mp3?v=2", 3: "audio/lines/dislexa-roundabout-2-x3.mp3?v=2", 4: "audio/lines/dislexa-roundabout-2-x4.mp3?v=2", 5: "audio/lines/dislexa-roundabout-2-x5.mp3?v=2", 6: "audio/lines/dislexa-roundabout-2-x6.mp3?v=2" }, 2: { 1: "audio/lines/dislexa-roundabout-3-x1.mp3?v=2", 2: "audio/lines/dislexa-roundabout-3-x2.mp3?v=2", 3: "audio/lines/dislexa-roundabout-3-x3.mp3?v=2", 4: "audio/lines/dislexa-roundabout-3-x4.mp3?v=2", 5: "audio/lines/dislexa-roundabout-3-x5.mp3?v=2", 6: "audio/lines/dislexa-roundabout-3-x6.mp3?v=2" } } }
 };
 const REGULAR_KEY = 'regular';
 function isRegular(){ return charKey === REGULAR_KEY; }
@@ -1212,18 +1238,38 @@ function pickLine(charK, key){
   const i = pickLineIdx(charK, key);
   return i < 0 ? null : CHARS[charK].lines[key][i];
 }
-/* A picked line WITH its recording. Garnish is always one of these —
+/* A picked line WITH its recording. Garnish is always one of these --
    the character's approved lines in their picked voice. A key with no
    approved line returns null and stays silent; the device synth never
-   improvises a character line. */
-function pickLineEntry(charK, key){
+   improvises a character line. Token lines ({exit} / {distance}) are
+   matched against LINE_AUDIO_TOKENS by the LIVE token value carried
+   in step/distM; without a matching recording the entry's audio is
+   null and the caller logs the miss instead of speaking. */
+function pickLineEntry(charK, key, step, distM){
   const i = pickLineIdx(charK, key);
   if (i < 0) return null;
-  const bank = (LINE_AUDIO[charK] || {})[key] || [];
-  return { text: CHARS[charK].lines[key][i], audio: bank[i] || null };
+  const text = CHARS[charK].lines[key][i];
+  let audio = null;
+  if (text.includes('{exit}') || text.includes('{distance}')){
+    const tokBank = ((LINE_AUDIO_TOKENS[charK] || {})[key] || {})[i] || {};
+    let tk = null;
+    if (text.includes('{exit}')){
+      const ex = step && step.maneuver ? step.maneuver.exit : null;
+      if (ex != null && tokBank[String(ex)]) tk = String(ex);
+    } else if (distM != null){
+      tk = fragDistKey(distM);
+    }
+    audio = tk ? (tokBank[tk] || null) : null;
+  } else {
+    const bank = (LINE_AUDIO[charK] || {})[key] || [];
+    audio = bank[i] || null;
+  }
+  return { text: text, audio: audio };
 }
 function speakLine(charK, entry, kind, meta){
-  if (entry) enqueueSpeech(entry.text, kind, meta, charK, entry.audio);
+  if (!entry) return;
+  if (!entry.audio){ logMissingAudio(charK, entry.text, null); return; }
+  enqueueSpeech(entry.text, kind, meta, charK, entry.audio);
 }
 /* Voice picking: the character's named voice if this device has it, else
    the device's first English voice, else NO voice set at all (the device
@@ -1248,6 +1294,17 @@ function pickVoice(ch){
 let voicesWaited = false;
 if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => { if (!speaking && speechQ.length) pumpSpeech(); };
 window.__speechErrors = [];
+window.__missingAudio = [];
+/* A character line with no recording is logged here and stays silent.
+   The device synth never substitutes for a missing recording
+   (2026-12-04 wiring fix, Gambino spec). */
+function logMissingAudio(charK, text, audio){
+  const rec = { error: 'missing-recording', char: charK, text: text, audio: audio || null };
+  window.__missingAudio.push(rec);
+  window.__speechErrors.push(rec);
+  try { console.warn('[Funny Maps] missing recording -- line not spoken:', rec); } catch(e){}
+  const q = $('qa-log'); if (q) q.textContent += '[missing-recording] ' + charK + ' :: ' + text + '\n';
+}
 /* Speech unlock: Android Chrome only speaks reliably inside a user-gesture
    chain. Every tap anywhere keeps the synth resumed and warm, so a later
    programmatic "speak" (Demo Drive start, reroute) is never swallowed. */
@@ -1261,13 +1318,17 @@ function enqueueSpeech(text, kind, meta, charK, audio){
   window.__spoken.push(entry);
   $('qa-log').textContent += '[' + kind + '] ' + text + '\n';
   if (!soundOn) return;
-  speechQ.push({ text: text, charK: charK, audio: audio || null }); pumpSpeech();
+  speechQ.push({ text: text, charK: charK, audio: audio || null, kind: kind }); pumpSpeech();
 }
 /* Recorded-line playback: one shared element, stopped by the same
    cancel paths that stop the synth (Hear me, character switch, Voice
-   toggle). If a recording cannot play (missing file, blocked), the
-   line falls back to the synth for that one line — a voice problem
-   must never become silence. */
+   toggle). If a CHARACTER LINE recording cannot play (missing file,
+   blocked), the line is logged in window.__missingAudio and stays
+   silent -- the device synth never substitutes for a character's
+   recording (2026-12-04 wiring fix, Gambino spec). Instruction items
+   are the one exception: a direction whose fragment file fails still
+   gets spoken from its true text, because a spoken direction must
+   never go silent (Joshua's safety ruling, 2026-12-03). */
 let lineAudioEl = null;
 function stopLineAudio(){
   if (!lineAudioEl) return;
@@ -1281,14 +1342,29 @@ function playLineAudio(item, tok, done){
     el.onerror = () => {
       if (tok !== speechToken) return;
       el.onended = null; el.onerror = null;
-      window.__speechErrors.push({ error: 'audio-file', text: item.text });
-      speakWithSynth(item, tok, done);
+      if (item.kind === 'instruction'){
+        window.__speechErrors.push({ error: 'audio-file', text: item.text, audio: item.audio });
+        speakWithSynth(item, tok, done); return;
+      }
+      /* A play() AbortError -- the shared element's src swapped by the
+         next queue item or a cancel -- is NOT a missing recording:
+         el.error is only set when the file itself failed to load.
+         Only a real load failure is logged as a missing recording. */
+      if (el.error){
+        window.__speechErrors.push({ error: 'audio-file', text: item.text, audio: item.audio });
+        logMissingAudio(item.charK, item.text, item.audio);
+      }
+      done();
     };
     el.src = item.audio;
     const pr = el.play();
     if (pr && pr.catch) pr.catch(() => { if (el.onerror) el.onerror(); });
     setTimeout(done, isQA ? 150 : 25000);  /* safety: the queue can never wedge */
-  } catch(e){ speakWithSynth(item, tok, done); }
+  } catch(e){
+    if (item.kind === 'instruction'){ speakWithSynth(item, tok, done); return; }
+    logMissingAudio(item.charK, item.text, item.audio);
+    done();
+  }
 }
 
 function pumpSpeech(){
@@ -1345,9 +1421,12 @@ function speakWithSynth(item, tok, done){
    fragments. Street names are not spoken — they stay on the banner, exactly
    as displayed (the recorded-voice GPS design). A character or maneuver
    with no fragment falls back to the previous text path for that one
-   instruction — a voice gap must never become silence. Smiri's wrongness
-   is applied at fragment level (mirrored action, inflated distance,
-   mirrored compass); the map stays true. Dislexa's route itself is built
+   instruction -- a voice gap must never become silence. SAFETY RULING
+   (Joshua, 2026-12-03) applies at fragment level too: every character's
+   fragments speak the TRUE maneuver, distance and compass -- Smiri's
+   old fragment mirroring/inflation is cut (FRAG_MIRROR and
+   FRAG_COMPASS_MIRROR stay in the file as a record, uncalled on the
+   speech path, exactly like smiriWrong). Dislexa's route itself is built
    backwards by the app (see buildRoute); her fragments speak that route's
    maneuvers in her own voice. ROLLOUT (2026-11-20 21:30, Joshua's go):
    all 8 characters carry the full 77-fragment bank, every clip
@@ -1403,14 +1482,11 @@ function fragList(charK, step, stage, d){
   if (!FRAG_AUDIO[charK] || !step) return null;
   const type = step.maneuver.type;
   let key = fragActionKey(step);
-  if (charK === 'smiri' && FRAG_MIRROR[key]) key = FRAG_MIRROR[key];
   if (stage === 'final'){
     if (type === 'arrive'){ const e = fragEntry(charK, 'arrived'); return e ? [e] : null; }
     const e = fragEntry(charK, key + 'Now'); return e ? [e] : null;
   }
-  let dd = d;
-  if (charK === 'smiri' && dd != null) dd = dd * 1.8 + 120;
-  const dist = fragEntry(charK, fragDistKey(Math.max(0, dd || 0)));
+  const dist = fragEntry(charK, fragDistKey(Math.max(0, d || 0)));
   const tail = fragEntry(charK, type === 'arrive' ? 'arriveTail' : key);
   return (dist && tail) ? [dist, tail] : null;
 }
@@ -1419,7 +1495,6 @@ function fragDepart(charK, step){
   const b = step && step.maneuver ? step.maneuver.bearing_after : null;
   if (b != null){
     let c = cap(compass(b));
-    if (charK === 'smiri' && FRAG_COMPASS_MIRROR[c]) c = FRAG_COMPASS_MIRROR[c];
     const e = fragEntry(charK, 'head' + c); if (e) return [e];
   }
   const e2 = fragEntry(charK, 'headRoute'); return e2 ? [e2] : null;
@@ -1461,12 +1536,12 @@ function speakGuidanceV(text, gKey, meta, step, distM, stage){
     (stage === 'depart' ? fragDepart(charKey, step) : fragList(charKey, step, stage || 'final', distM));
   if (!fl){ speakGuidance(text, gKey, meta, step, distM); return; }
   speakFrags(fl, text, meta);
-  if (funny && gKey){ const e = pickLineEntry(charKey, gKey); if (e){ if (e.audio) speakLine(charKey, e, 'garnish', meta ? { ev: meta.ev, stage: 'garnish' } : undefined); else speak(renderTokens(e.text, step, distM), 'garnish', meta ? { ev: meta.ev, stage: 'garnish' } : undefined); } }
+  if (funny && gKey){ const e = pickLineEntry(charKey, gKey, step, distM); if (e){ if (e.audio) speakLine(charKey, e, 'garnish', meta ? { ev: meta.ev, stage: 'garnish' } : undefined); else logMissingAudio(charKey, renderTokens(e.text, step, distM), null); } }
 }
 
 function speakGuidance(instrText, gKey, meta, step, distM){
   speak(flavorInstruction(instrText, step, distM), 'instruction', meta);
-  if (funny && !isRegular() && gKey){ const e = pickLineEntry(charKey, gKey); if (e){ if (e.audio) speakLine(charKey, e, 'garnish', meta ? { ev: meta.ev, stage: 'garnish' } : undefined); else speak(renderTokens(e.text, step, distM), 'garnish', meta ? { ev: meta.ev, stage: 'garnish' } : undefined); } }
+  if (funny && !isRegular() && gKey){ const e = pickLineEntry(charKey, gKey, step, distM); if (e){ if (e.audio) speakLine(charKey, e, 'garnish', meta ? { ev: meta.ev, stage: 'garnish' } : undefined); else logMissingAudio(charKey, renderTokens(e.text, step, distM), null); } }
 }
 function speakRecalc(firstInstr, step, distM){
   const fl = (step && distM != null) ? fragList(charKey, step, 'advance', distM) : null;
@@ -1478,7 +1553,7 @@ function speakRecalc(firstInstr, step, distM){
     speak('Recalculating. New route found.', 'instruction');
     speak(flavorInstruction(firstInstr, step, distM), 'instruction');
   }
-  if (funny && !isRegular()){ const e = pickLineEntry(charKey, 'recalc'); if (e){ if (e.audio) speakLine(charKey, e, 'garnish'); else speak(renderTokens(e.text, step, distM), 'garnish'); } }
+  if (funny && !isRegular()){ const e = pickLineEntry(charKey, 'recalc', step, distM); if (e){ if (e.audio) speakLine(charKey, e, 'garnish'); else logMissingAudio(charKey, renderTokens(e.text, step, distM), null); } }
 }
 
 /* ---------- JOURNEY OPENER (2026-12-03, Joshua's order) ----------
@@ -2787,8 +2862,9 @@ const FACES = {
 function avatarHTML(k){ return '<img class="avatar" src="' + FACES[k] + '" alt="' + CHARS[k].name + '">'; }
 /* Speaker test: hear the character BEFORE you drive. Runs inside the tap's
    gesture chain (the only place Android Chrome guarantees speech), clears
-   whatever was queued so the sample is immediate, and reports synth
-   errors on screen — a voice problem must never be a silent nothing. */
+   whatever was queued so the sample is immediate, and a missing
+   recording is logged and reported on screen -- never covered up by
+   the device synth. */
 function hearMe(k){
   if (!soundOn){ setStatus('Voice is OFF right now — tap the Voice toggle below, then try Hear me again.'); return; }
   if ('speechSynthesis' in window){ try { speechSynthesis.cancel(); speechSynthesis.resume(); } catch(e){} }
@@ -2796,26 +2872,20 @@ function hearMe(k){
   speechQ.length = 0; speaking = false; speechToken++;
   const c = CHARS[k];
   /* Hear the REAL voice: the character's own recorded line in their
-     picked voice — not the device synth. Synth is only the fallback
-     for a character with no recorded line at all. */
-  const entry = pickLineEntry(k, 'depart') || pickLineEntry(k, 'straight') ||
-                pickLineEntry(k, 'left') || pickLineEntry(k, 'arrive');
-  if (entry && entry.audio){
+     picked voice -- never the device synth. The sample is the first
+     of depart/straight/left/arrive that carries its recording; if
+     none does, the miss is logged and the status says so -- the
+     synth never stands in for a character (2026-12-04 wiring fix,
+     Gambino spec). */
+  const entry = ['depart', 'straight', 'left', 'arrive']
+    .map(kk => pickLineEntry(k, kk)).find(e => e && e.audio) || null;
+  if (entry){
     setStatus('That\'s ' + c.name + ' talking. If you heard that, your sound works.');
     enqueueSpeech(entry.text, 'sample', null, k, entry.audio);
     return;
   }
-  if (!('speechSynthesis' in window)){ setStatus('This browser has no voice built in — directions will still show on screen.'); return; }
-  const sample = pickLine(k, 'depart') || 'Follow my directions and we will get there.';
-  const errBase = window.__speechErrors.length;
-  setStatus('That\'s ' + c.name + ' talking. If you heard that, your sound works.');
-  speakAs(k, 'Hi, I\'m ' + (c.say || c.name) + '. ' + sample, 'sample');
-  setTimeout(() => {
-    if (window.__speechErrors.length > errBase){
-      const last = window.__speechErrors[window.__speechErrors.length - 1];
-      setStatus('The voice hit a snag (' + last.error + '). Check the volume — directions still show on screen either way.');
-    }
-  }, 1500);
+  logMissingAudio(k, '(hear-me sample)', null);
+  setStatus('No recorded sample for ' + c.name + ' could be loaded right now -- directions still show on screen either way.');
 }
 function renderPicker(){
   const pk = $('picker'); pk.innerHTML = '';
