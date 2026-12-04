@@ -6,6 +6,22 @@
 <meta name="theme-color" content="#000000">
 <title>J-Dawgs Lil Spotters — a kids' car-ride scavenger hunt</title>
 <meta name="description" content="J-Dawgs Lil Spotters: a one-time-download kids' map scavenger hunt for road trips and car rides. Spot it, snap it, collect them all. Parents watch the treasure map fill in. No ads, no accounts, no strangers.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lil Spotters">
+<meta property="og:type" content="website">
+<meta property="og:title" content="J-Dawgs Lil Spotters — a kids' car-ride scavenger hunt">
+<meta property="og:description" content="J-Dawgs Lil Spotters: a one-time-download kids' map scavenger hunt for road trips and car rides. Spot it, snap it, collect them all. Parents watch the treasure map fill in. No ads, no accounts, no strangers.">
+<meta property="og:url" content="https://digitaldollarstore.org/test-bench/lil-spotters/">
+<meta property="og:image" content="https://digitaldollarstore.org/test-bench/lil-spotters/cover.webp">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="J-Dawgs Lil Spotters — a kids' car-ride scavenger hunt">
+<meta name="twitter:description" content="Spot it, snap it, collect them all — a kids' map scavenger hunt for road trips and car rides. No ads, no accounts, no strangers.">
+<meta name="twitter:image" content="https://digitaldollarstore.org/test-bench/lil-spotters/cover.webp">
 <style>
 :root{
   --ink:#22303c; --paper:#fffdf5; --sky:#7ec8f7; --sky2:#bfe7ff; --sun:#ffd23f;
@@ -33,6 +49,9 @@ img{user-select:none; -webkit-user-drag:none;}
 main{flex:1; padding:12px 12px 96px;}
 section.view{display:none;}
 section.view.on{display:block;}
+/* cover art — approved 2026-12-04 cover set */
+#coverWrap{position:relative; border-radius:24px; overflow:hidden; border:4px solid #fff; box-shadow:0 6px 0 rgba(31,90,140,.18); margin-bottom:14px;}
+#coverWrap img{width:100%; display:block;}
 
 /* welcome / tier setup */
 .welcome{background:var(--paper); border:4px solid #fff; border-radius:24px; padding:16px; box-shadow:0 6px 0 rgba(31,90,140,.18); margin-bottom:14px;}
@@ -636,6 +655,7 @@ body.mk-calm *{animation-duration:.01s !important; transition-duration:.01s !imp
   </div>
   <main>
     <section class="view on" id="view-home">
+      <div id="coverWrap"><img src="cover.webp" alt="Lil Spotters — two kid explorers in a flower meadow; one snaps a photo of a ladybug with a camera while an owl looks on"></div>
       <div class="welcome" id="welcomeCard">
         <h2>👋 Grown-ups: quick setup!</h2>
         <p>Pick who is playing, then hand the phone to your hunter. You can change this any time in the Grown-ups area.</p>
