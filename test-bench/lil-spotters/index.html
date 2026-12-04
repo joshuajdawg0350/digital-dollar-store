@@ -1369,30 +1369,65 @@ function speak(text){
 }
 
 /* ================= GEO ================= */
-let currentPos=null; /* {lat, lon, ts} — only while the game is open */
+let currentPos=null; /* {lat, lon, acc, ts} — only while the game is open.
+   acc = the phone's own accuracy in meters (null when the phone doesn't
+   say). ts = when the fix was TAKEN. Both ride along so callers can
+   judge the fix instead of trusting it blind. */
 let geoWatchId=null;
 function startGeoWatch(){
   if(!('geolocation' in navigator) || geoWatchId!==null) return;
   try{
     geoWatchId = navigator.geolocation.watchPosition(
-      p=>{ currentPos={lat:p.coords.latitude, lon:p.coords.longitude, ts:Date.now()}; refreshMapMarkers(); },
+      p=>{ currentPos={lat:p.coords.latitude, lon:p.coords.longitude, acc:(p.coords.accuracy!=null? p.coords.accuracy : null), ts:Date.now()}; refreshMapMarkers(); },
       ()=>{},
       {enableHighAccuracy:false, maximumAge:60000, timeout:15000}
     );
   }catch(e){}
 }
+/* ---------- FIX QUALITY (Joshua, 2026-12-03) ----------
+   "I don't think it even hooked up to my GPS" — he was right not to
+   trust it: the old freshPos handed back the last watch fix on ANY
+   timeout or error, however old, and the watch runs coarse
+   (highAccuracy off, 60s caching), so a trip could silently start
+   from a stale, town-level spot while the screen said "Got you!".
+   Now a fix carries its age and accuracy, and planning judges it:
+   a fix older than POS_FRESH_MS, or rougher than POS_COARSE_M, is
+   NOT a start — it is flagged on screen with a Find Me retry. */
+const POS_FRESH_MS=90000;  /* a fix older than ~90s is stale for planning */
+const POS_COARSE_M=2500;   /* accuracy worse than ~2.5 km is town-level only */
+function posAgeMs(pos){ return pos? (Date.now()-(pos.ts||0)) : Infinity; }
+function posProblem(pos){
+  if(!pos) return null;
+  if(posAgeMs(pos)>POS_FRESH_MS) return 'stale';
+  if(pos.acc!=null && pos.acc>POS_COARSE_M) return 'coarse';
+  return null;
+}
+function posUsable(pos){ return !!pos && !posProblem(pos); }
+function posAccuracyWords(pos){
+  if(!pos || pos.acc==null) return 'the phone didn\'t say how sure it is';
+  if(pos.acc<=50) return 'very sure — within a few steps of you';
+  if(pos.acc<=300) return 'pretty sure — within a street or two';
+  if(pos.acc<=1000) return 'fairly sure — within a few streets';
+  return 'only sure to about the whole town';
+}
 function freshPos(timeoutMs){
   return new Promise(resolve=>{
     if(!('geolocation' in navigator)) return resolve(null);
     let done=false;
-    const to=setTimeout(()=>{ if(!done){done=true; resolve(currentPos);} }, timeoutMs||4000);
+    /* The ONLY fallback is a genuinely recent watch fix (<=60s old).
+       The old code fell back to currentPos of ANY age on timeout or
+       error — a silent stale start. No fresh answer + no recent fix
+       now honestly resolves null. */
+    const fallback=()=> (currentPos && posAgeMs(currentPos)<=60000)? currentPos : null;
+    const to=setTimeout(()=>{ if(!done){done=true; resolve(fallback());} }, timeoutMs||4000);
+    const finish=v=>{ if(!done){done=true; clearTimeout(to); resolve(v);} };
     try{
       navigator.geolocation.getCurrentPosition(
-        p=>{ if(!done){done=true; clearTimeout(to); currentPos={lat:p.coords.latitude, lon:p.coords.longitude, ts:Date.now()}; resolve(currentPos);} },
-        ()=>{ if(!done){done=true; clearTimeout(to); resolve(currentPos);} },
-        {enableHighAccuracy:true, maximumAge:30000, timeout:timeoutMs||4000}
+        p=>{ const pos={lat:p.coords.latitude, lon:p.coords.longitude, acc:(p.coords.accuracy!=null? p.coords.accuracy : null), ts:Date.now()}; currentPos=pos; finish(pos); },
+        ()=> finish(fallback()),
+        {enableHighAccuracy:true, maximumAge:0, timeout:timeoutMs||4000}
       );
-    }catch(e){ if(!done){done=true; clearTimeout(to); resolve(currentPos);} }
+    }catch(e){ finish(fallback()); }
   });
 }
 </script>
@@ -2723,7 +2758,7 @@ function renderPrintCard(){
 })();
 /* QA / integration handle */
 window.RTH={ get state(){ return S; }, saveState, zoneStatus, huntComplete, buildPrintSheet, themeDef,
-  setPos(lat, lon){ currentPos={lat, lon, ts:Date.now()}; refreshMapMarkers(); },
+  setPos(lat, lon, acc){ currentPos={lat, lon, acc:(acc!=null? acc : null), ts:Date.now()}; refreshMapMarkers(); },
   get pos(){ return currentPos; }, enterParent, exitParent };
 </script>
 <!-- SPOTTY · CHAT + FIX BOT (Joshua, 2026-12-03): a live chat box that
@@ -3634,7 +3669,7 @@ if(window.RTH){
    anything. That'll all be pre-planned in the game before the trip." So
    planning, the ONE-TIME camera grant, and the play zone all live in this
    pre-trip Get Ready flow — after START, the game runs kid-only. */
-const PLAN={ step:'form', fromParent:false, results:null, picked:new Set(), map:null, cache:{}, nearDest:false, gen:0, onProgress:null, herePos:null };
+const PLAN={ step:'form', fromParent:false, results:null, picked:new Set(), map:null, cache:{}, nearDest:false, gen:0, onProgress:null, onPartial:null, searching:false, herePos:null };
 const PLAN_AUTO={t1:5, t2:8, t3:12}; /* suggested hunt sizes by age tier */
 /* Kid-safe spot categories ONLY — a whitelist. Anything not on this list
    (bars, liquor, adult, gambling, …) can never become a target. w = how
@@ -3942,37 +3977,52 @@ function planSpotsFrom(j, route, baseM){
   }
   return out.sort((a,b)=>a.alongM-b.alongM).slice(0,60);
 }
-async function planCorridorSpots(route, samples, radius, gen, deadlineMs){
-  const key=`spots:${route.pts[0][0].toFixed(3)}:${Math.round(route.totalM)}:${radius}:${samples.length}`;
-  if(PLAN.cache[key]) return PLAN.cache[key];
-  /* One SMALL query per sample stop instead of one giant corridor query.
-     Why (2026-11-21, Joshua's phone): the single combined query is the
-     hardest thing a busy free server can be asked to serve — measured
-     that night hanging past 75s and drawing the server's own "at
-     capacity" 502. Small per-stop queries are far more likely to get
-     served, they run 3 at a time, whatever stops answer get used (a
-     partial corridor still makes a real plan), and a deadline bounds
-     the whole sweep so the busy screen can never sit for minutes. */
-  const deadline=Date.now()+(deadlineMs||90000);
-  const elements=[]; let answered=0, done=0;
-  const queue=samples.map((s,i)=>i);
+/* ---------- BATCHED CORRIDOR SWEEP (Joshua, 2026-12-03) ----------
+   The per-stop sweep is dead. Why: planSamples puts a stop every 8 km,
+   so a long trip meant 100+ stops, and the old sweep asked the map
+   computer ONE question per stop, 3 at a time, each question allowed
+   four tries at 20s apiece — on Joshua's phone the busy screen sat at
+   "checked 4 of 138 stops" for minutes. Now stops travel in BATCHES:
+   one question carries a whole stretch of road (10 stops), up to 4
+   stretches run at once, each try is capped short, and a hard deadline
+   ends the sweep in seconds with whatever answered. Every answered
+   batch lands its places right away (onPartial) so the family watches
+   the card fill instead of watching a counter crawl. A batch is still
+   far smaller than the one-giant-query shape that hung in 2026-11-21
+   testing — that failure mode does not come back. */
+const PLAN_BATCH=10; /* sample stops per Overpass question */
+async function planBatchedSweep(samples, buildQL, radius, gen, deadlineMs, onPartial, route, baseM){
+  const deadline=Date.now()+(deadlineMs||20000);
+  const batches=[];
+  for(let i=0;i<samples.length;i+=PLAN_BATCH) batches.push(samples.slice(i,i+PLAN_BATCH));
+  const elements=[]; let answered=0, doneBatches=0;
+  const queue=batches.map((b,i)=>i);
   async function worker(){
     while(queue.length){
       if(planStale(gen)) throw {code:'cancelled'};
       if(Date.now()>deadline) return;
-      const s=samples[queue.shift()];
+      const b=batches[queue.shift()];
       try{
-        const j=await planOverpass(planQL([s], radius), 20000, gen);
+        const j=await planOverpass(buildQL(b, radius), 5000, gen);
         if(j && j.elements){ for(const el of j.elements) elements.push(el); answered++; }
       }catch(e){ if(e && e.code==='cancelled') throw e; }
-      done++;
-      if(PLAN.onProgress) PLAN.onProgress(done, samples.length);
+      doneBatches++;
+      if(PLAN.onProgress) PLAN.onProgress(doneBatches, batches.length);
+      if(onPartial && answered) { try{ onPartial(elements.slice()); }catch(e){} }
     }
   }
-  await Promise.all([worker(), worker(), worker()]);
+  const n=Math.max(1, Math.min(4, batches.length));
+  await Promise.all(Array.from({length:n}, ()=>worker()));
   if(planStale(gen)) throw {code:'cancelled'};
-  if(!answered) throw {code:'net'};
-  const spots=planSpotsFrom({elements}, route, 0);
+  return {elements, answered};
+}
+async function planCorridorSpots(route, samples, radius, gen, deadlineMs, onPartial){
+  const key=`spots:${route.pts[0][0].toFixed(3)}:${Math.round(route.totalM)}:${radius}:${samples.length}`;
+  if(PLAN.cache[key]) return PLAN.cache[key];
+  const sw=await planBatchedSweep(samples, (b,r)=>planQL(b,r), radius, gen, deadlineMs||20000,
+    onPartial? (els)=> onPartial(planSpotsFrom({elements:els}, route, 0)) : null, route, 0);
+  if(!sw.answered) throw {code:'net'};
+  const spots=planSpotsFrom({elements:sw.elements}, route, 0);
   PLAN.cache[key]=spots; return spots;
 }
 /* ---------- TIER 2 · GENERAL ROADSIDE (Joshua, 2026-11-21) ----------
@@ -4025,28 +4075,12 @@ function planRoadsideFrom(j, route){
 async function planRoadsideSpots(route, samples, gen, deadlineMs){
   const key=`road:${route.pts[0][0].toFixed(3)}:${Math.round(route.totalM)}:${samples.length}`;
   if(PLAN.cache[key]) return PLAN.cache[key];
-  /* Same resilience shape as the corridor sweep: one small query per
-     sample stop, 3 at a time, partial answers used, deadline-bounded. */
-  const deadline=Date.now()+(deadlineMs||60000);
-  const elements=[]; let answered=0, done=0;
-  const queue=samples.map((s,i)=>i);
-  async function worker(){
-    while(queue.length){
-      if(planStale(gen)) throw {code:'cancelled'};
-      if(Date.now()>deadline) return;
-      const s=samples[queue.shift()];
-      try{
-        const j=await planOverpass(planRoadQL([s], 3000), 20000, gen);
-        if(j && j.elements){ for(const el of j.elements) elements.push(el); answered++; }
-      }catch(e){ if(e && e.code==='cancelled') throw e; }
-      done++;
-      if(PLAN.onProgress) PLAN.onProgress(done, samples.length);
-    }
-  }
-  await Promise.all([worker(), worker(), worker()]);
-  if(planStale(gen)) throw {code:'cancelled'};
-  if(!answered) throw {code:'net'};
-  const spots=planRoadsideFrom({elements}, route);
+  /* Same batched shape as the corridor sweep (2026-12-03): stretches of
+     road per question, a few at a time, deadline-bounded, partial
+     answers used. The per-stop crawl this replaces sat for minutes. */
+  const sw=await planBatchedSweep(samples, (b)=>planRoadQL(b, 3000), 3000, gen, deadlineMs||12000, null, route, 0);
+  if(!sw.answered) throw {code:'net'};
+  const spots=planRoadsideFrom({elements:sw.elements}, route);
   PLAN.cache[key]=spots; return spots;
 }
 /* ---------- TIER 3 · ANYWHERE FINDS (Joshua, 2026-11-21) ----------
@@ -4101,9 +4135,9 @@ async function planTopUp(route, samples, spots, gen, opDown){
   let list=[...spots];
   if(list.length<PLAN_FULL && !opDown){
     planBusy('Found the special places ✓ — now looking for big easy things by the road: gas stations, barns, exits…');
-    PLAN.onProgress=(done,total)=> planBusy(`Looking for big easy things by the road… checked ${done} of ${total} stops.`);
+    PLAN.onProgress=(done,total)=> planBusy(`Looking for big easy things by the road… stretch ${done} of ${total} checked.`);
     try{
-      const road=await planRoadsideSpots(route, samples, gen, 60000);
+      const road=await planRoadsideSpots(route, samples, gen, 15000);
       for(const r of road){ if(list.length>=PLAN_FULL) break; if(!list.some(s=>s.osm===r.osm)) list.push(r); }
     }catch(e){ if(e && e.code==='cancelled') throw e; /* roadside is a bonus layer — anywhere-finds still fill the card */ }
     finally{ PLAN.onProgress=null; }
@@ -4119,25 +4153,70 @@ async function planDestSpots(dest, route, gen){
   const spots=planSpotsFrom(j, null, route? route.totalM:0);
   PLAN.cache[key]=spots; return spots;
 }
+/* ---------- THE START, JUDGED (Joshua, 2026-12-03) ----------
+   The start is always the live location — and now the fix has to
+   EARN it. A held fix is reused only while it is fresh and fine
+   enough (posUsable); otherwise the phone is asked again. A fix that
+   exists but is too old or too rough throws 'stalepos' and gets
+   FLAGGED on screen with a Find Me retry — it is never used
+   silently, and no code path in the planner plans from a cached,
+   defaulted, or made-up start. No fix at all still throws 'noloc'. */
+async function planResolveStart(gen){
+  const held = PLAN.herePos
+    || (typeof currentPos!=='undefined' && currentPos? {lat:currentPos.lat, lon:currentPos.lon, acc:currentPos.acc, ts:currentPos.ts} : null);
+  if(posUsable(held)) return {lat:held.lat, lon:held.lon, acc:(held.acc!=null? held.acc : null), ts:held.ts};
+  const heldWhy=posProblem(held);
+  const pos=await freshPos(9000);
+  if(planStale(gen)) throw {code:'cancelled'};
+  if(posUsable(pos)) return {lat:pos.lat, lon:pos.lon, acc:pos.acc, ts:pos.ts};
+  if(pos && posProblem(pos)) throw {code:'stalepos', why:posProblem(pos)};
+  if(heldWhy) throw {code:'stalepos', why:heldWhy};
+  throw {code:'noloc'};
+}
+/* The nearest town/place name for a fix, from the same map library
+   that serves the search — a label for the screen, never a position:
+   the trip always starts at the fix's own coordinates. */
+async function planReverseName(lat, lon){
+  const key='rev:'+lat.toFixed(3)+','+lon.toFixed(3);
+  if(PLAN.cache[key]!==undefined) return PLAN.cache[key];
+  let label='';
+  try{
+    const r=await planFetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&addressdetails=1&lat='+lat.toFixed(5)+'&lon='+lon.toFixed(5), null, 6000);
+    if(r.ok){
+      const j=await r.json();
+      const a=(j && !Array.isArray(j) && j.address) || {};
+      const town=a.city||a.town||a.village||a.hamlet||a.county||'';
+      const st=a.state||'';
+      if(town) label = (st && st!==town)? town+', '+st : town;
+    }
+  }catch(e){}
+  PLAN.cache[key]=label; return label;
+}
+function planStartName(){
+  const hp=PLAN.herePos;
+  return (hp && hp.near)? 'Right here — near '+hp.near : 'Right here';
+}
 async function planDoSearch(toText, gen){
   const stale=()=>{ if(planStale(gen)) throw {code:'cancelled'}; };
   /* START IS ALWAYS THE LIVE LOCATION (Joshua, 2026-12-03 — the Funny Maps
      law, applied to Lil Spotters): there is no starting-from field and no
      start search anywhere. The only search is the destination. No live
      fix -> no fake start: the search stops with 'noloc' and Spotty walks
-     the grown-up through the one OS tap that turns location on. */
+     the grown-up through the one OS tap that turns location on. And
+     since the same day's second ruling: a fix that is stale or only
+     town-rough stops the search too ('stalepos'), flagged on screen —
+     never silently used. */
   let from;
   planBusy('Finding you — every trip starts right where you are…');
-  if(PLAN.herePos){
-    from={lat:PLAN.herePos.lat, lon:PLAN.herePos.lon, name:'Right here'};
-  } else {
-    const pos=await freshPos(7000);
-    stale();
-    if(!pos) throw {code:'noloc'};
-    PLAN.herePos={lat:pos.lat, lon:pos.lon};
-    planStartNote();
-    from={lat:pos.lat, lon:pos.lon, name:'Right here'};
+  const start=await planResolveStart(gen); stale();
+  const nearBefore=(PLAN.herePos && PLAN.herePos.near) || '';
+  PLAN.herePos={lat:start.lat, lon:start.lon, acc:start.acc, ts:start.ts, near:nearBefore};
+  planStartNote();
+  if(!nearBefore){
+    const near=await planReverseName(start.lat, start.lon); stale();
+    if(near){ PLAN.herePos.near=near; planStartNote(); }
   }
+  from={lat:start.lat, lon:start.lon, name:planStartName()};
   planBusy('Found you ✓ — finding your destination on the map…');
   const rt2=await planResolve(toText, 'to', gen); stale();
   if(rt2.choices) throw {code:'pick', field:'to', choices:rt2.choices};
@@ -4145,18 +4224,23 @@ async function planDoSearch(toText, gen){
   planBusy('Found your towns ✓ — drawing your road…');
   const route=await planRoute(from, to, gen); stale();
   const samples=planSamples(route);
-  planBusy(`Road drawn ✓ — now looking for fun places along the way… checked 0 of ${samples.length} stops.`);
-  PLAN.onProgress=(done,total)=> planBusy(`Road drawn ✓ — looking for fun places along the way… checked ${done} of ${total} stops.`);
+  const stretches=Math.max(1, Math.ceil(samples.length/PLAN_BATCH));
+  planBusy(`Road drawn ✓ — now looking for fun places along the way… stretch 0 of ${stretches} checked.`);
+  PLAN.onProgress=(done,total)=> planBusy(`Road drawn ✓ — looking for fun places along the way… stretch ${done} of ${total} checked.`);
+  /* Progressive results: as each stretch of road answers, the places it
+     found go on the card right away under a "still looking" note. */
+  const partial=partialSpots=>{ if(PLAN.onPartial) PLAN.onPartial({from, to, route, spots:partialSpots, partial:true}); };
   let spots=[], wide=false, opDown=false;
-  try{ spots=await planCorridorSpots(route, samples, 5000, gen, 90000); }
+  try{ spots=await planCorridorSpots(route, samples, 5000, gen, 16000, partial); }
   catch(e){ if(e && e.code==='cancelled') throw e; opDown=true; /* the place servers never answered — anywhere-finds below still fill the card */ }
   finally{ PLAN.onProgress=null; }
   stale();
   if(!opDown && spots.length<4){
     planBusy('Only a few spots so far — looking a little wider around your road…');
-    PLAN.onProgress=(done,total)=> planBusy(`Looking a little wider around your road… checked ${done} of ${total} stops.`);
+    PLAN.onProgress=(done,total)=> planBusy(`Looking a little wider around your road… stretch ${done} of ${total} checked.`);
     try{
-      const more=await planCorridorSpots(route, samples, 10000, gen, 45000);
+      const widerPartial=ps=>{ if(ps.length>spots.length) partial(ps); }; /* never let the wider sweep shrink the card mid-flight */
+      const more=await planCorridorSpots(route, samples, 10000, gen, 12000, widerPartial);
       if(more.length>spots.length){ spots=more; wide=true; }
     }catch(e){ if(e && e.code==='cancelled') throw e; /* keep the spots we already have */ }
     finally{ PLAN.onProgress=null; }
@@ -4181,9 +4265,11 @@ function planShow(step){
 function openPlanner(fromParent){
   PLAN.fromParent=!!fromParent;
   $('#planApp').classList.add('on');
-  /* If the map watcher already holds a fresh live fix, the planner's
-     start is that fix — the start is always the live location. */
-  if(!PLAN.herePos && typeof currentPos!=='undefined' && currentPos && (Date.now()-currentPos.ts)<10*60*1000) PLAN.herePos={lat:currentPos.lat, lon:currentPos.lon};
+  /* If the map watcher already holds a fresh, fine-enough live fix,
+     the planner's start is that fix — the start is always the live
+     location. A stale or town-rough watch fix is NOT seeded: the
+     search will ask the phone again and judge the answer. */
+  if(!PLAN.herePos && typeof currentPos!=='undefined' && posUsable(currentPos)) PLAN.herePos={lat:currentPos.lat, lon:currentPos.lon, acc:currentPos.acc, ts:currentPos.ts};
   planStartNote();
   const has=S.tripPlan && S.tripTargets.length;
   $('#planOld').hidden=!has;
@@ -4235,9 +4321,12 @@ function planShowErr(e){
   const err=$('#planErr'); err.hidden=false;
   if(e && e.code==='notfound') err.textContent=`🤔 We couldn't find “${e.q}” on the map. Try it the regular-map way — the place, then the town — like “Pizza Hut in Wichita, Kansas”. Or let Spotty hunt for it below.`;
   else if(e && e.code==='noloc') err.textContent='📍 The game could not get your location, so this trip can\'t start — every trip starts right where you are, and the game never makes up a starting place. Location may be off, or blocked for this page. Tap “Ask Spotty to fix it” below and Spotty will walk you through the one tap that turns it on — or open this page in Chrome or Safari and tap Allow when it asks.';
+  else if(e && e.code==='stalepos') err.textContent = e.why==='coarse'
+    ? '📍 Your phone did answer — but only roughly: it knows the town, not your street, and a trip has to start from your real spot, so the game won\'t start from a guess. Tap “📍 Find Me” above to try for a closer fix (standing near a window helps GPS), or tap “Ask Spotty to fix it” below and Spotty will help.'
+    : '📍 The last spot your phone found is too old to trust — you may have moved since then, and the game won\'t start a trip from an old spot. Tap “📍 Find Me” above so the phone finds you fresh, or tap “Ask Spotty to fix it” below.';
   else if(e && e.code==='noroute') err.textContent='🚗 No road found between those two places. Try a different town.';
   else err.textContent='📡 The map search did not answer — the free map computers are very busy right now, and planning needs the internet. Wait a little, then try again! The ready-made hunts always work, no internet needed!';
-  if(e && (e.code==='notfound' || e.code==='net' || e.code==='noloc')){
+  if(e && (e.code==='notfound' || e.code==='net' || e.code==='noloc' || e.code==='stalepos')){
     const b=document.createElement('button');
     b.type='button'; b.className='planmini'; b.textContent='🤖 Ask Spotty to fix it'; b.style.marginTop='10px';
     b.addEventListener('click', ()=> openBot(e.code==='noloc'? {problem:'location'} : {problem:'search', q:e.q||''}));
@@ -4251,17 +4340,34 @@ async function planGo(){
   const gen=++PLAN.gen;
   planShow('busy');
   $('#planBusyText').textContent='Drawing your road and looking for fun places along the way. This can take a little while — the map is big!';
+  PLAN.picked=new Set(); PLAN.nearDest=false;
+  /* Progressive results (2026-12-03): the moment the first stretch of
+     road answers, its places appear on the card under a "still
+     looking" note, and later stretches add theirs as they land. The
+     family's picks survive every re-render — PLAN.picked is one Set
+     for the whole search, never reset mid-flight. */
+  PLAN.onPartial=(partial)=>{
+    if(planStale(gen) || PLAN.step==='ready') return;
+    if(!partial.spots || !partial.spots.length) return; /* nothing real to show yet — stay on the busy screen */
+    PLAN.results=partial;
+    if(PLAN.step!=='results') planShow('results');
+    planRenderResults();
+    const sub=$('#planRouteSub');
+    if(sub) sub.textContent=(sub.textContent||'')+' ⏳ Still looking for more places along your road…';
+  };
+  PLAN.searching=true;
   try{
     const res=await planDoSearch(toText, gen);
     if(planStale(gen)) return; /* a cancel or a newer search owns the screen now */
-    PLAN.results=res; PLAN.nearDest=false; PLAN.picked=new Set();
+    if(PLAN.step==='ready') return; /* the family already built a hunt from the early results */
+    PLAN.results=res;
     planShow('results');
     planRenderResults();
   }catch(e){
-    if((e && e.code==='cancelled') || planStale(gen)){ planShow('form'); return; }
+    if((e && e.code==='cancelled') || planStale(gen)){ if(PLAN.step==='busy'||PLAN.step==='results') planShow('form'); return; }
     if(e && e.code==='pick'){ planShowPick(e); return; }
     planShow('form'); planShowErr(e);
-  }
+  }finally{ PLAN.onPartial=null; PLAN.searching=false; }
 }
 function planRenderResults(){
   const res=PLAN.results; if(!res) return;
@@ -4326,9 +4432,9 @@ async function planWider(){
   const res=PLAN.results; if(!res) return;
   const gen=++PLAN.gen;
   planShow('busy'); $('#planBusyText').textContent='Looking a little wider around your road…';
-  PLAN.onProgress=(done,total)=> planBusy(`Looking a little wider around your road… checked ${done} of ${total} stops.`);
+  PLAN.onProgress=(done,total)=> planBusy(`Looking a little wider around your road… stretch ${done} of ${total} checked.`);
   try{
-    const named=await planCorridorSpots(res.route, planSamples(res.route), 10000, gen, 60000);
+    const named=await planCorridorSpots(res.route, planSamples(res.route), 10000, gen, 15000);
     if(planStale(gen)) return;
     const spots=await planTopUp(res.route, planSamples(res.route), named, gen, false);
     if(planStale(gen)) return;
@@ -4358,6 +4464,7 @@ async function planNearDest(){
 }
 function planMakeHunt(){
   const res=PLAN.results; if(!res || !PLAN.picked.size) return;
+  planCancelSearch(); /* a progressive search may still be running — the hunt the family picked is final */
   const chosen=res.spots.filter(s=>PLAN.picked.has(s.osm)).sort((a,b)=>a.alongM-b.alongM);
   S.tripTargets=chosen.map(s=>({id:'trip'+s.osm, name:s.name, icon:s.icon, diff:s.diff, hint:s.line, lat:s.lat, lon:s.lon, cat:s.cat, tier:s.tier||1}));
   const step=Math.max(1, Math.floor(res.route.pts.length/160));
@@ -4387,6 +4494,7 @@ $('#btnPlanTrip').addEventListener('click', ()=> openPlanner(false));
 $('#btnPlanTripParent').addEventListener('click', ()=> openPlanner(true));
 $('#btnPlanBack').addEventListener('click', ()=>{
   if(PLAN.step==='busy'){ planCancelSearch(); return; } /* Back while searching = Stop: the search's own catch puts the right screen back */
+  if(PLAN.searching){ planCancelSearch(); planShow('form'); return; } /* Back during progressive results = Stop too: results are already showing, but the sweep is still running */
   if(PLAN.step==='results' || PLAN.step==='ready'){ planShow('form'); return; }
   closePlanner();
 });
@@ -4396,8 +4504,17 @@ $('#btnPlanCancel').addEventListener('click', ()=> planCancelSearch());
    it is never a field and never accepts a typed place. */
 function planStartNote(){
   const s=$('#planStartStatus'); if(!s) return;
-  s.textContent = PLAN.herePos
-    ? '📍 Right here — got you! This trip starts where you are standing.'
+  const hp=PLAN.herePos;
+  if(hp && posProblem(hp)==='stale'){
+    s.textContent='📍 Right here — but the last spot your phone found is getting old. Tap “📍 Find Me” so the trip starts from a fresh spot.';
+    return;
+  }
+  if(hp && posProblem(hp)==='coarse'){
+    s.textContent='📍 Right here — but your phone only knows the town so far, not your street. Tap “📍 Find Me” to try for a closer fix before you search.';
+    return;
+  }
+  s.textContent = hp
+    ? '📍 Right here — got you!' + (hp.near? ' Near '+hp.near+'.' : '') + ' This trip starts where you are standing. (How sure is the phone? ' + posAccuracyWords(hp) + '.)'
     : '📍 Right here — every trip starts where you are standing.';
 }
 /* "📍 Find Me" captures the location ON TAP (Cheryl, 2026-11-29: a button
@@ -4421,11 +4538,25 @@ async function planCaptureHere(){
   startGeoWatch(); /* primes currentPos too, so the map's YOU star lights up */
   const pos=await freshPos(10000);
   btn.textContent=oldLabel; btn.disabled=false; hereCaptureBusy=false;
-  if(pos){
-    PLAN.herePos={lat:pos.lat, lon:pos.lon};
+  if(pos && posProblem(pos)==='coarse'){
+    /* The phone answered, but only town-rough — say so plainly and do
+       NOT bless it as a start. The held fix stays visible-but-flagged
+       in the status line, and a closer try is one tap away. */
+    PLAN.herePos={lat:pos.lat, lon:pos.lon, acc:pos.acc, ts:pos.ts, near:(PLAN.herePos&&PLAN.herePos.near)||''};
+    planStartNote();
+    err.hidden=false;
+    err.textContent='📍 Your phone answered, but only roughly — it knows the town, not your street, and a trip has to start from your real spot. Try “📍 Find Me” once more near a window, or tap “Ask Spotty to fix it” and Spotty will help.';
+    const b=document.createElement('button');
+    b.type='button'; b.className='planmini'; b.textContent='🤖 Ask Spotty to fix it'; b.style.marginTop='10px';
+    b.addEventListener('click', ()=> openBot({problem:'location'}));
+    err.appendChild(document.createElement('br')); err.appendChild(b);
+    toast('📍 Found the town — not close enough yet. There is a note under the form.');
+  } else if(pos){
+    PLAN.herePos={lat:pos.lat, lon:pos.lon, acc:pos.acc, ts:pos.ts, near:(PLAN.herePos&&PLAN.herePos.near)||''};
     planStartNote();
     err.hidden=true;
     toast('📍 Got you! This trip starts from right here.');
+    planReverseName(pos.lat, pos.lon).then(near=>{ if(near && PLAN.herePos){ PLAN.herePos.near=near; planStartNote(); } });
   } else {
     PLAN.herePos=null;
     err.hidden=false;
