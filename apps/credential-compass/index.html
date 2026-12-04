@@ -15,16 +15,16 @@
 <meta name="apple-mobile-web-app-title" content="Credential Compass">
 <style>
   :root{
-    --bg:#05070b; --bg2:#0a0e16; --panel:#0d1320; --panel2:#111a2c;
+    --bg:#05070b; --bg2:#000000; --panel:#000000; --panel2:#000000;
     --line:#223252; --line2:#2e4a7a;
     --silver:#e8edf5; --silver2:#aeb9cc; --muted:#8b9bb8;
-    --blue:#25b6ff; --blue2:#0077ff; --blue-dim:#0b2f52;
+    --blue:#25b6ff; --blue2:#0077ff; --blue-dim:#000000;
     --green:#2ee06f; --red:#ff4d5e; --amber:#ffb020;
     --chrome:linear-gradient(180deg,#ffffff 0%,#cfd9e8 38%,#7f8ea6 50%,#e6edf7 62%,#93a3bb 100%);
   }
   *{box-sizing:border-box}
   html,body{margin:0;padding:0}
-  body{background:radial-gradient(900px 500px at 50% -120px,#12294d 0%,var(--bg) 55%);color:var(--silver);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;min-height:100vh}
+  body{background:radial-gradient(900px 500px at 50% -120px,#000000 0%,var(--bg) 55%);color:var(--silver);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;min-height:100vh}
   button,input,select,textarea{font:inherit}
   button{cursor:pointer}
   .wrap{max-width:880px;margin:0 auto;padding:14px 14px 30px}
@@ -36,7 +36,7 @@
   .pill b{color:var(--blue)}
   h1.chrome{margin:8px 0 2px;font-size:clamp(30px,7vw,52px);line-height:.95;font-weight:1000;letter-spacing:.01em;background:var(--chrome);-webkit-background-clip:text;background-clip:text;color:transparent;text-transform:uppercase;filter:drop-shadow(0 2px 10px rgba(37,182,255,.25))}
   .sub{color:var(--silver2);font-size:15px;margin:4px 0 0;max-width:62ch}
-  .promises{margin:14px 0;border:1.5px solid var(--blue2);border-radius:10px;background:linear-gradient(180deg,#0a1c38,#081426);padding:10px 12px;text-align:center;font-weight:900;font-size:clamp(13px,3.4vw,16px);letter-spacing:.02em;color:#fff;box-shadow:0 0 18px rgba(0,119,255,.35), inset 0 0 0 1px rgba(37,182,255,.25)}
+  .promises{margin:14px 0;border:1.5px solid var(--blue2);border-radius:10px;background:linear-gradient(180deg,#000000,#000000);padding:10px 12px;text-align:center;font-weight:900;font-size:clamp(13px,3.4vw,16px);letter-spacing:.02em;color:#fff;box-shadow:0 0 18px rgba(0,119,255,.35), inset 0 0 0 1px rgba(37,182,255,.25)}
   .promises span{color:var(--blue)}
   /* Panels */
   .panel{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
@@ -44,64 +44,64 @@
   .panel h3{margin:14px 0 6px;font-size:15px;color:var(--blue);text-transform:uppercase;letter-spacing:.08em}
   .hint{color:var(--muted);font-size:13.5px;margin:0 0 10px}
   label.flabel{display:block;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--silver2);margin:10px 0 5px}
-  select,input[type=text]{width:100%;background:#070b13;color:#fff;border:1.5px solid var(--line2);border-radius:10px;padding:12px;font-size:16px}
+  select,input[type=text]{width:100%;background:#000000;color:#fff;border:1.5px solid var(--line2);border-radius:10px;padding:12px;font-size:16px}
   select:focus,input:focus{outline:2px solid var(--blue);outline-offset:1px}
   .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .seg button{border:1.5px solid var(--line2);background:#070b13;color:var(--silver2);border-radius:12px;padding:14px 10px;font-weight:900;font-size:15px;text-align:center}
+  .seg button{border:1.5px solid var(--line2);background:#000000;color:var(--silver2);border-radius:12px;padding:14px 10px;font-weight:900;font-size:15px;text-align:center}
   .seg button.on{border-color:var(--blue);color:#fff;background:var(--blue-dim);box-shadow:0 0 16px rgba(37,182,255,.45)}
   .seg button small{display:block;font-weight:600;font-size:12px;color:var(--muted);margin-top:3px}
   .seg button.on small{color:#bfe6ff}
   .trades{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   @media(max-width:520px){.trades{grid-template-columns:1fr}}
-  .trade{display:flex;gap:12px;align-items:center;text-align:left;border:1.5px solid var(--line2);background:#070b13;color:#fff;border-radius:14px;padding:16px}
+  .trade{display:flex;gap:12px;align-items:center;text-align:left;border:1.5px solid var(--line2);background:#000000;color:#fff;border-radius:14px;padding:16px}
   .trade:active{border-color:var(--blue)}
   .trade .ic{flex:0 0 46px;width:46px;height:46px;border-radius:10px;background:var(--blue-dim);border:1px solid var(--blue2);display:grid;place-items:center;color:var(--blue)}
   .trade b{font-size:17px;display:block}
   .trade span{font-size:12.5px;color:var(--muted);display:block;margin-top:2px}
   .trade .go{margin-left:auto;color:var(--blue);font-weight:1000;font-size:20px}
   /* BACK */
-  .backbtn{display:flex;align-items:center;gap:10px;width:100%;border:2px solid var(--blue);background:linear-gradient(180deg,#0d2c52,#081a33);color:#fff;border-radius:12px;padding:15px 16px;font-weight:1000;font-size:18px;letter-spacing:.06em;box-shadow:0 0 20px rgba(37,182,255,.55);margin:0 0 12px;text-transform:uppercase}
+  .backbtn{display:flex;align-items:center;gap:10px;width:100%;border:2px solid var(--blue);background:linear-gradient(180deg,#000000,#000000);color:#fff;border-radius:12px;padding:15px 16px;font-weight:1000;font-size:18px;letter-spacing:.06em;box-shadow:0 0 20px rgba(37,182,255,.55);margin:0 0 12px;text-transform:uppercase}
   .backbtn .arr{font-size:22px;color:var(--blue)}
   /* Detail */
   .kv{border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:8px 0}
   .kv div{display:grid;grid-template-columns:150px 1fr;border-top:1px solid var(--line)}
   .kv div:first-child{border-top:0}
-  .kv dt{background:#0a1220;color:var(--blue);font-weight:800;font-size:12.5px;text-transform:uppercase;letter-spacing:.05em;padding:11px}
+  .kv dt{background:#000000;color:var(--blue);font-weight:800;font-size:12.5px;text-transform:uppercase;letter-spacing:.05em;padding:11px}
   .kv dd{margin:0;padding:11px;font-size:15px;color:var(--silver)}
   @media(max-width:520px){.kv div{grid-template-columns:1fr}.kv dt{padding-bottom:2px}.kv dd{padding-top:2px}}
   ol.steps,ul.steps{margin:6px 0;padding-left:22px;font-size:15px;line-height:1.55;color:var(--silver)}
   .alert{border-radius:10px;padding:12px 14px;font-size:14.5px;line-height:1.5;margin:10px 0;border:1.5px solid}
   .alert.red{border-color:var(--red);background:#2a0a10;color:#ffd7db}
   .alert.amber{border-color:var(--amber);background:#2a1e04;color:#ffe9b8}
-  .alert.blue{border-color:var(--blue2);background:#081c38;color:#d6efff}
+  .alert.blue{border-color:var(--blue2);background:#000000;color:#d6efff}
   .alert b{color:#fff}
   a{color:var(--blue);font-weight:700}
   .phone{font-size:19px;font-weight:1000;color:#fff;letter-spacing:.02em}
   .consentbox{background:#fff;color:#111;border-radius:10px;padding:14px;font-size:14.5px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
   .rowbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
   .btn{border:1.5px solid var(--blue2);background:var(--blue-dim);color:#fff;border-radius:10px;padding:11px 14px;font-weight:900;font-size:14px}
-  .btn.ghost{background:#070b13;color:var(--silver)}
+  .btn.ghost{background:#000000;color:var(--silver)}
   .btn:active{filter:brightness(1.3)}
   .verdicts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
   @media(max-width:520px){.verdicts{grid-template-columns:1fr}}
-  .vbtn{border-radius:12px;padding:16px 10px;font-weight:1000;font-size:17px;border:2px solid;color:#fff;background:#070b13}
+  .vbtn{border-radius:12px;padding:16px 10px;font-weight:1000;font-size:17px;border:2px solid;color:#fff;background:#000000}
   .vbtn small{display:block;font-size:12px;font-weight:600;margin-top:4px;color:var(--silver2);line-height:1.4}
   .v-pass{border-color:var(--green);box-shadow:0 0 14px rgba(46,224,111,.35)}
   .v-fail{border-color:var(--red);box-shadow:0 0 14px rgba(255,77,94,.35)}
   .v-unc{border-color:var(--amber);box-shadow:0 0 14px rgba(255,176,32,.35)}
-  .logentry{border:1px solid var(--line2);border-left:6px solid var(--muted);border-radius:8px;padding:10px 12px;margin:8px 0;background:#070b13;font-size:14px;line-height:1.5}
+  .logentry{border:1px solid var(--line2);border-left:6px solid var(--muted);border-radius:8px;padding:10px 12px;margin:8px 0;background:#000000;font-size:14px;line-height:1.5}
   .logentry.PASS{border-left-color:var(--green)} .logentry.FAIL{border-left-color:var(--red)} .logentry.UNCONFIRMABLE{border-left-color:var(--amber)}
   .logentry b.tag{font-weight:1000}
   .empty{color:var(--muted);font-size:14px;border:1px dashed var(--line2);border-radius:8px;padding:12px;text-align:center}
   .foot{color:var(--muted);font-size:12.5px;line-height:1.6;margin-top:16px;text-align:center}
   .hidden{display:none!important}
-  .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;background:#0d2c52;border:1.5px solid var(--blue);color:#fff;font-weight:800;padding:11px 16px;border-radius:999px;box-shadow:0 0 20px rgba(37,182,255,.5);z-index:50;font-size:14px}
+  .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;background:#000000;border:1.5px solid var(--blue);color:#fff;font-weight:800;padding:11px 16px;border-radius:999px;box-shadow:0 0 20px rgba(37,182,255,.5);z-index:50;font-size:14px}
 
   /* ---------- install bar (home-screen icon) ---------- */
-  #installBar{flex:0 0 auto;background:linear-gradient(180deg,#0d2f4d,#081c30);border-bottom:2px solid #0096FF;padding:8px 10px;z-index:45;position:relative}
-  #installBtn{width:100%;min-height:48px;border:1px solid #66ccff;border-radius:12px;background:linear-gradient(180deg,#00b0ff,#0077cc);color:#fff;font-size:15px;font-weight:800;cursor:pointer;box-shadow:0 0 12px rgba(0,150,255,.5);font-family:inherit}
+  #installBar{flex:0 0 auto;background:linear-gradient(180deg,#000000,#000000);border-bottom:2px solid #0096FF;padding:8px 10px;z-index:45;position:relative}
+  #installBtn{width:100%;min-height:48px;border:1px solid #66ccff;border-radius:12px;background:linear-gradient(180deg,#000000,#000000);color:#fff;font-size:15px;font-weight:800;cursor:pointer;box-shadow:0 0 12px rgba(0,150,255,.5);font-family:inherit}
   #installBtn:active{transform:scale(.98)}
-  #installSteps{display:none;margin-top:8px;background:#000000;border:1px solid #263449;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.55;color:#E8EDF2;text-align:left}
+  #installSteps{display:none;margin-top:8px;background:#04060A;border:1px solid #263449;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.55;color:#E8EDF2;text-align:left}
   #installSteps b{color:#6FC3FF}
 </style>
 </head>
@@ -120,6 +120,8 @@
     <div class="brand">J-DAWGS INDUSTRIES LLC</div>
     <div class="price">
       <span class="pill"><b>$1.00</b> single</span>
+<p class="jd-guarantee" style="margin:10px 0;padding:10px 14px;border:1px solid #2f6db3;border-left:4px solid #c8102e;background:#000;color:#e8eef5;border-radius:8px;font-size:.95em;line-height:1.45"><strong>Our guarantee:</strong> If something&#8217;s wrong, we get a chance to fix it first &#8212; and if we can&#8217;t fix it, you get your money back automatically. You won&#8217;t have to ask.</p>
+
       <span class="pill">Included in the <b>$99.99 Unlimited Pass</b></span>
     </div>
   </div>
