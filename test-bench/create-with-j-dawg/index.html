@@ -11,13 +11,13 @@
   html,body { height:100%; overflow:hidden; }
   body {
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    background:#000000; color:#E8EDF2; display:flex; flex-direction:column;
+    background:#04060A; color:#E8EDF2; display:flex; flex-direction:column;
     height:100dvh; user-select:none; -webkit-user-select:none; touch-action:none;
   }
   /* ---------- header ---------- */
   header {
     display:flex; align-items:center; gap:8px; padding:6px 8px;
-    background:linear-gradient(180deg,#1a2029,#000000);
+    background:linear-gradient(180deg,#000000,#000000);
     border-bottom:2px solid #0096FF; flex:0 0 auto; z-index:30;
   }
   .logo { display:flex; flex-direction:column; line-height:1.05; min-width:0; }
@@ -25,12 +25,12 @@
     text-shadow:0 0 8px rgba(0,150,255,.8); }
   .logo span { font-size:9px; color:#8E9AAF; white-space:nowrap; }
   .hbtn {
-    border:1px solid #3a4657; background:linear-gradient(180deg,#2b3543,#141a23);
+    border:1px solid #3a4657; background:linear-gradient(180deg,#000000,#000000);
     color:#E8EDF2; border-radius:10px; min-height:44px; padding:6px 10px;
     font-size:13px; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:6px;
   }
   .hbtn:active { transform:scale(.96); }
-  #saveBtn { background:linear-gradient(180deg,#00b0ff,#0077cc); border-color:#66ccff;
+  #saveBtn { background:linear-gradient(180deg,#000000,#000000); border-color:#66ccff;
     color:#fff; box-shadow:0 0 12px rgba(0,150,255,.55); margin-left:auto; font-size:14px; }
   #helpBtn { min-width:44px; justify-content:center; font-size:17px; }
   /* ---------- tool rail ---------- */
@@ -41,12 +41,12 @@
   #toolRail::-webkit-scrollbar { display:none; }
   .tool {
     flex:0 0 auto; min-width:58px; min-height:52px; padding:4px 6px; border-radius:10px;
-    border:1px solid #3a4657; background:linear-gradient(180deg,#232d3b,#12181f);
+    border:1px solid #3a4657; background:linear-gradient(180deg,#000000,#000000);
     color:#cfe3f5; font-size:10.5px; font-weight:700; cursor:pointer;
     display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
   }
   .tool .ic { font-size:19px; line-height:1; }
-  .tool.sel { border-color:#0096FF; background:linear-gradient(180deg,#0d3a5c,#0a2438);
+  .tool.sel { border-color:#0096FF; background:linear-gradient(180deg,#000000,#000000);
     color:#fff; box-shadow:0 0 10px rgba(0,150,255,.6), inset 0 0 8px rgba(0,150,255,.35); }
   .tool:active { transform:scale(.95); }
   #eraseAllBtn { border-color:#8a2b20; background:linear-gradient(180deg,#5c1f16,#33110c); color:#ffb4a2; }
@@ -60,12 +60,12 @@
   #optStrip label { display:flex; align-items:center; gap:5px; font-weight:700; white-space:nowrap; }
   #optStrip input[type=range] { width:74px; accent-color:#0096FF; height:28px; }
   #sizeDot { background:#fff; border-radius:50%; flex:0 0 auto; box-shadow:0 0 0 1px #3a4657; }
-  .miniToggle { border:1px solid #3a4657; background:#141a23; color:#cfe3f5; border-radius:8px;
+  .miniToggle { border:1px solid #3a4657; background:#000000; color:#cfe3f5; border-radius:8px;
     min-height:34px; padding:4px 8px; font-size:11px; font-weight:700; cursor:pointer; }
   .miniToggle.sel { border-color:#0096FF; color:#fff; box-shadow:0 0 8px rgba(0,150,255,.6); }
   /* ---------- stage ---------- */
   #stage { flex:1 1 auto; position:relative; overflow:hidden; background:
-    radial-gradient(1200px 600px at 50% -10%, #0d1622 0%, #000000 60%); }
+    radial-gradient(1200px 600px at 50% -10%, #000000 0%, #04060A 60%); }
   #stackWrap { position:absolute; left:50%; top:50%; transform-origin:center center;
     box-shadow:0 0 0 2px #3a4657, 0 18px 50px rgba(0,0,0,.75); }
   #stackWrap canvas { position:absolute; left:0; top:0; display:block; }
@@ -89,14 +89,14 @@
   .sw.sel { border-color:#fff; box-shadow:0 0 0 2px #0096FF, 0 0 10px rgba(0,150,255,.8); }
   .sw:active { transform:scale(.92); }
   .cbtn { flex:0 0 auto; min-height:44px; padding:6px 9px; border-radius:10px; border:1px solid #3a4657;
-    background:linear-gradient(180deg,#2b3543,#141a23); color:#E8EDF2; font-size:12px; font-weight:700; cursor:pointer; }
+    background:linear-gradient(180deg,#000000,#000000); color:#E8EDF2; font-size:12px; font-weight:700; cursor:pointer; }
   #customPick { width:44px; height:44px; border-radius:10px; border:2px solid #3a4657; padding:0;
     background:conic-gradient(#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00); cursor:pointer; flex:0 0 auto; }
   /* ---------- bottom tabs ---------- */
   #tabBar { display:flex; gap:6px; padding:6px 8px calc(6px + env(safe-area-inset-bottom));
     background:#070a0f; flex:0 0 auto; z-index:20; }
   .tab { flex:1; min-height:44px; border-radius:10px; border:1px solid #3a4657;
-    background:linear-gradient(180deg,#232d3b,#12181f); color:#cfe3f5; font-size:13px; font-weight:800; cursor:pointer; }
+    background:linear-gradient(180deg,#000000,#000000); color:#cfe3f5; font-size:13px; font-weight:800; cursor:pointer; }
   .tab.sel { border-color:#0096FF; color:#fff; box-shadow:0 0 10px rgba(0,150,255,.55); }
   /* ---------- panels ---------- */
   .panel { position:absolute; left:0; right:0; bottom:0; max-height:62dvh; overflow-y:auto;
@@ -111,21 +111,21 @@
   .famRow { display:flex; flex-wrap:wrap; gap:7px; margin-bottom:4px; }
   .famRow .sw { width:42px; height:42px; }
   .tplGrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(76px,1fr)); gap:8px; }
-  .tpl { border:1px solid #3a4657; border-radius:10px; background:#10161f; color:#cfe3f5;
+  .tpl { border:1px solid #3a4657; border-radius:10px; background:#000000; color:#cfe3f5;
     min-height:64px; padding:6px 4px; font-size:11px; font-weight:700; cursor:pointer;
     display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; text-align:center; }
   .tpl .ic { font-size:22px; }
   .tpl.sel { border-color:#0096FF; color:#fff; box-shadow:0 0 9px rgba(0,150,255,.55); }
   .layerRow { display:flex; align-items:center; gap:8px; padding:6px; border:1px solid #26313f;
-    border-radius:10px; margin-bottom:6px; background:#10161f; }
+    border-radius:10px; margin-bottom:6px; background:#000000; }
   .layerRow.sel { border-color:#0096FF; }
   .layerRow .nm { flex:1; font-weight:700; font-size:13.5px; color:#E8EDF2; text-align:left;
     background:none; border:none; cursor:pointer; min-height:40px; }
   .lbtn { min-width:42px; min-height:40px; border-radius:8px; border:1px solid #3a4657;
-    background:#1a222d; color:#cfe3f5; font-size:15px; cursor:pointer; }
+    background:#000000; color:#cfe3f5; font-size:15px; cursor:pointer; }
   .lbtn.off { opacity:.38; }
   #toast { position:absolute; left:50%; bottom:118px; transform:translateX(-50%) translateY(20px);
-    background:linear-gradient(180deg,#0d3a5c,#0a2438); border:1px solid #0096FF; color:#fff;
+    background:linear-gradient(180deg,#000000,#000000); border:1px solid #0096FF; color:#fff;
     padding:10px 16px; border-radius:12px; font-size:14px; font-weight:700; opacity:0;
     pointer-events:none; transition:all .25s; z-index:60; box-shadow:0 8px 30px rgba(0,0,0,.6);
     max-width:88vw; text-align:center; }
@@ -133,7 +133,7 @@
   #textBar { display:none; gap:6px; padding:6px 8px; background:#000000; flex:0 0 auto; z-index:20; }
   #textBar.open { display:flex; }
   #textInput { flex:1; min-height:44px; border-radius:10px; border:1px solid #0096FF;
-    background:#000000; color:#fff; font-size:16px; padding:6px 10px; }
+    background:#04060A; color:#fff; font-size:16px; padding:6px 10px; }
 </style>
 </head>
 <body>
