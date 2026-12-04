@@ -31,11 +31,29 @@
        border-radius:10px;min-width:42px;height:38px;font-size:16px;font-weight:700;cursor:pointer;}
   .tbtn + .tbtn{margin-left:0;}
   #tableWrap{position:absolute;inset:0;display:flex;flex-direction:column;z-index:5;}
-  #feltZone{flex:1;position:relative;display:flex;align-items:center;justify-content:center;padding-top:34px;}
-  #felt{position:relative;transform:translateY(5vh);width:min(94vw,560px);height:min(52vh,430px);border-radius:50%;
-       background:radial-gradient(ellipse at 50% 38%, #127347 0%, var(--felt) 55%, var(--felt2) 100%);
-       border:10px solid #2a1a10;outline:3px solid rgba(220,230,240,.28);
-       box-shadow:0 30px 60px rgba(0,0,0,.75), inset 0 0 60px rgba(0,0,0,.55), 0 0 44px rgba(0,150,255,.16);}
+  #feltZone{flex:1;position:relative;display:flex;align-items:center;justify-content:center;padding-top:34px;
+       perspective:980px;perspective-origin:50% 20%;}
+  #feltZone::after{content:"";position:absolute;left:50%;bottom:4%;width:96vw;max-width:660px;height:110px;z-index:0;
+       transform:translateX(-50%);background:radial-gradient(ellipse at center, rgba(0,0,0,.6) 0%, rgba(0,0,0,0) 65%);
+       filter:blur(7px);pointer-events:none;}
+  #felt{position:relative;z-index:1;transform:translateY(2vh) rotateX(46deg);transform-style:preserve-3d;
+       width:min(94vw,560px);height:min(52vh,430px);border-radius:50%;
+       background:
+         linear-gradient(180deg, rgba(0,0,0,.30) 0%, rgba(0,0,0,0) 30%, rgba(0,0,0,0) 68%, rgba(255,220,160,.07) 100%),
+         radial-gradient(ellipse 62% 46% at 50% 30%, rgba(255,196,110,.16) 0%, rgba(255,196,110,0) 60%),
+         repeating-linear-gradient(0deg, rgba(255,255,255,.014) 0 2px, rgba(0,0,0,.014) 2px 4px),
+         repeating-linear-gradient(90deg, rgba(255,255,255,.011) 0 2px, rgba(0,0,0,.011) 2px 4px),
+         radial-gradient(ellipse at 50% 38%, #147a47 0%, var(--felt) 55%, var(--felt2) 100%);
+       border:10px solid #241407;outline:3px solid rgba(220,230,240,.30);
+       box-shadow:0 30px 60px rgba(0,0,0,.75), inset 0 0 60px rgba(0,0,0,.55), inset 0 14px 34px rgba(255,220,150,.10), 0 0 44px rgba(0,150,255,.16);}
+  /* table body: two stepped layers below the felt plane read as the rail's
+     thickness and the cabinet under it when the table is raked toward you */
+  #felt::before{content:"";position:absolute;inset:-6px;border-radius:50%;transform:translateZ(-17px);
+       background:radial-gradient(ellipse at 50% 42%, #4a2e17 0%, #2c1a0b 70%, #1c0f05 100%);
+       box-shadow:inset 0 0 0 3px rgba(230,238,246,.20), inset 0 -18px 30px rgba(0,0,0,.65);}
+  .feltBase{position:absolute;inset:-16px;border-radius:50%;transform:translateZ(-36px);pointer-events:none;
+       background:radial-gradient(ellipse at 50% 45%, #1a0f06 0%, #0d0602 72%, #050302 100%);
+       box-shadow:inset 0 0 0 2px rgba(200,215,230,.10), 0 24px 44px rgba(0,0,0,.55);}
   #felt::after{content:"HUSTLE CITY HOLD'EM";position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;z-index:1;
        font-weight:900;letter-spacing:.06em;font-size:25px;color:rgba(255,255,255,.10);white-space:nowrap;}
   #board{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);display:flex;gap:6px;z-index:6;}
@@ -44,9 +62,9 @@
   #potBox .potlab{font-size:10px;letter-spacing:.28em;color:#bfe0ff;font-weight:700;text-shadow:0 1px 4px #000;}
   #potBox .potamt{font-size:22px;font-weight:900;color:#fff;text-shadow:0 2px 8px #000,0 0 16px rgba(0,150,255,.5);}
   .potchips{display:flex;justify-content:center;gap:2px;margin-top:2px;min-height:14px;}
-  .card{width:var(--card-w);height:var(--card-h);border-radius:7px;position:relative;flex:none;
+  .card{width:var(--card-w);height:var(--card-h);border-radius:7px;position:relative;flex:none;overflow:hidden;
        background:linear-gradient(160deg,#ffffff,#dfe6ec);color:#101418;
-       box-shadow:0 4px 10px rgba(0,0,0,.55), inset 0 0 0 1px rgba(0,0,0,.15);
+       box-shadow:0 1px 0 rgba(214,222,230,.9), 0 2px 0 rgba(168,180,194,.85), 0 3px 1px rgba(90,104,120,.7), 0 12px 16px rgba(0,0,0,.5), inset 0 0 0 1px rgba(0,0,0,.15);
        font-weight:800;transition:transform .18s ease, opacity .18s ease;}
   .card .rk{position:absolute;top:3px;left:5px;font-size:17px;line-height:1;}
   .card .st{position:absolute;top:20px;left:5px;font-size:14px;line-height:1;}
@@ -65,6 +83,11 @@
   .mini .rk{font-size:12px;} .mini .st{font-size:10px;top:14px;} .mini .big{font-size:20px;}
   .seat{position:absolute;z-index:8;display:flex;flex-direction:column;align-items:center;gap:3px;width:118px;}
   .seat .hole{display:flex;gap:4px;min-height:43.2px;align-items:flex-start;justify-content:center;}
+  .seat .hole .card:first-child{transform:rotate(-5deg);}
+  .seat .hole .card:last-child{transform:rotate(4deg) translateX(-2px);}
+  .seat{transform-style:preserve-3d;}
+  /* nameplates stand up off the felt like rail placards, so text stays square to the eye */
+  .seat .plate{transform:rotateX(-46deg) translateZ(5px);transform-origin:50% 100%;}
   .seat .plate{background:var(--panel);border:1px solid rgba(140,180,220,.35);border-radius:11px;
        padding:4px 8px;text-align:center;min-width:104px;box-shadow:0 4px 14px rgba(0,0,0,.6);}
   .seat .nm{font-size:12px;font-weight:800;letter-spacing:.04em;display:flex;align-items:center;gap:5px;justify-content:center;}
@@ -86,11 +109,15 @@
        font-size:11px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;
        box-shadow:0 2px 5px rgba(0,0,0,.6);}
   .chip{display:inline-block;width:15px;height:15px;border-radius:50%;flex:none;
-       border:2px dashed rgba(255,255,255,.85);box-shadow:0 1px 3px rgba(0,0,0,.6);}
+       border:2px dashed rgba(255,255,255,.85);
+       background-image:radial-gradient(circle at 35% 30%, rgba(255,255,255,.38), rgba(255,255,255,0) 55%);
+       box-shadow:0 2px 0 rgba(0,0,0,.28), 0 4px 0 rgba(0,0,0,.22), 0 6px 0 rgba(0,0,0,.16), 0 9px 6px rgba(0,0,0,.5);}
   .chip.c100{background:#20242a;} .chip.c25{background:#0d7a3f;} .chip.c5{background:#b01e28;} .chip.c1{background:#e8ecf0;}
   #playerZone{position:relative;z-index:9;padding:2px 10px calc(8px + env(safe-area-inset-bottom));}
   #myRow{display:flex;align-items:flex-end;justify-content:center;gap:12px;}
-  #myCards{display:flex;gap:7px;}
+  #myRow{perspective:700px;}
+  #myCards{display:flex;gap:7px;transform:rotateX(9deg);transform-style:preserve-3d;}
+  #myCards .card{box-shadow:0 2px 0 rgba(200,210,220,.9), 0 4px 0 rgba(150,164,180,.85), 0 6px 2px rgba(80,94,110,.7), 0 18px 26px rgba(0,0,0,.65), inset 0 0 0 1px rgba(0,0,0,.15);}
   #myCards .card{--card-w:64px;--card-h:90px;}
   #myCards .card .rk{font-size:21px;} #myCards .card .st{top:25px;font-size:17px;} #myCards .card .big{font-size:38px;}
   #myInfo{text-align:left;}
@@ -209,8 +236,8 @@
        background:#141e2a;color:#dceefc;font-size:15px;font-weight:700;cursor:pointer;}
   .sheet ul{text-align:left;margin:8px 0 4px 18px;font-size:13.5px;line-height:1.6;color:#c8dcee;}
   #bannerCard .amt{font-size:30px;font-weight:900;color:#ffd75e;}
-  .lamp-glow{position:absolute;left:50%;top:-6%;width:70vmin;height:70vmin;transform:translateX(-50%);z-index:1;
-       background:radial-gradient(circle, rgba(0,150,255,.17) 0%, rgba(0,150,255,0) 62%);pointer-events:none;}
+  .lamp-glow{position:absolute;left:50%;top:-6%;width:78vmin;height:78vmin;transform:translateX(-50%);z-index:1;
+       background:radial-gradient(circle, rgba(255,186,96,.15) 0%, rgba(255,186,96,0) 55%),radial-gradient(circle, rgba(0,150,255,.13) 0%, rgba(0,150,255,0) 62%);pointer-events:none;}
   @media (min-width:760px){
     :root{--card-w:62px;--card-h:86px;}
     #felt{height:min(58vh,470px);}
@@ -228,6 +255,15 @@
     .abtn{min-height:48px;}
   }
 .card .hcimg{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;border-radius:inherit;display:block}
+  #deckStack{position:absolute;left:71%;top:27%;width:40px;height:57px;z-index:4;pointer-events:none;}
+  #deckStack img{position:absolute;inset:0;width:100%;height:100%;border-radius:5px;
+       box-shadow:0 1px 0 rgba(200,210,220,.5), 0 2px 0 rgba(140,155,172,.6), 0 8px 12px rgba(0,0,0,.5);}
+  #deckStack img:nth-child(2){transform:translate(2px,-2px) rotate(2deg);}
+  #deckStack img:nth-child(3){transform:translate(4px,-4px) rotate(4deg);}
+  #muckPile{position:absolute;left:20%;top:56%;width:38px;height:54px;z-index:4;pointer-events:none;opacity:.92;}
+  #muckPile img{position:absolute;inset:0;width:100%;height:100%;border-radius:5px;box-shadow:0 6px 10px rgba(0,0,0,.5);}
+  #muckPile img:nth-child(1){transform:rotate(-13deg);}
+  #muckPile img:nth-child(2){transform:rotate(9deg) translate(7px,3px);}
 .card.back::after{display:none}
 </style>
 </head>
@@ -285,6 +321,9 @@
       </div>
     </div>
     <div id="felt">
+      <div class="feltBase"></div>
+      <div id="deckStack"><img src="deck/BACK.webp" alt=""><img src="deck/BACK.webp" alt=""><img src="deck/BACK.webp" alt=""></div>
+      <div id="muckPile"><img src="deck/BACK.webp" alt=""><img src="deck/BACK.webp" alt=""></div>
       <div id="board"></div>
       <div id="potBox"><div class="potlab">POT</div><div class="potamt" id="potAmt">0</div><div class="potchips" id="potChips"></div></div>
     <div class="seat" id="seat1"></div>
@@ -1110,11 +1149,17 @@ function narrateAction(ev){
   }
   return null;
 }
+let pendingCommIdx = null; // street event waiting for its cards to land before the announcer calls it
 function scanComm(fromIdx){
   if(!hand) return;
-  for(let k = fromIdx; k < hand.events.length; k++){
+  let start = fromIdx;
+  if(pendingCommIdx !== null && pendingCommIdx < start) start = pendingCommIdx;
+  for(let k = start; k < hand.events.length; k++){
     const ev = hand.events[k];
     if(ev.t === "street"){
+      const need = ev.stage === "flop" ? 3 : ev.stage === "turn" ? 4 : 5;
+      if(revealShown < need){ pendingCommIdx = k; return; } // the call lands WITH the cards, never before
+      if(pendingCommIdx === k) pendingCommIdx = null;
       const cards = ev.board.split(" ");
       const fresh = ev.stage === "flop" ? cards.slice(0, 3) : cards.slice(-1);
       const parts = fresh.map(cardNameFrags);
@@ -1177,16 +1222,26 @@ const HC_BACK_SVG = '<svg class="hcimg" viewBox="0 0 84 120" preserveAspectRatio
   + '<rect x="1" y="1" width="82" height="118" rx="6.5" fill="none" stroke="#cfd9e2" stroke-width="1.4"/>'
   + '<rect x="3" y="3" width="78" height="114" rx="5" fill="none" stroke="#2f7fe0" stroke-width="1.1"/>'
   + '</svg>';
+/* Card art: the Ice Chrome Deck masters (J-Dawgs vault, Joshua's standing
+   order — this deck in every card product), baked to 420x600 from the
+   canonical masters at deck-simple-hc/final-deck (hash-identical to the
+   vault set). File names are rank+suit, e.g. AS.webp, 10H.webp, BACK.webp. */
+const HC_SUIT_FILE = ["S","H","D","C"];
+function hcCardFile(c){ return "deck/" + rankName(c.r) + HC_SUIT_FILE[c.s] + ".webp"; }
+try { // warm the whole deck so a card never pops in late at the table
+  for(let s2 = 0; s2 < 4; s2++) for(let r2 = 2; r2 <= 14; r2++){ const im = new Image(); im.src = "deck/" + rankName(r2) + HC_SUIT_FILE[s2] + ".webp"; }
+  const ib = new Image(); ib.src = "deck/BACK.webp";
+} catch(e){ /* offline: cards load on demand instead */ }
 function cardEl(c, opts){
   opts = opts || {};
   const d = document.createElement("div");
   d.className = "card" + (opts.mini ? " mini" : "") + (opts.back ? " back" : "") + ((c && (c.s===1||c.s===2)) ? " red" : "");
   if(opts.deal) d.classList.add("deal-in");
   if(opts.back){
-    d.innerHTML = HC_BACK_SVG;
+    d.innerHTML = '<img class="hcimg" src="deck/BACK.webp" alt="">';
   }
   else if(c){
-    d.innerHTML = hcFaceSVG(c);
+    d.innerHTML = '<img class="hcimg" src="' + hcCardFile(c) + '" alt="">';
     d.dataset.card = cardStr(c);
   }
   return d;
@@ -1194,7 +1249,7 @@ function cardEl(c, opts){
 function render(){
   // board + pot
   const boardEl = $("board"); boardEl.innerHTML = "";
-  if(hand){ for(const c of hand.board) boardEl.appendChild(cardEl(c)); }
+  if(hand){ const n = Math.min(revealShown, hand.board.length); for(let bi = 0; bi < n; bi++) boardEl.appendChild(cardEl(hand.board[bi], { deal: bi >= boardDealtUpTo })); boardDealtUpTo = n; }
   const pot = hand ? hand.pot() : 0;
   $("potAmt").textContent = fmt(pot);
   $("potChips").innerHTML = pot > 0 ? chipHTML(pot) : "";
@@ -1245,7 +1300,8 @@ function render(){
   }
   // player
   const myCards = $("myCards"); myCards.innerHTML = "";
-  if(hand){ for(const c of hand.hole[0]) myCards.appendChild(cardEl(c, {deal:true})); }
+  if(hand){ const hk = handNo + ":" + hand.hole[0].map(cardStr).join(","); const fresh = hk !== lastHoleKey; lastHoleKey = hk;
+    for(const c of hand.hole[0]) myCards.appendChild(cardEl(c, {deal:fresh})); }
   $("myStack").textContent = fmt(players[0].stack);
   let mySt = "Hand #" + handNo;
   if(hand){
@@ -1256,11 +1312,12 @@ function render(){
   $("myStatus").textContent = mySt + (hand && button===0 ? " \u00B7 Dealer" : "");
   $("myBet").innerHTML = (hand && hand.roundBet[0] > 0 && !hand.done) ? chipHTML(hand.roundBet[0]) + " Bet: " + fmt(hand.roundBet[0]) : "";
   renderControls();
+  ensureReveal();
 }
 function renderControls(){
   const ct = $("controls"); ct.innerHTML = "";
   $("raisePanel").classList.remove("open");
-  if(!hand || hand.done || busy || hand.actor !== 0 || hand.folded[0]) return;
+  if(!hand || hand.done || busy || hand.actor !== 0 || hand.folded[0] || boardRevealPending()) return;
   const L = hand.legal(0);
   const mk = (label, sub, cls, fn) => {
     const b = document.createElement("button"); b.className = "abtn " + (cls||"");
@@ -1323,7 +1380,39 @@ function humanAct(action){
   } catch(e){ busy = false; render(); return; }
   postAction();
 }
+/* ===== DEALER PACE (presentation layer — the engine settles instantly, the
+   table does not): the engine deals a street inside the same tick as the
+   action that closes the previous one, and an all-in runout settles flop,
+   turn, river and showdown in a single tick. Left alone that reads as the
+   dealer going haywire. So the board is REVEALED one street at a time on a
+   dealer beat, and nothing else at the table — next action, controls, the
+   result banner, the announcer's street call — moves until the cards land. */
+let revealShown = 0, revealTimer = null, paceWaiters = [], boardDealtUpTo = 0, lastHoleKey = "";
+function boardRevealPending(){ return !!(hand && hand.board.length > revealShown); }
+function ensureReveal(){
+  if(!boardRevealPending() || revealTimer) return;
+  const h = hand;
+  revealTimer = setTimeout(()=>{
+    revealTimer = null;
+    if(!hand || hand !== h) return;
+    revealShown = revealShown === 0 && hand.board.length >= 3 ? 3 : Math.min(revealShown + 1, hand.board.length);
+    try { AudioFX.card(); } catch(e){}
+    render();
+    if(boardRevealPending()){ ensureReveal(); return; }
+    // the street has landed: the announcer calls it now, then the table moves
+    if(pendingCommIdx !== null) scanComm(pendingCommIdx);
+    const w = paceWaiters; paceWaiters = [];
+    for(const fn of w) fn();
+  }, 820);
+}
 function postAction(){
+  if(boardRevealPending()){
+    busy = true; // the table waits for the dealer — controls stay down
+    render();
+    paceWaiters.push(()=>{ postAction(); });
+    ensureReveal();
+    return;
+  }
   busy = false; // must clear BEFORE the done branch — finishHand/startHand never reset it (v0.1 soft-lock bug, caught by harness watchdog)
   render();
   if(hand.done){ finishHand(); return; }
@@ -1342,7 +1431,7 @@ function stepAI(){
       const desc = hand.apply(i, act);
       if(act.type==="fold") AudioFX.card(); else if(act.type==="check") AudioFX.check(); else AudioFX.chips(act.type==="raise" ? 4 : 2);
       let streetNote = "";
-      for(let k=before;k<hand.events.length;k++){ const ev = hand.events[k]; if(ev.t==="street") streetNote = " \u2014 " + ev.stage.toUpperCase() + ": " + ev.board; }
+      for(let k=before;k<hand.events.length;k++){ const ev = hand.events[k]; if(ev.t==="street"){ const need = ev.stage === "flop" ? 3 : ev.stage === "turn" ? 4 : 5; if(revealShown >= need) streetNote = " \u2014 " + ev.stage.toUpperCase() + ": " + ev.board; } }
       say(players[i].name + " " + desc + "." + streetNote);
       scanComm(before);
     } catch(e){
@@ -1350,10 +1439,7 @@ function stepAI(){
       try { const L2 = hand.legal(i); hand.apply(i, L2.canCheck ? {type:"check"} : {type:"fold"}); say(players[i].name + " hesitates, then " + (L2.canCheck ? "checks" : "folds") + "."); }
       catch(e2){ say(players[i].name + " is stuck."); }
     }
-    busy = false;
-    render();
-    if(hand.done){ finishHand(); return; }
-    stepAI();
+    postAction();
   }, 620 + Math.random()*480);
 }
 function resetRun(){
@@ -1366,6 +1452,8 @@ function resetRun(){
 }
 function dealHand(){
   busy = false; // defensive: a fresh hand never starts busy
+  revealShown = 0; pendingCommIdx = null; paceWaiters = []; boardDealtUpTo = 0;
+  if(revealTimer){ clearTimeout(revealTimer); revealTimer = null; }
   // the button only ever rests on a seat still in the run — blinds rotation skips the eliminated
   do { button = (button + 1) % 6; } while(out[button] || players[button].stack <= 0);
   handNo += 1; showdownReveal = false;
@@ -1542,7 +1630,8 @@ window.__HC_POKER = {
   get crowns(){ return crowns; },
   totalChips(){ let t = players.reduce((a,p)=>a+p.stack,0); if(hand) t += hand.pot(); return t; },
   handNo(){ return handNo; },
-  comm(){ return { last: commLast, muted: commMuted, collapsed: commCollapsed, log: commLog.slice(), spoken: commSpoken.slice(), queued: commQ.length, playing: commPlaying, fragHave: Object.keys(FRAG_HAVE).length }; }
+  comm(){ return { last: commLast, muted: commMuted, collapsed: commCollapsed, log: commLog.slice(), spoken: commSpoken.slice(), queued: commQ.length, playing: commPlaying, fragHave: Object.keys(FRAG_HAVE).length }; },
+  pace(){ return { revealShown: revealShown, boardLen: hand ? hand.board.length : 0, pending: boardRevealPending(), domBoard: document.querySelectorAll("#board .card").length }; }
 };
 </script>
 </body>
