@@ -1,5 +1,5 @@
 'use strict';
-var CACHE = 'credential-compass-install-v1';
+var CACHE = 'credential-compass-install-v2';
 var ASSETS = [
   './',
   './index.html',
