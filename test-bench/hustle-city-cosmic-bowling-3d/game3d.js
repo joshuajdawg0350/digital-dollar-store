@@ -537,7 +537,7 @@ const AudioX = {
      contact inside the window raises its peak to match the size of
      the bust, and a 1.6 s latch keeps it to ONE per throw — a deep
      sub thump (58→30 Hz) carrying the body, a low-mid layer
-     (190→85 Hz) so the depth survives a phone speaker, and a
+     (120→62 Hz) so the depth survives a phone speaker, and a
      lowpassed rumble under the clatter. */
   bustN: 0, bustAt: -9, bustGain: null,
   gatherBust() {
@@ -566,15 +566,15 @@ const AudioX = {
       o.connect(g); g.connect(cg);
       o.start(t); o.stop(t + dur);
     };
-    layer('sine', 58, 30, 0.55, 0.52, 0.95);      // sub thump — the body
-    layer('triangle', 190, 85, 0.45, 0.30, 0.60); // low-mid weight (phone speakers)
+    layer('sine', 58, 30, 0.55, 0.55, 0.95);      // sub thump — the body
+    layer('triangle', 120, 62, 0.40, 0.22, 0.60); // low-mid weight (phone speakers)
     const n = Math.floor(ctx.sampleRate * 0.55);
     const buf = ctx.createBuffer(1, n, ctx.sampleRate);
     const d = buf.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
     const src = ctx.createBufferSource(); src.buffer = buf;
-    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 320; f.Q.value = 0.4;
-    const ng = ctx.createGain(); ng.gain.value = 0.30;
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 240; f.Q.value = 0.4;
+    const ng = ctx.createGain(); ng.gain.value = 0.26;
     src.connect(f); f.connect(ng); ng.connect(cg); src.start(t);
   },
   gutter() { this.tone(160, 0.25, 0.22, 60); },
@@ -3183,71 +3183,26 @@ function bumpMission(id, by) {
   save.missions[id] = (save.missions[id] || 0) + by;
 }
 
-/* ================= characters (v12) =================
+/* ================= characters (v12; roster v20) =================
    The bowler cast. Picking a character is picking who you play as:
    the character's name rides the scorecard, the results and the turn
-   banner. Portraits are hand-drawn flat vector busts (charPortrait) —
-   every character has their own face, hair, shirt and accent colour. */
+   banner. v20 (Joshua, 2026-12-04): the roster is SIX bowlers — the
+   photoreal faces he picked from the options sheet (1-6), each in
+   their own clothes, no matching shirts. Portraits are the photo
+   files face-<id>.jpg shown as round crops on the pick cards.
+   GHOST and CHAMP are retired; an old save pointing at either id
+   falls back to ACE/DUCHESS at load (the CHAR_BY_ID checks at the
+   p1CharId/p2CharId init), so no save can land on a dropped bowler. */
 const CHARACTERS = [
-  { id: 'ace',     name: 'ACE',       title: 'The Closer',          skin: '#c68863', hair: 'flattop', hairC: '#17120e', shirt: '#8a6d1f', accent: '#ffd94d', extra: 'none' },
-  { id: 'duchess', name: 'DUCHESS',   title: 'Lane Royalty',        skin: '#8a5a3b', hair: 'bun',     hairC: '#1d1410', shirt: '#5e2a72', accent: '#c77dff', extra: 'earring' },
-  { id: 'rico',    name: 'BIG RICO',  title: 'The Powerhouse',      skin: '#a06a42', hair: 'bald',    hairC: '#241a12', shirt: '#8c2b23', accent: '#ff7a5e', extra: 'none' },
-  { id: 'velvet',  name: 'VELVET',    title: 'The Smooth Operator', skin: '#e8b48c', hair: 'waves',   hairC: '#3a2415', shirt: '#175e57', accent: '#4fe3c1', extra: 'shades' },
-  { id: 'sparky',  name: 'SPARKY',    title: 'The Wild Card',       skin: '#f0c8a0', hair: 'mohawk',  hairC: '#d43d8f', shirt: '#27449e', accent: '#6ea8ff', extra: 'none' },
-  { id: 'mama',    name: 'MAMA ROSE', title: 'The Veteran',         skin: '#b57a52', hair: 'curls',   hairC: '#ddd6cc', shirt: '#7c1d3a', accent: '#ff8fab', extra: 'glasses' },
-  { id: 'ghost',   name: 'GHOST',     title: 'The Silent Striker',  skin: '#6e4a2f', hair: 'crop',    hairC: '#101318', shirt: '#22262d', accent: '#9fb4c8', extra: 'none' },
-  { id: 'champ',   name: 'CHAMP',     title: 'The Comeback Kid',    skin: '#d99e6a', hair: 'cap',     hairC: '#1d4d21', shirt: '#274e13', accent: '#43a047', extra: 'none' },
+  { id: 'ace',     name: 'ACE',       title: 'The Closer',          accent: '#ffd94d', img: 'face-ace.jpg' },
+  { id: 'duchess', name: 'DUCHESS',   title: 'Lane Royalty',        accent: '#c77dff', img: 'face-duchess.jpg' },
+  { id: 'rico',    name: 'BIG RICO',  title: 'The Powerhouse',      accent: '#ff7a5e', img: 'face-rico.jpg' },
+  { id: 'velvet',  name: 'VELVET',    title: 'The Smooth Operator', accent: '#4fe3c1', img: 'face-velvet.jpg' },
+  { id: 'sparky',  name: 'SPARKY',    title: 'The Wild Card',       accent: '#6ea8ff', img: 'face-sparky.jpg' },
+  { id: 'mama',    name: 'MAMA ROSE', title: 'The Veteran',         accent: '#ff8fab', img: 'face-mama.jpg' },
 ];
 const CHAR_BY_ID = {};
 for (const c of CHARACTERS) CHAR_BY_ID[c.id] = c;
-function charPortrait(ch) {
-  const skin = ch.skin, hair = ch.hairC, acc = ch.accent;
-  const capHair = `<path d="M38 52 Q36 30 60 29 Q84 30 82 52 Q71 41 60 41 Q49 41 38 52 Z" fill="${hair}"/>`;
-  let hairSvg = '', beard = '';
-  switch (ch.hair) {
-    case 'flattop':
-      hairSvg = `<path d="M38 52 L38 35 Q38 27 46 27 L74 27 Q82 27 82 35 L82 52 Q71 40 60 40 Q49 40 38 52 Z" fill="${hair}"/>`; break;
-    case 'bun':
-      hairSvg = `<circle cx="60" cy="24" r="9" fill="${hair}"/>` + capHair; break;
-    case 'bald':
-      hairSvg = `<ellipse cx="51" cy="38" rx="7" ry="4" fill="#ffffff" opacity="0.28"/>`;
-      beard = `<path d="M39 55 Q40 84 60 85 Q80 84 81 55 Q79 73 60 74 Q41 73 39 55 Z" fill="${hair}"/>`; break;
-    case 'waves':
-      hairSvg = `<path d="M37 54 Q34 28 60 27 Q86 28 83 54 Q78 44 71 47 Q66 39 58 43 Q50 38 45 46 Q40 44 37 54 Z" fill="${hair}"/>`; break;
-    case 'mohawk':
-      hairSvg = `<path d="M54 50 L54 15 Q60 8 66 15 L66 50 Q60 42 54 50 Z" fill="${hair}"/><path d="M38 52 Q37 34 48 30 Q44 42 45 50 Q41 50 38 52 Z" fill="#241a12"/><path d="M82 52 Q83 34 72 30 Q76 42 75 50 Q79 50 82 52 Z" fill="#241a12"/>`; break;
-    case 'curls':
-      hairSvg = [[42, 42], [48, 33], [60, 29], [72, 33], [78, 42], [39, 52], [81, 52]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="8" fill="${hair}"/>`).join(''); break;
-    case 'cap':
-      hairSvg = `<path d="M37 48 Q37 25 60 25 Q83 25 83 48 L83 49 Q60 41 37 49 Z" fill="${acc}"/><rect x="31" y="46" width="58" height="6" rx="3" fill="${hair}"/>`; break;
-    default:
-      hairSvg = capHair;
-  }
-  let face = '';
-  if (ch.extra === 'shades') {
-    face = `<rect x="41" y="49" width="38" height="12" rx="6" fill="#10131a"/><rect x="45" y="52" width="12" height="3" rx="1.5" fill="#ffffff" opacity="0.35"/>`;
-  } else {
-    face = `<path d="M47 48 Q52 45.5 57 48 M63 48 Q68 45.5 73 48" stroke="${hair}" stroke-width="2" fill="none" stroke-linecap="round"/>`
-      + `<circle cx="52" cy="55" r="2.7" fill="#1c1512"/><circle cx="68" cy="55" r="2.7" fill="#1c1512"/>`;
-    if (ch.extra === 'glasses') {
-      face += `<g stroke="#dfe6ee" stroke-width="1.8" fill="#ffffff" fill-opacity="0.07"><circle cx="52" cy="55" r="8"/><circle cx="68" cy="55" r="8"/></g><path d="M44 53 L37 51 M76 53 L83 51" stroke="#dfe6ee" stroke-width="1.8"/>`;
-    }
-  }
-  const mouth = ch.hair === 'bald' ? '#e9b98d' : '#8a4632';
-  return `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${ch.name}">`
-    + `<rect width="120" height="120" fill="#131a26"/><circle cx="60" cy="58" r="47" fill="${acc}" opacity="0.15"/>`
-    + `<circle cx="60" cy="58" r="47" fill="none" stroke="${acc}" stroke-opacity="0.55" stroke-width="2"/>`
-    + `<path d="M14 120 C14 93 34 82 60 82 C86 82 106 93 106 120 Z" fill="${ch.shirt}"/>`
-    + `<rect x="53" y="66" width="14" height="17" rx="4" fill="${skin}"/>`
-    + `<path d="M49 83 L60 95 L71 83 L66 81 L60 88 L54 81 Z" fill="${acc}"/>`
-    + `<circle cx="38.5" cy="58" r="4" fill="${skin}"/><circle cx="81.5" cy="58" r="4" fill="${skin}"/>`
-    + `<ellipse cx="60" cy="56" rx="21" ry="24" fill="${skin}"/>`
-    + beard + hairSvg + face
-    + `<path d="M60 59 L58.4 64 Q60 65.6 61.6 64" stroke="rgba(0,0,0,0.22)" stroke-width="1.6" fill="none" stroke-linecap="round"/>`
-    + `<path d="M52 68 Q60 74.5 68 68" stroke="${mouth}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`
-    + (ch.extra === 'earring' ? `<circle cx="82" cy="67" r="2.6" fill="#ffd94d"/>` : '')
-    + `</svg>`;
-}
 
 /* ================= match setup (v12, flow v17) =================
    PLAY opens this BEFORE the first ball, as a step-by-step wizard in
@@ -3279,6 +3234,13 @@ function skinFamily(id) { const sk = SKINS[id]; return sk && sk.group === 'regul
 let p1CharId = CHAR_BY_ID[save.p1Char] ? save.p1Char : 'ace';
 let p2CharId = CHAR_BY_ID[save.p2Char] ? save.p2Char : 'duchess';
 if (p2CharId === p1CharId) p2CharId = p1CharId === 'duchess' ? 'ace' : 'duchess';
+/* v20 migration: a save left pointing at a retired bowler (GHOST /
+   CHAMP) lands on the fallback above — rewrite the stored ids and
+   resync the scorecard names now, so the dropped character's name
+   never rides a game it is no longer in. */
+if (!CHAR_BY_ID[save.p1Char] || !CHAR_BY_ID[save.p2Char]) {
+  save.p1Char = p1CharId; save.p2Char = p2CharId; syncCharNames(); persist();
+}
 const STEP_LABELS = { 1: 'Step 1 of 5 — Players', 2: 'Step 2 of 5 — Cosmic or Regular', 3: 'Step 3 of 5 — Pick Your Lane', 4: 'Step 4 of 5 — Pick Your Ball', 5: 'Step 5 of 5 — Pick Your Character' };
 function openSetup(players) {
   setupPlayers = players === 2 ? 2 : 1;
@@ -3783,7 +3745,7 @@ requestAnimationFrame(tick);
 /* debug / test hooks (used by the drift + match harnesses) */
 window.CB3D = {
   L, save: () => save,
-  version: 'v20-calibration',
+  version: 'v22-calibration',
   calib: () => ({ slot: calibSlot, shots: calibShots ? calibShots.length : -1, p1: calibProfile(1), p2: calibProfile(2) }),
   lastThrowRec: () => lastThrowRec,
   startCalib: (slot) => startCalib(slot),
