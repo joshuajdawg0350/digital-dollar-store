@@ -138,50 +138,88 @@
   .chip{background:linear-gradient(180deg,#f4f6f7 0%,#dde2e6 55%,#c9cfd4 100%);border:2px solid #14181b;color:#39424a;border-radius:999px;padding:3px 9px;font-size:13.5px;font-weight:800;box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 2px 0 #78828a;}
   .chip.money{background:#e2f6e6;border-color:#9ed7ab;color:#1d5c2e;}
   .chip.time{background:#fff0d6;border-color:#f2cd8a;color:#7a4d00;}
+  /* ---------- THE button system — unified GLASSY RED + GLOSSY BLACK (Joshua, 2026-12-04) ----------
+     ONE system on every screen, no exceptions: primary actions wear glassy red; paired /
+     secondary actions (the .purple / .orange / .owned slots) wear glossy black; a button
+     that can't fire yet wears muted charcoal glass. A clear glass sheen band rides over
+     deep color, over layered inset lighting, a hard dark offset edge and a soft drop
+     shadow, with press states — finished with the professional 14px radius and the same
+     letterspaced 900-weight house type on every button in the game: Seed Shack buys,
+     Dispensary serves and deals, Upgrades and equipment, city buys and travel, Van
+     settings, sheet actions. (The picture toolbar and the plot/seed tiles are separate
+     settled systems, not .btn.) */
   .btn{
     display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid rgba(0,0,0,.38);cursor:pointer;
-    font-family:inherit;font-weight:900;border-radius:999px;padding:13px 20px;font-size:17px;min-height:56px;
-    letter-spacing:.2px;
-    background:linear-gradient(180deg,#93f2a9 0%,#4cbb6a 48%,#2c8a4b 100%);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.4);
-    box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -3px 0 rgba(0,0,0,.16),0 5px 0 #1c5c31,0 11px 18px rgba(0,0,0,.42);
+    font-family:inherit;font-weight:900;border-radius:14px;padding:13px 20px;font-size:17px;min-height:56px;
+    letter-spacing:.6px;
+    background:linear-gradient(180deg,rgba(255,255,255,.55) 0%,rgba(255,255,255,.10) 26%,rgba(255,255,255,0) 50%),linear-gradient(180deg,#f2604f 0%,#d92c22 48%,#9e1210 100%);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.4);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.75),inset 0 -3px 0 rgba(0,0,0,.22),inset 0 -12px 18px rgba(60,0,0,.35),0 5px 0 #5e0909,0 11px 18px rgba(0,0,0,.42);
     width:100%;margin-top:8px;touch-action:manipulation;transition:transform .06s ease,box-shadow .06s ease;
   }
-  .btn:active{transform:translateY(4px);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -2px 0 rgba(0,0,0,.16),0 1px 0 #1c5c31,0 5px 9px rgba(0,0,0,.38);}
-  .btn.purple{background:linear-gradient(180deg,#c99bf5 0%,#9257e0 48%,#6d28b8 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -3px 0 rgba(0,0,0,.18),0 5px 0 #471a86,0 11px 18px rgba(0,0,0,.42);}
-  .btn.purple:active{box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -2px 0 rgba(0,0,0,.18),0 1px 0 #471a86,0 5px 9px rgba(0,0,0,.38);}
-  .btn.orange{background:linear-gradient(180deg,#ffc37e 0%,#fb9235 48%,#e06f0e 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -3px 0 rgba(0,0,0,.16),0 5px 0 #8a4300,0 11px 18px rgba(0,0,0,.42);}
-  .btn.orange:active{box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -2px 0 rgba(0,0,0,.16),0 1px 0 #8a4300,0 5px 9px rgba(0,0,0,.38);}
-  .btn:disabled{background:linear-gradient(180deg,#cfc9da 0%,#9d96ad 55%,#7e7791 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -3px 0 rgba(0,0,0,.12),0 5px 0 #57516a,0 9px 14px rgba(0,0,0,.3);cursor:not-allowed;text-shadow:none;}
-  .btn.owned{background:linear-gradient(180deg,#a8dcff 0%,#5cabdd 48%,#3583b8 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -3px 0 rgba(0,0,0,.16),0 5px 0 #1f6184,0 11px 18px rgba(0,0,0,.42);}
-  /* ---------- Expansion: professional button system on Dispensary + Upgrades ----------
+  .btn:active{transform:translateY(4px);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -2px 0 rgba(0,0,0,.22),inset 0 -8px 14px rgba(60,0,0,.35),0 1px 0 #5e0909,0 5px 9px rgba(0,0,0,.38);}
+  .btn.purple,.btn.orange,.btn.owned{
+    background:linear-gradient(180deg,rgba(255,255,255,.5) 0%,rgba(255,255,255,.08) 26%,rgba(255,255,255,0) 50%),linear-gradient(180deg,#4b5157 0%,#22262a 48%,#050607 100%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -3px 0 rgba(0,0,0,.5),inset 0 -12px 18px rgba(0,0,0,.6),0 5px 0 #33383d,0 11px 18px rgba(0,0,0,.45);
+  }
+  .btn.purple:active,.btn.orange:active,.btn.owned:active{box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -2px 0 rgba(0,0,0,.5),inset 0 -8px 14px rgba(0,0,0,.6),0 1px 0 #33383d,0 5px 9px rgba(0,0,0,.4);}
+  .btn:disabled{
+    background:linear-gradient(180deg,rgba(255,255,255,.28) 0%,rgba(255,255,255,.04) 30%,rgba(255,255,255,0) 55%),linear-gradient(180deg,#555b61 0%,#33373c 55%,#1d2023 100%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -3px 0 rgba(0,0,0,.3),0 5px 0 #26292d,0 9px 14px rgba(0,0,0,.3);cursor:not-allowed;text-shadow:none;
+  }
+  /* ---------- Expansion: professional button system on the Dispensary ----------
      Same layered gradients / inset highlight / hard offset edge / drop shadow / press states
      as the house .btn system, finished with the game's professional 14px radius (seed-row /
-     plot family) and letterspaced type — the candy pill stays only on the older screens. */
-  #screen-stand .btn, #screen-upgrades .btn{
+     plot family) and letterspaced type. (Upgrades buttons wore this too until 2026-12-04,
+     when Joshua ordered them back in line with the game's standard .btn — see below.) */
+  #screen-stand .btn{
     border-radius:14px;letter-spacing:.6px;
     box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -3px 0 rgba(0,0,0,.16),0 4px 0 #1c5c31,0 9px 15px rgba(0,0,0,.38);
   }
-  #screen-stand .btn:active, #screen-upgrades .btn:active{
+  #screen-stand .btn:active{
     transform:translateY(3px);
     box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -2px 0 rgba(0,0,0,.16),0 1px 0 #1c5c31,0 5px 9px rgba(0,0,0,.34);
   }
-  #screen-stand .btn.purple, #screen-upgrades .btn.purple{
+  #screen-stand .btn.purple{
     box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -3px 0 rgba(0,0,0,.18),0 4px 0 #471a86,0 9px 15px rgba(0,0,0,.38);
   }
-  #screen-stand .btn.purple:active, #screen-upgrades .btn.purple:active{
+  #screen-stand .btn.purple:active{
     box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -2px 0 rgba(0,0,0,.18),0 1px 0 #471a86,0 5px 9px rgba(0,0,0,.34);
   }
-  #screen-stand .btn.orange, #screen-upgrades .btn.orange{
+  #screen-stand .btn.orange{
     box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -3px 0 rgba(0,0,0,.16),0 4px 0 #8a4300,0 9px 15px rgba(0,0,0,.38);
   }
-  #screen-stand .btn.orange:active, #screen-upgrades .btn.orange:active{
+  #screen-stand .btn.orange:active{
     box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -2px 0 rgba(0,0,0,.16),0 1px 0 #8a4300,0 5px 9px rgba(0,0,0,.34);
   }
-  #screen-stand .btn.owned, #screen-upgrades .btn.owned{
+  #screen-stand .btn.owned{
     box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -3px 0 rgba(0,0,0,.16),0 4px 0 #1f6184,0 9px 15px rgba(0,0,0,.38);
   }
-  #screen-stand .btn:disabled, #screen-upgrades .btn:disabled{
+  #screen-stand .btn:disabled{
     box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -3px 0 rgba(0,0,0,.12),0 4px 0 #57516a,0 8px 13px rgba(0,0,0,.3);
+  }
+  /* ---------- Dispensary buttons: GLASSY RED + GLOSSY BLACK (Joshua, 2026-12-04) ----------
+     The money actions (Serve / Take the Deal) wear glassy red; the send-away actions
+     (Wave Bye / Show Him the Door — the .orange slots) wear glossy black; a button that
+     can't fire yet wears muted charcoal glass. A clear glass sheen band rides over deep
+     color on both, with dark offset edges in the house style. Dispensary screen only. */
+  #screen-stand .btn, #screen-stand .btn.purple{
+    background:linear-gradient(180deg,rgba(255,255,255,.55) 0%,rgba(255,255,255,.10) 26%,rgba(255,255,255,0) 50%),linear-gradient(180deg,#f2604f 0%,#d92c22 48%,#9e1210 100%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.75),inset 0 -3px 0 rgba(0,0,0,.22),inset 0 -12px 18px rgba(60,0,0,.35),0 4px 0 #5e0909,0 9px 15px rgba(0,0,0,.42);
+  }
+  #screen-stand .btn:active, #screen-stand .btn.purple:active{
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -2px 0 rgba(0,0,0,.22),inset 0 -8px 14px rgba(60,0,0,.35),0 1px 0 #5e0909,0 5px 9px rgba(0,0,0,.38);
+  }
+  #screen-stand .btn.orange{
+    background:linear-gradient(180deg,rgba(255,255,255,.5) 0%,rgba(255,255,255,.08) 26%,rgba(255,255,255,0) 50%),linear-gradient(180deg,#4b5157 0%,#22262a 48%,#050607 100%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -3px 0 rgba(0,0,0,.5),inset 0 -12px 18px rgba(0,0,0,.6),0 4px 0 #33383d,0 9px 15px rgba(0,0,0,.45);
+  }
+  #screen-stand .btn.orange:active{
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -2px 0 rgba(0,0,0,.5),inset 0 -8px 14px rgba(0,0,0,.6),0 1px 0 #33383d,0 5px 9px rgba(0,0,0,.4);
+  }
+  #screen-stand .btn:disabled{
+    background:linear-gradient(180deg,rgba(255,255,255,.28) 0%,rgba(255,255,255,.04) 30%,rgba(255,255,255,0) 55%),linear-gradient(180deg,#555b61 0%,#33373c 55%,#1d2023 100%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -3px 0 rgba(0,0,0,.3),0 4px 0 #26292d,0 8px 13px rgba(0,0,0,.3);
+    text-shadow:none;
   }
   /* Upgrades page cards get the dispensary's glass-counter professional finish */
   #screen-upgrades .card{background:linear-gradient(180deg,#ffffff 0%,#edf2ee 100%);border-color:#a9bfac;box-shadow:inset 0 2px 0 rgba(255,255,255,.9),inset 0 -6px 12px rgba(20,60,30,.08),0 7px 15px rgba(0,0,0,.40);}
@@ -1523,5 +1561,12 @@ $("#btn-reset").addEventListener("click", () => {
   save();
 })();
 </script>
+<!-- ARCADE-BACK-BTN v1 — house back-to-arcade control (added 2026-12-04) -->
+<style id="arcade-back-style">
+#arcadeBackBtn{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:8px;z-index:2147483000;display:flex;align-items:center;min-height:44px;padding:10px 14px;background:#000;color:#fff;border:2px solid #2f7bff;border-radius:10px;font:700 14px/1.1 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:.04em;text-decoration:none;box-shadow:0 2px 10px rgba(0,0,0,.55);-webkit-tap-highlight-color:transparent}
+#arcadeBackBtn:active{background:#2f7bff;color:#fff}
+</style>
+<a id="arcadeBackBtn" href="https://digitaldollarstore.org/arcade/" aria-label="Back to the Hustle City Arcade">&#8592; BACK TO ARCADE</a>
+<!-- /ARCADE-BACK-BTN -->
 </body>
 </html>
