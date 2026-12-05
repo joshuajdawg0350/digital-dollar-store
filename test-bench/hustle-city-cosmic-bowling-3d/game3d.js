@@ -31,6 +31,11 @@ if (typeof save.ballDesign !== 'string') save.ballDesign = null;
 if (typeof save.p1Name !== 'string' || !save.p1Name) save.p1Name = 'PLAYER 1';
 if (typeof save.p2Name !== 'string' || !save.p2Name) save.p2Name = 'PLAYER 2';
 if (typeof save.hintOff !== 'boolean') save.hintOff = false;
+/* v20: per-player throw-calibration profiles (the Advanced room).
+   null = never calibrated = the standard game, byte for byte. */
+if (!save.calib || typeof save.calib !== 'object') save.calib = { p1: null, p2: null };
+if (!('p1' in save.calib)) save.calib.p1 = null;
+if (!('p2' in save.calib)) save.calib.p2 = null;
 let savedT = null;
 function persist() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
@@ -532,7 +537,7 @@ const AudioX = {
      contact inside the window raises its peak to match the size of
      the bust, and a 1.6 s latch keeps it to ONE per throw — a deep
      sub thump (58→30 Hz) carrying the body, a low-mid layer
-     (120→62 Hz) so the depth survives a phone speaker, and a
+     (190→85 Hz) so the depth survives a phone speaker, and a
      lowpassed rumble under the clatter. */
   bustN: 0, bustAt: -9, bustGain: null,
   gatherBust() {
@@ -561,15 +566,15 @@ const AudioX = {
       o.connect(g); g.connect(cg);
       o.start(t); o.stop(t + dur);
     };
-    layer('sine', 58, 30, 0.55, 0.55, 0.95);      // sub thump — the body
-    layer('triangle', 120, 62, 0.40, 0.22, 0.60); // low-mid weight (phone speakers)
+    layer('sine', 58, 30, 0.55, 0.52, 0.95);      // sub thump — the body
+    layer('triangle', 190, 85, 0.45, 0.30, 0.60); // low-mid weight (phone speakers)
     const n = Math.floor(ctx.sampleRate * 0.55);
     const buf = ctx.createBuffer(1, n, ctx.sampleRate);
     const d = buf.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
     const src = ctx.createBufferSource(); src.buffer = buf;
-    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 240; f.Q.value = 0.4;
-    const ng = ctx.createGain(); ng.gain.value = 0.26;
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 320; f.Q.value = 0.4;
+    const ng = ctx.createGain(); ng.gain.value = 0.30;
     src.connect(f); f.connect(ng); ng.connect(cg); src.start(t);
   },
   gutter() { this.tone(160, 0.25, 0.22, 60); },
@@ -2000,10 +2005,12 @@ const rand = L.rng(seedBox);
 
 function curSide() { return turn === 'you' ? sides.you : sides.ai; }
 function curBallDef() {
+  if (mode === 'calib') return L.BALL_BY_ID[calibSlot === 2 ? p2BallId : curBallId];
   if (mode === 'local2') return L.BALL_BY_ID[activeBallId()];
   return turn === 'you' ? L.BALL_BY_ID[curBallId] : { id: 'rival', name: 'Rival', type: L.RIVALS[rivalIdx].type };
 }
 function curStats() {
+  if (mode === 'calib') { const id = calibSlot === 2 ? p2BallId : curBallId; return L.ballStatsAt(L.BALL_BY_ID[id], save.balls[id].level); }
   if (mode === 'local2') { const id = activeBallId(); return L.ballStatsAt(L.BALL_BY_ID[id], save.balls[id].level); }
   if (turn === 'you') return L.ballStatsAt(L.BALL_BY_ID[curBallId], save.balls[curBallId].level);
   return { ...L.RIVALS[rivalIdx].stats };
@@ -2073,6 +2080,193 @@ for (const [cid, ckind] of [['#celebStrike', 'strike'], ['#celebSpare', 'spare']
   v.addEventListener('error', () => { Celeb.failed[ckind] = true; if (Celeb.kind === ckind) Celeb.hide(); }, true);
   v.addEventListener('ended', () => { if (Celeb.kind === ckind) Celeb.hide(); });
   try { v.load(); } catch (e) { /* preload attribute already asks */ }
+}
+
+/* ================= throw calibration (v20, ADVANCED) =================
+   Joshua (2026-12-04 22:26 CT): "Can we have the player calibrate
+   how they roll the ball on each game? For each player? Like throw
+   10 calibration shots to see how they roll." — and: "Make that an
+   advanced feature. Not something that's on all the time."
+
+   So: OPTIONAL and OFF by default. Calibration lives behind the
+   ADVANCED door (deck button / setup step 1); the standard game
+   never mentions it and never changes for a player who skips it —
+   with no profile on file, gestureEnd runs the exact v18/v19
+   expressions and the throw is byte-identical (rig-proven).
+
+   PER PLAYER: P1 and P2 calibrate separately (their own picked
+   ball, their own 10 shots); a profile touches ONLY that player's
+   throws. Career / solo / practice throws are player 1's.
+
+   THE SESSION: 10 shots at a fresh rack, no shot clock, no score.
+   Each shot records what the STANDARD model did with the flick —
+   the launch-angle residual vs the aim line (their leak), the
+   flick's own bend (curveDeg — their natural curve), the power,
+   and where the ball actually crossed the head pin vs the aim
+   line. The profile is the mean of the ten:
+     angleBias — subtracted from that player's future launch
+       angles (their residual leak cancels; deliberate aim is
+       untouched because the residual is measured against the aim);
+     curveBias — subtracted from their future curveDeg BEFORE
+       effectiveHook (their natural bend stops hooking a straight
+       ball; a deliberate bend keeps everything past the bias —
+       bias is corrected, intent is not);
+     avgPower / driftM — read-out only.
+   Profiles persist per slot in the save (labeled p1 / p2) until
+   the player clears them in the Advanced room. */
+let calibSlot = 1;            // whose profile a session is building
+let calibShots = null;        // measurements while a session runs
+let lastParsed = null;        // parse of the latest human gesture (consumed by doThrow)
+let lastThrowRec = null;      // {slot, mode, parsed, params, deckX} of the latest human throw
+let deckCrossX = null;        // ball x where the live throw crosses the head pin
+let advFrom = 'deck';         // where the Advanced room was opened from
+let advReadoutSlot = 0;       // slot whose fresh read-out the room shows (0 = none)
+
+function calibProfile(slot) {
+  const p = save.calib && save.calib['p' + slot];
+  return p || null;
+}
+/* Whose throws are on the lane right now: in local 2P the 'ai'
+   side is player 2; everywhere else a human throw is player 1's.
+   (The career AI never routes through gestureEnd, so it can never
+   pick up a profile.) */
+function throwSlot() { return mode === 'local2' ? (turn === 'you' ? 1 : 2) : 1; }
+function calibName(slot) { return slot === 2 ? p2Name : p1Name; }
+function calibSummary(p) {
+  const inch = Math.abs(p.driftM) * 39.37;
+  const drift = inch < 1.5 ? 'runs true down your line'
+    : `drifts about ${Math.round(inch)} inches ${p.driftM > 0 ? 'left' : 'right'} at the pins`;
+  const cb = Math.abs(p.curveBias);
+  const curve = cb < 0.8 ? 'no natural bend'
+    : `a natural bend of about ${cb.toFixed(1)}° to the ${p.curveBias > 0 ? 'right' : 'left'}`;
+  const pw = p.avgPower < 0.35 ? 'easy' : p.avgPower < 0.6 ? 'medium' : p.avgPower < 0.82 ? 'firm' : 'hard';
+  return { drift, curve, power: `${pw} power (~${Math.round(p.avgPower * 100)}%)` };
+}
+
+function startCalib(slot) {
+  calibSlot = slot === 2 ? 2 : 1;
+  calibShots = [];
+  mode = 'calib';
+  rivalIdx = 0;
+  sides = { you: L.newSide(), ai: L.newSide() };
+  turn = 'you';
+  aiQueue = [];
+  resetLive();
+  buildScoreboard(5);
+  const aiRow = document.querySelector('#scoreTable tr.ai');
+  if (aiRow) aiRow.style.display = 'none';
+  resetPinViews([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  refreshScore(); refreshTop();
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('open'));
+  setBallSkin(L.BALL_BY_ID[calibSlot === 2 ? p2BallId : curBallId]);
+  aim = { startX: -0.10, angleDeg: 0 };
+  banner('CALIBRATION', `${calibName(calibSlot)} — 10 shots, throw your normal straight ball`, 1600);
+  $('#playBtn').disabled = true; $('#practiceBtn').disabled = true;
+  beginAim();
+}
+
+/* One calibration shot settled. NOT a scored ball: no feedRoll, no
+   stats, no streaks — measure, reset the rack, next shot. */
+function calibFinalize(downNums) {
+  const rec = lastThrowRec;
+  throwState = null;
+  $('#mph').style.visibility = 'hidden';
+  if (rec && rec.parsed) {
+    const aimLineX = rec.params.startX + Math.tan(rec.parsed.aimDeg * Math.PI / 180) * (L.LANE.headPinZ + 0.4);
+    calibShots.push({
+      angleResid: rec.params.angleDeg - rec.parsed.aimDeg,
+      curveDeg: rec.parsed.curveDeg || 0,
+      power: rec.params.power,
+      crossOff: (rec.deckX !== null && rec.deckX !== undefined) ? rec.deckX - aimLineX : null,
+      pins: downNums.length,
+    });
+  }
+  if (calibShots.length >= 10) { finishCalib(); return; }
+  sides.you.standing = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  schedule(0.55, () => resetPinViews([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]));
+  banner(`SHOT ${calibShots.length + 1} OF 10`, 'Same again — your normal straight ball', 900);
+  beginAim();
+}
+
+function finishCalib() {
+  const shots = calibShots;
+  const mean = k => shots.reduce((s, x) => s + x[k], 0) / shots.length;
+  const crosses = shots.filter(s => s.crossOff !== null);
+  const clamp = (v, m) => Math.max(-m, Math.min(m, v));
+  save.calib['p' + calibSlot] = {
+    angleBias: clamp(mean('angleResid'), 3.5),
+    curveBias: clamp(mean('curveDeg'), 4),
+    avgPower: mean('power'),
+    driftM: crosses.length ? crosses.reduce((s, x) => s + x.crossOff, 0) / crosses.length : 0,
+    shots: shots.length,
+    when: new Date().toISOString(),
+  };
+  persist();
+  advReadoutSlot = calibSlot;
+  endCalibSession(true);
+  toast(`${calibName(calibSlot)} — dialed in`);
+}
+
+/* Shared way out of a calibration session (finish or EXIT): the
+   partial session is discarded unless finishCalib already saved
+   the profile. Lands back in the Advanced room. */
+function endCalibSession(toAdv) {
+  calibShots = null;
+  gesture = null;
+  aiQueue = [];
+  pendingAfterSettle = null;
+  throwState = null;
+  clockOn = false;
+  mode = null;
+  phase = 'menu';
+  camMode = 'menu';
+  $('#clockWrap').style.visibility = 'hidden';
+  $('#angleStrip').style.visibility = 'hidden';
+  $('#mph').style.visibility = 'hidden';
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('open'));
+  buildScoreboard(5);
+  resetPinViews([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  $('#playBtn').disabled = false; $('#practiceBtn').disabled = false;
+  $('#turnTag').textContent = 'COSMIC BOWLING';
+  setHint('');
+  refreshExit();
+  if (toAdv) { renderAdv(); $('#advScreen').classList.add('open'); }
+  else showTitle();
+}
+
+/* ---- the Advanced room ---- */
+function renderAdv() {
+  for (const slot of [1, 2]) {
+    const prof = calibProfile(slot);
+    $(`#calibName${slot}`).textContent = `PLAYER ${slot} — ${calibName(slot)}`;
+    $(`#calibStat${slot}`).textContent = prof
+      ? `Calibrated: your roll ${calibSummary(prof).drift}, with ${calibSummary(prof).curve} and ${calibSummary(prof).power}. Your throws correct for it.`
+      : 'Not calibrated — plays the standard game, exactly as it ships.';
+    $(`#calibGo${slot}`).textContent = prof ? '↻ RECALIBRATE' : 'CALIBRATE — 10 SHOTS';
+    $(`#calibClear${slot}`).disabled = !prof;
+    $(`#calibClear${slot}`).style.opacity = prof ? '' : '.45';
+  }
+  const ro = $('#calibReadout');
+  const prof = advReadoutSlot ? calibProfile(advReadoutSlot) : null;
+  if (prof) {
+    const s = calibSummary(prof);
+    $('#calibReadoutTitle').textContent = `DIALED IN — ${calibName(advReadoutSlot)}`;
+    $('#calibReadoutText').textContent =
+      `Your roll: ${s.drift} · ${s.curve} · ${s.power}. ` +
+      `From now on ${calibName(advReadoutSlot)}'s throws quietly correct for that — ` +
+      `${calibName(advReadoutSlot === 2 ? 1 : 2)}'s throws are untouched. ` +
+      `It stays on until you clear it here.`;
+    ro.style.display = '';
+  } else {
+    ro.style.display = 'none';
+  }
+}
+function openAdv(from) {
+  advFrom = from || 'deck';
+  advReadoutSlot = 0;
+  renderAdv();
+  $('#advScreen').classList.add('open');
+  $('#advScreen').scrollTop = 0; // always open at the top — the room is tall
 }
 function soFarOf(side) { return side.frames ? L.scoreSoFarN(side.rolls, side.frames) : L.scoreSoFar5(side.rolls); }
 function gameOf(side) { return side.frames ? L.scoreGameN(side.rolls, side.frames) : L.scoreGame5(side.rolls); }
@@ -2467,13 +2661,26 @@ function gestureEnd(x, y, t, id, src, cancelled) {
          needle used, so ball spin stats still matter);
        a straight flick hooks ~0 at any pull speed, any hold time.
      launchStraighten still forgives small slop on a middle aim. */
+  /* v20 calibration: if THIS player has a profile (and this is not
+     itself a calibration session — sessions measure the raw roll),
+     their measured biases come out before the standard model runs:
+     the natural bend is subtracted from the flick's curve, and the
+     residual leak is subtracted from the launch angle. With no
+     profile, prof is null and every value below is exactly the
+     v18/v19 read — the standard game, byte-identical. */
+  const prof = mode !== 'calib' ? calibProfile(throwSlot()) : null;
   let hook = 0;
-  if (parsed.curveDeg !== null && parsed.curveDeg !== undefined) {
-    hook = L.effectiveHook(Math.max(-1, Math.min(1, parsed.curveDeg / 7)), curStats());
+  let curveDeg = parsed.curveDeg;
+  if (prof && curveDeg !== null && curveDeg !== undefined) curveDeg = curveDeg - prof.curveBias;
+  if (curveDeg !== null && curveDeg !== undefined) {
+    hook = L.effectiveHook(Math.max(-1, Math.min(1, curveDeg / 7)), curStats());
   }
+  let angleDeg = Math.max(-9, Math.min(9, L.launchStraighten(aim.angleDeg - parsed.errDeg, parsed.power, aim.angleDeg)));
+  if (prof) angleDeg = Math.max(-9, Math.min(9, angleDeg - prof.angleBias));
+  lastParsed = { errDeg: parsed.errDeg, curveDeg: parsed.curveDeg, power: parsed.power, loft: parsed.loft, aimDeg: aim.angleDeg, startX: aim.startX };
   doThrow({
     startX: aim.startX,
-    angleDeg: Math.max(-9, Math.min(9, L.launchStraighten(aim.angleDeg - parsed.errDeg, parsed.power, aim.angleDeg))),
+    angleDeg,
     power: parsed.power, hook, loft: parsed.loft,
   });
 }
@@ -2524,6 +2731,16 @@ canvas.addEventListener('touchcancel', e => {
 /* ================= throwing & flow ================= */
 function doThrow(params) {
   Celeb.hide(); // a new throw always clears any celebration still up
+  deckCrossX = null;
+  if (humanTurn()) {
+    // measurement record (v20): the parse this throw came from,
+    // the exact params createThrow is about to consume, and —
+    // filled in by the physics loop — where the ball crosses the
+    // head pin. Consumed by the calibration session; also exposed
+    // to the QA rigs via CB3D.lastThrow.
+    lastThrowRec = { slot: mode === 'calib' ? calibSlot : throwSlot(), mode, parsed: lastParsed, params: { ...params }, deckX: null };
+  }
+  lastParsed = null;
   const side = curSide();
   leaveBefore = side.standing.slice();
   const pins = L.makeRack(side.standing);
@@ -2635,6 +2852,7 @@ function resolveWobble() {
 }
 
 function finalizeThrow(downNums) {
+  if (mode === 'calib') { calibFinalize(downNums); return; }
   const side = curSide();
   const throwerName = mode === 'local2' ? (turn === 'you' ? p1Name : p2Name)
     : turn === 'you' ? p1Name : (mode === 'career' ? L.RIVALS[rivalIdx].name : p1Name);
@@ -2727,12 +2945,12 @@ function beginAim() {
   phase = 'aim';
   refreshExit();
   camMode = 'aim';
-  clockLeft = 20; clockOn = true;
-  $('#clockWrap').style.visibility = 'visible';
+  clockLeft = 20; clockOn = mode !== 'calib'; // calibration is a measurement, not a race — no shot clock
+  $('#clockWrap').style.visibility = mode === 'calib' ? 'hidden' : 'visible';
   $('#angleStrip').style.visibility = 'visible';
   ballGrp.visible = true;
   ballGrp.position.set(aim.startX, L.LANE.ballR, -0.4);
-  $('#turnTag').textContent = mode === 'local2' ? `${turn === 'you' ? p1Name : p2Name} · FRAME ${curSide().frame + 1} · BALL ${curSide().ball + 1}` : mode === 'practice' ? `PRACTICE · FRAME ${curSide().frame + 1}` : mode === 'solo' ? `${p1Name} · FRAME ${curSide().frame + 1} · BALL ${curSide().ball + 1}` : `FRAME ${curSide().frame + 1} · BALL ${curSide().ball + 1}`;
+  $('#turnTag').textContent = mode === 'calib' ? `CALIBRATION · ${calibName(calibSlot)} · SHOT ${(calibShots ? calibShots.length : 0) + 1} OF 10` : mode === 'local2' ? `${turn === 'you' ? p1Name : p2Name} · FRAME ${curSide().frame + 1} · BALL ${curSide().ball + 1}` : mode === 'practice' ? `PRACTICE · FRAME ${curSide().frame + 1}` : mode === 'solo' ? `${p1Name} · FRAME ${curSide().frame + 1} · BALL ${curSide().ball + 1}` : `FRAME ${curSide().frame + 1} · BALL ${curSide().ball + 1}`;
   refreshLive();
   setHint(AIM_HINT);
   refreshPinDots();
@@ -2965,26 +3183,71 @@ function bumpMission(id, by) {
   save.missions[id] = (save.missions[id] || 0) + by;
 }
 
-/* ================= characters (v12; roster v20) =================
+/* ================= characters (v12) =================
    The bowler cast. Picking a character is picking who you play as:
    the character's name rides the scorecard, the results and the turn
-   banner. v20 (Joshua, 2026-12-04): the roster is SIX bowlers — the
-   photoreal faces he picked from the options sheet (1-6), each in
-   their own clothes, no matching shirts. Portraits are the photo
-   files face-<id>.jpg shown as round crops on the pick cards.
-   GHOST and CHAMP are retired; an old save pointing at either id
-   falls back to ACE/DUCHESS at load (the CHAR_BY_ID checks at the
-   p1CharId/p2CharId init), so no save can land on a dropped bowler. */
+   banner. Portraits are hand-drawn flat vector busts (charPortrait) —
+   every character has their own face, hair, shirt and accent colour. */
 const CHARACTERS = [
-  { id: 'ace',     name: 'ACE',       title: 'The Closer',          accent: '#ffd94d', img: 'face-ace.jpg' },
-  { id: 'duchess', name: 'DUCHESS',   title: 'Lane Royalty',        accent: '#c77dff', img: 'face-duchess.jpg' },
-  { id: 'rico',    name: 'BIG RICO',  title: 'The Powerhouse',      accent: '#ff7a5e', img: 'face-rico.jpg' },
-  { id: 'velvet',  name: 'VELVET',    title: 'The Smooth Operator', accent: '#4fe3c1', img: 'face-velvet.jpg' },
-  { id: 'sparky',  name: 'SPARKY',    title: 'The Wild Card',       accent: '#6ea8ff', img: 'face-sparky.jpg' },
-  { id: 'mama',    name: 'MAMA ROSE', title: 'The Veteran',         accent: '#ff8fab', img: 'face-mama.jpg' },
+  { id: 'ace',     name: 'ACE',       title: 'The Closer',          skin: '#c68863', hair: 'flattop', hairC: '#17120e', shirt: '#8a6d1f', accent: '#ffd94d', extra: 'none' },
+  { id: 'duchess', name: 'DUCHESS',   title: 'Lane Royalty',        skin: '#8a5a3b', hair: 'bun',     hairC: '#1d1410', shirt: '#5e2a72', accent: '#c77dff', extra: 'earring' },
+  { id: 'rico',    name: 'BIG RICO',  title: 'The Powerhouse',      skin: '#a06a42', hair: 'bald',    hairC: '#241a12', shirt: '#8c2b23', accent: '#ff7a5e', extra: 'none' },
+  { id: 'velvet',  name: 'VELVET',    title: 'The Smooth Operator', skin: '#e8b48c', hair: 'waves',   hairC: '#3a2415', shirt: '#175e57', accent: '#4fe3c1', extra: 'shades' },
+  { id: 'sparky',  name: 'SPARKY',    title: 'The Wild Card',       skin: '#f0c8a0', hair: 'mohawk',  hairC: '#d43d8f', shirt: '#27449e', accent: '#6ea8ff', extra: 'none' },
+  { id: 'mama',    name: 'MAMA ROSE', title: 'The Veteran',         skin: '#b57a52', hair: 'curls',   hairC: '#ddd6cc', shirt: '#7c1d3a', accent: '#ff8fab', extra: 'glasses' },
+  { id: 'ghost',   name: 'GHOST',     title: 'The Silent Striker',  skin: '#6e4a2f', hair: 'crop',    hairC: '#101318', shirt: '#22262d', accent: '#9fb4c8', extra: 'none' },
+  { id: 'champ',   name: 'CHAMP',     title: 'The Comeback Kid',    skin: '#d99e6a', hair: 'cap',     hairC: '#1d4d21', shirt: '#274e13', accent: '#43a047', extra: 'none' },
 ];
 const CHAR_BY_ID = {};
 for (const c of CHARACTERS) CHAR_BY_ID[c.id] = c;
+function charPortrait(ch) {
+  const skin = ch.skin, hair = ch.hairC, acc = ch.accent;
+  const capHair = `<path d="M38 52 Q36 30 60 29 Q84 30 82 52 Q71 41 60 41 Q49 41 38 52 Z" fill="${hair}"/>`;
+  let hairSvg = '', beard = '';
+  switch (ch.hair) {
+    case 'flattop':
+      hairSvg = `<path d="M38 52 L38 35 Q38 27 46 27 L74 27 Q82 27 82 35 L82 52 Q71 40 60 40 Q49 40 38 52 Z" fill="${hair}"/>`; break;
+    case 'bun':
+      hairSvg = `<circle cx="60" cy="24" r="9" fill="${hair}"/>` + capHair; break;
+    case 'bald':
+      hairSvg = `<ellipse cx="51" cy="38" rx="7" ry="4" fill="#ffffff" opacity="0.28"/>`;
+      beard = `<path d="M39 55 Q40 84 60 85 Q80 84 81 55 Q79 73 60 74 Q41 73 39 55 Z" fill="${hair}"/>`; break;
+    case 'waves':
+      hairSvg = `<path d="M37 54 Q34 28 60 27 Q86 28 83 54 Q78 44 71 47 Q66 39 58 43 Q50 38 45 46 Q40 44 37 54 Z" fill="${hair}"/>`; break;
+    case 'mohawk':
+      hairSvg = `<path d="M54 50 L54 15 Q60 8 66 15 L66 50 Q60 42 54 50 Z" fill="${hair}"/><path d="M38 52 Q37 34 48 30 Q44 42 45 50 Q41 50 38 52 Z" fill="#241a12"/><path d="M82 52 Q83 34 72 30 Q76 42 75 50 Q79 50 82 52 Z" fill="#241a12"/>`; break;
+    case 'curls':
+      hairSvg = [[42, 42], [48, 33], [60, 29], [72, 33], [78, 42], [39, 52], [81, 52]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="8" fill="${hair}"/>`).join(''); break;
+    case 'cap':
+      hairSvg = `<path d="M37 48 Q37 25 60 25 Q83 25 83 48 L83 49 Q60 41 37 49 Z" fill="${acc}"/><rect x="31" y="46" width="58" height="6" rx="3" fill="${hair}"/>`; break;
+    default:
+      hairSvg = capHair;
+  }
+  let face = '';
+  if (ch.extra === 'shades') {
+    face = `<rect x="41" y="49" width="38" height="12" rx="6" fill="#10131a"/><rect x="45" y="52" width="12" height="3" rx="1.5" fill="#ffffff" opacity="0.35"/>`;
+  } else {
+    face = `<path d="M47 48 Q52 45.5 57 48 M63 48 Q68 45.5 73 48" stroke="${hair}" stroke-width="2" fill="none" stroke-linecap="round"/>`
+      + `<circle cx="52" cy="55" r="2.7" fill="#1c1512"/><circle cx="68" cy="55" r="2.7" fill="#1c1512"/>`;
+    if (ch.extra === 'glasses') {
+      face += `<g stroke="#dfe6ee" stroke-width="1.8" fill="#ffffff" fill-opacity="0.07"><circle cx="52" cy="55" r="8"/><circle cx="68" cy="55" r="8"/></g><path d="M44 53 L37 51 M76 53 L83 51" stroke="#dfe6ee" stroke-width="1.8"/>`;
+    }
+  }
+  const mouth = ch.hair === 'bald' ? '#e9b98d' : '#8a4632';
+  return `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${ch.name}">`
+    + `<rect width="120" height="120" fill="#131a26"/><circle cx="60" cy="58" r="47" fill="${acc}" opacity="0.15"/>`
+    + `<circle cx="60" cy="58" r="47" fill="none" stroke="${acc}" stroke-opacity="0.55" stroke-width="2"/>`
+    + `<path d="M14 120 C14 93 34 82 60 82 C86 82 106 93 106 120 Z" fill="${ch.shirt}"/>`
+    + `<rect x="53" y="66" width="14" height="17" rx="4" fill="${skin}"/>`
+    + `<path d="M49 83 L60 95 L71 83 L66 81 L60 88 L54 81 Z" fill="${acc}"/>`
+    + `<circle cx="38.5" cy="58" r="4" fill="${skin}"/><circle cx="81.5" cy="58" r="4" fill="${skin}"/>`
+    + `<ellipse cx="60" cy="56" rx="21" ry="24" fill="${skin}"/>`
+    + beard + hairSvg + face
+    + `<path d="M60 59 L58.4 64 Q60 65.6 61.6 64" stroke="rgba(0,0,0,0.22)" stroke-width="1.6" fill="none" stroke-linecap="round"/>`
+    + `<path d="M52 68 Q60 74.5 68 68" stroke="${mouth}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`
+    + (ch.extra === 'earring' ? `<circle cx="82" cy="67" r="2.6" fill="#ffd94d"/>` : '')
+    + `</svg>`;
+}
 
 /* ================= match setup (v12, flow v17) =================
    PLAY opens this BEFORE the first ball, as a step-by-step wizard in
@@ -3016,13 +3279,6 @@ function skinFamily(id) { const sk = SKINS[id]; return sk && sk.group === 'regul
 let p1CharId = CHAR_BY_ID[save.p1Char] ? save.p1Char : 'ace';
 let p2CharId = CHAR_BY_ID[save.p2Char] ? save.p2Char : 'duchess';
 if (p2CharId === p1CharId) p2CharId = p1CharId === 'duchess' ? 'ace' : 'duchess';
-/* v20 migration: a save left pointing at a retired bowler (GHOST /
-   CHAMP) lands on the fallback above — rewrite the stored ids and
-   resync the scorecard names now, so the dropped character's name
-   never rides a game it is no longer in. */
-if (!CHAR_BY_ID[save.p1Char] || !CHAR_BY_ID[save.p2Char]) {
-  save.p1Char = p1CharId; save.p2Char = p2CharId; syncCharNames(); persist();
-}
 const STEP_LABELS = { 1: 'Step 1 of 5 — Players', 2: 'Step 2 of 5 — Cosmic or Regular', 3: 'Step 3 of 5 — Pick Your Lane', 4: 'Step 4 of 5 — Pick Your Ball', 5: 'Step 5 of 5 — Pick Your Character' };
 function openSetup(players) {
   setupPlayers = players === 2 ? 2 : 1;
@@ -3093,7 +3349,7 @@ function charCard(ch, selected, otherTag, onPick) {
   wrap.className = 'charCard' + (selected ? ' sel' : '');
   wrap.dataset.char = ch.id;
   if (selected) { wrap.style.borderColor = ch.accent; wrap.style.boxShadow = `0 0 10px ${ch.accent}`; }
-  wrap.innerHTML = `<span class="port"${selected ? ` style="border-color:${ch.accent}"` : ''}><img src="${ch.img}" alt="${ch.name}" draggable="false"></span>`
+  wrap.innerHTML = `<span class="port"${selected ? ` style="border-color:${ch.accent}"` : ''}>${charPortrait(ch)}</span>`
     + `<span style="flex:1;min-width:0;"><span class="cn" style="display:block;">${ch.name}</span><span class="ct" style="display:block;">${ch.title.toUpperCase()}</span></span>`
     + (otherTag ? `<span class="who">${otherTag}</span>` : '');
   wrap.addEventListener('click', () => { onPick(ch.id); AudioX.ui(); });
@@ -3340,6 +3596,23 @@ $('#bagBtn').addEventListener('click', () => { renderBag(); renderDesigns(); $('
 $('#lookBtn').addEventListener('click', () => { renderLooks(); $('#looksScreen').classList.add('open'); AudioX.ui(); });
 $('#lookReset').addEventListener('click', () => { pickSkin('v8'); AudioX.ui(); });
 $('#helpBtn').addEventListener('click', () => { $('#helpScreen').classList.add('open'); AudioX.ui(); });
+/* v20: the Advanced room — calibration lives here and nowhere
+   else on the main path. */
+$('#advBtn').addEventListener('click', () => { openAdv('deck'); AudioX.ui(); });
+$('#setupAdvBtn').addEventListener('click', () => { $('#setupScreen').classList.remove('open'); openAdv('setup'); AudioX.ui(); });
+$('#advClose').addEventListener('click', () => {
+  $('#advScreen').classList.remove('open');
+  if (advFrom === 'setup') $('#setupScreen').classList.add('open');
+  AudioX.ui();
+});
+for (const slot of [1, 2]) {
+  $(`#calibGo${slot}`).addEventListener('click', () => { startCalib(slot); AudioX.ui(); });
+  $(`#calibClear${slot}`).addEventListener('click', () => {
+    save.calib['p' + slot] = null; persist(); renderAdv();
+    toast(`${calibName(slot)} — calibration cleared, standard game`);
+    AudioX.ui();
+  });
+}
 $('#curOrb').addEventListener('click', () => { renderBag(); renderDesigns(); $('#bagScreen').classList.add('open'); });
 $('#playBtn').addEventListener('click', () => { showTitle(); AudioX.ui(); });
 $('#practiceBtn').addEventListener('click', () => { startMatch(0, true); });
@@ -3360,6 +3633,7 @@ function refreshExit() {
   $('#exitBtn').style.display = (mode && phase !== 'over') ? 'block' : 'none';
 }
 function exitMatch() {
+  if (mode === 'calib') { endCalibSession(true); AudioX.ui(); return; }
   gesture = null;
   aiQueue = [];
   pendingAfterSettle = null;
@@ -3431,6 +3705,10 @@ function tick(now) {
     let guard = 0;
     while (physAcc >= step && guard++ < 2400) {
       L.stepThrow(throwState, step);
+      if (deckCrossX === null && throwState.ball.z >= L.LANE.headPinZ) {
+        deckCrossX = throwState.ball.x;
+        if (lastThrowRec) lastThrowRec.deckX = deckCrossX;
+      }
       physAcc -= step;
       if (ballLog) ballLog.push({ x: throwState.ball.x, z: throwState.ball.z, vx: throwState.ball.vx, vz: throwState.ball.vz });
       const evs = throwState.events.splice(0);
@@ -3505,7 +3783,11 @@ requestAnimationFrame(tick);
 /* debug / test hooks (used by the drift + match harnesses) */
 window.CB3D = {
   L, save: () => save,
-  version: 'v21-celeb-fix',
+  version: 'v20-calibration',
+  calib: () => ({ slot: calibSlot, shots: calibShots ? calibShots.length : -1, p1: calibProfile(1), p2: calibProfile(2) }),
+  lastThrowRec: () => lastThrowRec,
+  startCalib: (slot) => startCalib(slot),
+  openAdv: () => openAdv(),
   celeb: () => ({ kind: Celeb.kind, streaks: { ...streaks }, failed: { ...Celeb.failed },
     ready: { strike: Celeb.ready('strike'), spare: Celeb.ready('spare'), turkey: Celeb.ready('turkey') },
     plays: { ...Celeb.plays },
