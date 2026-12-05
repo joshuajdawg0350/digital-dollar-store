@@ -346,7 +346,7 @@
       `<div class="payrow"><div class="thumb"><img src="${ART.X2}" alt="WIN ×2"></div><div class="nm">WIN ×2</div><span class="pv wide">Anywhere on a winning line, this line's win is DOUBLED (×2)</span></div>` +
       `<div class="payrow"><div class="thumb"><img src="${ART.X3}" alt="WIN ×3"></div><div class="nm">WIN ×3</div><span class="pv wide">Anywhere on a winning line, this line's win is TRIPLED (×3). Two multipliers on the same line multiply together — ×2 and ×3 pay ×6</span></div>` +
       `<div class="payrow"><div class="thumb"><img src="${ART.SC}" alt="SCATTER"></div><div class="nm">SCATTER</div><span class="pv wide">3+ anywhere: pays 2× / 8× / 40× total bet + 7 / 10 / 15 FREE SPINS at 2× line wins. The third scatter slows the reels, they SLAM to a stop, and the scatters grow and POP before the free spins open.</span></div>` +
-      `<div class="payrow"><div class="thumb"><img src="${ART.DL}" alt="BONUS DOOR"></div><div class="nm">BONUS DOOR</div><span class="pv wide">3+ anywhere opens the BONUS DOOR — the ONLY way into the bonus games. Behind the door: the DICE ROLL (pot starts at 0 / ${fmt(Math.round(cfg.bonusStart[4] * lineBet()))} / ${fmt(Math.round(cfg.bonusStart[5] * lineBet()))} for 3 / 4 / 5 dollars; every roll adds its total × ${cfg.diceUnit} × line bet; roll a 7 and the pot BUSTS), the BONUS WHEEL (12 wedges, every wedge pays × your total bet — MINI 1× · MINOR 2× · MAJOR 3× · GRAND 4×), and BRIDGE RUN in the bonus pool</span></div>` +
+      `<div class="payrow"><div class="thumb"><img src="${ART.DL}" alt="BONUS DOOR"></div><div class="nm">BONUS DOOR</div><span class="pv wide">3+ anywhere opens the BONUS DOOR — the ONLY way into the bonus games. Behind the door: the DICE ROLL (pot starts at 0 / ${fmt(Math.round(cfg.bonusStart[4] * lineBet()))} / ${fmt(Math.round(cfg.bonusStart[5] * lineBet()))} for 3 / 4 / 5 dollars; every roll adds its total × ${cfg.diceUnit} × line bet; roll a 7 and the pot BUSTS), the BONUS WHEEL (12 wedges, every wedge pays × your total bet — MINI 1× · MINOR 2× · MAJOR 3× · GRAND 4×), BRIDGE RUN and BLACKOUT in the bonus pool</span></div>` +
       `<div class="payrow"><div class="thumb"><img src="${ART.VT}" alt="BET"></div><div class="nm">BET</div><span class="pv wide">Bets run in $25 steps: $25, $50, $75 … all the way up to $2,500 a spin. A step unlocks the first time your balance reaches it — and stays unlocked even if your balance dips. Use the −25 / +25 buttons or MAX BET. NEW GAME resets you to a $25 bet. Your current max is on the machine under the buttons</span></div>`;
   }
 
@@ -986,6 +986,193 @@
     brStartSpan();
   });
 
+  /* ---------- BLACKOUT bonus game (bonus pool, 2026-12-04) ----------
+     Joshua's pick #3 from the Skyline bonus concepts: the memory game.
+     The tower lights a sequence of windows; the player watches,
+     memorizes, then taps the windows back in the same order. Round r
+     shows r+2 windows and completing it raises the standing prize to
+     cfg.blackoutLadder[r-1] x total bet. After every round: BANK IT
+     (walk with the prize) or KEEP GOING. One wrong window and the
+     building goes dark — the unbanked prize is lost; you keep only
+     what you banked. Clearing the top round banks it automatically.
+     Pool contract (same as Bridge Run): play(opts, onDone) — the game
+     resolves onDone(prizeCredits); the CALLER credits the prize. */
+  const BO_COLS = 5, BO_ROWS = 4, BO_WINS = BO_COLS * BO_ROWS;
+  const blackoutEl = $('blackoutGame'), blackoutBackdrop = $('blackoutBackdrop');
+  const blackoutTriggerEl = $('blackoutTriggerText'), blackoutMsgEl = $('blackoutMsg');
+  const blackoutRoundEl = $('blackoutRound'), blackoutPrizeEl = $('blackoutPrize'), blackoutNextEl = $('blackoutNext');
+  const blackoutLadderEl = $('blackoutLadder'), blackoutBuildingEl = $('blackoutBuilding');
+  const blackoutStartBtn = $('blackoutStartBtn'), blackoutBankBtn = $('blackoutBankBtn'), blackoutGoBtn = $('blackoutGoBtn');
+  const boWinEls = [];
+  let blackout = null; /* { bet, resolve, round, seq, tapIdx, phase, prize } */
+  const boLock = mkViewLock();
+  const boSleep = ms => new Promise(r => setTimeout(r, ms));
+  function boSetPhase(p) { if (blackout) blackout.phase = p; blackoutEl.dataset.phase = p; }
+  function boPrizeX(round) { return cfg.blackoutLadder[Math.min(round, cfg.blackoutLadder.length) - 1]; }
+  function boHud() {
+    if (!blackout) return;
+    const doneUpTo = blackout.prize > 0 ? cfg.blackoutLadder.indexOf(blackout.prize) + 1 : 0;
+    blackoutRoundEl.textContent = blackout.round > 0 ? String(blackout.round) : '–';
+    blackoutPrizeEl.textContent = fmt(Math.round(blackout.prize * blackout.bet));
+    blackoutPrizeEl.classList.toggle('prize', blackout.prize > 0);
+    blackoutNextEl.textContent = doneUpTo < cfg.blackoutLadder.length ? fmt(Math.round(cfg.blackoutLadder[doneUpTo] * blackout.bet)) : '—';
+    blackoutLadderEl.innerHTML = cfg.blackoutLadder.map((v, i) => {
+      const n = i + 1;
+      let cls = 'bo-rung';
+      if (n <= doneUpTo) cls += ' done';
+      else if (n === blackout.round) cls += ' current';
+      return `<span class="${cls}">R${n}<b>${v}×</b></span>`;
+    }).join('');
+  }
+  for (let i = 0; i < BO_WINS; i++) {
+    const wb = document.createElement('button');
+    wb.type = 'button'; wb.className = 'bo-win'; wb.dataset.idx = i;
+    wb.setAttribute('aria-label', 'Window ' + (i + 1));
+    wb.disabled = true;
+    wb.addEventListener('click', () => boTapWindow(i));
+    blackoutBuildingEl.appendChild(wb);
+    boWinEls.push(wb);
+  }
+  async function boShowSequence() {
+    const b = blackout; if (!b) return;
+    boSetPhase('show');
+    boHud();
+    blackoutMsgEl.textContent = `Round ${b.round} — watch the tower…`;
+    boWinEls.forEach(w => { w.disabled = true; });
+    await boSleep(700);
+    const litMs = Math.max(340, 560 - (b.round - 1) * 22);
+    for (const idx of b.seq) {
+      if (!blackout || blackout !== b) return;
+      boWinEls[idx].classList.add('lit');
+      Kit.peg();
+      await boSleep(litMs);
+      boWinEls[idx].classList.remove('lit');
+      await boSleep(230);
+    }
+    if (!blackout || blackout !== b) return;
+    b.tapIdx = 0;
+    boSetPhase('input');
+    boWinEls.forEach(w => { w.disabled = false; });
+    blackoutMsgEl.textContent = `Your turn — tap the ${b.seq.length} windows back in order.`;
+  }
+  function boStartRound() {
+    const b = blackout; if (!b) return;
+    const len = b.round + 2;
+    b.seq = Array.from({ length: len }, () => Math.floor(Math.random() * BO_WINS));
+    b.tapIdx = 0;
+    boShowSequence();
+  }
+  async function boTapWindow(i) {
+    const b = blackout;
+    if (!b || b.phase !== 'input') return;
+    const el = boWinEls[i];
+    if (i !== b.seq[b.tapIdx]) {
+      /* WRONG WINDOW — the building goes dark, the unbanked prize is lost */
+      boSetPhase('dark');
+      boWinEls.forEach(w => { w.disabled = true; });
+      el.classList.add('wrong');
+      Kit.bust();
+      blackoutMsgEl.textContent = 'WRONG WINDOW!';
+      await boSleep(650);
+      if (!blackout || blackout !== b) return;
+      blackoutBuildingEl.classList.add('dark');
+      const lost = Math.round(b.prize * b.bet);
+      blackoutMsgEl.textContent = lost > 0
+        ? `BLACKOUT! The tower is dark — the unbanked prize of ${fmt(lost)} is gone. You keep only what you banked.`
+        : 'BLACKOUT! The tower is dark — nothing was banked, so nothing is kept.';
+      await boSleep(1800);
+      if (!blackout || blackout !== b) return;
+      boFinish(0);
+      return;
+    }
+    el.classList.remove('tap'); void el.offsetWidth; el.classList.add('tap');
+    Kit.risingDing(b.tapIdx + 1);
+    setTimeout(() => el.classList.remove('tap'), 260);
+    b.tapIdx++;
+    if (b.tapIdx < b.seq.length) {
+      blackoutMsgEl.textContent = `${b.tapIdx} of ${b.seq.length} — keep going…`;
+      return;
+    }
+    /* round complete — the prize climbs the ladder */
+    boWinEls.forEach(w => { w.disabled = true; });
+    b.prize = boPrizeX(b.round);
+    boHud();
+    boWinEls.forEach((w, j) => { if (b.seq.includes(j)) w.classList.add('good'); });
+    setTimeout(() => boWinEls.forEach(w => w.classList.remove('good')), 900);
+    if (b.round >= cfg.blackoutLadder.length) {
+      boSetPhase('done');
+      blackoutMsgEl.textContent = `TOP FLOOR! All ${cfg.blackoutLadder.length} rounds lit — the ${fmt(Math.round(b.prize * b.bet))} prize banks itself!`;
+      Kit.jackpot();
+      await boSleep(1600);
+      if (!blackout || blackout !== b) return;
+      boFinish(Math.round(b.prize * b.bet));
+      return;
+    }
+    boSetPhase('choice');
+    blackoutMsgEl.textContent = `Round ${b.round} lit! Prize is ${fmt(Math.round(b.prize * b.bet))}. BANK IT — or KEEP GOING to round ${b.round + 1} for ${fmt(Math.round(boPrizeX(b.round + 1) * b.bet))}.`;
+    Kit.risingDing(b.round + 2);
+  }
+  function boFinish(prize) {
+    const b = blackout; if (!b) return;
+    blackout = null;
+    const finish = () => {
+      blackoutEl.classList.remove('on'); blackoutEl.setAttribute('aria-hidden', 'true');
+      blackoutBackdrop.classList.remove('on');
+      blackoutBuildingEl.classList.remove('dark');
+      if (b.resolve) b.resolve(prize);
+    };
+    /* a banked BLACKOUT prize is an award moment — it celebrates */
+    if (prize > 0) celebrate('bonus', 'BLACKOUT!', `You banked ${fmt(prize)} credits!`, celebDur()).then(finish);
+    else finish();
+  }
+  function boCollect() {
+    const b = blackout; if (!b || b.phase === 'done') return;
+    boSetPhase('done');
+    const prize = Math.round(b.prize * b.bet);
+    if (prize > 0) Kit.bankIt(prize / b.bet);
+    boFinish(prize);
+  }
+  function openBlackout(opts, onDone) {
+    if (blackout) return;
+    opts = opts || {};
+    blackout = { bet: totalBet(), resolve: onDone || null, round: 0, seq: [], tapIdx: 0, phase: 'intro', prize: 0 };
+    blackoutTriggerEl.textContent = opts.triggerText || 'Blackout — how much of the tower can you hold in your head?';
+    blackoutMsgEl.textContent = 'Watch the windows light, then tap them back in order. Read the tower, then light it up.';
+    blackoutBuildingEl.classList.remove('dark');
+    boWinEls.forEach(w => { w.classList.remove('lit', 'tap', 'good', 'wrong'); w.disabled = true; });
+    blackoutStartBtn.disabled = true; /* 2-second bonus-screen minimum view (house rule) */
+    setTimeout(() => { if (blackout && blackout.phase === 'intro') blackoutStartBtn.disabled = false; }, BONUS_MIN_VIEW_MS);
+    boSetPhase('intro');
+    boHud();
+    blackoutEl.classList.add('on'); blackoutEl.setAttribute('aria-hidden', 'false');
+    blackoutBackdrop.classList.add('on');
+    boLock.arm();
+  }
+  blackoutStartBtn.addEventListener('click', () => {
+    if (!blackout || blackout.phase !== 'intro') return;
+    if (boLock.locked()) return; /* minimum-view lock */
+    Kit.click();
+    blackout.round = 1;
+    boStartRound();
+  });
+  blackoutBankBtn.addEventListener('click', () => {
+    if (!blackout || blackout.phase !== 'choice' || blackout.prize <= 0) return;
+    blackoutMsgEl.textContent = `Banked ${fmt(Math.round(blackout.prize * blackout.bet))} credits!`;
+    boCollect();
+  });
+  blackoutGoBtn.addEventListener('click', () => {
+    if (!blackout || blackout.phase !== 'choice') return;
+    if (blackout.round >= cfg.blackoutLadder.length) return;
+    Kit.click();
+    blackout.round++;
+    boStartRound();
+  });
+  /* the bonus-pool registry — the $$$ door deals a random game from here */
+  window.__bonusPool = window.__bonusPool || { games: {}, register(id, def) { this.games[id] = def; } };
+  window.__bonusPool.register('blackout', { title: 'BLACKOUT', play: (opts, onDone) => openBlackout(opts, onDone) });
+  window.__blackoutBonus = { play: (opts, onDone) => openBlackout(opts, onDone) };
+  window.__blackoutState = () => blackout ? { phase: blackout.phase, round: blackout.round, seq: blackout.seq.slice(), tapIdx: blackout.tapIdx, prizeX: blackout.prize, prize: Math.round(blackout.prize * blackout.bet) } : null;
+
   /* ---------- BONUS WHEEL (ported from Pearl's Paws, 2026-11-22) ----------
      Alongside the Dice Roll bonus, replaces nothing: when the dice bonus
      would open, cfg.wheelShare of triggers open this wheel instead (see
@@ -1336,6 +1523,30 @@
         });
         return;
       }
+      /* BLACKOUT door split (2026-12-04): blackoutShare of door triggers
+         play the memory game. The conditional below divides the triggers
+         the bridge didn't take, so the door deals Bridge / Blackout /
+         Wheel / Dice at 25% each overall (the wheel keeps its wheelShare
+         of what remains). Door frequency unchanged by construction. */
+      if (Math.random() < (cfg.blackoutShare || 0) / (1 - (cfg.bridgeShare || 0))) {
+        msgEl.textContent = `${ev.bonusCount} big dollars — BONUS DOOR to BLACKOUT!`;
+        spinning = false;
+        await celebrate('bonus', 'BONUS DOOR!', `${ev.bonusCount} big dollars — watch the tower!`, celebDur());
+        openBlackout({ triggerText: `${ev.bonusCount} BIG DOLLARS — through the BONUS DOOR! How much of the tower can you hold in your head?` }, async prize => {
+          if (prize > 0) {
+            const before = parseInt(winEl.textContent.replace(/[^0-9]/g, ''), 10) || 0;
+            await countUp(winEl, before, before + prize, Math.min(1200, 300 + prize));
+            credits += prize;
+            if (isFree) freeSpinTotal += prize;
+            totalWin += prize;
+            renderReadouts(totalWin);
+            save();
+          }
+          spinning = true;
+          finishSpin();
+        });
+        return;
+      }
       /* Trigger split (2026-11-22): the BONUS WHEEL joins Dice Roll
          alongside it — when the dice bonus would open, wheelShare of
          triggers open the wheel instead. The celebration fires for the
@@ -1398,7 +1609,7 @@
     leverArm.style.transition = animate ? 'transform .5s cubic-bezier(.25,1.35,.4,1)' : 'none';
     leverArm.style.transform = `translateY(${y}px)`;
   }
-  const machineBusy = () => spinning || !!bonus || wheelSpinning || !!bridgeRun;
+  const machineBusy = () => spinning || !!bonus || wheelSpinning || !!bridgeRun || !!blackout;
   function leverFire() { if (!machineBusy()) spinBtn.click(); }
   function leverScriptedPull() {
     leverArm.style.transition = 'transform .16s ease-in';
@@ -1445,7 +1656,6 @@
   maxBetBtn.addEventListener('click', () => { betSel = unlockedMax(); renderReadouts(); buildPaytable(); updateNewGame(); sTick(); });
   newGameBtn.addEventListener('click', () => {
     if (machineBusy()) return;
-    if(window.HC_HS&&peak>1000)HC_HS.offer('slotsSkyline',peak);
     credits = 1000; betSel = BET_MIN; peak = 1000;
     freeSpinsLeft = 0; freeSpinTotal = 0;
     fsBanner.classList.remove('on'); fsBanner.textContent = '';
@@ -1482,6 +1692,21 @@
       return 'ok';
     },
     bridgeState: () => window.__bridgeRunState(),
+    blackout: () => {
+      if (machineBusy()) return 'busy';
+      openBlackout({}, async prize => {
+        if (prize > 0) { /* credit exactly like the spin flow's bonus resolve */
+          const before = parseInt(winEl.textContent.replace(/[^0-9]/g, ''), 10) || 0;
+          await countUp(winEl, before, before + prize, Math.min(1200, 300 + prize));
+          credits += prize;
+          renderReadouts(prize);
+          save();
+        }
+        setControlsEnabled(true);
+      });
+      return 'ok';
+    },
+    blackoutState: () => window.__blackoutState(),
     getState: () => ({ credits, bet: betSel, betPerLine: lineBet(), maxBet: unlockedMax(), peak, spinning, bonus: !!bonus, wheelArmed: !!wheelArmed, wheelSpinning, lastBonusPaid, stops: stops.slice() })
   };
   soundStateEl.textContent = soundOn ? 'ON' : 'OFF';
