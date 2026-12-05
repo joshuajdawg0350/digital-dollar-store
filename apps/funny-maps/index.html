@@ -2502,6 +2502,18 @@ function checkEvents(){
            (audit #8): a "turn now" here would land AFTER the turn, so
            the stage is marked announced and skipped — never spoken late. */
       } else if (isArr){
+        /* Arrival outranks garnish (2026-12-05 practice-trip find):
+           landmark jokes still WAITING in the speech queue are dropped
+           here, so the arrival announcement -- the one line that must
+           land -- can never be eaten by the 20 s drain cap behind a
+           backlog of landmark chatter. On the landmark-dense
+           route-south drive the queue held four-plus landmark lines
+           ahead of the arrival; the cap fired and the arrived
+           fragment + arrive line were discarded unplayed. A landmark
+           line already playing finishes; instructions are never
+           dropped. */
+        for (let qi = speechQ.length - 1; qi >= 0; qi--)
+          if (speechQ[qi].kind === 'landmark') speechQ.splice(qi, 1);
         speakGuidanceV('You have arrived at your destination.', 'arrive', meta('final'), ev.step, null, 'final');
         updateBanner();
         /* Close the trip only after the arrival announcement has
