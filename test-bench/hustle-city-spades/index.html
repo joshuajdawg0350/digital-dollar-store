@@ -48,6 +48,8 @@ button{font-family:inherit;touch-action:manipulation;cursor:pointer}
 .btn.ghost{background:transparent}
 .iconbtn{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line2);background:var(--panel2);color:var(--mut);
   border-radius:9px;min-width:42px;min-height:38px;font-size:15px;font-weight:700;padding:4px 10px}
+#btn-restart{min-height:38px;padding:6px 9px;font-size:12.5px;font-weight:800;letter-spacing:.06em;color:#ff9d9d;border-color:rgba(255,112,112,.5);white-space:nowrap}
+@media (max-width:430px){ header.brandbar{gap:6px;padding-left:8px;padding-right:8px} header.brandbar .bt{font-size:13px;letter-spacing:.05em} }
 .chrome{font-weight:900;letter-spacing:.02em;text-transform:uppercase;line-height:.95;
   background:linear-gradient(180deg,#fdfeff 0%,#e6eef7 30%,#8fa5bd 49%,#eef4fb 52%,#aebfd4 72%,#f4f8fc 100%);
   -webkit-background-clip:text;background-clip:text;color:transparent}
@@ -177,7 +179,7 @@ button{font-family:inherit;touch-action:manipulation;cursor:pointer}
 <header class="brandbar">
   <div class="bt chrome"><span class="sp">♠</span> Hustle City Spades™</div>
   <button class="iconbtn" id="btn-help" aria-label="How to play">?</button>
-  <button class="iconbtn" id="btn-newmatch" aria-label="New match">↺</button>
+  <button class="btn" id="btn-restart" aria-label="Restart — quit this game and go back to the start">↺ RESTART</button>
 </header>
 
 <header class="hud">
@@ -562,12 +564,18 @@ $("#btn-continue").addEventListener("click",()=>{ spClick(760);
   if(SP.phase==="matchEnd"){ resetScores(); saveMatch(); showModePicker(true); }
   else if(SP.phase==="handEnd"){ startHand(); }
 });
-let nmArm=false,nmTimer=null;
-$("#btn-newmatch").addEventListener("click",e=>{
-  if(!nmArm){ nmArm=true; e.currentTarget.textContent="↺?";
-    e.currentTarget.style.color="#ff7070"; e.currentTarget.style.borderColor="#ff7070";
-    nmTimer=setTimeout(()=>{ nmArm=false; const b=$("#btn-newmatch"); b.textContent="↺"; b.style.color=""; b.style.borderColor=""; },2600); return; }
-  clearTimeout(nmTimer); nmArm=false; const b=$("#btn-newmatch"); b.textContent="↺"; b.style.color=""; b.style.borderColor="";
+/* RESTART — Joshua's order 2026-12-04: a player mid-game must be able to stop
+   playing, go back to the beginning, and start over. One tap on the labeled
+   RESTART button in the brand bar (always on screen): kills every pending AI
+   step (token), zeroes the whole match, wipes the saved match so it can't
+   resurrect, and lands on the mode picker — the beginning — fresh. */
+$("#btn-restart").addEventListener("click",()=>{
+  spClick(520);
+  SP.token++;
+  resetScores();
+  SP.hands=[[],[],[],[]]; SP.bids=[null,null,null,null]; SP.tricksWon=[0,0,0,0];
+  SP.trick=[]; SP.turn=0; SP.broken=false; SP.lastHand=null;
+  try{ localStorage.removeItem("hcc-spades"); }catch(e){}
   showModePicker(true);
 });
 /* ---------- mode picker ---------- */
