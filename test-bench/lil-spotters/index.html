@@ -268,6 +268,14 @@ section.view.on{display:block;}
 .ptabs button.on{background:linear-gradient(180deg,#2b9fd8,#1778b8); color:#fff; border-color:#5ec2f2; box-shadow:0 0 12px rgba(37,194,255,.35);}
 .ppanel{display:none;}
 .ppanel.on{display:block;}
+/* ---------- PARENT VIEW — SHORT & SWEET (2026-12-04) ---------- */
+#parentApp .pshort p{font-size:16.5px; line-height:1.55;}
+#parentApp .pshort li{font-size:16px; line-height:1.5; margin-bottom:7px;}
+#parentApp .pshort h3{font-size:18.5px; margin:16px 0 6px;}
+#parentApp .pshort h3:first-child{margin-top:0;}
+#parentApp details.pd{margin-bottom:12px;}
+#parentApp details.pd>summary{background:#132539; border:1px solid #33506d; border-radius:16px; padding:15px 14px; font-size:16.5px; font-weight:900; color:#fff; cursor:pointer; margin-bottom:12px;}
+#parentApp details.pd .pcard:last-child{margin-bottom:2px;}
 .pcard{background:#132539; border:1px solid #33506d; border-radius:16px; padding:14px; margin-bottom:12px;}
 .pcard h3{margin:0 0 8px; font-size:16.5px; color:#fff;}
 .pcard p,.pcard li{font-size:14.5px; line-height:1.5; color:#cfe0ef;}
@@ -933,31 +941,49 @@ body.mk-calm *{animation-duration:.01s !important; transition-duration:.01s !imp
   <div class="pwrap">
     <div class="phead">
       <button id="btnExitParent" class="backbtn dark">← Back</button>
-      <div class="pt">Parent View<small>J-Dawgs Lil Spotters</small></div>
+      <div class="pt">For Grown-ups<small>J-Dawgs Lil Spotters</small></div>
     </div>
     <p class="small" style="margin:0 2px 12px;">🚗 Passenger use only while the car is moving — drivers, eyes on the road, always.</p>
-    <div class="ptabs">
-      <button data-ptab="pmap" class="on">🗺️ Map</button>
-      <button data-ptab="pfinds">📸 Finds</button>
-      <button data-ptab="psetup">⚙️ Setup</button>
-      <button data-ptab="pinfo">🛡️ Safety</button>
+
+    <div class="pcard pshort">
+      <h3>🌟 What it is</h3>
+      <p>A scavenger hunt for car rides. Your child spots real things out the window — a barn, a bridge, a fire truck — and snaps a photo to claim each find.</p>
+      <h3>📸 What your kid does</h3>
+      <p>They watch for the things on their list, tap one when they spot it, and take its picture. Finds land on a storybook map; finishing a hunt earns crowns and a printable award.</p>
+      <h3>🧭 What you do</h3>
+      <p>Set up once, before the trip, with the one button below — pick your child's age and the hunt. During the ride, kids play on their own; you just open this page to watch the map fill in.</p>
+      <button class="kidlink" id="btnPlanTripParent" style="display:block; width:100%; text-align:center; margin:14px 0 4px;">🗺️ Plan My Trip — set up the hunt</button>
+      <p><b>Set up takes a minute:</b> 1 · Tap the button and pick the age and the hunt. &nbsp;2 · Say “yes” to the camera and location asks — that's what pins finds on the map. (Said no? Photos still save, and you can check finds off by hand under Finds &amp; keepsakes below.) &nbsp;3 · Hand the phone to your hunter.</p>
+      <div id="pp-pinfo">
+        <h3>🛡️ How safety works</h3>
+        <ul>
+          <li><b>Location is only used while the game is open.</b> A photo find saves where it was taken, so it can pin on the family map. The blue star shows this device's location only while the game is on screen — never tracked in the background, never shared with anyone but you.</li>
+          <li><b>Photos stay on this device</b> — stored in this browser, on this phone. The parent link never carries photos.</li>
+          <li><b>Nothing is public.</b> No accounts, no sign-ups, no strangers, no chat, no followers. Nothing leaves this device except a parent link <i>you</i> choose to make and share — and that link is only a snapshot: no live location, no photos, so share it with family only.</li>
+          <li><b>No ads. Ever.</b> No trackers, no data selling — the J-Dawgs promise on everything we make.</li>
+          <li><b>The PIN is a kid-lock, not a bank vault.</b> It keeps little fingers out of the settings. Forget it? Erasing the app's data resets it (and the hunt).</li>
+          <li><b>Road safety:</b> the game is for passengers. Drivers — eyes on the road; hunters ride in the back seat.</li>
+        </ul>
+      </div>
     </div>
 
-    <div class="ppanel on" id="pp-pmap">
+    <div id="pp-pmap">
       <div class="kidmap-in-parent"><div class="mapframe"><div class="mapbox tall" id="parentMap"></div></div></div>
       <div class="pcard" style="margin-top:12px;">
+        <h3>What you're seeing</h3>
+        <p>Every balloon is a find, pinned where its photo was taken. The dashed line is the trip path, in the order things were found. The blue star is this device's location <b>right now, while the game is open</b>.</p>
+      </div>
+      <div class="pcard">
         <h3>🎨 Map style</h3>
-        <p>Your hunter picked the <b id="mapStyleNameParent">Classic Storybook</b> look. All 16 looks — crayon, candy, treasure, rainbow and more — are in the picker, and the choice sticks on this device.</p>
+        <p>Your hunter picked the <b id="mapStyleNameParent">Classic Storybook</b> look — the same storybook map the kids see. The choice sticks on this device.</p>
         <button class="pbtn" id="btnMapStyleParent">🎨 Change map style</button>
       </div>
-      <div class="pcard" style="margin-top:12px;">
-        <h3>What you're seeing</h3>
-        <p>Every balloon is a find, pinned where the photo was taken. The blue star is this device's location <b>right now, while the game is open</b> — location is never tracked in the background and never shared with anyone but you. The dashed line is the trip path in the order things were found.</p>
-        <p class="small">Same storybook map the kids see — real geography, no road-map clutter.</p>
-      </div>
+    </div>
+
+    <details class="pd">
+      <summary>🟩 Play zone &amp; alerts — you draw the boundary</summary>
       <div class="pcard" id="boundaryCard">
-        <h3>🟩 Neighborhood boundary — you draw the play zone</h3>
-        <p>Tap <b>Start drawing</b>, then tap the map to drop points around the allowed area — your block, the park, grandma's street. Tap <b>Save boundary</b> when the shape closes around the zone. Your child sees it as a friendly green zone on their map. Neighborhood hunt decks arrive in Phase 3; the boundary, the watch, and the alerts work now so you can set it up and try it.</p>
+        <p>Tap <b>Start drawing</b>, then tap the map to drop points around the allowed area — your block, the park, grandma's street. Tap <b>Save boundary</b> when the shape closes around the zone. Your child sees it as a friendly green zone on their map.</p>
         <input class="pinput" id="bName" maxlength="30" placeholder="Name the zone — e.g. Our Block">
         <div style="margin-top:10px;">
           <button class="pbtn" id="btnDraw">✏️ Start drawing</button>
@@ -984,9 +1010,10 @@ body.mk-calm *{animation-duration:.01s !important; transition-duration:.01s !imp
           <p class="small" id="checkinStatus">No check-in yet this hunt.</p>
         </div>
       </div>
-    </div>
+    </details>
 
-    <div class="ppanel" id="pp-pfinds">
+    <details class="pd" id="pp-pfinds">
+      <summary>📸 Finds, prints &amp; scrapbook</summary>
       <div id="parentFinds"></div>
       <div class="pcard">
         <h3>🏆 Keepsakes — print the adventure</h3>
@@ -1007,17 +1034,13 @@ body.mk-calm *{animation-duration:.01s !important; transition-duration:.01s !imp
         <p>If the camera or location didn't work for a find, you can check it off here as a convenience. It counts right away, with no photo, and a map pin only if we know where you are. Nothing in the kid's game ever asks for or waits on this — it is here for you, not for them.</p>
         <div id="checkoffList"></div>
       </div>
-    </div>
+    </details>
 
-    <div class="ppanel" id="pp-psetup">
-      <div class="pcard">
-        <h3>🗺️ Plan My Trip — before you go</h3>
-        <p>Plan the route, pick the real places, turn the camera on once, then start. Everything a grown-up has to do happens here, before the trip — during play, kids never have to ask a grown-up for anything.</p>
-        <button class="kidlink" id="btnPlanTripParent">🗺️ Open Plan My Trip</button>
-      </div>
+    <details class="pd" id="pp-psetup">
+      <summary>⚙️ Setup &amp; game settings</summary>
       <div class="pcard">
         <h3>1 · Who is playing? (age tier)</h3>
-        <p>The tier sets the list length, how hard the finds are, and how much reading the game asks for. <span class="small">(Interim tiers — being finalized against child-development research.)</span></p>
+        <p>The tier sets the list length, how hard the finds are, and how much reading the game asks for.</p>
         <div class="tierrow" id="tierRowParent"></div>
       </div>
       <div class="pcard">
@@ -1045,8 +1068,8 @@ body.mk-calm *{animation-duration:.01s !important; transition-duration:.01s !imp
         <button class="pbtn" id="btnSetPin">Set / change PIN</button>
       </div>
       <div class="pcard">
-        <h3>6 · Crew, Crowns &amp; Game Settings (Makeover)</h3>
-        <p>You're in charge of the game. Before a trip, or any time you like, you can set: your child's age — so the game fits them. Trip length — so the game matches how long you'll be on the road. Volume — make the characters and sounds quiet or lively. Which categories appear — choose the kinds of things your child will be asked to spot, and leave out the rest. Change any of these whenever you want. They're yours to set.</p>
+        <h3>6 · Crew, Crowns &amp; Game Settings</h3>
+        <p>You're in charge of the game — set these before a trip, or change them any time you like.</p>
         <div class="mk-row">
           <label for="mkChildName" style="font-weight:800;">Spotter's name (the crew uses it in their cheers)</label>
           <input type="text" id="mkChildName" maxlength="20" placeholder="e.g. Sam" style="flex:1; min-width:140px;">
@@ -1070,7 +1093,7 @@ body.mk-calm *{animation-duration:.01s !important; transition-duration:.01s !imp
         <div class="mk-toggle"><input type="checkbox" id="mkCfgCrowns"><label for="mkCfgCrowns">Crown Shelf on the home screen</label></div>
         <div class="mk-toggle"><input type="checkbox" id="mkCfgMap"><label for="mkCfgMap">Map access for kids <small>Turn off to hide the My Map tab's view.</small></label></div>
         <div class="mk-toggle"><input type="checkbox" id="mkCfgSpotty"><label for="mkCfgSpotty">Spotty the fix bot <small>The chat helper on the home screen.</small></label></div>
-        <div class="mk-toggle"><input type="checkbox" id="mkCfgSibling"><label for="mkCfgSibling">Sibling mode (shared crew) <small>Finds celebrate the whole crew, and the Kindness Crown gets a shortcut on the Crown Shelf.</small></label></div>
+        <div class="mk-toggle"><input type="checkbox" id="mkCfgSibling"><label for="mkCfgSibling">Sibling mode (shared crew) <small>Finds celebrate the whole crew; the Kindness Crown gets a home-screen shortcut.</small></label></div>
         <div class="mk-toggle"><input type="checkbox" id="mkCfgAnim"><label for="mkCfgAnim">Calm animations <small>Reduces confetti and motion.</small></label></div>
         <div class="mk-row">
           <label for="mkCfgDiff" style="font-weight:800;">Challenge</label>
@@ -1098,34 +1121,11 @@ body.mk-calm *{animation-duration:.01s !important; transition-duration:.01s !imp
         <p>Erase all finds, photos, and settings on this device and start fresh.</p>
         <button class="pbtn danger" id="btnReset">Erase everything</button>
       </div>
-    </div>
+    </details>
 
-    <div class="ppanel" id="pp-pinfo">
-      <div class="pcard">
-        <h3>🛡️ Safety &amp; privacy — in plain words</h3>
-        <ul>
-          <li><b>Location is only used while the game is open.</b> When a photo is snapped, the game saves where it was taken so it can pin it on the family map. The blue star shows this device's location only while the game is on screen.</li>
-          <li><b>Nothing is public.</b> There are no accounts, no sign-ups, no strangers, no chat, no followers — nothing leaves this device except a parent link <i>you</i> choose to make and share.</li>
-          <li><b>Photos stay on this device.</b> Finds and photos are stored in this browser on this phone. The parent link never carries photos.</li>
-          <li><b>No ads. Ever.</b> No trackers, no data selling — that's the J-Dawgs promise on everything we make.</li>
-          <li><b>The PIN is a kid-lock, not a bank vault.</b> It keeps little fingers out of the settings. If you forget it, erasing the app's data resets it (and the hunt).</li>
-          <li><b>Road safety:</b> the game is for passengers. Drivers — eyes on the road; hunters ride in the back seat.</li>
-        </ul>
-      </div>
-      <div class="pcard">
-        <h3>How to set up (passenger-seat edition)</h3>
-        <ul>
-          <li>1. Pick the age tier above and a hunt deck.</li>
-          <li>2. Say “yes” when the phone asks for camera and location — that's what lets finds land on the map. If you say no, the game still works: photos save without pins, and you can check finds off by hand in Finds.</li>
-          <li>3. Hand the phone to your hunter. They tap a card when they spot the thing, then snap its picture.</li>
-          <li>4. Open this Parent View any time (tap “Grown-ups”) to watch the treasure map fill in.</li>
-        </ul>
-        <p class="small">J-Dawgs Lil Spotters™ · © 2026 Joshua Dawson — J-Dawgs Industries LLC. All rights reserved. · Big dreams for a small world.</p>
-      </div>
-    </div>
+    <p class="small" style="text-align:center; margin-top:14px;">J-Dawgs Lil Spotters™ · © 2026 Joshua Dawson — J-Dawgs Industries LLC. All rights reserved. · Big dreams for a small world.</p>
   </div>
 </div>
-
 <!-- SNAPSHOT VIEW (from parent link) -->
 <div id="snapshotView">
   <div class="pwrap">
