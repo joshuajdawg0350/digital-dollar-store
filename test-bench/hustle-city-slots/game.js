@@ -66,6 +66,11 @@
     vaultSkullsLed = $('vaultSkullsLed'), vaultBankBtn = $('vaultBankBtn');
   const vaultEndEl = $('vaultEnd'), vaultEndImg = $('vaultEndImg'), vaultEndTitle = $('vaultEndTitle'),
     vaultEndLine1 = $('vaultEndLine1'), vaultEndLine2 = $('vaultEndLine2'), vaultEndBtn = $('vaultEndBtn');
+  const scoreOverlay = $('bigScoreOverlay'), scoreStageEl = $('scoreStage'), scoreMsg = $('scoreMsg');
+  const scoreGrid = $('scoreGrid'), scoreLed = $('scoreLed'), scorePicksLed = $('scorePicksLed'),
+    scoreBetLed = $('scoreBetLed');
+  const scoreEndEl = $('scoreEnd'), scoreEndTitle = $('scoreEndTitle'),
+    scoreEndLine1 = $('scoreEndLine1'), scoreEndLine2 = $('scoreEndLine2'), scoreEndBtn = $('scoreEndBtn');
 
   const START_CREDITS = 1000;
   /* Bet ladder (Joshua, 2026-11-21 13:02 CT): the bet is a TOTAL bet per
@@ -399,7 +404,7 @@
       `<div class="payrow"><div class="thumb"><img src="${ART.X2}" alt="WIN ×2"></div><div class="nm">WIN ×2</div><span class="pv wide">Anywhere on a winning line, this line's win is DOUBLED (×2)</span></div>` +
       `<div class="payrow"><div class="thumb"><img src="${ART.X3}" alt="WIN ×3"></div><div class="nm">WIN ×3</div><span class="pv wide">Anywhere on a winning line, this line's win is TRIPLED (×3). Two multipliers on the same line multiply together — ×2 and ×3 pay ×6</span></div>` +
       `<div class="payrow"><div class="thumb"><img src="${ART.SC}" alt="SCATTER"></div><div class="nm">SCATTER</div><span class="pv wide">3+ anywhere: pays 2.4× / 9.6× / 48× total bet + 7 / 10 / 15 FREE SPINS at 2× line wins. The third scatter slows the reels, they SLAM to a stop, and the scatters grow and POP before the free spins open.</span></div>` +
-      `<div class="payrow"><div class="thumb"><img src="${ART.DD}" alt="DOLLAR DOOR"></div><div class="nm">THE DOLLAR DOOR</div><span class="pv wide">3+ BIG GREEN DOLLARS anywhere on a paid spin — plain dollars and medallion dollars count TOGETHER, any mix — the ONLY way into a bonus. The third dollar slows the reels, they SLAM to a stop, the dollars grow and POP, and the bonus opens. Which bonus you get is RANDOM — one of three. PICK-A-GARAGE: 9 real cars — pop a trunk! 8 trunks hide prizes (0.1×–1.2× total bet), 1 hides SCOTTY. Banked prizes are kept; Scotty ends it. Pop all 8 for a 1.8× GARAGE BONUS — the last closed trunk then stays live as a no-risk reveal of SCOTTY. The BONUS WHEEL: 12 wedges, every wedge pays × total bet — MINI 1× · MINOR 2× · MAJOR 3.75× · GRAND 7×. Or the SKULL VAULT: 12 doors, 9 hide blue-chip prizes (${cfg.vault.prizes.slice().sort((a, b) => b - a).join('×, ')}× your total bet — ${cfg.vault.prizes.reduce((a, b) => a + b, 0)}× in all) and ${cfg.vault.skulls} hide SKULLS. Every door you open PAYS YOU ON THE SPOT — a SKULL ends the vault, and you keep everything you collected. The door lands about once every 20 spins</span></div>` +
+      `<div class="payrow"><div class="thumb"><img src="${ART.DD}" alt="DOLLAR DOOR"></div><div class="nm">THE DOLLAR DOOR</div><span class="pv wide">3+ BIG GREEN DOLLARS anywhere — plain dollars and medallion dollars count TOGETHER, any mix — opens a bonus, on PAID spins and FREE spins alike. The third dollar slows the reels, they SLAM to a stop, the dollars grow and POP, and the bonus opens. With 3 dollars, which bonus you get is RANDOM — one of three. PICK-A-GARAGE: 9 real cars — pop a trunk! 8 trunks hide prizes (0.1×–1.2× total bet), 1 hides SCOTTY. Banked prizes are kept; Scotty ends it. Pop all 8 for a 1.8× GARAGE BONUS — the last closed trunk then stays live as a no-risk reveal of SCOTTY. The BONUS WHEEL: 12 wedges in Hustle City electric colors around the chrome J, every wedge pays × total bet — MINI 1× · MINOR 2× · MAJOR 3.75× · GRAND 7×. Or the SKULL VAULT: 12 doors, 9 hide blue-chip prizes (${cfg.vault.prizes.slice().sort((a, b) => b - a).join('×, ')}× your total bet — ${cfg.vault.prizes.reduce((a, b) => a + b, 0)}× in all) and ${cfg.vault.skulls} hide SKULLS. Every door you open PAYS YOU ON THE SPOT — a SKULL ends the vault, and you keep everything you collected. FOUR OR MORE dollars skips the door and goes straight to THE BIG SCORE — a three-stage climb: pick 3 of 6 STREET BAGS, then 2 of 5 GARAGE TRUNKS, then 1 of 3 BIG SAFES. Every pick pays on the spot, there is no bust, and the stages pay bigger as you climb — about 5.5× your total bet on average, roughly triple the wheel. The door lands about once every 20 spins</span></div>` +
       `<div class="payrow"><div class="thumb"><img src="${ART.DL}" alt="BET"></div><div class="nm">BET</div><span class="pv wide">Bets run in $25 steps: $25, $50, $75 … all the way up to $2,500 a spin. A step unlocks the first time your balance reaches it — and stays unlocked even if your balance dips. Use the −25 / +25 buttons or MAX BET. NEW GAME resets you to a $25 bet</span></div>`;
   }
 
@@ -503,12 +508,17 @@
   const WSEG = 360 / WEDGES.length;
   let wheelBuilt = false, wheelAngle = 0, wheelSpinning = false, wheelArmed = null;
   const SVGNS = 'http://www.w3.org/2000/svg';
+  /* BONUS WHEEL LOOK REBUILD (2026-12-05, Joshua after the five-wheel
+     research): the flat steel-blue/grey wedges are gone — every VALUE
+     now wears a strong Hustle City electric color (blazing red-orange
+     GRAND, electric violet MAJOR, electric blue MINOR, neon magenta,
+     bright cyan MINI, electric green, electric lime), the rim carries
+     a lit electric ring, the labels are huge, and the hub is the chrome
+     J badge instead of the plain green $. LOOK ONLY — the wedge table,
+     the physics and the EV (1.83x) are byte-identical to before. */
+  const WEDGE_FILLS = { 7: 'url(#wgGrand)', 3.75: 'url(#wgMajor)', 2: 'url(#wgMinor)', 1.5: 'url(#wgMagenta)', 1: 'url(#wgMini)', 0.75: 'url(#wgGreen)', 0.5: 'url(#wgLime)' };
   function wedgeFill(v, i) {
-    if (TIERS[v] === 'GRAND') return 'url(#wgGrand)';
-    if (TIERS[v] === 'MAJOR') return 'url(#wgMajor)';
-    if (TIERS[v] === 'MINOR') return 'url(#wgMinor)';
-    if (TIERS[v] === 'MINI') return 'url(#wgMini)';
-    return i % 2 ? 'url(#wgA)' : 'url(#wgB)';
+    return WEDGE_FILLS[v] || (i % 2 ? 'url(#wgA)' : 'url(#wgB)');
   }
   function buildWheel() {
     if (wheelBuilt) return;
@@ -715,7 +725,7 @@
     const dealtGrid = core.windowForStops(cfg.strips, finalStops);
     const dealtEv = core.evaluateGrid(dealtGrid, lineBet(), cfg);
     let doorReel = -1;
-    if (!isFree && dealtEv.bonusCount >= 3) {
+    if (dealtEv.bonusCount >= 3) {
       let cum = 0;
       for (let r = 0; r < 5; r++) {
         cum += dealtGrid[r].filter(s => DOOR_SYMS.includes(s)).length;
@@ -759,7 +769,7 @@
       if (w.mult > 1 && w.multCells) for (const r of w.multCells) markCell(r, core.PAYLINES[w.line - 1][r], 'win');
     }
     if (ev.scatterCount >= 1) for (let r = 0; r < 5; r++) for (let row = 0; row < 3; row++) if (grid[r][row] === 'SC') markCell(r, row, 'scatterhit');
-    const bonusHit = !isFree && ev.bonusCount >= 3; /* Dollar Door: paid spins only */
+    const bonusHit = ev.bonusCount >= 3; /* Dollar Door / Big Score: paid spins AND free spins (Joshua, 2026-12-05) */
     lastDoor = { hit: bonusHit, reel: doorReel, count: ev.bonusCount };
     if (bonusHit) {
       /* BEAT 3 — GROW AND POP: every landed dollar swells up and pops,
@@ -838,14 +848,27 @@
     }
     if (bonusHit) {
       /* celebrate first, THEN the bonus; any free spins won on this spin
-         run after it (Joshua, 12:52 CT). RANDOM BONUS POOL (2026-11-22,
+         run after it (Joshua, 12:52 CT). THE BIG SCORE (2026-12-05,
+         Joshua's ruling): 4+ dollars is a tier ABOVE the door — it goes
+         straight to the three-stage pick-and-climb, never the random
+         door. 3 dollars deals the RANDOM BONUS POOL (2026-11-22,
          Joshua: "get different bonuses at random" + "Add the vault as
-         well... the vault game, the same one"): the door deals one of
-         THREE bonus games at random — the SKULL VAULT on cfg.vaultShare
-         of triggers, the BONUS WHEEL on cfg.wheelShare, PICK-A-GARAGE
-         the rest (equal thirds as configured) — the roll happens here,
-         at the dispatch, so the bonus-door frequency (and the combined
-         feature frequency) is unchanged by construction. */
+         well... the vault game, the same one"): the SKULL VAULT on
+         cfg.vaultShare of triggers, the BONUS WHEEL on cfg.wheelShare,
+         PICK-A-GARAGE the rest (equal thirds as configured) — the roll
+         happens here, at the dispatch, so the bonus-door frequency (and
+         the combined feature frequency) is unchanged by construction.
+         The door fires inside FREE SPINS too (Joshua's corrected final
+         word, 2026-12-05): the bonus plays immediately and finishTurn
+         then resumes the free-spins session with its count untouched
+         by the bonus. */
+      if (ev.bonusCount >= 4) {
+        msgEl.textContent = `${ev.bonusCount} BIG GREEN DOLLARS — THE BIG SCORE!`;
+        await celebrate('bonus', 'THE BIG SCORE!', `${ev.bonusCount} big green dollars — climb all three stages: bags, trunks, safes!`, celebDur());
+        await runBigScore(totalBet());
+        finishTurn();
+        return;
+      }
       const poolRoll = Math.random();
       if (poolRoll < (cfg.vaultShare ?? 0)) {
         msgEl.textContent = `${ev.bonusCount} BIG GREEN DOLLARS — the skull vault is open!`;
@@ -1241,6 +1264,165 @@
 
 
 
+  /* ---------- THE BIG SCORE (2026-12-05, Joshua's rulings) ----------
+     4+ big green dollars is a tier ABOVE the Dollar Door: a three-stage
+     pick-and-climb — STREET BAGS (pick 3 of 6), GARAGE TRUNKS (pick 2
+     of 5), THE BIG SAFES (pick 1 of 3). Every pick PAYS ON THE SPOT
+     into the balance (the vault's money-first rule), there is NO bust —
+     the only way is up — and the stages pay bigger as you climb
+     (cfg.bigScore in machines.js: exact EV 5.5067x total bet, 3.0x the
+     Bonus Wheel's 1.83x; worst climb 3.3x, dream climb 7.9x). Its own
+     overlay, a stage header that names the climb, a running-total LED,
+     and an end summary on the vault's ending-beat pattern. */
+  let scoreOpen = false, scoreState = null, scoreRig = null;
+  const SCORE_END_HOLD_MS = 2000, SCORE_END_MAX_MS = 12000;
+  function scoreReadouts() {
+    if (!scoreState) return;
+    scoreLed.textContent = fmt(scoreState.collected);
+    scorePicksLed.textContent = String(scoreState.picksLeft);
+    scoreBetLed.textContent = fmt(scoreState.bet);
+  }
+  function buildScoreStage() {
+    const st = scoreState;
+    const stage = cfg.bigScore.stages[st.stageIdx];
+    st.picksLeft = stage.picks;
+    scoreStageEl.textContent = `STAGE ${st.stageIdx + 1} OF ${cfg.bigScore.stages.length} — ${stage.name}`;
+    scoreStageEl.dataset.stage = stage.key;
+    scoreMsg.textContent = st.stageIdx === 0
+      ? `Pick ${stage.picks} bags — every bag pays on the spot!`
+      : st.stageIdx === 1
+        ? `Stage 2 pays bigger — pick ${stage.picks} trunks!`
+        : 'The BIG safes. One pick — make it count!';
+    scoreGrid.dataset.stage = stage.key;
+    scoreGrid.innerHTML = '';
+    st.layout.forEach((v, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'score-item';
+      b.dataset.idx = String(i);
+      b.setAttribute('aria-label', `${stage.item} ${i + 1}`);
+      b.innerHTML =
+        `<span class="score-prize"><img src="assets/sym-cg.webp" alt="Blue chips" draggable="false"><span class="score-prize-val">×${v}</span></span>` +
+        `<span class="score-face"><span class="score-plate">${stage.item} <b>${i + 1}</b></span></span>`;
+      b.addEventListener('click', () => scorePick(i));
+      scoreGrid.appendChild(b);
+    });
+    scoreReadouts();
+  }
+  function runBigScore(betAtTrigger) {
+    return new Promise(resolve => {
+      scoreState = {
+        bet: betAtTrigger, collected: 0, stageIdx: 0, picksLeft: 0,
+        layout: null, over: false, stageTotals: [0, 0, 0],
+        winShown: parseFloat(winEl.textContent.replace(/[^0-9.]/g, '')) || 0,
+        resolve
+      };
+      const rig = scoreRig; scoreRig = null;
+      scoreState.rigLayouts = (rig && Array.isArray(rig.stages)) ? rig.stages : null;
+      scoreState.layout = scoreState.rigLayouts
+        ? scoreState.rigLayouts[0].slice()
+        : shuffle(cfg.bigScore.stages[0].prizes);
+      scoreEndEl.classList.remove('on');
+      scoreEndEl.setAttribute('aria-hidden', 'true');
+      scoreOverlay.classList.add('on');
+      scoreOverlay.setAttribute('aria-hidden', 'false');
+      msgEl.textContent = 'THE BIG SCORE! Three stages — bags, trunks, safes — every pick pays on the spot!';
+      /* tap-driven on its items: freeze the cabinet controls (vault pattern) */
+      betDownBtn.disabled = true; betUpBtn.disabled = true; maxBetBtn.disabled = true;
+      spinBtn.disabled = true;
+      const lv = $('lever');
+      if (lv) { lv.classList.add('off'); lv.setAttribute('aria-disabled', 'true'); }
+      scoreOpen = true;
+      buildScoreStage();
+    });
+  }
+  function scoreClose(delayMs) {
+    const st = scoreState;
+    setTimeout(() => {
+      scoreOverlay.classList.remove('on');
+      scoreOverlay.setAttribute('aria-hidden', 'true');
+      scoreOpen = false;
+      spinBtn.disabled = false;
+      const lv = $('lever');
+      if (lv) { lv.classList.remove('off'); lv.setAttribute('aria-disabled', 'false'); }
+      scoreState = null;
+      renderReadouts();
+      save();
+      lastBonusPaid = st.collected;
+      lastBonusWhat = 'THE BIG SCORE';
+      st.resolve(st.collected);
+    }, delayMs);
+  }
+  function scoreEndShow() {
+    const st = scoreState;
+    if (!st) return;
+    scoreEndTitle.textContent = 'THE BIG SCORE — CLIMB COMPLETE!';
+    scoreEndLine1.textContent = `You climbed all three stages and scored ${fmt(st.collected)} credits — already in your balance.`;
+    const perStage = st.stageTotals.map((t, i) => `${cfg.bigScore.stages[i].name} ${fmt(t)}`).join(' · ');
+    scoreEndLine2.textContent = perStage + '.';
+    scoreEndEl.classList.add('on');
+    scoreEndEl.setAttribute('aria-hidden', 'false');
+    scoreEndBtn.disabled = true;
+    scoreEndBtn.textContent = 'CONTINUE';
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      scoreEndEl.classList.remove('on');
+      scoreEndEl.setAttribute('aria-hidden', 'true');
+      scoreClose(350);
+    };
+    scoreEndBtn.onclick = () => { if (!scoreEndBtn.disabled) finish(); };
+    setTimeout(() => { scoreEndBtn.disabled = false; }, SCORE_END_HOLD_MS);
+    setTimeout(finish, SCORE_END_MAX_MS);
+  }
+  function scorePick(i) {
+    const st = scoreState;
+    if (!scoreOpen || !st || st.over) return;
+    const btn = scoreGrid.children[i];
+    if (!btn || btn.classList.contains('open')) return;
+    const stage = cfg.bigScore.stages[st.stageIdx];
+    btn.classList.add('open');
+    btn.disabled = true;
+    const v = st.layout[i];
+    const payNow = Math.round(v * st.bet);
+    st.collected += payNow;
+    st.stageTotals[st.stageIdx] += payNow;
+    credits += payNow;
+    notePeak(false);
+    save();
+    Kit.prize(st.stageIdx * 3 + (stage.picks - st.picksLeft));
+    const winFrom = st.winShown;
+    st.winShown += payNow;
+    winCountTo(winFrom, st.winShown, Math.min(900, 300 + payNow * 2));
+    st.picksLeft--;
+    scoreReadouts();
+    if (st.picksLeft > 0) {
+      scoreMsg.textContent = `×${v} — ${fmt(payNow)} credits PAID. ${st.picksLeft} pick${st.picksLeft === 1 ? '' : 's'} left on this stage.`;
+      return;
+    }
+    /* stage complete — climb or finish */
+    if (st.stageIdx < cfg.bigScore.stages.length - 1) {
+      const cleared = stage.name;
+      st.stageIdx++;
+      const next = cfg.bigScore.stages[st.stageIdx];
+      scoreMsg.textContent = `${cleared} cleared — ${fmt(st.collected)} so far. ${next.name} pays bigger!`;
+      Kit.win(1);
+      const idx = st.stageIdx;
+      setTimeout(() => {
+        if (scoreState !== st || st.over) return;
+        st.layout = st.rigLayouts ? st.rigLayouts[idx].slice() : shuffle(cfg.bigScore.stages[idx].prizes);
+        buildScoreStage();
+      }, 950);
+      return;
+    }
+    st.over = true;
+    Kit.jackpot();
+    scoreMsg.textContent = `CLIMB COMPLETE — THE BIG SCORE pays ${fmt(st.collected)} credits!`;
+    scoreReadouts();
+    setTimeout(scoreEndShow, 650);
+  }
+
   /* QA hook: force the bonus open / inspect the shuffled deck / drive state */
   window.__slotsDebug = {
     openBonus: tb => openBonus(tb || totalBet(), () => setControlsEnabled(true)),
@@ -1254,6 +1436,10 @@
     vaultRig: layout => { vaultRig = Array.isArray(layout) ? layout.slice() : null; },
     vaultState: () => vaultState ? { unbanked: vaultState.unbanked, collected: vaultState.collected, bet: vaultState.bet, over: vaultState.over, doorsLeft: vaultState.doorsLeft, skullsLeft: vaultState.skullsLeft, safeLeft: vaultState.safeLeft, pay: vaultState.pay || 0 } : null,
     vaultOpen: () => vaultOpen,
+    bigScore: () => runBigScore(totalBet()),
+    bigScoreRig: stages => { scoreRig = stages ? { stages } : null; },
+    bigScoreState: () => scoreState ? { stage: scoreState.stageIdx, picksLeft: scoreState.picksLeft, collected: scoreState.collected, bet: scoreState.bet, over: scoreState.over, layout: scoreState.layout ? scoreState.layout.slice() : null, stageTotals: scoreState.stageTotals.slice() } : null,
+    bigScoreOpen: () => scoreOpen,
     kit: Kit,
     getState: () => ({ credits, bet: betSel, betPerLine: lineBet(), maxBet: unlockedMax(), peak, spinning, wheelArmed: !!wheelArmed, wheelSpinning, rolling: RollSound.isActive(), rollLevel: Math.round(RollSound.level() * 100) / 100, stops: stops.slice(), door: { ...lastDoor } })
   };
