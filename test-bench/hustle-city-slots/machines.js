@@ -120,6 +120,28 @@ const CLASSICS = {
      behind-door blend holds the v2-22 total exactly:
      (garage 2.15 + wheel 1.83 + vault 1.995) / 3 = 1.9917x. */
   vault: { prizes: [5.2, 0.6, 0.45, 0.45, 0.45, 0.21, 0.21, 0.21, 0.2], skulls: 3 },
+  /* THE BIG SCORE (2026-12-05, Joshua's rulings): 4+ big green dollars
+     no longer opens the same random door as 3 — it goes straight to a
+     BETTER game than the wheel, a three-stage pick-and-climb. Every
+     pick PAYS ON THE SPOT (multiples of the TOTAL bet of the triggering
+     spin), there is no bust, and the stages pay bigger as you climb:
+       Stage 1 STREET BAGS   — pick 3 of 6, mean 0.4667x -> 1.40x
+       Stage 2 GARAGE TRUNKS — pick 2 of 5, mean 1.12x   -> 2.24x
+       Stage 3 THE BIG SAFES — pick 1 of 3, mean 1.8667x -> 1.87x
+     Exact EV (linearity: k picks without replacement = k x set mean)
+     = 1.40 + 2.24 + 1.8667 = 5.5067x total bet — 3.0x the Bonus Wheel's
+     1.83x and 2.8x the standard door blend (1.99x). Worst possible
+     climb pays 3.3x; the dream climb pays 7.9x. The door ALSO fires
+     inside free spins now (Joshua's corrected final word): 3 dollars
+     mid-free-spins deals the standard random door, 4+ deals THE BIG
+     SCORE, and the remaining free spins resume untouched either way. */
+  bigScore: {
+    stages: [
+      { key: 'bags', name: 'STREET BAGS', item: 'BAG', picks: 3, prizes: [0.2, 0.3, 0.4, 0.5, 0.6, 0.8] },
+      { key: 'trunks', name: 'GARAGE TRUNKS', item: 'TRUNK', picks: 2, prizes: [0.5, 0.7, 1.0, 1.4, 2.0] },
+      { key: 'safes', name: 'THE BIG SAFES', item: 'SAFE', picks: 1, prizes: [1.2, 1.8, 2.6] }
+    ]
+  },
   paytable: {
     DL: { 3: 64.8, 4: 232.8, 5: 2650.8 },
     WD: { 3: 38.4, 4: 130.8, 5: 530.4 },
