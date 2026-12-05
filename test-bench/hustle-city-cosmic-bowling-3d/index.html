@@ -228,7 +228,7 @@
   .btn:disabled { opacity: .45; }
 
   /* ---------- overlay screens ---------- */
-  .screen { position: fixed; inset: 0; z-index: 20; background: #05070df2; display: none; overflow-y: auto; padding: 14px 12px 30px; }
+  .screen { position: fixed; inset: 0; height: 100dvh; z-index: 20; background: #05070df2; display: none; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 14px 12px 16px; }
   .screen.open { display: block; }
   .screen .box { max-width: 520px; margin: 0 auto; }
   .screen h2 { font-size: 19px; font-weight: 1000; letter-spacing: .05em; color: #fff; text-shadow: 0 0 12px var(--accA40); margin: 4px 0 2px; }
@@ -271,19 +271,19 @@
     background: repeating-linear-gradient(0deg, rgba(0,0,0,.25) 0 1px, transparent 1px 3px); }
   #titleScreen .box { position: relative; z-index: 2; }
   .arcKicker { text-align: center; font-family: "Courier New", monospace; font-weight: 700;
-    letter-spacing: .42em; font-size: 11px; color: #7fd0ff; text-shadow: 0 0 8px #38b6ff; margin-top: 10px; }
+    letter-spacing: .42em; font-size: 11px; color: #7fd0ff; text-shadow: 0 0 8px #38b6ff; margin-top: 4px; }
   .arcTitle { text-align: center; font-family: "Arial Black", "Segoe UI", system-ui, sans-serif; font-weight: 900;
-    line-height: .98; font-size: 54px; letter-spacing: .02em; color: #fff; margin-top: 10px;
+    line-height: .98; font-size: 46px; letter-spacing: .02em; color: #fff; margin-top: 6px;
     text-shadow: 0 0 6px #38b6ff, 0 0 24px #1c6fd9, 3px 3px 0 #ff4fd8, 6px 6px 0 #12082b; }
-  .arcTitle .l2 { display: block; font-size: 46px; color: #ffe95c;
+  .arcTitle .l2 { display: block; font-size: 39px; color: #ffe95c;
     text-shadow: 0 0 6px #ffb35c, 0 0 22px #d97b2b, 3px 3px 0 #38b6ff, 6px 6px 0 #12082b; }
   .arcSub { text-align: center; font-family: "Courier New", monospace; font-weight: 700; letter-spacing: .5em;
-    font-size: 12px; color: #ff4fd8; text-shadow: 0 0 9px #ff4fd8; margin-top: 8px; }
-  .arcMenu { margin: 22px auto 0; max-width: 290px; }
+    font-size: 12px; color: #ff4fd8; text-shadow: 0 0 9px #ff4fd8; margin-top: 5px; }
+  .arcMenu { margin: 12px auto 0; max-width: 290px; }
   .arcItem { display: flex; align-items: center; gap: 10px; width: 100%; background: none; cursor: pointer;
     border: 1px solid transparent; border-radius: 12px;
-    font-family: "Courier New", monospace; font-weight: 700; font-size: 22px; letter-spacing: .14em;
-    color: #5f748e; padding: 9px 12px; text-align: left;
+    font-family: "Courier New", monospace; font-weight: 700; font-size: 20px; letter-spacing: .14em;
+    color: #5f748e; padding: 7px 12px; text-align: left;
     transition: transform .07s ease, box-shadow .07s ease, background .12s ease; }
   .arcItem .cur { opacity: 0; color: #ffe95c; text-shadow: 0 0 9px #ffb35c; }
   .arcItem.sel { color: #fff; text-shadow: 0 0 12px #38b6ff;
@@ -293,9 +293,9 @@
   .arcItem:active { transform: translateY(1px); }
   .arcItem.sel .cur { opacity: 1; animation: arcBlink .9s steps(1) infinite; }
   @keyframes arcBlink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: .1; } }
-  #titleStart { display: block; margin: 20px auto 0; cursor: pointer;
-    font-family: "Courier New", monospace; font-weight: 700; font-size: 24px; letter-spacing: .22em; color: #ffe95c;
-    text-shadow: 0 0 12px #ffb35c, 0 2px 0 #7a4a00; padding: 12px 26px;
+  #titleStart { display: block; margin: 12px auto 0; cursor: pointer;
+    font-family: "Courier New", monospace; font-weight: 700; font-size: 22px; letter-spacing: .22em; color: #ffe95c;
+    text-shadow: 0 0 12px #ffb35c, 0 2px 0 #7a4a00; padding: 10px 24px;
     background: linear-gradient(180deg, #5a4a1c 0%, #3a2f0e 48%, #251c05 100%);
     border: 1px solid rgba(255,233,92,.55); border-bottom-color: #6b5200; border-radius: 14px;
     box-shadow: 0 6px 16px rgba(0,0,0,.65), 0 0 14px rgba(255,179,92,.22),
@@ -306,8 +306,8 @@
       inset 0 3px 8px rgba(0,0,0,.55), inset 0 -1px 2px rgba(0,0,0,.30); }
   @keyframes arcBlinkSoft { 0%, 55% { opacity: 1; } 56%, 100% { opacity: .62; } }
   .arcHint { text-align: center; font-family: "Courier New", monospace; font-size: 10px; letter-spacing: .18em;
-    color: #7d94ad; margin-top: 8px; }
-  .arcSkip { display: block; margin: 16px auto 0; cursor: pointer;
+    color: #7d94ad; margin-top: 6px; }
+  .arcSkip { display: block; margin: 10px auto 0; cursor: pointer;
     font-family: "Courier New", monospace; font-weight: 700; font-size: 11px; letter-spacing: .2em; color: #7fd0ff;
     padding: 9px 18px; border: 1px solid #46536a; border-bottom-color: #141c2a; border-radius: 999px;
     background: linear-gradient(180deg, #26334a, #131c2c 60%, #0e141f);
@@ -315,16 +315,29 @@
     transition: transform .07s ease, box-shadow .07s ease; }
   .arcSkip:active { transform: translateY(1px); }
   /* regular vs cosmic panel */
-  .vsPanel { margin: 20px auto 0; max-width: 500px; border: 2px solid #39465c; border-radius: 10px;
+  .vsPanel { margin: 12px auto 0; max-width: 500px; border: 2px solid #39465c; border-radius: 10px;
     background: rgba(7,12,22,.92); overflow: hidden; box-shadow: 0 0 18px rgba(56,182,255,.15); }
   .vsTitle { text-align: center; font-family: "Courier New", monospace; font-weight: 700; letter-spacing: .14em;
     font-size: 11.5px; color: #fff; padding: 8px 6px 2px; text-shadow: 0 0 8px #38b6ff; }
   .vsRow { display: grid; grid-template-columns: 62px 1fr 1fr; border-top: 1px solid #22304a; }
-  .vsRow > div { padding: 6px 7px; font-size: 10.5px; line-height: 1.4; }
+  .vsRow > div { padding: 5px 7px; font-size: 10.5px; line-height: 1.35; }
   .vsRow.head { background: #0d1524; border-top: none; }
   .vsRow.head > div { font-family: "Courier New", monospace; font-weight: 700; letter-spacing: .05em; font-size: 10.5px; padding: 7px; }
   .vsLab { font-family: "Courier New", monospace; font-weight: 700; font-size: 9.5px; letter-spacing: .05em; color: #7fd0ff; }
   .vsReg { color: #8fa3ba; }
+  /* short viewports (browser chrome showing, small phones): the
+     whole start column must fit with NO scrolling — every button
+     reachable. (Joshua live defect, 2026-12-04.) */
+  @media (max-height: 700px) {
+    .arcTitle { font-size: 40px; margin-top: 4px; }
+    .arcTitle .l2 { font-size: 34px; }
+    .arcMenu { margin-top: 8px; }
+    .arcItem { padding: 6px 12px; font-size: 19px; }
+    #titleStart { margin-top: 9px; padding: 9px 22px; font-size: 21px; }
+    .vsPanel { margin-top: 9px; }
+    .vsRow > div { padding: 4px 7px; font-size: 10px; line-height: 1.3; }
+    .arcSkip { margin-top: 8px; }
+  }
   .vsCos { color: #eaf6ff; font-weight: 700; }
 </style>
 </head>
