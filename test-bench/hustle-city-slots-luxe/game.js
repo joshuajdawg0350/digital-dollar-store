@@ -1165,6 +1165,7 @@
      $25 bet, unlocks reset to the fresh 1,000-credit peak. */
   newGameBtn.addEventListener('click', () => {
     if (spinning || vaultOpen || wheelOpen || freeSpinsLeft > 0) return;
+    if(window.HC_HS&&peak>1000)HC_HS.offer('slotsLuxe',peak);
     credits = 1000;
     betSel = BET_MIN;
     peak = 1000;
