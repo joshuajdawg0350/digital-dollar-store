@@ -1445,6 +1445,7 @@
   maxBetBtn.addEventListener('click', () => { betSel = unlockedMax(); renderReadouts(); buildPaytable(); updateNewGame(); sTick(); });
   newGameBtn.addEventListener('click', () => {
     if (machineBusy()) return;
+    if(window.HC_HS&&peak>1000)HC_HS.offer('slotsSkyline',peak);
     credits = 1000; betSel = BET_MIN; peak = 1000;
     freeSpinsLeft = 0; freeSpinTotal = 0;
     fsBanner.classList.remove('on'); fsBanner.textContent = '';
