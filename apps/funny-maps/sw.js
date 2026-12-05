@@ -42,7 +42,17 @@
    arrival clock, time left and distance left, computed live from the
    route's own step data, and the picked character speaks a recorded
    destination line ("Let's go to ...") at trip start. */
-const SHELL_CACHE = 'funny-maps-shell-v11';
+/* v12 (2026-12-04): LIVE-DRIVE FIXES from Joshua's real drive --
+   (D1) depart heading derives from the route geometry, not OSRM
+   bearing_after metadata; (D2) recorded-voice-only enforced at the
+   speech choke points -- the device synth can no longer cut in
+   mid-trip for a character; (D3) trips hold a Screen Wake Lock and
+   reconcile from GPS on return to visible; (D4/D5) a character
+   switch mid-trip exits the old map for good and kills all of its
+   audio before the new voice starts; (D6) landmark announcements
+   are recorded-only and latched once per trip; (D7) fresh open
+   every time -- no restored co-pilot, no restored trip. */
+const SHELL_CACHE = 'funny-maps-shell-v12';
 const SHELL = [
   './',
   './index.html',

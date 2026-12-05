@@ -853,11 +853,22 @@ const QA = new URLSearchParams(location.search);
 const isQA = QA.get('qa') === '1';
 window.__spoken = []; window.__qaDone = false; window.__routeSteps = null; window.__steveNote = '';
 
-let storedChar = null;
-try { storedChar = localStorage.getItem('fm-char'); } catch(e) {}
-/* Rename migration (2026-11-20): the character key 'dre' became 'jermaine' when Joshua renamed him; carry saved picks over. */
-if (storedChar === 'dre'){ storedChar = 'jermaine'; try { localStorage.setItem('fm-char', 'jermaine'); } catch(e) {} }
-let charKey = CHARS[QA.get('char')] ? QA.get('char') : (CHARS[storedChar] ? storedChar : 'bubba');
+let charKey = CHARS[QA.get('char')] ? QA.get('char') : 'bubba';
+/* FRESH OPEN, EVERY TIME (LIVE-DRIVE FIX D7, Joshua 2026-12-04
+   21:50 CT): "Every time you open Funny Maps it needs to open
+   fresh." No co-pilot is restored, no trip is restored, no
+   leftover session state survives an open. The saved-pick restore
+   (fm-char) is GONE -- it was also the root of the returning-user
+   START TRIP bug that commit 35a7d4e3 patched around; with the
+   restore itself removed, that whole path no longer exists.
+   Leftovers written by older builds are deleted on sight so
+   nothing can resurrect them. 'bubba' above is only the picker's
+   power-on display default -- charPicked stays false until the
+   driver taps a character THIS session. Untouched, because they
+   are not trip or character state: units/country preferences,
+   downloaded emergency maps, and the Fix Bot's support case. */
+try { localStorage.removeItem('fm-char'); } catch(e) {}
+try { if (!(isQA && QA.get('offline') === '1')) localStorage.removeItem('fm-trip'); } catch(e) {}
 let funny = true, soundOn = true;
 let origin = { lat:37.2279530, lng:-93.2966431, label:'1639 N Main Ave, Springfield' };
 let destination = null, gpsPos = null;
@@ -1327,9 +1338,24 @@ function logMissingAudio(charK, text, audio){
 /* Speech unlock: Android Chrome only speaks reliably inside a user-gesture
    chain. Every tap anywhere keeps the synth resumed and warm, so a later
    programmatic "speak" (Demo Drive start, reroute) is never swallowed. */
-window.addEventListener('pointerdown', () => { try { if ('speechSynthesis' in window) speechSynthesis.resume(); } catch(e){} }, { passive: true });
-function speak(text, kind, meta){ enqueueSpeech(text, kind, meta, charKey); }
-function speakAs(charK, text, kind){ enqueueSpeech(text, kind, null, charK); }
+window.addEventListener('pointerdown', () => { try { if ('speechSynthesis' in window) speechSynthesis.resume(); } catch(e){} if (nav) acquireWakeLock(); }, { passive: true });
+/* RECORDED-VOICE-ONLY GATE (LIVE-DRIVE FIX D2, Joshua's law
+   2026-12-04): while a character is the co-pilot, EVERY spoken
+   utterance is a recording in that character's voice. Text-only
+   speech (the device synth) is refused here at the choke point --
+   the line is logged as a missing recording and stays silent.
+   This one gate closes the synth opener, the offline notices, the
+   rejoin chatter and every text fallback below. Regular Maps has
+   no character; its plain device voice is that mode's design and
+   is untouched. */
+function speak(text, kind, meta){
+  if (!isRegular()){ logMissingAudio(charKey, text, null); return; }
+  enqueueSpeech(text, kind, meta, charKey);
+}
+function speakAs(charK, text, kind){
+  if (charK !== REGULAR_KEY){ logMissingAudio(charK, text, null); return; }
+  enqueueSpeech(text, kind, null, charK);
+}
 function enqueueSpeech(text, kind, meta, charK, audio){
   const entry = { char: charK, kind: kind, text: text };
   if (audio) entry.audio = audio;
@@ -1361,10 +1387,13 @@ function playLineAudio(item, tok, done){
     el.onerror = () => {
       if (tok !== speechToken) return;
       el.onended = null; el.onerror = null;
-      if (item.kind === 'instruction'){
-        window.__speechErrors.push({ error: 'audio-file', text: item.text, audio: item.audio });
-        speakWithSynth(item, tok, done); return;
-      }
+      /* A failed recording is logged silence for EVERY kind now
+         (LIVE-DRIVE FIX D2): the old instruction->synth fallback
+         was the robot voice Joshua heard cutting in mid-trip --
+         one fragment file hiccup and the device voice read the
+         direction. The direction stays on the banner; the voice
+         never substitutes. */
+      window.__speechErrors.push({ error: 'audio-file', text: item.text, audio: item.audio });
       /* A play() AbortError -- the shared element's src swapped by the
          next queue item or a cancel -- is NOT a missing recording:
          el.error is only set when the file itself failed to load.
@@ -1380,7 +1409,6 @@ function playLineAudio(item, tok, done){
     if (pr && pr.catch) pr.catch(() => { if (el.onerror) el.onerror(); });
     setTimeout(done, isQA ? 150 : 25000);  /* safety: the queue can never wedge */
   } catch(e){
-    if (item.kind === 'instruction'){ speakWithSynth(item, tok, done); return; }
     logMissingAudio(item.charK, item.text, item.audio);
     done();
   }
@@ -1394,6 +1422,12 @@ function pumpSpeech(){
     let n = 0; try { n = speechSynthesis.getVoices().length; } catch(e){}
     if (!n){ voicesWaited = true; speechQ.unshift(item); setTimeout(pumpSpeech, 650); return; }
     voicesWaited = true;
+  }
+  if (!item.audio && item.charK !== REGULAR_KEY && CHARS[item.charK]){
+    /* LIVE-DRIVE FIX D2, second gate: an audio-less item for a
+       character must never reach the synth, however it got queued. */
+    logMissingAudio(item.charK, item.text, null);
+    speaking = false; pumpSpeech(); return;
   }
   speaking = true; const tok = ++speechToken;
   const done = () => { if (tok === speechToken){ speaking = false; pumpSpeech(); } };
@@ -1509,9 +1543,45 @@ function fragList(charK, step, stage, d){
   const tail = fragEntry(charK, type === 'arrive' ? 'arriveTail' : key);
   return (dist && tail) ? [dist, tail] : null;
 }
+/* ---------- course from the route's own geometry (LIVE-DRIVE FIX D1) ----------
+   Joshua's drive, 2026-12-04 21:41 CT: Major Hurt told a driver
+   rolling SOUTH through Springfield to head north. The depart
+   heading was read straight off OSRM's bearing_after metadata --
+   the router's bookkeeping, not the road. When that field disagrees
+   with the geometry the driver is actually looking at (a different
+   routing server answering, snapping, a restored saved trip whose
+   steps were baked somewhere else), the co-pilot announces the
+   wrong compass point with total confidence. The heading now
+   derives from the driver's ACTUAL course along the route
+   geometry: the bearing of the road ~30 m ahead of the car's
+   projected position, computed from the route's own coordinates.
+   bearing_after survives only as a fallback when no geometry is
+   on hand. */
+function geomBearingAt(traveled){
+  if (!route || !route.coords || route.coords.length < 2 || !route.cum) return null;
+  const cs = route.coords, cum = route.cum;
+  const total = route.geomTotal || cum[cum.length - 1] || 0;
+  if (!total) return null;
+  const d0 = Math.max(0, Math.min(total, traveled || 0));
+  const d1 = Math.min(total, d0 + 30);            /* look ~30 m down the road */
+  if (d1 - d0 < 2) return null;
+  const ptAt = d => {
+    let i = 1; while (i < cum.length - 1 && cum[i] < d) i++;
+    const seg = (cum[i] - cum[i - 1]) || 1, f = Math.max(0, Math.min(1, (d - cum[i - 1]) / seg));
+    return [cs[i - 1][0] + (cs[i][0] - cs[i - 1][0]) * f, cs[i - 1][1] + (cs[i][1] - cs[i - 1][1]) * f];
+  };
+  const a = ptAt(d0), b = ptAt(d1);
+  return bearingTo({ lat: a[0], lng: a[1] }, b);
+}
+function departBearing(step){
+  const g = geomBearingAt(0);
+  if (g != null) return g;
+  const b = step && step.maneuver ? step.maneuver.bearing_after : null;
+  return (b != null && !isNaN(b)) ? b : null;
+}
 function fragDepart(charK, step){
   if (!FRAG_AUDIO[charK]) return null;
-  const b = step && step.maneuver ? step.maneuver.bearing_after : null;
+  const b = departBearing(step);
   if (b != null){
     let c = cap(compass(b));
     const e = fragEntry(charK, 'head' + c); if (e) return [e];
@@ -1968,6 +2038,26 @@ const LANDMARKS = [
 { n:"Mars Cheese Castle", c:"Kenosha, WI", lat:42.60013, lng:-87.9529, what:"Castle-shaped cheese store by I-94", photo:"Castle fa\u00e7ade", joke:"Cheese castle ahead. Gouda luck." }
 ];
 let tripStops = []; let landmarkLayer = null;
+/* LANDMARK LATCH (LIVE-DRIVE FIX D6): the set of landmarks already
+   announced THIS trip, keyed by name|city. It lives outside the
+   tripStops objects on purpose: stopScan() rebuilds those objects
+   on every route fetch (every recalc!), which used to re-arm every
+   landmark -- the Springfield Route 66 announcement repeated all
+   drive long. The set is consulted by stopScan and checkEvents,
+   cleared when a trip starts, and dies with the trip in endNav. */
+let saidLandmarks = new Set();
+/* Recorded landmark lines, per character, keyed by landmark slug.
+   EMPTY on this build: no landmark recordings ship with it, so
+   landmark announcements stay silent (logged) until recordings
+   land here -- the device synth never reads a landmark joke again
+   (Joshua's recorded-voice law, 2026-12-04). */
+const LANDMARK_AUDIO = {};
+function speakLandmark(s){
+  const slug = (s.lm.n || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  const file = (LANDMARK_AUDIO[charKey] || {})[slug] || null;
+  if (file){ enqueueSpeech(s.lm.joke, 'landmark', { stage: 'landmark' }, charKey, file); return; }
+  logMissingAudio(charKey, s.lm.joke, null);
+}
 const lmIcon = L.divIcon({ className:'', html:'<div class="lmPin"><span class="lmCam">📸</span><span class="lmDot"></span></div>', iconSize:[36,36], iconAnchor:[18,18] });
 function drawRouteLines(){
   if (routeCasing) map.removeLayer(routeCasing);
@@ -2002,7 +2092,7 @@ function stopScan(){
       const d = hav([lm.lat, lm.lng], [a[0] + aby*t, a[1] + abx*t]);
       if (d < bestD){ bestD = d; bestAlong = ((cum[i-1] + (cum[i]-cum[i-1])*t) / gT) * route.distance; }
     }
-    if (bestD <= 12875) tripStops.push({ lm: lm, off: bestD, atFwd: bestAlong, at: bestAlong, said: false });
+    if (bestD <= 12875) tripStops.push({ lm: lm, off: bestD, atFwd: bestAlong, at: bestAlong, said: saidLandmarks.has(lm.n + '|' + lm.c) });
   });
   tripStops.sort((x, y) => x.atFwd - y.atFwd);
   drawLandmarks(); renderTripStops();
@@ -2254,15 +2344,14 @@ async function doSearch(){
       navigation from the current live position — opener first, then
       the first turn (see startJourney / beginNav). */
 let mapFlipped = false;   /* the view has flipped to the map (ready state) */
-let charPicked = !!(storedChar && CHARS[storedChar]) || !!(QA.get('char') && CHARS[QA.get('char')]);
-/* A co-pilot counts as picked when the player taps one this session
-   (setChar) OR when the app opens with his saved co-pilot already
-   selected in the picker (storedChar, restored from fm-char above):
-   the character showing on the card IS his pick. Before this fix a
-   returning player never flipped to the map, so the on-map START
-   TRIP never appeared (Joshua, 2026-12-04 20:33 CT). A first-ever
-   player (nothing stored) still gets the co-pilot prompt and makes
-   the explicit first pick, exactly as before. */
+let charPicked = !!(QA.get('char') && CHARS[QA.get('char')]);
+/* A co-pilot counts as picked ONLY when the player taps one this
+   session (setChar). Fresh open (D7): there is no restored pick
+   left to count -- the returning-user path added by commit
+   35a7d4e3 is removed together with the restore itself. The fresh
+   flow still lands START TRIP on the map: destination set ->
+   co-pilot prompt -> tap a character -> setChar flips the view ->
+   refreshMapStart shows the button on the map. */
 function refreshMapStart(){
   const ready = !!destination && !!route && charPicked && mapFlipped && !nav;
   /* Waiting state: once setup is complete and the view has flipped,
@@ -2358,9 +2447,54 @@ async function startJourney(){
 /* ---------- navigation ---------- */
 function departInstruction(){
   const s0 = route.steps[0], name = streetOf(s0);
-  const dir = s0.maneuver.bearing_after != null ? compass(s0.maneuver.bearing_after) : '';
+  const db = departBearing(s0);
+  const dir = db != null ? compass(db) : '';
   return 'Head ' + (dir ? dir + ' ' : '') + (name ? 'on ' + name : 'toward your route') + '.';
 }
+/* ---------- SCREEN-ON GUARANTEE (LIVE-DRIVE FIX D3) ----------
+   Joshua, 2026-12-04 21:41 CT: "Funny Maps does not stay on when
+   the phone shuts off -- it turns off." A trip now holds a Screen
+   Wake Lock (navigator.wakeLock) from beginNav to endNav, so the
+   screen stays on for the whole drive and the GPS watch, the audio
+   element and the guidance loop never get frozen by a sleep.
+   The lock is re-acquired whenever the page returns to visible
+   (the OS releases it on hide), and on return the trip state
+   reconciles from the last real GPS fix: traveled, banner and HUD
+   are all recomputed from the position projection -- nothing in
+   the guidance state is derived from timers, so a throttled timer
+   can never leave the trip believing something stale.
+   HONEST LIMIT: a web page cannot run forever inside a LOCKED
+   phone. If the driver locks the phone by hand, or Android kills
+   the background tab, the page is suspended no matter what it
+   asks for; the wake lock covers the case Joshua hit -- the
+   screen timing out mid-trip -- and the reconcile-on-return
+   covers the rest as well as the web allows. */
+let wakeLock = null, wakeLockWanted = false;
+async function acquireWakeLock(){
+  if (!wakeLockWanted || !('wakeLock' in navigator)) return;
+  if (document.visibilityState !== 'visible') return;
+  try {
+    if (wakeLock && !wakeLock.released) return;
+    wakeLock = await navigator.wakeLock.request('screen');
+    wakeLock.addEventListener('release', () => {
+      wakeLock = null;
+      if (wakeLockWanted && document.visibilityState === 'visible') acquireWakeLock();
+    });
+  } catch(e){ /* not granted (no gesture yet, or unsupported): the trip runs on regardless; retried on the next tap and on every return to visible */ }
+}
+function releaseWakeLock(){
+  wakeLockWanted = false;
+  if (wakeLock){ try { wakeLock.release(); } catch(e){} wakeLock = null; }
+}
+function reconcileTrip(){
+  if (!nav || !route) return;
+  if (nav.lastPos) processPosition(nav.lastPos);   /* state from GPS, never from stale timers */
+  updateTripHud();
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  if (nav){ acquireWakeLock(); reconcileTrip(); }
+});
 function beginNav(mode){
   if (!route) return;
   /* DISLEXA LIVE FIX (audit #2): the backwards route is a DEMO gag — the
@@ -2371,8 +2505,10 @@ function beginNav(mode){
      geometry a live position projected to traveled ~= route.distance and
      arrival fired on the very first GPS fix — no guidance at all. */
   if (isDislexa() && route.fwd && route.rev) applyRouteVariant(mode === 'demo' ? 'rev' : 'fwd');
+  saidLandmarks.clear();   /* a NEW trip may announce each landmark once, again (D6) */
   tripStops.forEach(s => { s.at = routeVariant === 'rev' ? Math.max(0, route.distance - s.atFwd) : s.atFwd; s.said = false; });
   nav = { mode: mode, traveled: 0, announced: new Set(), raf: 0, offSince: 0, recalcing: false, demo: null, noRoute: 0 };
+  wakeLockWanted = true; acquireWakeLock();   /* the screen stays on for the whole trip (D3) */
   window.__progress = () => (nav && route) ? nav.traveled / route.distance : 0;
   nav.hudInt = setInterval(updateTripHud, 20000);  /* arrival clock stays honest while stationary */
   $('sheet').classList.add('hidden'); $('banner').classList.add('show');
@@ -2400,8 +2536,10 @@ function endNav(){
   if (nav && nav.raf) cancelAnimationFrame(nav.raf);
   if (nav && nav.demoInt) clearInterval(nav.demoInt);
   if (nav && nav.hudInt) clearInterval(nav.hudInt);
+  releaseWakeLock();   /* trip over: the phone may sleep again (D3) */
   { const hud = $('tripHud'); if (hud) hud.classList.remove('show'); }
   nav = null;
+  saidLandmarks.clear();   /* the landmark latch dies with the trip (D6) */
   mapFlipped = false;
   $('banner').classList.remove('show'); $('sheet').classList.remove('hidden');
   document.body.classList.remove('navigating');
@@ -2521,7 +2659,11 @@ function checkEvents(){
      comes up on it (~400 m out), once per trip. */
   if (funny && !isRegular()){
     for (const s of tripStops){
-      if (!s.said && s.at - t <= 400 && s.at - t >= -60){ s.said = true; speak(s.lm.joke, 'landmark', { stage: 'landmark' }); }
+      const lk = s.lm.n + '|' + s.lm.c;
+      if (!s.said && !saidLandmarks.has(lk) && s.at - t <= 400 && s.at - t >= -60){
+        s.said = true; saidLandmarks.add(lk);   /* ONCE per landmark per trip, whatever rebuilds the stops (D6) */
+        speakLandmark(s);
+      }
     }
   }
   updateBanner();
@@ -3127,8 +3269,55 @@ function syncFunnyTog(){
     t.querySelector('small').textContent = 'jokes ride along';
   }
 }
+/* ---------- ONE VOICE AT A TIME (LIVE-DRIVE FIX D5) ----------
+   Kill EVERY sound this app can make, in one place: the synth is
+   cancelled, the speech queue is emptied, the token bump makes
+   every pending playback callback inert, the recorded-line element
+   is stopped, the character sting is stopped, and any sting-delayed
+   introduction still pending from the old pick is cancelled. After
+   this call, nothing from before it can be heard again. */
+function killAllAudio(){
+  if ('speechSynthesis' in window){ try { speechSynthesis.cancel(); } catch(e){} }
+  speechQ.length = 0; speaking = false; speechToken++;
+  stopLineAudio();
+  if (stingAudio){ try { stingAudio.pause(); stingAudio.removeAttribute('src'); stingAudio.load(); } catch(e){} }
+  pickIntroToken++;
+}
+/* ---------- CHARACTER SWITCH = A WHOLE NEW MAP (LIVE-DRIVE FIX D4) ----------
+   Joshua, 2026-12-04 21:43 CT: "when you exit one map you exit it
+   for good; then it closes and a new map opens -- new voice,
+   everything." Switching the co-pilot MID-TRIP therefore exits the
+   current trip completely: all audio killed first (D5), then the
+   trip closes, and the route, the destination, the landmark state
+   and the saved-trip snapshot all go with it. The new character
+   opens on a fresh map at the driver's live position. Nothing
+   carries over. */
+function exitTripForSwitch(){
+  killAllAudio();
+  endNav();                 /* closes the trip: queue, intervals, banner, HUD, wake lock */
+  route = null; routeVariant = 'fwd';
+  if (routeCasing){ map.removeLayer(routeCasing); routeCasing = null; }
+  if (routeLine){ map.removeLayer(routeLine); routeLine = null; }
+  if (routeFlow){ map.removeLayer(routeFlow); routeFlow = null; }
+  if (landmarkLayer){ map.removeLayer(landmarkLayer); landmarkLayer = null; }
+  tripStops = []; saidLandmarks.clear();
+  if (destMarker){ map.removeLayer(destMarker); destMarker = null; }
+  destination = null;
+  const dl = $('destLine'); if (dl) dl.style.display = 'none';
+  const sum = $('routeSummary'); if (sum) sum.style.display = 'none';
+  const sb = $('startBtn'); if (sb) sb.style.display = 'none';
+  try { localStorage.removeItem('fm-trip'); } catch(e) {}   /* the old map's saved trip dies with it */
+  unflipToPlan();
+  if (gpsPos) map.setView([gpsPos.lat, gpsPos.lng], 15);
+}
 async function setChar(k){
   if (!CHARS[k]) return;
+  if (k !== charKey){
+    /* The old voice is fully silent BEFORE the new one can make a
+       sound, and a mid-trip switch exits that trip for good (D4). */
+    if (nav) exitTripForSwitch();
+    else killAllAudio();
+  }
   charKey = k; charPicked = true; playSting(k); renderPicker(); applyStyle(k);
   /* Flow step 3: a co-pilot pick AFTER a destination completes the
      setup — flip to the map. (Mid-trip picks come through the banner
@@ -3138,8 +3327,11 @@ async function setChar(k){
   const el = posMarker.getElement();
   if (el){ const wrap = el.querySelector('.posWrap');
     if (wrap){ wrap.style.transform = lastHeading != null ? 'rotate(' + lastHeading + 'deg)' : ''; wrap.classList.toggle('stale', markerStale); } }
-  try { localStorage.setItem('fm-char', k); } catch(e) {}
-  if ('speechSynthesis' in window){ speechSynthesis.cancel(); speechQ.length = 0; speaking = false; speechToken++; stopLineAudio(); }
+  /* The pick is NOT saved (D7): the next open starts fresh, with
+     no co-pilot restored and no trip waiting. */
+  /* (No second cancel here: on a switch, killAllAudio already ran
+     at the top of setChar -- before this character's sting -- so
+     the new voice never starts over the old one. D5.) */
   speakIntroOnPick(k);  /* the picked character introduces themselves (Joshua, 2026-12-04) */
   if (route && !nav){ await fetchRoute(); }  /* Steve changes the route itself */
 }
