@@ -202,12 +202,12 @@
   .heatbar i{display:block;height:100%;border-radius:99px;transition:width .4s ease;}
   .heatnote{color:#cfe8cf;font-size:13px;font-weight:600;line-height:1.35;margin-top:6px;}
   /* ---------- Route map (Van screen) ---------- */
-  .cityrow{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px dashed rgba(43,26,61,.28);}
+  .cityrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 0;border-bottom:1px dashed rgba(43,26,61,.28);}
   .cityrow:last-child{border-bottom:none;padding-bottom:2px;}
-  .cityrow .cinfo{flex:1;min-width:0;}
+  .cityrow .cinfo{flex:1 1 150px;min-width:0;}
   .cityrow .cname{font-weight:900;font-size:16.5px;color:var(--ink);line-height:1.15;}
   .cityrow .cperk{font-size:13px;font-weight:700;color:#5b4370;line-height:1.3;}
-  .cityrow .btn{width:auto;margin-top:0;padding:10px 14px;min-height:48px;font-size:14.5px;white-space:nowrap;}
+  .cityrow .btn{width:auto;margin:0 0 0 auto;padding:10px 14px;min-height:48px;font-size:14.5px;white-space:nowrap;}
   .quote{font-style:italic;color:#6d28b8;font-weight:700;font-size:15.5px;background:#f4ecff;border-left:5px solid var(--purple);border-radius:8px;padding:8px 10px;margin-top:6px;line-height:1.35;}
   /* ---------- Seed sheet ---------- */
   #sheetwrap{position:fixed;inset:0;background:rgba(3,18,7,.68);display:none;z-index:40;align-items:flex-end;justify-content:center;}
