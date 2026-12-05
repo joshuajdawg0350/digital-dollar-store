@@ -107,6 +107,21 @@
   #scr-title .inner{background-image:radial-gradient(90% 40% at 50% 0%,rgba(0,150,255,.06),transparent 65%)}
   .carcard{background-image:linear-gradient(155deg,rgba(255,255,255,.075),rgba(255,255,255,0) 42%),linear-gradient(0deg,rgba(0,150,255,.05),rgba(0,150,255,0) 55%)}
   .secttl{box-shadow:0 1px 0 rgba(0,150,255,.30)}
+  /* THE GARAGE IS A ROOM NOW (Joshua, 2026-12-04 additions: "garage
+     as its own separate room" — supersedes the v0.4.5 pull-up sheet):
+     the garage screen is a full, opaque room of its own. The panel
+     fills the whole screen, the drag handle is gone, and the sheet
+     background becomes the room itself — paneled walls over a
+     concrete floor band, lit by the house blue glow. The street
+     scene no longer shows through behind it. */
+  #scr-garage{background:#04060a!important;justify-content:flex-start!important}
+  #gsheet{height:100%!important;border-top:none!important;border-radius:0!important;
+    background-image:
+      radial-gradient(120% 34% at 50% 0%,rgba(0,150,255,.13),transparent 62%),
+      repeating-linear-gradient(90deg,rgba(255,255,255,.025) 0 2px,transparent 2px 92px),
+      repeating-linear-gradient(45deg,rgba(255,255,255,.014) 0 2px,transparent 2px 7px),
+      linear-gradient(180deg,#0d1219 0%,#090d13 57%,#11151d 57.4%,#05070b 58.2%,#0b0f16 100%)}
+  #gsheetHandle{display:none!important}
   /* v0.3: ladder garage rows */
   .lvlhdr{margin:14px 2px 6px;font-size:12px;font-weight:900;letter-spacing:.28em;color:#66BAFF}
   .rival .rline{font-size:12px;color:#B9CFE8;font-style:italic;margin-top:2px}
@@ -350,7 +365,7 @@
   <div class="rowbtns" style="justify-content:flex-start">
     <button id="btn-how-garage" class="smallbtn">How to race</button>
   </div>
-  <div class="foot">Win races to earn street points. Spend them on parts — every part makes the car measurably faster, and you can watch it grow on the car behind this panel. Sixteen racers — beat one to unlock the next. BIG BODY SCOTTY tops the ladder holding the DRAG RACING RECORD at 346.95 mph: beat him with a perfect run in a drag-spec build and the record is yours. Past him the RECORD CHASE opens on the salt at Bonneville — tech inspection demands a parachute, the payouts get serious, and the marks get historic: 503, 633.47, and the outright land speed record, 763.035 mph.</div>
+  <div class="foot">Win races to earn street points. Spend them on parts — every part makes the car measurably faster, and you can watch it grow on the car at the line. Sixteen racers — beat one to unlock the next. BIG BODY SCOTTY tops the ladder holding the DRAG RACING RECORD at 346.95 mph: beat him with a perfect run in a drag-spec build and the record is yours. Past him the RECORD CHASE opens on the salt at Bonneville — tech inspection demands a parachute, the payouts get serious, and the marks get historic: 503, 633.47, and the outright land speed record, 763.035 mph.</div>
   </div>
  </div>
 </section>
@@ -512,22 +527,22 @@ const RECORDS=[
    guarantee rather than a sample. Scotty's own numbers stand
    (7250, RT 0.20); only his shift window tightens, 150 -> 110. */
 const RIVALS=[
-  {id:'rick', name:'Slick Rick',  car:'’72 Rustbucket GT', color:0x12233d, face:'x12233d', etBase:10.3, rtBase:0.31, rtVar:0.12, power:0.84, shiftRpm:6975, blower:1, pay:250, diff:'EASY',   dcls:'d1', shape:'even', lvl:'LEVEL 1 — STREET', line:'Talks big. Launches bigger.'},
-  {id:'vee',  name:'Vandal Vee',  car:'’85 Neon Fox',      color:0x132a1e, face:'x132a1e', etBase:9.8,  rtBase:0.26, rtVar:0.096, power:0.875, shiftRpm:7200, blower:2, pay:450, diff:'REAL RACE', dcls:'d2', shape:'launch', lvl:'LEVEL 1 — STREET', line:'The whole strip is her canvas — including your pride.'},
-  {id:'cole', name:'Kingpin Cole',car:'’70 Black Crown',   color:0x0c0c0f, face:'x0c0c0f', etBase:8.9,  rtBase:0.22, rtVar:0.084, power:1.161, shiftRpm:7500, blower:3, pay:850, diff:'KINGPIN', dcls:'d3', shape:'charge', lvl:'LEVEL 1 — STREET', line:'Runs the money end of the strip. Beating him was never supposed to happen.'},
-  {id:'wanda', name:'Wanda “Wrench” Kowalski', car:'’69 Ironback', color:0x24262b, face:'x24262b', etBase:8.8, rtBase:0.24, rtVar:0.072, power:1.205, shiftRpm:7475, blower:2, pay:1800, diff:'PRO STREET', dcls:'d2', shape:'even', lvl:'LEVEL 2 — PRO STREET', line:'Built her car with her own hands. Built half the cars that beat you, too.'},
-  {id:'marcus', name:'Marcus “Nine Lives” Reed', car:'’71 Alley Cat', color:0x14301f, face:'x14301f', etBase:8.6, rtBase:0.28, rtVar:0.072, power:1.228, shiftRpm:7525, blower:2, pay:2200, diff:'PRO STREET', dcls:'d2', shape:'launch', lvl:'LEVEL 2 — PRO STREET', line:'Walked away from nine wrecks. Drives like the tenth is already paid for.'},
-  {id:'delia', name:'Delia “Duchess” Vane', car:'’67 Velvet Hammer', color:0x0f1e38, face:'x0f1e38', etBase:8.6, rtBase:0.24, rtVar:0.066, power:1.319, shiftRpm:7550, blower:3, pay:2600, diff:'PRO STREET', dcls:'d2', shape:'charge', lvl:'LEVEL 2 — PRO STREET', line:'Never raises her voice. Never lifts. Never loses twice to the same driver.'},
-  {id:'tommy', name:'Tommy “Torque” Tran', car:'’70 Sidewinder', color:0x1e2025, face:'x1e2025', etBase:8.2, rtBase:0.27, rtVar:0.066, power:1.4229, shiftRpm:7550, blower:3, pay:3400, diff:'OUTLAW', dcls:'d3', shape:'launch', lvl:'LEVEL 3 — OUTLAW', line:'Counts his money in eighth-miles.'},
-  {id:'rosa', name:'Rosa “Redline” Delgado', car:'’73 Redline Special', color:0x0a0a0c, face:'x0a0a0c', etBase:8.2, rtBase:0.24, rtVar:0.06, power:1.5131, shiftRpm:7575, blower:3, pay:4000, diff:'OUTLAW', dcls:'d3', shape:'charge', lvl:'LEVEL 3 — OUTLAW', line:'Her tach has no red zone. She took it out.'},
-  {id:'hank', name:'Hank “Hammer” Oduya', car:'’68 Sledge', color:0x232529, face:'x232529', etBase:8.2, rtBase:0.25, rtVar:0.06, power:1.4516, shiftRpm:7575, blower:3, pay:4600, diff:'OUTLAW', dcls:'d3', shape:'even', lvl:'LEVEL 3 — OUTLAW', line:'Subtle is a word he can’t spell. Fast is a word he can prove.'},
-  {id:'vivian', name:'Vivian “Viper” Cross', car:'’72 Night Viper', color:0x11271a, face:'x11271a', etBase:8.3, rtBase:0.29, rtVar:0.054, power:1.421, shiftRpm:7575, blower:3, pay:5600, diff:'KINGS ROW', dcls:'d3', shape:'launch', lvl:'LEVEL 4 — KINGS ROW', line:'By the time you hear her blower whine, the race is already over.'},
-  {id:'eddie', name:'Eddie “Eight-Ball” Ferro', car:'’69 Eight-Ball', color:0x0b0b0e, face:'x0b0b0e', etBase:8.2, rtBase:0.21, rtVar:0.048, power:1.495, shiftRpm:7575, blower:3, pay:6800, diff:'KINGS ROW', dcls:'d3', shape:'charge', lvl:'LEVEL 4 — KINGS ROW', line:'Luck is just preparation wearing better paint.'},
-  {id:'scotty', name:'BIG BODY SCOTTY', car:'’70 Heavy Crown', color:0x09090b, face:'x09090b', etBase:5.4, rtBase:0.20, rtVar:0.03, power:0.9284, shiftRpm:7250 /* calibration: matched machinery — his edge is the best RT in the game (0.20) + the tightest shift window, not a higher shift point than a perfect player can use. v0.4.4 win-rate law (owner 2026-11-19): PERFECT beats him EVERY time at every build (100/100 seeded, medians +0.08 to +0.12) — perfect play is never beaten; for anything less he stays the hardest race in the game (GOOD wins just 12% at max build) — measured in qa-v0.4/results-ladder-v044.json */, blower:3, pay:8000, diff:'FINAL BOSS', dcls:'d3', shape:'even', lvl:'THE BOSS', line:'The boss of Hustle City — and he holds the DRAG RACING RECORD: 346.95 mph. Take it off him.', wheelie:true, aero:3, turbo:2, chute:2, up:{engine:5,tires:5,gears:5,nitro:5,weight:5,exhaust:5,susp:5,fuel:5,turbo:2,intercooler:2,ecu:3,fuelsys:2,drivetrain:2,chassis:2,aero:3,chute:0,wheeliebar:0}},
-  {id:'nils', name:'Nils “Needle” Bergström', car:'’68 Needleback', color:0x16283f, face:'x16283f', etBase:4.6, rtBase:0.26, rtVar:0.048, power:1.4641, shiftRpm:7575, blower:3, pay:9000, diff:'SALT FLATS', dcls:'d3', shape:'even', lvl:'THE RECORD CHASE — BONNEVILLE', line:'Came from the salt with a needle-nose streamliner and no fear at all.', wheelie:true, aero:3, turbo:3, chute:1, needChute:true, up:{engine:5,tires:5,gears:5,nitro:5,weight:5,exhaust:5,susp:5,fuel:5,turbo:2,intercooler:2,ecu:3,fuelsys:2,drivetrain:2,chassis:2,aero:3,chute:1,wheeliebar:0}},
-  {id:'dot', name:'Dot “Duster” Callahan', car:'’71 Dust Devil', color:0x232326, face:'x232326', etBase:4.0, rtBase:0.22, rtVar:0.048, power:0.8274, shiftRpm:7575, blower:3, pay:13000, diff:'SALT FLATS', dcls:'d3', shape:'charge', lvl:'THE RECORD CHASE — BONNEVILLE', line:'She tunes by ear, at dawn, alone. The salt respects that.', wheelie:true, aero:4, turbo:4, chute:2, needChute:true, up:{engine:5,tires:5,gears:5,nitro:5,weight:5,exhaust:5,susp:5,fuel:5,turbo:4,intercooler:4,ecu:5,fuelsys:4,drivetrain:4,chassis:4,aero:4,chute:2,wheeliebar:1}},
-  {id:'kenji', name:'Kenji “Comet” Sato', car:'’70 Comet Tail', color:0x122540, face:'x122540', etBase:3.1, rtBase:0.29, rtVar:0.042, power:1.2474, shiftRpm:7575, blower:3, pay:18000, diff:'SALT FLATS', dcls:'d3', shape:'launch', lvl:'THE RECORD CHASE — BONNEVILLE', line:'His tail cone is longer than your whole car. So is his shadow.', wheelie:true, aero:4, turbo:4, chute:3, needChute:true, up:{engine:5,tires:5,gears:5,nitro:5,weight:5,exhaust:5,susp:5,fuel:5,turbo:4,intercooler:5,ecu:5,fuelsys:5,drivetrain:5,chassis:5,aero:4,chute:3,wheeliebar:1}},
-  {id:'ruth', name:'Ruth “Big Mama” Okafor', car:'’69 Queen of the Salt', color:0x0f2417, face:'x0f2417', etBase:2.9, rtBase:0.27, rtVar:0.042, power:1.00, shiftRpm:7575, blower:3, pay:26000, diff:'SALT QUEEN', dcls:'d3', shape:'even', lvl:'THE RECORD CHASE — BONNEVILLE', line:'Twenty years on the salt. She has buried faster men than you — and she guards the big records.', wheelie:true, aero:5, turbo:5, chute:3, needChute:true, up:{engine:5,tires:5,gears:5,nitro:5,weight:5,exhaust:5,susp:5,fuel:5,turbo:6,intercooler:6,ecu:6,fuelsys:6,drivetrain:6,chassis:6,aero:6,chute:4,wheeliebar:1}},
+  {id:'rick', name:'Slick Rick',  car:'’72 Rustbucket GT', color:0x12233d, face:'#12233d', etBase:10.3, rtBase:0.31, rtVar:0.12, power:0.84, shiftRpm:6975, blower:1, pay:250, diff:'EASY',   dcls:'d1', shape:'even', lvl:'LEVEL 1 — STREET', line:'Talks big. Launches bigger.'},
+  {id:'vee',  name:'Vandal Vee',  car:'’85 Neon Fox',      color:0x132a1e, face:'#132a1e', etBase:9.8,  rtBase:0.26, rtVar:0.096, power:0.875, shiftRpm:7200, blower:2, pay:450, diff:'REAL RACE', dcls:'d2', shape:'launch', lvl:'LEVEL 1 — STREET', line:'The whole strip is her canvas — including your pride.'},
+  {id:'cole', name:'Kingpin Cole',car:'’70 Black Crown',   color:0x0c0c0f, face:'#0c0c0f', etBase:8.9,  rtBase:0.22, rtVar:0.084, power:1.161, shiftRpm:7500, blower:3, pay:850, diff:'KINGPIN', dcls:'d3', shape:'charge', lvl:'LEVEL 1 — STREET', line:'Runs the money end of the strip. Beating him was never supposed to happen.'},
+  {id:'wanda', name:'Wanda “Wrench” Kowalski', car:'’69 Ironback', color:0x24262b, face:'#24262b', etBase:8.8, rtBase:0.24, rtVar:0.072, power:1.205, shiftRpm:7475, blower:2, pay:1800, diff:'PRO STREET', dcls:'d2', shape:'even', lvl:'LEVEL 2 — PRO STREET', line:'Built her car with her own hands. Built half the cars that beat you, too.'},
+  {id:'marcus', name:'Marcus “Nine Lives” Reed', car:'’71 Alley Cat', color:0x14301f, face:'#14301f', etBase:8.6, rtBase:0.28, rtVar:0.072, power:1.228, shiftRpm:7525, blower:2, pay:2200, diff:'PRO STREET', dcls:'d2', shape:'launch', lvl:'LEVEL 2 — PRO STREET', line:'Walked away from nine wrecks. Drives like the tenth is already paid for.'},
+  {id:'delia', name:'Delia “Duchess” Vane', car:'’67 Velvet Hammer', color:0x0f1e38, face:'#0f1e38', etBase:8.6, rtBase:0.24, rtVar:0.066, power:1.319, shiftRpm:7550, blower:3, pay:2600, diff:'PRO STREET', dcls:'d2', shape:'charge', lvl:'LEVEL 2 — PRO STREET', line:'Never raises her voice. Never lifts. Never loses twice to the same driver.'},
+  {id:'tommy', name:'Tommy “Torque” Tran', car:'’70 Sidewinder', color:0x1e2025, face:'#1e2025', etBase:8.2, rtBase:0.27, rtVar:0.066, power:1.4229, shiftRpm:7550, blower:3, pay:3400, diff:'OUTLAW', dcls:'d3', shape:'launch', lvl:'LEVEL 3 — OUTLAW', line:'Counts his money in eighth-miles.'},
+  {id:'rosa', name:'Rosa “Redline” Delgado', car:'’73 Redline Special', color:0x0a0a0c, face:'#0a0a0c', etBase:8.2, rtBase:0.24, rtVar:0.06, power:1.5131, shiftRpm:7575, blower:3, pay:4000, diff:'OUTLAW', dcls:'d3', shape:'charge', lvl:'LEVEL 3 — OUTLAW', line:'Her tach has no red zone. She took it out.'},
+  {id:'hank', name:'Hank “Hammer” Oduya', car:'’68 Sledge', color:0x232529, face:'#232529', etBase:8.2, rtBase:0.25, rtVar:0.06, power:1.4516, shiftRpm:7575, blower:3, pay:4600, diff:'OUTLAW', dcls:'d3', shape:'even', lvl:'LEVEL 3 — OUTLAW', line:'Subtle is a word he can’t spell. Fast is a word he can prove.'},
+  {id:'vivian', name:'Vivian “Viper” Cross', car:'’72 Night Viper', color:0x11271a, face:'#11271a', etBase:8.3, rtBase:0.29, rtVar:0.054, power:1.421, shiftRpm:7575, blower:3, pay:5600, diff:'KINGS ROW', dcls:'d3', shape:'launch', lvl:'LEVEL 4 — KINGS ROW', line:'By the time you hear her blower whine, the race is already over.'},
+  {id:'eddie', name:'Eddie “Eight-Ball” Ferro', car:'’69 Eight-Ball', color:0x0b0b0e, face:'#0b0b0e', etBase:8.2, rtBase:0.21, rtVar:0.048, power:1.495, shiftRpm:7575, blower:3, pay:6800, diff:'KINGS ROW', dcls:'d3', shape:'charge', lvl:'LEVEL 4 — KINGS ROW', line:'Luck is just preparation wearing better paint.'},
+  {id:'scotty', name:'BIG BODY SCOTTY', car:'’70 Heavy Crown', color:0x09090b, face:'#09090b', etBase:5.4, rtBase:0.20, rtVar:0.03, power:0.9284, shiftRpm:7250 /* calibration: matched machinery — his edge is the best RT in the game (0.20) + the tightest shift window, not a higher shift point than a perfect player can use. v0.4.4 win-rate law (owner 2026-11-19): PERFECT beats him EVERY time at every build (100/100 seeded, medians +0.08 to +0.12) — perfect play is never beaten; for anything less he stays the hardest race in the game (GOOD wins just 12% at max build) — measured in qa-v0.4/results-ladder-v044.json */, blower:3, pay:8000, diff:'FINAL BOSS', dcls:'d3', shape:'even', lvl:'THE BOSS', line:'The boss of Hustle City — and he holds the DRAG RACING RECORD: 346.95 mph. Take it off him.', wheelie:true, aero:3, turbo:2, chute:2, up:{engine:5,tires:5,gears:5,nitro:5,weight:5,exhaust:5,susp:5,fuel:5,turbo:2,intercooler:2,ecu:3,fuelsys:2,drivetrain:2,chassis:2,aero:3,chute:0,wheeliebar:0}},
+  {id:'nils', name:'Nils “Needle” Bergström', car:'’68 Needleback', color:0x16283f, face:'#16283f', etBase:4.6, rtBase:0.26, rtVar:0.048, power:1.4641, shiftRpm:7575, blower:3, pay:9000, diff:'SALT FLATS', dcls:'d3', shape:'even', lvl:'THE RECORD CHASE — BONNEVILLE', line:'Came from the salt with a needle-nose streamliner and no fear at all.', wheelie:true, aero:3, turbo:3, chute:1, needChute:true, up:{engine:5,tires:5,gears:5,nitro:5,weight:5,exhaust:5,susp:5,fuel:5,turbo:2,intercooler:2,ecu:3,fuelsys:2,drivetrain:2,chassis:2,aero:3,chute:1,wheeliebar:0}},
+  {id:'dot', name:'Dot “Duster” Callahan', car:'’71 Dust Devil', color:0x232326, face:'#232326', etBase:4.0, rtBase:0.22, rtVar:0.048, power:0.8274, shiftRpm:7575, blower:3, pay:13000, diff:'SALT FLATS', dcls:'d3', shape:'charge', lvl:'THE RECORD CHASE — BONNEVILLE', line:'She tunes by ear, at dawn, alone. The salt respects that.', wheelie:true, aero:4, turbo:4, chute:2, needChute:true, up:{engine:5,tires:5,gears:5,nitro:5,weight:5,exhaust:5,susp:5,fuel:5,turbo:4,intercooler:4,ecu:5,fuelsys:4,drivetrain:4,chassis:4,aero:4,chute:2,wheeliebar:1}},
+  {id:'kenji', name:'Kenji “Comet” Sato', car:'’70 Comet Tail', color:0x122540, face:'#122540', etBase:3.1, rtBase:0.29, rtVar:0.042, power:1.2474, shiftRpm:7575, blower:3, pay:18000, diff:'SALT FLATS', dcls:'d3', shape:'launch', lvl:'THE RECORD CHASE — BONNEVILLE', line:'His tail cone is longer than your whole car. So is his shadow.', wheelie:true, aero:4, turbo:4, chute:3, needChute:true, up:{engine:5,tires:5,gears:5,nitro:5,weight:5,exhaust:5,susp:5,fuel:5,turbo:4,intercooler:5,ecu:5,fuelsys:5,drivetrain:5,chassis:5,aero:4,chute:3,wheeliebar:1}},
+  {id:'ruth', name:'Ruth “Big Mama” Okafor', car:'’69 Queen of the Salt', color:0x0f2417, face:'#0f2417', etBase:2.9, rtBase:0.27, rtVar:0.042, power:1.00, shiftRpm:7575, blower:3, pay:26000, diff:'SALT QUEEN', dcls:'d3', shape:'even', lvl:'THE RECORD CHASE — BONNEVILLE', line:'Twenty years on the salt. She has buried faster men than you — and she guards the big records.', wheelie:true, aero:5, turbo:5, chute:3, needChute:true, up:{engine:5,tires:5,gears:5,nitro:5,weight:5,exhaust:5,susp:5,fuel:5,turbo:6,intercooler:6,ecu:6,fuelsys:6,drivetrain:6,chassis:6,aero:6,chute:4,wheeliebar:1}},
 ];
 /* Parts shop — v0.4: 17 parts, 79 tiers. The original 8 run five tiers
    deep now (their first three tiers are byte-for-byte the v0.3 parts),
@@ -828,6 +843,68 @@ const AudioX={
     const f=ctx.createBiquadFilter(); f.type='bandpass'; f.frequency.value=filterFreq||800; f.Q.value=0.8;
     const g=ctx.createGain(); g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
     s.connect(f); f.connect(g); g.connect(ctx.destination); s.start(t); s.stop(t+dur+0.02);
+  },
+  /* BURNOUT (Joshua, 2026-12-04 22:58: "drag racing needs a burnout
+     noise at the beginning — the intro with the cars burning out").
+     Fully synthesized in-house, no samples: tire squeal (band-passed
+     noise, wandering pitch, fluttering like rubber fighting asphalt)
+     + a wheelspin whine + three big engine revs under it, all run
+     through a compressor so it hits HARD but never clips. Fires at
+     the in-game burnout — the race-start intro moment where our car
+     smokes its tires — so every race opens with the noise, on every
+     device, with no media file in the chain. */
+  burnout(dur){
+    if(!this.ctx||this.muted) return;
+    const ctx=this.ctx, t=ctx.currentTime, D=dur||3.6;
+    this._burn={count:(this._burn?this._burn.count:0)+1, at:t, dur:D};
+    const comp=ctx.createDynamicsCompressor();
+    comp.threshold.value=-14; comp.knee.value=18; comp.ratio.value=8;
+    comp.attack.value=0.004; comp.release.value=0.18;
+    const master=ctx.createGain(); master.gain.value=0.9;
+    master.gain.setValueAtTime(0.9,t+D-0.3);
+    master.gain.linearRampToValueAtTime(0.0,t+D+0.02);
+    comp.connect(master); master.connect(ctx.destination);
+    /* tire squeal */
+    const src=ctx.createBufferSource(); src.buffer=this.noiseBuf; src.loop=true;
+    const bp=ctx.createBiquadFilter(); bp.type='bandpass'; bp.Q.value=7;
+    bp.frequency.setValueAtTime(820,t);
+    bp.frequency.linearRampToValueAtTime(1180,t+D*0.35);
+    bp.frequency.linearRampToValueAtTime(940,t+D*0.7);
+    bp.frequency.linearRampToValueAtTime(1240,t+D);
+    const sq=ctx.createGain(); sq.gain.setValueAtTime(0,t);
+    sq.gain.linearRampToValueAtTime(0.34,t+0.18);
+    sq.gain.setValueAtTime(0.34,t+D-0.55);
+    sq.gain.linearRampToValueAtTime(0,t+D);
+    const fl=ctx.createOscillator(); fl.frequency.value=10.5;
+    const flg=ctx.createGain(); flg.gain.value=0.10;
+    fl.connect(flg); flg.connect(sq.gain);
+    src.connect(bp); bp.connect(sq); sq.connect(comp);
+    src.start(t); src.stop(t+D+0.05); fl.start(t); fl.stop(t+D+0.05);
+    /* wheelspin whine */
+    const wh=ctx.createOscillator(); wh.type='triangle';
+    wh.frequency.setValueAtTime(240,t);
+    wh.frequency.linearRampToValueAtTime(760,t+D*0.8);
+    const wg2=ctx.createGain(); wg2.gain.setValueAtTime(0,t);
+    wg2.gain.linearRampToValueAtTime(0.05,t+0.3);
+    wg2.gain.setValueAtTime(0.05,t+D-0.4);
+    wg2.gain.linearRampToValueAtTime(0,t+D);
+    wh.connect(wg2); wg2.connect(comp); wh.start(t); wh.stop(t+D+0.05);
+    /* engine revs under the squeal — three big blips */
+    const ro=ctx.createOscillator(); ro.type='sawtooth';
+    const ro2=ctx.createOscillator(); ro2.type='square';
+    const rf=ctx.createBiquadFilter(); rf.type='lowpass'; rf.frequency.value=1500; rf.Q.value=2;
+    const rg=ctx.createGain(); rg.gain.setValueAtTime(0.0001,t);
+    const rev=(t0,f0,f1)=>{ ro.frequency.setValueAtTime(f0,t0);
+      ro.frequency.exponentialRampToValueAtTime(f1,t0+0.75);
+      ro2.frequency.setValueAtTime(f0*0.5+2,t0);
+      ro2.frequency.exponentialRampToValueAtTime(f1*0.5+2,t0+0.75);
+      rg.gain.setValueAtTime(0.0001,t0);
+      rg.gain.exponentialRampToValueAtTime(0.30,t0+0.12);
+      rg.gain.setValueAtTime(0.30,t0+0.62);
+      rg.gain.exponentialRampToValueAtTime(0.10,t0+0.95); };
+    rev(t+0.05,95,235); rev(t+1.25,105,255); rev(t+2.45,110,265);
+    ro.connect(rf); ro2.connect(rf); rf.connect(rg); rg.connect(comp);
+    ro.start(t); ro.stop(t+D+0.05); ro2.start(t); ro2.stop(t+D+0.05);
   },
   beep(final){ this.blip(final?880:440, final?0.34:0.16,'square',0.12); },
   shift(){ this.noise(0.09,0.20,1400); this.blip(160,0.1,'triangle',0.22,60); this.blip(72,0.13,'sawtooth',0.16,48); },
@@ -1392,12 +1469,29 @@ function makeLivery(paintColor, opts, frontAtRight){
   poly([[0,214],[1,154],[1,164],[0,226]],'rgba(16,38,80,0.85)');
   /* beltline pinstripe */
   g.fillStyle='rgba(150,158,170,0.32)'; g.fillRect(Math.min(X(0.02),X(0.98)),28,Math.abs(X(0.98)-X(0.02)),5);
-  /* door number roundel */
-  const num=String((opts&&opts.num)||'7'), nx=X(0.585);
-  g.beginPath(); g.arc(nx,116,61,0,7); g.fillStyle='#101318'; g.fill();
-  g.beginPath(); g.arc(nx,116,52,0,7); g.fillStyle='#aeb4bd'; g.fill();
-  g.fillStyle='#101318'; g.font='900 '+(num.length>1?56:84)+'px Arial, sans-serif';
-  g.textAlign='center'; g.textBaseline='middle'; g.fillText(num,nx,120);
+  /* skull-and-crossbones door emblem (Joshua, 2026-12-04: the side
+     numbers come OFF, the skull-and-crossbones goes ON — it replaces
+     the old door number roundel on the same spot, in the muted bone
+     tone of the dark-palette livery) */
+  const nx=X(0.585), ny=116, bone='#aeb4bd';
+  g.beginPath(); g.arc(nx,ny,61,0,7); g.fillStyle='#101318'; g.fill();
+  g.lineWidth=3; g.strokeStyle='rgba(0,150,255,0.85)';
+  g.beginPath(); g.arc(nx,ny,58,0,7); g.stroke();
+  /* the crossed bones, behind the skull */
+  [-0.62,0.62].forEach(a=>{ g.save(); g.translate(nx,ny+8); g.rotate(a);
+    g.fillStyle=bone;
+    g.beginPath(); g.roundRect(-47,-5.5,94,11,5); g.fill();
+    [[-47,-7],[-47,7],[47,-7],[47,7]].forEach(([kx,ky])=>{ g.beginPath(); g.arc(kx,ky,7.5,0,7); g.fill(); });
+    g.restore(); });
+  /* the skull: cranium + jaw, dark sockets, nose, teeth */
+  g.fillStyle=bone;
+  g.beginPath(); g.arc(nx,ny-10,31,0,7); g.fill();
+  g.beginPath(); g.roundRect(nx-19,ny+8,38,24,6); g.fill();
+  g.fillStyle='#101318';
+  [-13,13].forEach(dx=>{ g.beginPath(); g.ellipse(nx+dx,ny-8,8.5,10.5,0,0,7); g.fill(); });
+  g.beginPath(); g.moveTo(nx,ny+2); g.lineTo(nx-6,ny+13); g.lineTo(nx+6,ny+13); g.closePath(); g.fill();
+  g.lineWidth=2.4; g.strokeStyle='#101318';
+  [-11,-3.7,3.7,11].forEach(dx=>{ g.beginPath(); g.moveTo(nx+dx,ny+15); g.lineTo(nx+dx,ny+29); g.stroke(); });
   /* HUSTLE CITY script on the rear quarter */
   const hx=X(0.815); g.textAlign='center';
   g.font='900 41px Arial, sans-serif'; g.lineWidth=6; g.strokeStyle='rgba(0,0,0,0.4)';
@@ -1456,6 +1550,7 @@ function buildCar(paintColor,opts){
   const suspTier=opts.susp||0, exhTier=opts.exhaust||0, fuelTier=opts.fuel||0;
   const bodyG=new THREE.Group(); bodyG.rotation.x=0.022; car.add(bodyG); // raked stance
   if(suspTier) bodyG.position.y=-0.025*suspTier; // suspension tiers drop the stance
+  if((opts.chassis||0)>=3) bodyG.position.y-=0.012*((opts.chassis||0)-2); // the tube chassis sits lower and meaner (its vis text promises it)
   const add=(mesh,x,y,z,parent)=>{ mesh.position.set(x,y,z); (parent||bodyG).add(mesh); return mesh; };
   const box=(w,h,d,mat)=>{ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat); m.castShadow=true; return m; };
   /* v0.4.7 MODERN DRAG BODY (Joshua, 2026-12-04: "update the cars
@@ -1486,6 +1581,10 @@ function buildCar(paintColor,opts){
   const bodyMesh=new THREE.Mesh(smoothGeo(bodyGeo),paint); bodyMesh.castShadow=true; bodyG.add(bodyMesh);
   /* carbon hood panel on weight tiers (the old carbon hood, kept) */
   if(wt>=1) add(box(1.10,0.03,1.85,carbon),0,0.96,1.22);
+  /* carbon rear deck from weight tier 3 (the part's vis text has
+     always promised hood, roof AND deck, tier by tier — the deck
+     panel was never drawn) */
+  if(wt>=3) add(box(1.15,0.03,1.55,carbon),0,0.94,-1.78);
   /* front splitter + dark fascia panel on the nose */
   add(box(1.86,0.05,0.55,carbon),0,0.145,2.42);
   const fascia=add(box(1.25,0.30,0.05,darkM),0,0.42,2.56); fascia.rotation.x=-0.42;
@@ -1553,10 +1652,10 @@ function buildCar(paintColor,opts){
       bf.rotation.x=Math.PI/2; bf.position.set(x,0.4,0.3); blowerGrp.add(bf); });
   }
   if(blowerTier===0){ blowerGrp.visible=false; }
-  else { scoop.visible=false; const s=[0,0.8,1.0,1.24][blowerTier]; blowerGrp.scale.set(s,s*0.8,s); }
+  else { scoop.visible=false; const s=[0,0.8,1.0,1.24,1.45,1.66][Math.min(blowerTier,5)]; blowerGrp.scale.set(s,s*0.8,s); }
   /* side pipes + exhaust tips — tips grow with the exhaust tier, and
      headers show through the front wheel wells from tier 1 */
-  const tipR=[0.05,0.062,0.075,0.09][exhTier];
+  const tipR=[0.05,0.062,0.075,0.09,0.105,0.12][Math.min(exhTier,5)];
   [-1,1].forEach(s=>{
     const pipe=new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.055,2.4,10),chrome);
     pipe.rotation.x=Math.PI/2; add(pipe,s*1.0,0.3,-0.3);
@@ -1571,7 +1670,7 @@ function buildCar(paintColor,opts){
   });
   /* Moon fuel tank on the nose — the race-fuel part, grows per tier */
   if(fuelTier>=1){
-    const tankR=[0,0.11,0.145,0.175][fuelTier];
+    const tankR=[0,0.11,0.145,0.175,0.20,0.225][Math.min(fuelTier,5)];
     const tank=new THREE.Mesh(new THREE.CylinderGeometry(tankR,tankR,0.78,18),chrome);
     tank.rotation.x=Math.PI/2; tank.castShadow=true; add(tank,0,0.52,2.68);
     const cap=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,0.07,10),darkM);
@@ -1654,7 +1753,7 @@ function buildCar(paintColor,opts){
      5-spoke rim and the pale lettering band every slick wears; skinny
      front-runners up front with the same treatment, smaller. */
   const tireTier=opts.tireTier||0;
-  const rearW=0.34*[1,1.22,1.45,1.68][tireTier], frontW=tireTier>=2?0.15:0.17;
+  const rearW=0.34*[1,1.22,1.45,1.68,1.92,2.16][Math.min(tireTier,5)], frontW=tireTier>=2?0.15:0.17;
   const tireM=new THREE.MeshStandardMaterial({color:0x0a0a0c,roughness:0.92});
   const rimM=new THREE.MeshStandardMaterial({color:0xc9d6e2,roughness:0.2,metalness:1});
   const dishM=new THREE.MeshStandardMaterial({color:0x2b3038,roughness:0.35,metalness:0.9,envMapIntensity:1.1});
@@ -1672,13 +1771,13 @@ function buildCar(paintColor,opts){
     sw.rotation.y=Math.PI/2; sw.position.x=out; wg.add(sw);
     const band=new THREE.Mesh(new THREE.TorusGeometry(r*0.68,0.009,6,32),letterM);
     band.rotation.y=Math.PI/2; band.position.x=out+Math.sign(x)*0.012; wg.add(band);
-    /* deep-dish rim barrel — FRONT wheels only. On the rears the
-       barrel, the hub cap and the lugs are OFF (Joshua, 2026-12-04:
-       "take those HUBS off the back wheels — show the slicks, the
-       big roasting tires"): the rear wheel is tire + beadlock ring
-       + open spokes, hub wide open, nothing covering it. */
-    if(!isRear){ const rm=new THREE.Mesh(new THREE.CylinderGeometry(r*0.56,r*0.56,w*0.92,20),dishM);
-      rm.rotation.z=Math.PI/2; wg.add(rm); }
+    /* NO rim barrel on any wheel. The rears lost theirs first
+       (Joshua, 2026-12-04: "take those HUBS off the back wheels —
+       show the slicks, the big roasting tires"), and his follow-up
+       the same night took the FRONT hubs and covers off too ("take
+       the hubs off the front wheels too"): every wheel is tire +
+       beadlock ring + open five-spoke rim, hub wide open, nothing
+       covering it, front or rear. */
     /* beadlock ring + its bolts — the pro-drag signature */
     const bl=new THREE.Mesh(new THREE.TorusGeometry(r*0.55,0.016,8,28),rimM);
     bl.rotation.y=Math.PI/2; bl.position.x=out; wg.add(bl);
@@ -1690,16 +1789,17 @@ function buildCar(paintColor,opts){
       const spoke=new THREE.Mesh(new THREE.BoxGeometry(0.035,r*0.52,0.085),rimM);
       spoke.position.set(out*0.82,Math.cos(sa)*r*0.27,Math.sin(sa)*r*0.27);
       spoke.rotation.x=sa; wg.add(spoke); }
-    if(!isRear){ const cap=new THREE.Mesh(new THREE.CylinderGeometry(r*0.16,r*0.16,0.035,12),rimM);
-      cap.rotation.z=Math.PI/2; cap.position.x=out; wg.add(cap);
-      for(let li2=0;li2<5;li2++){ const la=li2/5*Math.PI*2+0.31;
-        const lug=new THREE.Mesh(new THREE.CylinderGeometry(0.016,0.016,0.024,6),darkM);
-        lug.rotation.z=Math.PI/2; lug.position.set(out,Math.cos(la)*r*0.30,Math.sin(la)*r*0.30); wg.add(lug); } }
+    /* no hub cap, no lugs — front or rear (Joshua, 2026-12-04:
+       the hubs come off the front wheels too) */
     wg.position.set(x,r,z); car.add(wg); car.userData.wheels.push(wg);
   });
-  /* wheelie bars (v0.4.7) — every modern drag car runs them now, with
-     diagonal struts up to the rear housing */
-  [-0.5,0.5].forEach(x=>{
+  /* wheelie bars — FITTED ONLY when the build has them (the shop's
+     WHEELIE BAR part for the player; a rival's own gear for rivals).
+     They used to be drawn on every car, which made the last part in
+     the shop invisible as a purchase — Joshua, 2026-12-04: "I don't
+     see the upgrades on the cars." Diagonal struts up to the rear
+     housing when they're on. */
+  if(opts.wheelieBar||opts.wheelie) [-0.5,0.5].forEach(x=>{
     const bar=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.06,1.35),chrome);
     add(bar,x,0.24,-2.95);
     const strut=new THREE.Mesh(new THREE.BoxGeometry(0.045,0.045,0.95),chrome);
@@ -1709,15 +1809,25 @@ function buildCar(paintColor,opts){
   });
   /* v0.4 Bonneville hardware — cheap primitives in the house materials,
      so a built car visibly becomes a land-speed machine */
-  const turboTier=opts.turbo||0;
-  if(turboTier>=1){ /* front-mount intercooler + charge pipes */
-    add(box(1.15+0.09*turboTier,0.26,0.09,new THREE.MeshStandardMaterial({color:0xb9c9d8,roughness:0.35,metalness:0.9,envMapIntensity:1.2})),0,0.44,2.58);
+  const turboTier=opts.turbo||0, icTier=opts.intercooler||0;
+  if(icTier>=1||turboTier>=1){ /* front-mount intercooler core — sized
+     and brightened by the INTERCOOLER part's own tier (the part was
+     bought and paid for; until now its core was slaved to the turbo
+     tier, so buying the cooler alone changed nothing on the car —
+     Joshua, 2026-12-04: "I don't see the upgrades on the cars").
+     A turbo car with no cooler upgrade still shows the base core
+     the turbo's own vis text promises. */
+    const icW=1.02+0.13*Math.max(icTier,1)+0.05*turboTier;
+    const icC=[0x8fa4b8,0xa9bfd2,0xb9c9d8,0xc9d9e6,0xdcebf7,0xeaf6ff,0xf4fbff][Math.min(Math.max(icTier,1),6)];
+    add(box(icW,0.26+0.012*icTier,0.09,new THREE.MeshStandardMaterial({color:icC,roughness:0.32,metalness:0.9,envMapIntensity:1.2+0.08*icTier})),0,0.44,2.58);
+  }
+  if(turboTier>=1){ /* turbo charge pipes at the hood sides */
     [-0.62,0.62].forEach(x=>{ const pipe=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,0.85,8),chrome);
       pipe.rotation.x=0.5; add(pipe,x,0.78,2.25); });
   }
   const fsTier=opts.fuelsys||0;
   if(fsTier>=1){ /* methanol bottle on the rear deck */
-    const br=[0,0.075,0.09,0.105,0.12,0.135][fsTier];
+    const br=[0,0.075,0.09,0.105,0.12,0.135,0.15][Math.min(fsTier,6)];
     const bot=new THREE.Mesh(new THREE.CylinderGeometry(br,br,0.62,12),chrome);
     bot.rotation.x=Math.PI/2; bot.castShadow=true; add(bot,0.45,1.06,-1.95);
   }
@@ -1879,11 +1989,12 @@ function buildPlayerCar(color){
     blower:save.up.engine,tireTier:save.up.tires,carbon:save.up.weight,
     exhaust:save.up.exhaust||0,susp:save.up.susp||0,fuel:save.up.fuel||0,
     turbo:save.up.turbo||0,fuelsys:save.up.fuelsys||0,chassis:save.up.chassis||0,
-    aero:save.up.aero||0,chute:save.up.chute||0,wheelieBar:(save.up.wheeliebar||0)>0,num:'7'});
+    aero:save.up.aero||0,chute:save.up.chute||0,wheelieBar:(save.up.wheeliebar||0)>0,
+    intercooler:save.up.intercooler||0});
   playerCar.position.set(-2.05,0,0); scene.add(playerCar);
 }
 buildPlayerCar();
-rivalCar=buildCar(0x12233d,{halo:0xffd9a0,blower:1,tireTier:1,num:'3'});
+rivalCar=buildCar(0x12233d,{halo:0xffd9a0,blower:1,tireTier:1});
 rivalCar.position.set(2.05,0,0); scene.add(rivalCar);
 
 /* --- SALT VENUE (v0.4): record-chase races run on the Bonneville
@@ -2461,6 +2572,11 @@ function startRace(rival,leg){
      RUN IT BACK button deals leg 2. */
   S.duo={rivalId:rival.id, leg:(leg===2?2:1)};
   S.rival=rival; S.phase='burnout'; S.burnT=0; S.rollT=0; S.carBack=7; S.simTime=0; S.treeT=0; S.greenTime=null; S.rt=null;
+  /* BURNOUT NOISE (Joshua, 2026-12-04): our car's in-game burnout —
+     the race-start intro — gets the synthesized burnout (tire squeal
+     + revs) for its full 3.6 s, and the clip's recorded bed hands
+     off here instead of riding over it. */
+  stopAudioBed(); AudioX.burnout(3.6);
   S.gasHeld=false; S.gasPressT=null; S.resultShown=false; treeFired={};
   S.blown=false; S.overRev=0; S.nitroKick=0; S.crowdEx=0; S._finFaded=false; S.prevBest=save.bestET; S._wheelieWarned=false;
   S.camMode='burnout'; S.playerFinishAt=null; S.aiFinishAt=null; S.lastSplitIdx=0; S.accounted=false;
@@ -2500,7 +2616,11 @@ function startRace(rival,leg){
   /* rival car in its colors, with its own street mods */
   scene.remove(rivalCar); rivalCar=buildCar(rival.color,{halo:0xffd9a0,
     blower:rival.blower, tireTier:rival.blower, wheelie:!!rival.wheelie||rival.id==='cole',
-    aero:rival.aero||0, turbo:rival.turbo||0, chute:rival.chute||0, num:String(rIdx+1)});
+    aero:rival.aero||0, turbo:rival.turbo||0, chute:rival.chute||0,
+    intercooler:(rival.up&&rival.up.intercooler)||0, fuelsys:(rival.up&&rival.up.fuelsys)||0,
+    chassis:(rival.up&&rival.up.chassis)||0, exhaust:(rival.up&&rival.up.exhaust)||0,
+    susp:(rival.up&&rival.up.susp)||0, fuel:(rival.up&&rival.up.fuel)||0,
+    carbon:(rival.up&&rival.up.weight)||0});
   rivalCar.position.set(2.05,0,-7); scene.add(rivalCar);
   /* v0.4.1 color match: our car wears the clip car's color for
      this race (Joshua: "make sure our cartoon car matches"). */
@@ -3266,6 +3386,7 @@ animate();
 
 /* read-only observation hook for QA (input is never injected through this) */
 window.__HCR={S,RIVALS,PARTS,
+  get burn(){ return AudioX._burn||null; },
   get inputLog(){ return S.inputLog||[]; },
   get save(){ return JSON.parse(JSON.stringify(save)); },
   get camMode(){ return S.camMode; },
