@@ -519,6 +519,7 @@ function soloEndHand(){
   const top=Math.max.apply(null,SP.scores), leaders=SP.scores.filter(s=>s===top).length;
   const matchOver=top>=500&&leaders===1, winner=SP.scores.indexOf(top);
   SP.phase=matchOver?"matchEnd":"handEnd";
+  if(matchOver&&window.HC_HS)HC_HS.offer('spades',SP.scores[0]);
   if(!matchOver){ SP.dealer=(SP.dealer+1)%4; SP.hand++; }
   saveMatch();
   $("#score-title").textContent=matchOver?("🏆 "+(winner===0?"YOU TAKE":nameOf(winner).toUpperCase()+" TAKES")+" THE MATCH"):"Hand "+(SP.hand-1)+" — scored";
@@ -545,6 +546,7 @@ function endHand(){
   SP.lastHand={usPts:usR.pts,themPts:themR.pts,usTricks:SP.tricksWon[0]+SP.tricksWon[2],themTricks:SP.tricksWon[1]+SP.tricksWon[3]};
   const matchOver=(SP.us>=500||SP.them>=500)&&SP.us!==SP.them;
   SP.phase=matchOver?"matchEnd":"handEnd";
+  if(matchOver&&window.HC_HS)HC_HS.offer('spades',SP.us);
   if(!matchOver){ SP.dealer=(SP.dealer+1)%4; SP.hand++; }
   saveMatch();
   $("#score-title").textContent=matchOver?(SP.us>SP.them?"🏆 YOUR TEAM TAKES THE MATCH":"THEIR TEAM TAKES THE MATCH"):"Hand "+(SP.hand-1)+" — scored";
@@ -628,5 +630,6 @@ window.__spTestEndHand=function(cfg){ // deterministic scoring QA: set the hand'
 </style>
 <a id="arcadeBackBtn" href="https://digitaldollarstore.org/arcade/" aria-label="Back to the Hustle City Arcade">&#8592; BACK TO ARCADE</a>
 <!-- /ARCADE-BACK-BTN -->
+<script src="https://digitaldollarstore.org/arcade/hs.js"></script>
 </body>
 </html>
