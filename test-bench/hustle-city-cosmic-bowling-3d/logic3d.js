@@ -326,8 +326,28 @@ function createThrow(ballDef, stats, params, pins, hookFactor) {
     pins: pins.map(p => ({ ...p })),
     t: 0, events: [], hook: params.hook,
     maxHookAccel: (stats.spin / 10) * 2.7 * (hookFactor || 1) * hookSpeedFactor(params.power),
+    /* v19 pocket rule state (Joshua, 2026-12-04 22:32-22:34 CT):
+       a first ball at a full rack that connects with the head pin
+       IN THE POCKET (either side) resolves 85% as a driven clean
+       strike and 15% as exactly one standing pin — the far corner —
+       which then wobbles at a 50% fall rate in the view layer.
+       rng defaults to Math.random; the game injects its own. */
+    fullRack: pins.length === 10,
+    pocketChecked: false, pocketHit: false, pocketBranch: null, sparedPin: null,
+    rng: Math.random,
   };
 }
+
+/* Pocket geometry: at the ball's first contact with the head pin,
+   the ball centre's lateral offset from the pin's spot, as a
+   fraction of the contact distance (ballR + pinR). Dead-nose hits
+   (~0) and thin grazes (~1) are NOT the pocket; the pocket is the
+   solid side contact in between, with pace still on the ball. */
+const POCKET_OFF_MIN = 0.30, POCKET_OFF_MAX = 0.88, POCKET_MIN_PACE = 5.5;
+const POCKET_DRIVE_CHANCE = 0.85; // Joshua's 85/15 (2026-12-04 22:34 CT)
+/* Natural spin bite: tangential pin drag per unit of normal impulse
+   at ball-pin contact, scaled by the ball's spin (see stepThrow). */
+const SPIN_BITE = 0.35;
 
 function stepThrow(st, dt) {
   const b = st.ball, ev = st.events;
@@ -350,18 +370,25 @@ function stepThrow(st, dt) {
   }
   b.x += b.vx * dt; b.z += b.vz * dt; b.dist += Math.abs(b.vz) * dt;
 
+  const drive = st.pocketBranch === 'drive', spareBranch = st.pocketBranch === 'spare';
+  const toppleDist = drive ? 0.052 : spareBranch ? 0.058 : 0.065;
   for (const p of st.pins) {
     if (p.gone) continue;
+    const spared = spareBranch && p.n === st.sparedPin;
     const sp = Math.hypot(p.vx, p.vz);
     if (sp > 0.001) {
       p.x += p.vx * dt; p.z += p.vz * dt;
       const damp = Math.exp(-1.05 * dt);
       p.vx *= damp; p.vz *= damp;
+      // the spared corner pin (pocket 15% branch) gets shoved and
+      // teeters but its energy bleeds off fast — it stays standing
+      if (spared) { const bleed = Math.exp(-7 * dt); p.vx *= bleed; p.vz *= bleed; }
       if (Math.hypot(p.vx, p.vz) < 0.05) { p.vx = 0; p.vz = 0; }
     }
     if (Math.abs(p.x) > 0.60) { p.x = Math.sign(p.x) * 0.60; p.vx = -p.vx * 0.66; }
     if (p.z > LANE.pitZ || Math.abs(p.x) > 0.72) p.gone = true;
-    if (!p.down && ((Math.hypot(p.x - p.ox, p.z - p.oz) > 0.065 && p.peak > 0.85) ||
+    if (spared) p.gone = false; // the 15% leave survives the throw — the wobble decides it
+    if (!p.down && !spared && ((Math.hypot(p.x - p.ox, p.z - p.oz) > toppleDist && p.peak > 0.85) ||
                     Math.hypot(p.x - p.ox, p.z - p.oz) > 0.14 || p.gone)) {
       p.down = true; ev.push({ type: 'pinfall', pin: p.n });
     }
@@ -376,9 +403,36 @@ function stepThrow(st, dt) {
         const d = Math.sqrt(d2), nx = dx / d, nz = dz / d;
         const rvn = (p.vx - b.vx) * nx + (p.vz - b.vz) * nz;
         if (rvn < 0) {
+          // v19 POCKET DETECTION: first contact with the head pin at
+          // a full rack — offset inside the pocket window with pace
+          // on the ball rolls Joshua's 85/15 (drive / spare-the-corner)
+          if (p.n === 1 && st.fullRack && !st.pocketChecked && !p.hit) {
+            st.pocketChecked = true;
+            const off = Math.abs(b.x - p.ox) / rr;
+            if (b.vz > POCKET_MIN_PACE && off >= POCKET_OFF_MIN && off <= POCKET_OFF_MAX) {
+              st.pocketHit = true;
+              st.pocketSide = b.x > p.ox ? 'R' : 'L'; // ball on the pin-3 side = right pocket
+              if ((st.rng || Math.random)() < POCKET_DRIVE_CHANCE) st.pocketBranch = 'drive';
+              else { st.pocketBranch = 'spare'; st.sparedPin = st.pocketSide === 'R' ? 10 : 7; }
+            }
+          }
           const e = 0.64, j = -(1 + e) * rvn / (1 / mb + 1 / mp);
+          const pboost = boost * (st.pocketBranch === 'drive' ? 1.12 : 1); // + pocket drive
           b.vx -= j / mb * nx; b.vz -= j / mb * nz;
-          p.vx += j / mp * nx * boost; p.vz += j / mp * nz * boost;
+          p.vx += j / mp * nx * pboost; p.vz += j / mp * nz * pboost;
+          /* v19 NATURAL SPIN BITE (Joshua, 2026-12-04 22:35 CT):
+             the ball's spin is a physical property of the throw —
+             it comes from the flick's bend (params.hook), decays as
+             the ball travels, and at contact the surface friction
+             drags the struck pin TANGENTIALLY, in the spin's
+             direction. That lateral drag is what slides an inside
+             pin across a split gap into the far pin. A dead-
+             straight ball (hook ~ 0) has almost no bite. */
+          const spinNow = b.spin / (1 + 0.03 * b.dist);
+          if (spinNow) {
+            const bite = spinNow * (j / mp) * SPIN_BITE * (0.6 + st.stats.spin / 12);
+            p.vx += -nz * bite; p.vz += nx * bite;
+          }
           const overlap = rr - d;
           p.x += nx * overlap; p.z += nz * overlap;
           p.peak = Math.max(p.peak, Math.abs(rvn));
@@ -399,7 +453,10 @@ function stepThrow(st, dt) {
         const d = Math.sqrt(d2), nx = dx / d, nz = dz / d;
         const rvn = (c.vx - a.vx) * nx + (c.vz - a.vz) * nz;
         if (rvn < 0) {
-          const e = 0.71, j = -(1 + e) * rvn / (2 / LANE.pinMass);
+          // pocket branches feed the chain: a driven pocket hit
+          // scatters decisively; the spare branch nearly as hard —
+          // everything but the spared corner goes down
+          const e = st.pocketBranch === 'drive' ? 0.80 : st.pocketBranch === 'spare' ? 0.76 : 0.71, j = -(1 + e) * rvn / (2 / LANE.pinMass);
           a.vx -= j / LANE.pinMass * nx; a.vz -= j / LANE.pinMass * nz;
           c.vx += j / LANE.pinMass * nx; c.vz += j / LANE.pinMass * nz;
           const push = (rr - d) / 2;
