@@ -1616,8 +1616,11 @@ const INTRO_LINES = {
   smiri: "I'm Smiri. I'll tell you where to turn. That's the whole arrangement. Let's just go.",
   dislexa: "Hi, I'm Dislexa! I read the map so you don't have to. It all makes sense in there to me. Mostly."
 };
+let lastIntroAt = 0, lastIntroChar = null;
 function playIntro(k){
   const t = INTRO_LINES[k]; if (!t) return;   /* characters only -- Regular has no one to introduce */
+  if (k === lastIntroChar && Date.now() - lastIntroAt < 4000) return;  /* the same intro never plays twice back-to-back (pick -> trip start, dest-line fallback) */
+  lastIntroChar = k; lastIntroAt = Date.now();
   enqueueSpeech(t, 'intro', { stage: 'intro' }, k, 'audio/intro/' + k + '.mp3');
 }
 let pickIntroToken = 0;
@@ -2443,10 +2446,27 @@ function beginNav(mode){
      trip (T11): the destination line is this character's voice
      now, and guidance must never queue behind a courtesy line. */
   for (let i = speechQ.length - 1; i >= 0; i--) if (speechQ[i].kind === 'intro') speechQ.splice(i, 1);
-  speakDestLine();  /* TRIP-START DESTINATION LINE leads: the picked character names the destination in their own recorded spec voice (cached file; silence + log if none) */
-  speakOpener();  /* then the trip is announced — start and destination by name */
+  /* THE SETTLED OPENING (Joshua, Dec 5 live drive) — exactly four
+     beats, then silence until the first warning/direction is due:
+     (1) the character introduces who they are, (2) the destination
+     is stated, (3) ONE small joke of the character's own, (4) the
+     first direction — get on the road. "That's enough talk until
+     direction time." This replaces the old start pile-up (dest line
+     + spoken trip announcement + depart instruction + depart joke).
+     Beat 1 is skipped only when this same intro was just heard on
+     the pick (it is the same beat, seconds earlier). Regular Maps
+     has no intro, no dest line and no jokes by design: its plain
+     opener carries beats 1-2 and the direction follows. */
+  if (isRegular()){
+    speakOpener();
+  } else {
+    if (!(charKey === lastIntroChar && Date.now() - lastIntroAt < 20000)) playIntro(charKey);  /* beat 1: who I am */
+    speakDestLine();  /* beat 2: where we're going — the picked character names the destination in their own recorded spec voice (silence + log if none) */
+    const openJoke = pickLineEntry(charKey, 'depart', route.steps[0], null);  /* beat 3: ONE small joke, the character's own send-off line */
+    if (openJoke){ if (openJoke.audio) speakLine(charKey, openJoke, 'garnish', { stage: 'opener-joke' }); else logMissingAudio(charKey, renderTokens(openJoke.text, route.steps[0], null), null); }
+  }
   if (FRAG_AUDIO[charKey]) Object.values(FRAG_AUDIO[charKey]).forEach(f => { const a = new Audio(); a.preload = 'auto'; a.src = FRAG_PREFIX + charKey + '/' + f; });
-  speakGuidanceV(departInstruction(), 'depart', { stage: 'depart' }, route.steps[0], null, 'depart');
+  speakGuidanceV(departInstruction(), null, { stage: 'depart' }, route.steps[0], null, 'depart');  /* beat 4: get on the road — the first direction, no joke piled on (the joke was beat 3) */
   if (offlineMode) speak("You're offline. This trip is saved on your phone — guidance keeps working.", 'notice');
   updateBanner();
 }
