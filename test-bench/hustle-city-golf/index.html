@@ -69,18 +69,26 @@
   #stroke-pill { position:absolute; top:calc(60px + env(safe-area-inset-top,0px)); right:10px; background:rgba(0,0,0,.72);
     border:1.5px solid rgba(255,255,255,.28); border-radius:999px; padding:8px 13px; font:800 13px/1.2 system-ui,sans-serif; }
   #play-btns { position:absolute; right:10px; bottom:calc(14px + env(safe-area-inset-bottom,0px)); display:flex; flex-direction:column; gap:8px; pointer-events:auto; }
-  #power-wrap { position:absolute; left:42%; transform:translateX(-50%); bottom:calc(16px + env(safe-area-inset-bottom,0px));
-    width:min(52vw,270px); }
-  #power-label { text-align:center; font:800 11.5px/1 system-ui,sans-serif; letter-spacing:.2em; color:#cfd8ea; margin-bottom:6px;
-    text-shadow:0 1px 4px #000; }
-  #power-bar { height:16px; border-radius:999px; background:rgba(0,0,0,.65); border:1.5px solid rgba(255,255,255,.35); overflow:hidden; }
-  #power-fill { height:100%; width:0%; border-radius:999px; background:linear-gradient(90deg,#3ecf6f,#ffd23e 55%,#ff5252); }
+  /* hold-to-charge power: tall vertical gauge + big red POWER button (left edge) */
+  #power-zone { position:absolute; left:10px; bottom:calc(14px + env(safe-area-inset-bottom,0px));
+    display:flex; flex-direction:column; align-items:center; gap:10px; pointer-events:none; }
+  #power-gauge { position:relative; width:30px; height:190px; border-radius:16px; background:rgba(0,0,0,.55);
+    border:2.5px solid rgba(255,255,255,.85); overflow:hidden; box-shadow:0 2px 10px rgba(0,0,0,.5); }
+  #power-fill { position:absolute; left:0; right:0; bottom:0; height:0%;
+    background:linear-gradient(0deg,#3ecf6f 0%,#a8e063 38%,#ffd23e 68%,#ff5252 100%); }
+  #power-gauge .tick { position:absolute; left:4px; right:4px; height:2px; background:rgba(255,255,255,.45); }
+  #btn-power { pointer-events:auto; width:82px; height:82px; border-radius:50%; border:3px solid #ffb3ab;
+    background:radial-gradient(circle at 35% 30%, #ff8a75 0%, #e53224 55%, #b71c10 100%); color:#fff;
+    font:900 16px/1.05 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; letter-spacing:.04em;
+    box-shadow:0 6px 18px rgba(0,0,0,.55), inset 0 -6px 12px rgba(0,0,0,.35); cursor:pointer; touch-action:none; }
+  #btn-power.charging { transform:scale(1.07); box-shadow:0 6px 22px rgba(229,50,36,.65), inset 0 -6px 12px rgba(0,0,0,.35); }
+  #btn-power:active { transform:scale(1.03); }
   #toast { position:absolute; left:50%; transform:translateX(-50%); top:calc(128px + env(safe-area-inset-top,0px));
     background:rgba(0,0,0,.82); border:1.5px solid #ffb02e; color:#ffd98a; border-radius:12px; padding:10px 18px;
     font:800 15px/1.3 system-ui,sans-serif; letter-spacing:.03em; text-align:center; max-width:86vw; opacity:0; transition:opacity .25s; }
   #toast.show { opacity:1; }
-  #hint { position:absolute; left:50%; transform:translateX(-50%); bottom:calc(52px + env(safe-area-inset-bottom,0px));
-    font:700 12.5px/1 system-ui,sans-serif; letter-spacing:.12em; color:rgba(255,255,255,.75); text-shadow:0 1px 4px #000; white-space:nowrap; }
+  #hint { position:absolute; left:57%; transform:translateX(-50%); bottom:calc(52px + env(safe-area-inset-bottom,0px));
+    font:700 12.5px/1 system-ui,sans-serif; letter-spacing:.1em; color:rgba(255,255,255,.85); text-shadow:0 1px 4px #000; white-space:nowrap; }
 
   /* ---------- hole intro / complete / final ---------- */
   .overlay { position:fixed; inset:0; z-index:45; display:flex; flex-direction:column; align-items:center; justify-content:center;
@@ -110,10 +118,12 @@
   <div class="pill" id="hole-pill">HOLE 1<small>WINDMILL ROW</small></div>
   <div id="stroke-pill">STROKE 1</div>
   <div id="toast"></div>
-  <div id="hint">PULL BACK · AIM · LET GO</div>
-  <div id="power-wrap">
-    <div id="power-label">POWER</div>
-    <div id="power-bar"><div id="power-fill"></div></div>
+  <div id="hint">DRAG TO AIM · HOLD POWER · LET GO</div>
+  <div id="power-zone">
+    <div id="power-gauge"><div id="power-fill"></div>
+      <div class="tick" style="bottom:25%"></div><div class="tick" style="bottom:50%"></div><div class="tick" style="bottom:75%"></div>
+    </div>
+    <button id="btn-power">POWER</button>
   </div>
   <div id="play-btns">
     <button class="btn ghost small" id="btn-restart-hole">&#8635; HOLE</button>
@@ -129,7 +139,7 @@
   <div class="tag">Nine wild holes under the skyline — a windmill, a loop-the-loop, a volcano, a drawbridge and a rooftop finale. Putt your way through all nine.</div>
   <button class="btn play" id="btn-play">PLAY MINI GOLF</button>
   <div class="demo-badge">DEMO — NOT FOR SALE</div>
-  <div class="howto"><b>How to play:</b> touch and pull back anywhere on the course to aim — the line shows your shot. The farther you pull, the harder the putt. Let go to roll. One ball, nine holes, in order. Beat par 24.</div>
+  <div class="howto"><b>How to play:</b> drag on the course to aim — the line shows your shot, and your golfer lines up on it. Then press and HOLD the red POWER button: the gauge fills, and letting go putts at exactly that power. One ball, nine holes, in order. Beat par 24.</div>
   <div class="brand">J-DAWGS INDUSTRIES LLC · BIG DREAMS FOR A SMALL WORLD</div>
 </div>
 
@@ -185,11 +195,12 @@
 <script>
 'use strict';
 /* ============================================================
-   HUSTLE CITY MINI GOLF — v2.1 (2026-12-05: golfer avatar + realistic skins; v2.0 redesign)
-   Putting only. Pull-back aim + power. Custom 2.5D physics:
-   heightfield ground + segment/circle colliders + scripted
-   transports (sewer pipe, loop-the-loop). Deterministic
-   feature clocks (windmill, drawbridge) driven by hole time.
+   HUSTLE CITY MINI GOLF — v2.2 (2026-12-05: daylight realism redo +
+   hold-to-charge power; v2.1 golfer avatar; v2.0 redesign)
+   Putting only. Drag to aim, hold the POWER button to charge.
+   Custom 2.5D physics: heightfield ground + segment/circle
+   colliders + scripted transports (sewer pipe, loop-the-loop).
+   Deterministic feature clocks (windmill, drawbridge) on hole time.
    ============================================================ */
 const $ = id => document.getElementById(id);
 const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
@@ -205,14 +216,40 @@ const renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 $('game').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x05070f);
-scene.fog = new THREE.Fog(0x05070f, 55, 130);
+/* daylight sky: vertical gradient (day scene, 2026-12-05 target look) */
+scene.background = (()=>{
+  const c = document.createElement('canvas'); c.width = 4; c.height = 512;
+  const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0,0,0,512);
+  gr.addColorStop(0, '#4f97d6'); gr.addColorStop(0.55, '#93c2e9'); gr.addColorStop(0.82, '#d9edfb'); gr.addColorStop(1, '#eef7ff');
+  g.fillStyle = gr; g.fillRect(0,0,4,512);
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t;
+})();
+scene.fog = new THREE.Fog(0xc6dcef, 85, 200);
 const camera = new THREE.PerspectiveCamera(50, window.innerWidth/window.innerHeight, 0.1, 300);
-scene.add(new THREE.HemisphereLight(0xbdd3ff, 0x1a2436, 0.95));
-const sun = new THREE.DirectionalLight(0xfff2d8, 0.85); sun.position.set(18, 30, 12); scene.add(sun);
-const glow = new THREE.PointLight(0x2f7bff, 0.7, 90); glow.position.set(0, 14, -18); scene.add(glow);
+scene.add(new THREE.HemisphereLight(0xcfe6ff, 0x51783d, 0.8));
+const sun = new THREE.DirectionalLight(0xfff1d6, 1.15);
+sun.position.set(26, 38, 10);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -36; sun.shadow.camera.right = 36;
+sun.shadow.camera.top = 36; sun.shadow.camera.bottom = -36;
+sun.shadow.camera.near = 4; sun.shadow.camera.far = 120;
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
+sun.target.position.set(0, 0, -11);
+scene.add(sun); scene.add(sun.target);
+const glow = new THREE.PointLight(0xbfd9ff, 0.3, 90); glow.position.set(0, 14, -18); scene.add(glow);
+/* shadow flags for a built group: textured (Phong) meshes cast + receive;
+   basic-material props (signs, flags, sprites) stay out of the shadow pass */
+function shadowsIn(root){
+  root.traverse(o=>{
+    if(o.isMesh && o.material && o.material.isMeshPhongMaterial){ o.castShadow = true; o.receiveShadow = true; }
+  });
+}
 window.addEventListener('resize', ()=>{
   camera.aspect = window.innerWidth/window.innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
@@ -222,178 +259,354 @@ window.addEventListener('resize', ()=>{
 function makeTex(w,h,fn){
   const c = document.createElement('canvas'); c.width=w; c.height=h;
   fn(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t;
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
 }
+/* soft radial patch helper for organic mottling */
+function patch(g, n, rMin, rMax, cols, aMin, aMax, W, H){
+  W = W||512; H = H||512;
+  for(let i=0;i<n;i++){
+    const x = Math.random()*W, y = Math.random()*H, r = rMin + Math.random()*(rMax-rMin);
+    const gr = g.createRadialGradient(x,y,2,x,y,r);
+    const a = aMin + Math.random()*(aMax-aMin);
+    gr.addColorStop(0, cols[(Math.random()*cols.length)|0].replace('A', a.toFixed(3)));
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(x,y,r,0,7); g.fill();
+  }
+}
+/* course turf: CHECKERBOARD mow pattern + heavy grass grain (target look).
+   The tile spans 4 world units, so each checker cell is 1 unit across. */
 function feltTex(base, stripe){
-  return makeTex(256,256,(g)=>{
-    g.fillStyle = base; g.fillRect(0,0,256,256);
-    g.fillStyle = stripe; for(let i=0;i<4;i++) g.fillRect(0, i*64, 256, 32);
-    /* turf life: light/dark patches, blade strokes, speckle */
-    for(let i=0;i<22;i++){
-      const x = Math.random()*256, y = Math.random()*256, r = 18+Math.random()*46;
-      const gr = g.createRadialGradient(x,y,2,x,y,r);
-      const dark = Math.random()<0.5;
-      gr.addColorStop(0, dark?'rgba(0,0,0,.10)':'rgba(255,255,220,.07)');
-      gr.addColorStop(1,'rgba(0,0,0,0)');
-      g.fillStyle = gr; g.beginPath(); g.arc(x,y,r,0,7); g.fill();
+  return makeTex(512,512,(g)=>{
+    g.fillStyle = base; g.fillRect(0,0,512,512);
+    g.fillStyle = stripe;
+    for(let i=0;i<4;i++) for(let j=0;j<4;j++){
+      if((i+j)%2===0){ g.globalAlpha = 0.5; g.fillRect(i*128, j*128, 128, 128); }
     }
-    for(let i=0;i<5200;i++){
-      g.fillStyle = Math.random()<0.55 ? 'rgba(255,255,240,.10)' : 'rgba(0,20,0,.13)';
-      g.fillRect(Math.random()*256, Math.random()*256, 1.3, 2.6);
-    }
-    g.globalAlpha = 0.05; g.fillStyle = '#000';
-    for(let i=0;i<900;i++) g.fillRect(Math.random()*256, Math.random()*256, 2, 2);
     g.globalAlpha = 1;
+    /* cell shading variance so the checker does not read as flat print */
+    for(let i=0;i<4;i++) for(let j=0;j<4;j++){
+      g.fillStyle = Math.random()<0.5 ? 'rgba(255,255,230,.06)' : 'rgba(0,40,0,.07)';
+      g.fillRect(i*128, j*128, 128, 128);
+    }
+    patch(g, 14, 60, 170, ['rgba(0,50,0,A)','rgba(255,255,215,A)'], .07, .15);
+    patch(g, 6, 40, 110, ['rgba(198,180,96,A)'], .06, .13); /* dry worn spots */
+    /* grass grain — short strokes, sized to read at course scale */
+    for(let i=0;i<15000;i++){
+      const s = Math.random();
+      g.fillStyle = s<0.45 ? 'rgba(0,35,0,.20)' : (s<0.8 ? 'rgba(235,255,205,.16)' : 'rgba(120,200,80,.18)');
+      g.fillRect(Math.random()*512, Math.random()*512, 1.7, 3.8);
+    }
+    for(let i=0;i<2600;i++){
+      g.fillStyle = Math.random()<0.5 ? 'rgba(0,0,0,.16)' : 'rgba(255,255,255,.13)';
+      g.fillRect(Math.random()*512, Math.random()*512, 2.4, 2.4);
+    }
   });
 }
-/* ---- realistic material skins (procedural, 2026-12-05 look pass) ---- */
-function woodTex(){
-  return makeTex(256,256,(g)=>{
-    g.fillStyle = '#7c4c24'; g.fillRect(0,0,256,256);
-    for(let p=0;p<4;p++){
-      const y0 = p*64;
-      g.fillStyle = 'rgba(255,220,170,.07)'; g.fillRect(0,y0,256,30);
-      g.fillStyle = 'rgba(30,15,0,.35)'; g.fillRect(0,y0+62,256,2.5);
-      for(let i=0;i<46;i++){ /* grain */
-        g.strokeStyle = Math.random()<0.5?'rgba(40,20,0,.20)':'rgba(255,215,160,.13)';
-        g.lineWidth = 1+Math.random()*1.4; g.beginPath();
-        const gy = y0 + 4 + Math.random()*56;
+/* long grass for the ground around the courses */
+function grassTex(){
+  return makeTex(512,512,(g)=>{
+    g.fillStyle = '#4c9434'; g.fillRect(0,0,512,512);
+    patch(g, 20, 70, 200, ['rgba(30,80,16,A)','rgba(140,205,80,A)','rgba(90,150,50,A)'], .10, .22);
+    patch(g, 6, 30, 90, ['rgba(190,175,95,A)'], .05, .11);
+    for(let i=0;i<17000;i++){ /* tall blade strokes */
+      const s = Math.random();
+      g.fillStyle = s<0.4 ? 'rgba(18,60,8,.28)' : (s<0.75 ? 'rgba(190,240,130,.20)' : 'rgba(110,180,60,.22)');
+      g.fillRect(Math.random()*512, Math.random()*512, 2, 5+Math.random()*5);
+    }
+    for(let i=0;i<900;i++){
+      g.fillStyle = 'rgba(60,45,20,.20)';
+      g.fillRect(Math.random()*512, Math.random()*512, 2.4, 2.4);
+    }
+  });
+}
+/* ---- material skins v2.2 — coarse, high-contrast detail sized for the
+   game's camera distance, drawn at 512 so features survive the phone ---- */
+function woodTex(base){
+  return makeTex(512,512,(g)=>{
+    g.fillStyle = base||'#8a5a2b'; g.fillRect(0,0,512,512);
+    const PH = 85; /* plank height — 6 planks per tile */
+    for(let p=0;p<6;p++){
+      const y0 = p*PH;
+      const v = (Math.random()-0.5)*0.22; /* per-plank value shift */
+      g.fillStyle = v>0 ? 'rgba(255,225,170,'+v.toFixed(2)+')' : 'rgba(20,10,0,'+(-v).toFixed(2)+')';
+      g.fillRect(0,y0,512,PH);
+      for(let i=0;i<30;i++){ /* long grain */
+        g.strokeStyle = Math.random()<0.55 ? 'rgba(43,22,4,.30)' : 'rgba(255,216,150,.20)';
+        g.lineWidth = 1.4+Math.random()*2.2; g.beginPath();
+        const gy = y0 + 6 + Math.random()*(PH-12);
         g.moveTo(0,gy);
-        for(let x=0;x<=256;x+=32) g.lineTo(x, gy + Math.sin(x*0.05+p*7+i)*2.2);
+        for(let x=0;x<=512;x+=64) g.lineTo(x, gy + Math.sin(x*0.02+p*9+i*1.7)*3.4);
         g.stroke();
       }
-      const kx = 30+Math.random()*196, ky = y0+14+Math.random()*36; /* knot */
-      for(let r=7;r>0;r-=2){ g.strokeStyle='rgba(35,18,0,.4)'; g.beginPath(); g.arc(kx,ky,r,0,7); g.stroke(); }
+      if(Math.random()<0.85){ /* knot */
+        const kx = 40+Math.random()*430, ky = y0+20+Math.random()*(PH-40);
+        for(let r=15;r>2;r-=3){
+          g.strokeStyle='rgba(35,17,2,.5)'; g.lineWidth=2;
+          g.beginPath(); g.ellipse(kx,ky,r*1.35,r,0.3,0,7); g.stroke();
+        }
+        g.fillStyle='rgba(25,12,2,.55)'; g.beginPath(); g.arc(kx,ky,3.4,0,7); g.fill();
+      }
+      /* nails near both ends */
+      for(const nx of [16, 496]){
+        g.fillStyle='rgba(15,15,18,.85)'; g.beginPath(); g.arc(nx, y0+PH/2, 4, 0, 7); g.fill();
+        g.fillStyle='rgba(255,255,255,.35)'; g.beginPath(); g.arc(nx-1.2, y0+PH/2-1.2, 1.4, 0, 7); g.fill();
+      }
+      g.fillStyle = 'rgba(15,6,0,.8)'; g.fillRect(0, y0+PH-4, 512, 4); /* gap shadow */
+      g.fillStyle = 'rgba(255,230,180,.20)'; g.fillRect(0, y0, 512, 2); /* top edge light */
     }
+    patch(g, 8, 50, 130, ['rgba(60,35,10,A)','rgba(255,220,160,A)'], .05, .11);
   });
 }
 function rockTex(){
-  return makeTex(256,256,(g)=>{
-    g.fillStyle = '#5d616b'; g.fillRect(0,0,256,256);
-    for(let i=0;i<2600;i++){
-      const s = Math.random();
-      g.fillStyle = s<0.4?'rgba(255,255,255,.08)':(s<0.75?'rgba(0,0,0,.12)':'rgba(120,130,150,.10)');
-      g.fillRect(Math.random()*256, Math.random()*256, 2+Math.random()*5, 2+Math.random()*4);
+  return makeTex(512,512,(g)=>{
+    g.fillStyle = '#686c75'; g.fillRect(0,0,512,512);
+    for(let i=0;i<13;i++){ /* big facets */
+      const cx = Math.random()*512, cy = Math.random()*512;
+      g.fillStyle = Math.random()<0.5 ? 'rgba(255,255,255,.13)' : 'rgba(0,0,0,.15)';
+      g.beginPath(); g.moveTo(cx,cy);
+      const n = 4+(Math.random()*3|0);
+      for(let k=1;k<=n;k++){ const a = k/n*Math.PI*2 + Math.random()*0.5, r = 40+Math.random()*85;
+        g.lineTo(cx+Math.cos(a)*r, cy+Math.sin(a)*r); }
+      g.closePath(); g.fill();
+      g.strokeStyle='rgba(12,12,16,.30)'; g.lineWidth=2; g.stroke();
     }
-    g.strokeStyle = 'rgba(15,15,20,.45)'; /* cracks */
-    for(let i=0;i<9;i++){
-      g.lineWidth = 1+Math.random(); g.beginPath();
-      let x = Math.random()*256, y = Math.random()*256; g.moveTo(x,y);
-      for(let k=0;k<6;k++){ x += (Math.random()-0.5)*52; y += (Math.random()-0.5)*52; g.lineTo(x,y); }
+    for(let i=0;i<5;i++){ /* strata bands */
+      g.fillStyle='rgba(30,26,22,.10)';
+      const y = Math.random()*512; g.fillRect(0,y,512,10+Math.random()*22);
+    }
+    for(let i=0;i<13;i++){ /* branching cracks */
+      g.strokeStyle='rgba(10,10,14,.55)'; g.lineWidth=2.4+Math.random()*1.6;
+      let x = Math.random()*512, y = Math.random()*512;
+      g.beginPath(); g.moveTo(x,y);
+      for(let k=0;k<6;k++){ x += (Math.random()-0.5)*95; y += (Math.random()-0.5)*95; g.lineTo(x,y); }
       g.stroke();
     }
-    for(let i=0;i<14;i++){ /* facet shading */
-      g.fillStyle = Math.random()<0.5?'rgba(255,255,255,.05)':'rgba(0,0,0,.07)';
-      g.beginPath(); const x=Math.random()*256, y=Math.random()*256;
-      g.moveTo(x,y); g.lineTo(x+30+Math.random()*40,y+8); g.lineTo(x+10,y+30+Math.random()*30); g.closePath(); g.fill();
+    for(let i=0;i<5200;i++){
+      const s = Math.random();
+      g.fillStyle = s<0.4?'rgba(255,255,255,.16)':(s<0.75?'rgba(0,0,0,.18)':'rgba(140,150,170,.14)');
+      g.fillRect(Math.random()*512, Math.random()*512, 2+Math.random()*4, 2+Math.random()*3.4);
     }
+    patch(g, 8, 26, 80, ['rgba(88,112,50,A)'], .10, .20); /* moss in the cracks */
   });
 }
 function chromeTex(){
-  return makeTex(256,256,(g)=>{
-    const grad = g.createLinearGradient(0,0,256,0);
-    grad.addColorStop(0,'#aeb8c6'); grad.addColorStop(0.28,'#e8eef6'); grad.addColorStop(0.5,'#98a4b6');
-    grad.addColorStop(0.74,'#dfe7f1'); grad.addColorStop(1,'#a7b1c1');
-    g.fillStyle = grad; g.fillRect(0,0,256,256);
-    for(let i=0;i<1500;i++){ /* brushing */
-      g.fillStyle = Math.random()<0.5?'rgba(255,255,255,.10)':'rgba(40,50,70,.10)';
-      g.fillRect(Math.random()*256, 0, 1, 256);
+  return makeTex(512,512,(g)=>{
+    const grad = g.createLinearGradient(0,0,512,0);
+    grad.addColorStop(0,'#87919f'); grad.addColorStop(0.16,'#eef3fa'); grad.addColorStop(0.30,'#9aa6b5');
+    grad.addColorStop(0.48,'#f7fafd'); grad.addColorStop(0.60,'#8d99a9'); grad.addColorStop(0.80,'#dde6f0');
+    grad.addColorStop(1,'#868fa0');
+    g.fillStyle = grad; g.fillRect(0,0,512,512);
+    for(let i=0;i<2400;i++){ /* brushing */
+      g.fillStyle = Math.random()<0.5?'rgba(255,255,255,.08)':'rgba(35,45,65,.08)';
+      g.fillRect(0, Math.random()*512, 512, 1.1);
     }
-    for(let i=0;i<26;i++){ g.fillStyle='rgba(255,255,255,.10)'; g.fillRect(Math.random()*256, Math.random()*256, 14+Math.random()*30, 1.4); }
+    for(let i=0;i<34;i++){ /* scratches + scuffs */
+      g.strokeStyle = Math.random()<0.5?'rgba(255,255,255,.20)':'rgba(30,40,60,.18)';
+      g.lineWidth = 1+Math.random();
+      const x=Math.random()*512, y=Math.random()*512, a=Math.random()*Math.PI, l=18+Math.random()*60;
+      g.beginPath(); g.moveTo(x,y); g.lineTo(x+Math.cos(a)*l, y+Math.sin(a)*l); g.stroke();
+    }
   });
 }
 function goldTex(){
-  return makeTex(256,256,(g)=>{
-    g.fillStyle = '#c9973a'; g.fillRect(0,0,256,256);
-    for(let i=0;i<2000;i++){
-      g.fillStyle = Math.random()<0.5?'rgba(255,240,180,.13)':'rgba(90,55,0,.12)';
-      g.fillRect(Math.random()*256, Math.random()*256, 2+Math.random()*4, 2+Math.random()*3);
-    }
-    for(let i=0;i<10;i++){
-      const x=Math.random()*256, y=Math.random()*256, r=14+Math.random()*36;
-      const gr=g.createRadialGradient(x,y,1,x,y,r);
-      gr.addColorStop(0,'rgba(255,246,200,.20)'); gr.addColorStop(1,'rgba(0,0,0,0)');
-      g.fillStyle=gr; g.beginPath(); g.arc(x,y,r,0,7); g.fill();
+  return makeTex(512,512,(g)=>{
+    g.fillStyle = '#cd9c3c'; g.fillRect(0,0,512,512);
+    patch(g, 300, 8, 34, ['rgba(255,244,190,A)','rgba(96,58,0,A)'], .10, .22); /* hammered dents */
+    const gr = g.createLinearGradient(0,0,512,512);
+    gr.addColorStop(0,'rgba(255,250,210,.14)'); gr.addColorStop(0.5,'rgba(255,250,210,0)'); gr.addColorStop(1,'rgba(80,48,0,.14)');
+    g.fillStyle = gr; g.fillRect(0,0,512,512);
+    for(let i=0;i<3200;i++){
+      g.fillStyle = Math.random()<0.5?'rgba(255,242,180,.15)':'rgba(90,55,0,.14)';
+      g.fillRect(Math.random()*512, Math.random()*512, 2+Math.random()*3.4, 2+Math.random()*2.6);
     }
   });
 }
 function lavaTex(){
-  return makeTex(256,256,(g)=>{
-    g.fillStyle = '#180b06'; g.fillRect(0,0,256,256);
-    for(let i=0;i<900;i++){ g.fillStyle='rgba(255,120,30,.10)'; g.fillRect(Math.random()*256,Math.random()*256,3,3); }
-    for(let i=0;i<13;i++){ /* molten cracks */
-      let x = Math.random()*256, y = Math.random()*256;
-      for(const [w,col] of [[5,'rgba(255,80,0,.85)'],[2.2,'rgba(255,190,60,.95)']]){
-        g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(x,y);
-        let cx=x, cy=y;
-        for(let k=0;k<7;k++){ cx += (Math.random()-0.5)*64; cy += (Math.random()-0.5)*64; g.lineTo(cx,cy); }
-        g.stroke();
+  return makeTex(512,512,(g)=>{
+    g.fillStyle = '#170a05'; g.fillRect(0,0,512,512);
+    for(let i=0;i<11;i++){ /* dark crust plates */
+      const cx = Math.random()*512, cy = Math.random()*512;
+      g.fillStyle = Math.random()<0.5 ? '#221108' : '#100704';
+      g.beginPath(); g.moveTo(cx,cy);
+      const n = 5+(Math.random()*3|0);
+      for(let k=1;k<=n;k++){ const a = k/n*Math.PI*2 + Math.random()*0.4, r = 46+Math.random()*80;
+        g.lineTo(cx+Math.cos(a)*r, cy+Math.sin(a)*r); }
+      g.closePath(); g.fill();
+    }
+    for(let i=0;i<15;i++){ /* molten cracks: wide glow + hot core */
+      let x = Math.random()*512, y = Math.random()*512;
+      const pts = [[x,y]];
+      for(let k=0;k<6;k++){ x += (Math.random()-0.5)*110; y += (Math.random()-0.5)*110; pts.push([x,y]); }
+      for(const [w,col] of [[9,'rgba(255,92,0,.85)'],[4,'rgba(255,196,64,.98)']]){
+        g.strokeStyle = col; g.lineWidth = w; g.lineJoin='round'; g.beginPath();
+        g.moveTo(pts[0][0], pts[0][1]); for(const p of pts) g.lineTo(p[0], p[1]); g.stroke();
       }
     }
-    for(let i=0;i<12;i++){
-      const x=Math.random()*256, y=Math.random()*256, r=6+Math.random()*16;
-      const gr=g.createRadialGradient(x,y,1,x,y,r);
-      gr.addColorStop(0,'rgba(255,170,40,.8)'); gr.addColorStop(1,'rgba(255,80,0,0)');
-      g.fillStyle=gr; g.beginPath(); g.arc(x,y,r,0,7); g.fill();
-    }
+    patch(g, 12, 16, 48, ['rgba(255,166,40,A)'], .35, .7);
+    for(let i=0;i<1500;i++){ g.fillStyle='rgba(255,130,30,.16)'; g.fillRect(Math.random()*512,Math.random()*512,3,3); }
   });
 }
 function roofTex(){
-  return makeTex(256,256,(g)=>{
-    g.fillStyle = '#333a45'; g.fillRect(0,0,256,256);
-    const rh = 32, sw = 64;
+  return makeTex(512,512,(g)=>{
+    g.fillStyle = '#39404c'; g.fillRect(0,0,512,512);
+    const rh = 64, sw = 128;
     for(let row=0; row<8; row++){
       const off = (row%2)*sw/2;
       for(let x=-1;x<5;x++){
-        g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(x*sw+off, row*rh+rh-3, sw, 3);
-        g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(x*sw+off, row*rh, sw, 2);
-        g.strokeStyle = 'rgba(0,0,0,.35)'; g.strokeRect(x*sw+off+0.5, row*rh+0.5, sw-1, rh-1);
+        const v = (Math.random()-0.5)*0.26;
+        g.fillStyle = v>0 ? 'rgba(255,255,255,'+v.toFixed(2)+')' : 'rgba(0,0,0,'+(-v).toFixed(2)+')';
+        g.fillRect(x*sw+off, row*rh, sw, rh);
+        g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(x*sw+off, row*rh+rh-5, sw, 5);
+        g.fillStyle = 'rgba(255,255,255,.10)'; g.fillRect(x*sw+off, row*rh, sw, 3);
+        g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = 2; g.strokeRect(x*sw+off+1, row*rh+1, sw-2, rh-2);
       }
     }
-    for(let i=0;i<4200;i++){
-      g.fillStyle = Math.random()<0.5?'rgba(255,255,255,.07)':'rgba(0,0,0,.14)';
-      g.fillRect(Math.random()*256, Math.random()*256, 1.6, 1.6);
+    for(let i=0;i<7000;i++){
+      g.fillStyle = Math.random()<0.5?'rgba(255,255,255,.10)':'rgba(0,0,0,.18)';
+      g.fillRect(Math.random()*512, Math.random()*512, 2.2, 2.2);
     }
+    patch(g, 5, 30, 80, ['rgba(70,90,50,A)'], .08, .16); /* mossy shingles */
   });
 }
 function pipeTex(){
-  return makeTex(256,256,(g)=>{
-    g.fillStyle = '#878d97'; g.fillRect(0,0,256,256);
-    for(let i=0;i<1800;i++){
+  return makeTex(512,512,(g)=>{
+    g.fillStyle = '#8b929c'; g.fillRect(0,0,512,512);
+    for(let i=0;i<2600;i++){
       g.fillStyle = Math.random()<0.5?'rgba(255,255,255,.09)':'rgba(30,35,45,.10)';
-      g.fillRect(0, Math.random()*256, 256, 1.2);
+      g.fillRect(0, Math.random()*512, 512, 1.4);
     }
-    for(let i=0;i<16;i++){ /* rust weep */
-      const x = Math.random()*256;
-      const gr = g.createLinearGradient(x,0,x+10,0);
-      gr.addColorStop(0,'rgba(122,72,32,0)'); gr.addColorStop(0.5,'rgba(122,72,32,.4)'); gr.addColorStop(1,'rgba(122,72,32,0)');
-      g.fillStyle = gr; g.fillRect(x, Math.random()*120, 10, 90+Math.random()*120);
+    for(let s=0;s<=4;s++){ /* panel seams + rivets */
+      const x = s*128;
+      g.fillStyle='rgba(35,40,50,.55)'; g.fillRect(x-2,0,4,512);
+      g.fillStyle='rgba(255,255,255,.22)'; g.fillRect(x+2,0,2,512);
+      g.fillStyle='rgba(40,45,55,.8)';
+      for(let y=16;y<512;y+=42){ g.beginPath(); g.arc(x+10, y, 3.2, 0, 7); g.fill(); }
     }
-    g.fillStyle='rgba(40,45,55,.5)'; g.fillRect(0,0,256,5); g.fillRect(0,251,256,5);
+    patch(g, 13, 12, 44, ['rgba(128,74,32,A)','rgba(96,52,22,A)'], .18, .38); /* rust blooms */
+    for(let i=0;i<14;i++){ /* rust weep streaks */
+      const x = Math.random()*512, y0 = Math.random()*200;
+      const gr = g.createLinearGradient(0,y0,0,y0+200);
+      gr.addColorStop(0,'rgba(122,72,32,.42)'); gr.addColorStop(1,'rgba(122,72,32,0)');
+      g.fillStyle = gr; g.fillRect(x, y0, 9+Math.random()*9, 200);
+    }
+    g.fillStyle='rgba(30,34,42,.4)'; g.fillRect(0,486,512,26); /* grime at the foot */
   });
 }
 function ballTex(){
-  return makeTex(128,128,(g)=>{
-    g.fillStyle = '#f6f8fa'; g.fillRect(0,0,128,128);
-    for(let row=0; row<8; row++) for(let col=0; col<8; col++){
-      const x = col*16 + (row%2)*8 + 8, y = row*16 + 8;
-      const gr = g.createRadialGradient(x-1.5,y-1.5,0.5,x,y,5.4);
-      gr.addColorStop(0,'rgba(120,130,145,.34)'); gr.addColorStop(0.75,'rgba(120,130,145,.16)'); gr.addColorStop(1,'rgba(120,130,145,0)');
-      g.fillStyle = gr; g.beginPath(); g.arc(x,y,5.4,0,7); g.fill();
+  return makeTex(256,256,(g)=>{
+    g.fillStyle = '#f7f9fb'; g.fillRect(0,0,256,256);
+    for(let row=0; row<11; row++) for(let col=0; col<11; col++){
+      const x = col*24 + (row%2)*12 + 4, y = row*24 + 12;
+      const gr = g.createRadialGradient(x-2,y-2,1,x,y,9.5);
+      gr.addColorStop(0,'rgba(110,120,135,.48)'); gr.addColorStop(0.7,'rgba(110,120,135,.20)'); gr.addColorStop(1,'rgba(110,120,135,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(x,y,9.5,0,7); g.fill();
     }
+    for(let i=0;i<700;i++){ g.fillStyle='rgba(120,130,140,.10)'; g.fillRect(Math.random()*256,Math.random()*256,1.8,1.8); }
   });
 }
 function fabricTex(base, fleck){
-  return makeTex(128,128,(g)=>{
-    g.fillStyle = base; g.fillRect(0,0,128,128);
-    for(let i=0;i<2600;i++){
-      g.fillStyle = Math.random()<0.5 ? 'rgba(255,255,255,.06)' : 'rgba(0,0,0,.08)';
-      g.fillRect(Math.random()*128, Math.random()*128, 1.6, 1.6);
-    }
-    g.fillStyle = fleck; g.globalAlpha = 0.15;
-    for(let i=0;i<7;i++) g.fillRect(0, i*19, 128, 2);
+  return makeTex(256,256,(g)=>{
+    g.fillStyle = base; g.fillRect(0,0,256,256);
+    for(let x=0;x<256;x+=3){ g.fillStyle = (x/3)%2 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.07)'; g.fillRect(x,0,1.4,256); }
+    for(let y=0;y<256;y+=3){ g.fillStyle = (y/3)%2 ? 'rgba(0,0,0,.05)' : 'rgba(255,255,255,.04)'; g.fillRect(0,y,256,1.4); }
+    patch(g, 9, 30, 80, ['rgba(0,0,0,A)','rgba(255,255,255,A)'], .05, .10, 256, 256);
+    g.fillStyle = fleck; g.globalAlpha = 0.13;
+    for(let i=0;i<7;i++) g.fillRect(0, i*38, 256, 3);
     g.globalAlpha = 1;
   });
+}
+function skinTex(){
+  return makeTex(256,256,(g)=>{
+    g.fillStyle = '#cf9264'; g.fillRect(0,0,256,256);
+    patch(g, 26, 14, 52, ['rgba(158,98,56,A)','rgba(255,214,172,A)','rgba(186,120,74,A)'], .08, .17, 256, 256);
+    for(let i=0;i<300;i++){ g.fillStyle='rgba(120,70,38,.22)'; g.fillRect(Math.random()*256, Math.random()*256, 1.6, 1.6); }
+    for(let i=0;i<3200;i++){
+      g.fillStyle = Math.random()<0.5?'rgba(255,225,190,.07)':'rgba(120,70,40,.07)';
+      g.fillRect(Math.random()*256, Math.random()*256, 1.4, 1.4);
+    }
+  });
+}
+function hairTex(){
+  return makeTex(256,256,(g)=>{
+    g.fillStyle = '#2e2019'; g.fillRect(0,0,256,256);
+    for(let i=0;i<750;i++){ /* strands */
+      const x = Math.random()*256, y = Math.random()*200, l = 26+Math.random()*60;
+      const s = Math.random();
+      g.strokeStyle = s<0.4 ? 'rgba(16,10,6,.5)' : (s<0.75 ? 'rgba(88,64,42,.42)' : 'rgba(112,82,54,.34)');
+      g.lineWidth = 1.4+Math.random()*1.8; g.beginPath(); g.moveTo(x,y);
+      g.quadraticCurveTo(x+(Math.random()-0.5)*7, y+l/2, x+(Math.random()-0.5)*4, y+l); g.stroke();
+    }
+    patch(g, 5, 30, 70, ['rgba(140,110,70,A)'], .06, .12, 256, 256);
+  });
+}
+function barkTex(){
+  return makeTex(256,256,(g)=>{
+    g.fillStyle = '#5a4230'; g.fillRect(0,0,256,256);
+    for(let i=0;i<46;i++){ /* vertical ridges */
+      const x = Math.random()*256;
+      g.strokeStyle = Math.random()<0.6 ? 'rgba(20,12,6,.5)' : 'rgba(150,118,84,.34)';
+      g.lineWidth = 3+Math.random()*4.4; g.beginPath(); g.moveTo(x, -6);
+      let cx = x;
+      for(let y=0;y<=256;y+=42){ cx += (Math.random()-0.5)*9; g.lineTo(cx, y); }
+      g.stroke();
+    }
+    patch(g, 6, 16, 44, ['rgba(80,100,50,A)'], .10, .18, 256, 256); /* moss */
+    for(let i=0;i<1500;i++){ g.fillStyle='rgba(0,0,0,.16)'; g.fillRect(Math.random()*256, Math.random()*256, 2, 3); }
+  });
+}
+function leafTex(){
+  return makeTex(256,256,(g)=>{
+    g.fillStyle = '#3d7527'; g.fillRect(0,0,256,256);
+    const cols = ['#2c5a1b','#579f42','#6cb84e','#478c31','#7cc45e'];
+    for(let i=0;i<1000;i++){
+      g.fillStyle = cols[(Math.random()*cols.length)|0]; g.globalAlpha = 0.5+Math.random()*0.4;
+      const x = Math.random()*256, y = Math.random()*256;
+      g.beginPath(); g.ellipse(x, y, 5+Math.random()*8, 3.4+Math.random()*5, Math.random()*3, 0, 7); g.fill();
+    }
+    g.globalAlpha = 1;
+    patch(g, 8, 30, 80, ['rgba(16,44,8,A)'], .12, .22, 256, 256);
+  });
+}
+function waterTex(){
+  return makeTex(256,256,(g)=>{
+    g.fillStyle = '#1c6dbd'; g.fillRect(0,0,256,256);
+    patch(g, 8, 40, 100, ['rgba(7,46,96,A)','rgba(90,170,255,A)'], .12, .24, 256, 256);
+    for(let i=0;i<100;i++){ /* current streaks */
+      g.strokeStyle = Math.random()<0.6 ? 'rgba(200,235,255,.20)' : 'rgba(255,255,255,.26)';
+      g.lineWidth = 1.2+Math.random()*1.6;
+      const x = Math.random()*200, y = Math.random()*256, l = 26+Math.random()*80;
+      g.beginPath(); g.moveTo(x,y);
+      g.quadraticCurveTo(x+l/2, y+(Math.random()-0.5)*5, x+l, y); g.stroke();
+    }
+    for(let i=0;i<420;i++){ g.fillStyle='rgba(255,255,255,.30)'; g.fillRect(Math.random()*256, Math.random()*256, 1.8, 1.8); }
+  });
+}
+/* wooden sign plank: dark stained boards + painted white lettering */
+function signWoodTex(text, size){
+  return makeTex(512,128,(g)=>{
+    g.drawImage(woodCanvas('#6e4525'), 0, 0);
+    g.fillStyle = 'rgba(30,16,4,.25)'; g.fillRect(0,0,512,10); g.fillRect(0,118,512,10);
+    g.textAlign='center'; g.textBaseline='middle';
+    g.font = '900 '+(size||62)+'px system-ui, sans-serif';
+    g.shadowColor = 'rgba(0,0,0,.65)'; g.shadowBlur = 3; g.shadowOffsetY = 3;
+    g.fillStyle = '#fdf6e9';
+    g.fillText(text, 256, 68);
+  });
+}
+function woodCanvas(base){
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = base; g.fillRect(0,0,512,128);
+  for(let i=0;i<40;i++){
+    g.strokeStyle = Math.random()<0.55 ? 'rgba(40,20,4,.30)' : 'rgba(255,216,150,.16)';
+    g.lineWidth = 1.2+Math.random()*2; g.beginPath();
+    const gy = 4 + Math.random()*120; g.moveTo(0,gy);
+    for(let x=0;x<=512;x+=64) g.lineTo(x, gy + Math.sin(x*0.02+i)*2.6);
+    g.stroke();
+  }
+  return c;
 }
 function signTex(lines, opts){
   opts = opts||{};
@@ -411,65 +624,135 @@ function signTex(lines, opts){
   });
 }
 function buildingTex(){
-  return makeTex(128,256,(g)=>{
-    g.fillStyle='#0a0e18'; g.fillRect(0,0,128,256);
-    for(let y=10;y<240;y+=18) for(let x=8;x<116;x+=16){
-      if(Math.random()<0.42){ g.fillStyle = Math.random()<0.75?'rgba(255,214,120,.9)':'rgba(140,190,255,.9)'; g.fillRect(x,y,9,11); }
+  return makeTex(256,512,(g)=>{
+    g.fillStyle='#79828f'; g.fillRect(0,0,256,512);
+    for(let x=0;x<256;x+=64){ g.fillStyle='rgba(0,0,0,.18)'; g.fillRect(x,0,3,512); } /* panel seams */
+    g.fillStyle='rgba(0,0,0,.28)'; g.fillRect(0,0,256,14); /* cornice */
+    for(let y=30;y<492;y+=34) for(let x=12;x<236;x+=38){
+      const r = Math.random();
+      g.fillStyle = r<0.55 ? '#33465e' : (r<0.85 ? '#a9c8e4' : '#e8d9ae');
+      g.fillRect(x,y,26,21);
+      g.fillStyle = 'rgba(255,255,255,.20)'; g.fillRect(x,y,26,5);
     }
+    patch(g, 6, 40, 120, ['rgba(40,48,60,A)','rgba(210,220,235,A)'], .06, .12, 256, 512);
   });
 }
-/* shared materials — realistic skins via procedural textures */
-const TEX = { wood:woodTex(), rock:rockTex(), chrome:chromeTex(), gold:goldTex(), roof:roofTex(), pipe:pipeTex() };
+/* shared materials — v2.2 skins: every textured material also carries its
+   texture as a bump map so light rakes across grain, dents and granules */
+const TEX = { wood:woodTex('#8a5a2b'), woodDark:woodTex('#5f3d1d'), rock:rockTex(), chrome:chromeTex(),
+              gold:goldTex(), roof:roofTex(), pipe:pipeTex(), grass:grassTex(), bark:barkTex(),
+              leaf:leafTex(), water:waterTex() };
 for(const k in TEX){ TEX[k].wrapS = TEX[k].wrapT = THREE.RepeatWrapping; }
 const MAT = {
-  chrome: new THREE.MeshPhongMaterial({ map:TEX.chrome, specular:0xffffff, shininess:90 }),
-  gold:   new THREE.MeshPhongMaterial({ map:TEX.gold, specular:0xffe9a8, shininess:70 }),
-  black:  new THREE.MeshPhongMaterial({ color:0x11141c, specular:0x445577, shininess:40 }),
+  chrome: new THREE.MeshPhongMaterial({ map:TEX.chrome, bumpMap:TEX.chrome, bumpScale:0.015, specular:0xffffff, shininess:95 }),
+  gold:   new THREE.MeshPhongMaterial({ map:TEX.gold, bumpMap:TEX.gold, bumpScale:0.05, specular:0xffe9a8, shininess:70 }),
+  black:  new THREE.MeshPhongMaterial({ color:0x23262c, specular:0x555f6e, shininess:45 }),
   white:  new THREE.MeshPhongMaterial({ color:0xf4f7fb, specular:0x888888, shininess:30 }),
-  wood:   new THREE.MeshPhongMaterial({ map:TEX.wood, specular:0x332211, shininess:14 }),
+  wood:   new THREE.MeshPhongMaterial({ map:TEX.wood, bumpMap:TEX.wood, bumpScale:0.05, specular:0x332211, shininess:14 }),
+  woodDark: new THREE.MeshPhongMaterial({ map:TEX.woodDark, bumpMap:TEX.woodDark, bumpScale:0.05, specular:0x221605, shininess:12 }),
   railRed:new THREE.MeshPhongMaterial({ color:0xb3232e, specular:0xff8888, shininess:35 }),
   neonBlue: new THREE.MeshPhongMaterial({ color:0x1a4dff, emissive:0x2f7bff, emissiveIntensity:0.9 }),
   neonPink: new THREE.MeshPhongMaterial({ color:0xff3d8a, emissive:0xff2d78, emissiveIntensity:0.85 }),
   neonAmber:new THREE.MeshPhongMaterial({ color:0xffa726, emissive:0xff8f00, emissiveIntensity:0.8 }),
-  rock:   new THREE.MeshPhongMaterial({ map:TEX.rock, specular:0x222222, shininess:8 }),
-  roof:   new THREE.MeshPhongMaterial({ map:TEX.roof, specular:0x111111, shininess:6 }),
-  water:  new THREE.MeshPhongMaterial({ color:0x1166bb, transparent:true, opacity:0.82, specular:0xbfe3ff, shininess:120 }),
+  rock:   new THREE.MeshPhongMaterial({ map:TEX.rock, bumpMap:TEX.rock, bumpScale:0.09, specular:0x222222, shininess:8 }),
+  roof:   new THREE.MeshPhongMaterial({ map:TEX.roof, bumpMap:TEX.roof, bumpScale:0.05, specular:0x111111, shininess:6 }),
+  roofRed: new THREE.MeshPhongMaterial({ map:TEX.roof, bumpMap:TEX.roof, bumpScale:0.05, color:0xc05548, specular:0x331111, shininess:10 }),
+  water:  new THREE.MeshPhongMaterial({ map:TEX.water, bumpMap:TEX.water, bumpScale:0.03, transparent:true, opacity:0.86, specular:0xdff2ff, shininess:140 }),
+  grass:  new THREE.MeshPhongMaterial({ map:TEX.grass, bumpMap:TEX.grass, bumpScale:0.04, shininess:4 }),
+  bark:   new THREE.MeshPhongMaterial({ map:TEX.bark, bumpMap:TEX.bark, bumpScale:0.07, specular:0x110a05, shininess:5 }),
+  leaf:   new THREE.MeshPhongMaterial({ map:TEX.leaf, bumpMap:TEX.leaf, bumpScale:0.05, specular:0x1c2c10, shininess:12 }),
 };
-const ballMat = new THREE.MeshPhongMaterial({ map:ballTex(), specular:0x999999, shininess:55 });
+TEX.grass.repeat.set(56, 56); TEX.water.repeat.set(3, 1);
+const ballT = ballTex();
+const ballMat = new THREE.MeshPhongMaterial({ map:ballT, bumpMap:ballT, bumpScale:0.012, specular:0x999999, shininess:55 });
 
 /* ---------------- backdrop (persistent) ---------------- */
 (function buildBackdrop(){
   const g = new THREE.Group();
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(340,340), new THREE.MeshBasicMaterial({ color:0x05070f }));
-  ground.rotation.x = -Math.PI/2; ground.position.y = -0.55; g.add(ground);
-  const bt = buildingTex();
-  const bmat = new THREE.MeshPhongMaterial({ map:bt, emissive:0xffffff, emissiveMap:bt, emissiveIntensity:0.55, color:0x39415a });
-  const geo = new THREE.BoxGeometry(1,1,1);
   let seed = 7; const rnd = ()=>{ seed=(seed*16807)%2147483647; return seed/2147483647; };
+  /* grass surround — the park every hole sits in */
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(340,340), MAT.grass);
+  ground.rotation.x = -Math.PI/2; ground.position.y = -0.05; g.add(ground);
+  /* post-and-rail wooden fence ringing the park */
+  (function fence(){
+    const postGeo = new THREE.BoxGeometry(0.32, 1.25, 0.32);
+    const railMat = MAT.wood, postMat = MAT.woodDark;
+    function run(x0, z0, x1, z1){
+      const len = Math.hypot(x1-x0, z1-z0), n = Math.max(2, Math.round(len/4.4));
+      for(let i=0;i<=n;i++){
+        const p = new THREE.Mesh(postGeo, postMat);
+        p.position.set(x0 + (x1-x0)*i/n, 0.58, z0 + (z1-z0)*i/n); g.add(p);
+      }
+      for(const ry of [0.52, 0.98]){
+        const r = new THREE.Mesh(new THREE.BoxGeometry(len, 0.17, 0.09), railMat);
+        r.position.set((x0+x1)/2, ry, (z0+z1)/2);
+        r.rotation.y = -Math.atan2(z1-z0, x1-x0); g.add(r);
+      }
+    }
+    run(-27, 13, 27, 13); run(-27, -39, 27, -39);
+    run(-27, 13, -27, -39); run(27, 13, 27, -39);
+  })();
+  /* trees + bushes */
+  function tree(x, z, s){
+    const t = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.20*s, 0.32*s, 2.7*s, 8), MAT.bark);
+    trunk.position.y = 1.35*s; t.add(trunk);
+    const blobs = [[0,3.6,0,2.15],[1.15,2.9,0.35,1.55],[-1.05,3.05,-0.3,1.45],[0.25,4.4,-0.5,1.5]];
+    for(const [bx,by,bz,br] of blobs){
+      const f = new THREE.Mesh(new THREE.SphereGeometry(br*s, 12, 10), MAT.leaf);
+      f.position.set(bx*s, by*s, bz*s); f.scale.y = 0.86; t.add(f);
+    }
+    t.position.set(x, -0.05, z); t.rotation.y = rnd()*3;
+    g.add(t);
+  }
+  for(let i=0;i<16;i++){
+    const a = (i/16)*Math.PI*2 + rnd()*0.3, r = 30 + rnd()*15;
+    tree(Math.cos(a)*r, Math.sin(a)*r - 13, 0.9 + rnd()*0.9);
+  }
+  tree(-21, -4, 1.25); tree(22.5, -16, 1.1); tree(-23, -27, 1.35); tree(21, -31, 1.0);
+  for(let i=0;i<12;i++){ /* bushes along the fence */
+    const side = i%4, b = new THREE.Mesh(new THREE.SphereGeometry(0.8+rnd()*0.55, 10, 8), MAT.leaf);
+    const t = rnd();
+    if(side===0) b.position.set(-25.6, 0.35, 10 - t*46);
+    else if(side===1) b.position.set(25.6, 0.35, 10 - t*46);
+    else if(side===2) b.position.set(-24 + t*48, 0.35, -37.4);
+    else b.position.set(-24 + t*48, 0.35, 11.6);
+    b.scale.y = 0.62; g.add(b);
+  }
+  /* daytime skyline beyond the park */
+  const bt = buildingTex();
+  const bmats = [0xd8dde3, 0xb9c4cf, 0xcfc4ae].map(tint =>
+    new THREE.MeshPhongMaterial({ map:bt, color:tint, specular:0x222a33, shininess:18 }));
+  const geo = new THREE.BoxGeometry(1,1,1);
   for(let i=0;i<30;i++){
     const a = (i/30)*Math.PI*2 + rnd()*0.15, r = 46 + rnd()*22;
     const h = 10 + rnd()*22, w = 6 + rnd()*6;
-    const b = new THREE.Mesh(geo, bmat);
-    b.scale.set(w,h,w); b.position.set(Math.cos(a)*r, h/2-0.5, Math.sin(a)*r - 12);
+    const b = new THREE.Mesh(geo, bmats[i%3]);
+    b.scale.set(w,h,w); b.position.set(Math.cos(a)*r, h/2-0.05, Math.sin(a)*r - 12);
     b.rotation.y = rnd()*Math.PI; g.add(b);
   }
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(34,8.5),
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(22,5.5),
     new THREE.MeshBasicMaterial({ map: signTex([
       { text:'HUSTLE CITY', size:104, color:'#cfe4ff', glow:true },
       { text:'M I N I   G O L F', size:52, color:'#ffb02e', glow:true }], { bg:'#05070f', border:'#2f7bff' }), transparent:false }));
-  sign.position.set(0, 13.5, -52); g.add(sign);
-  const post = new THREE.Mesh(new THREE.BoxGeometry(0.7,13,0.7), MAT.black);
-  post.position.set(-13, 6, -52.3); g.add(post);
-  const post2 = post.clone(); post2.position.x = 13; g.add(post2);
+  sign.position.set(0, 8.2, -52); g.add(sign);
+  const post = new THREE.Mesh(new THREE.BoxGeometry(0.7,8,0.7), MAT.black);
+  post.position.set(-8.5, 3.6, -52.3); g.add(post);
+  const post2 = post.clone(); post2.position.x = 8.5; g.add(post2);
+  shadowsIn(g);
+  ground.castShadow = false;
   scene.add(g);
 })();
 
 /* ---------------- ball + shadow + aim ---------------- */
 const ballMesh = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 20, 16), ballMat);
+ballMesh.castShadow = true;
 scene.add(ballMesh);
+/* real sun shadows replaced the blob shadow in v2.2 — kept hidden, not deleted,
+   so syncBallMesh's references stay valid */
 const blobShadow = new THREE.Mesh(new THREE.CircleGeometry(0.34, 20),
   new THREE.MeshBasicMaterial({ color:0x000000, transparent:true, opacity:0.34, depthWrite:false }));
-blobShadow.rotation.x = -Math.PI/2; scene.add(blobShadow);
+blobShadow.rotation.x = -Math.PI/2; blobShadow.visible = false; scene.add(blobShadow);
 const aimMat = new THREE.LineBasicMaterial({ color:0xffe14d });
 let aimLine = null, aimHead = null;
 function setAim(points){
@@ -633,12 +916,15 @@ function addWall(H, group, x1,z1,x2,z2, opt){
   H.walls.push({ ax:x1, az:z1, bx:x2, bz:z2, when:opt.when });
   if(group){
     const len = Math.hypot(x2-x1, z2-z1), h = opt.h||0.55, baseY = opt.baseY||0;
-    const m = new THREE.Mesh(new THREE.BoxGeometry(len, h, opt.thick||0.34), opt.mat||MAT.wood);
+    const wmat = opt.mat||MAT.wood, wth = opt.thick || (wmat===MAT.wood||wmat===MAT.woodDark ? 0.42 : 0.34);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(len, h, wth), wmat);
     m.position.set((x1+x2)/2, baseY + h/2, (z1+z2)/2);
     m.rotation.y = -Math.atan2(z2-z1, x2-x1);
     group.add(m);
     if(opt.cap !== false){
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(len, 0.09, (opt.thick||0.34)+0.1), MAT.chrome);
+      /* timber walls get a darker timber cap (target look); metal keeps chrome */
+      const capMat = (wmat===MAT.wood||wmat===MAT.woodDark) ? MAT.woodDark : MAT.chrome;
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(len, 0.09, wth+0.1), capMat);
       cap.position.set((x1+x2)/2, baseY + h + 0.045, (z1+z2)/2);
       cap.rotation.y = m.rotation.y; group.add(cap);
     }
@@ -654,15 +940,17 @@ function addPost(H, group, x, z, r, h, mat, opt){
 }
 function perimeter(H, group, opt){
   opt = opt||{}; const b = H.bounds, m = opt.mat;
-  addWall(H, group, b.minX, b.maxZ, b.maxX, b.maxZ, { mat:m, baseY:opt.baseY });
-  addWall(H, group, b.minX, b.minZ, b.maxX, b.minZ, { mat:m, baseY:opt.baseY });
-  addWall(H, group, b.minX, b.minZ, b.minX, b.maxZ, { mat:m, baseY:opt.baseY });
-  addWall(H, group, b.maxX, b.minZ, b.maxX, b.maxZ, { mat:m, baseY:opt.baseY });
+  const o = { mat:m, baseY:opt.baseY, thick:0.54, h:0.62 }; /* chunky landscape timbers */
+  addWall(H, group, b.minX, b.maxZ, b.maxX, b.maxZ, o);
+  addWall(H, group, b.minX, b.minZ, b.maxX, b.minZ, o);
+  addWall(H, group, b.minX, b.minZ, b.minX, b.maxZ, o);
+  addWall(H, group, b.maxX, b.minZ, b.maxX, b.maxZ, o);
 }
 function greenMesh(group, H, felt, accent){
   const b = H.bounds, w = b.maxX-b.minX, d = b.maxZ-b.minZ;
   const tex = feltTex(felt, accent); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(w/4, d/4);
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshPhongMaterial({ map:tex, shininess:4 }));
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d),
+    new THREE.MeshPhongMaterial({ map:tex, bumpMap:tex, bumpScale:0.035, shininess:4 }));
   m.rotation.x = -Math.PI/2;
   m.position.set((b.minX+b.maxX)/2, 0, (b.minZ+b.maxZ)/2);
   group.add(m);
@@ -672,13 +960,34 @@ function greenMesh(group, H, felt, accent){
   tee.rotation.x = -Math.PI/2; tee.position.set(H.tee.x, (H.teeY||0)+0.012, H.tee.z); group.add(tee);
 }
 function holeSign(group, x, z, y, title, sub, ry){
-  const tex = signTex([{ text:title, size:64, color:'#ffffff', glow:true }, { text:sub, size:44, color:'#ffb02e' }]);
-  const s = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.8),
-    new THREE.MeshPhongMaterial({ map:tex, emissive:0xffffff, emissiveMap:tex, emissiveIntensity:0.5 }));
-  s.position.set(x, y+1.7, z); s.rotation.y = ry||0; group.add(s);
-  const p1 = new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,1.8,8), MAT.black);
-  p1.position.set(x-1.6*Math.cos(ry||0), y+0.9, z+1.6*Math.sin(ry||0)); group.add(p1);
-  const p2 = p1.clone(); p2.position.set(x+1.6*Math.cos(ry||0), y+0.9, z-1.6*Math.sin(ry||0)); group.add(p2);
+  /* wooden tee sign (target look): two painted planks on posts */
+  const s = new THREE.Group(); s.position.set(x, y, z); s.rotation.y = ry||0;
+  function plank(text, size, w, h, py, tilt){
+    const st = signWoodTex(text, size);
+    const front = new THREE.MeshPhongMaterial({ map:st, bumpMap:st, bumpScale:0.02, specular:0x221605, shininess:10 });
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.1),
+      [MAT.woodDark, MAT.woodDark, MAT.woodDark, MAT.woodDark, front, MAT.woodDark]);
+    m.position.y = py; m.rotation.z = tilt; s.add(m);
+  }
+  plank(title, 52, 3.6, 0.8, 1.98, 0.015);
+  plank(sub, 66, 3.6, 0.64, 1.22, -0.02);
+  for(const px of [-1.5, 1.5]){
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.11,2.3,8), MAT.woodDark);
+    p.position.set(px, 1.05, -0.09); s.add(p);
+  }
+  group.add(s);
+}
+function plaqueTex(name){
+  return makeTex(512,256,(g)=>{
+    g.drawImage(woodCanvas('#5f3d1d'), 0, 0, 512, 256);
+    g.strokeStyle = 'rgba(20,10,2,.7)'; g.lineWidth = 6; g.strokeRect(14,14,484,228);
+    g.strokeStyle = 'rgba(255,220,150,.25)'; g.lineWidth = 2; g.strokeRect(22,22,468,212);
+    g.textAlign='center'; g.textBaseline='middle';
+    g.font = '900 54px system-ui, sans-serif';
+    g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = 3; g.shadowOffsetY = 3;
+    g.fillStyle = '#ffd98a';
+    g.fillText(name, 256, 130);
+  });
 }
 function makeStatue(kind){
   const g = new THREE.Group(), gold = MAT.gold;
@@ -707,9 +1016,9 @@ function makeStatue(kind){
 }
 function statueWithSign(H, group, kind, x, z, baseY, name){
   const s = makeStatue(kind); s.position.set(x, baseY, z); s.rotation.y = 0.5; group.add(s);
-  const tex = signTex([{ text:name, size:58, color:'#ffd98a', glow:true }], { bg:'#141414', border:'#d9a83c' });
-  const plate = new THREE.Mesh(new THREE.PlaneGeometry(2.2,1.1),
-    new THREE.MeshPhongMaterial({ map:tex, emissive:0xffffff, emissiveMap:tex, emissiveIntensity:0.45 }));
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(2.2,1.1,0.07),
+    [MAT.woodDark, MAT.woodDark, MAT.woodDark, MAT.woodDark,
+     new THREE.MeshPhongMaterial({ map:plaqueTex(name), specular:0x221605, shininess:10 }), MAT.woodDark]);
   plate.position.set(x, baseY + 0.62, z + 0.85); group.add(plate);
 }
 
@@ -733,47 +1042,108 @@ function limbMesh(a, b, w, mat){
   m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), dir.normalize());
   return m;
 }
+function limbCyl(a, b, r1, r2, mat){
+  const dir = new THREE.Vector3().subVectors(b, a), len = dir.length();
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r2, r1, len, 10), mat);
+  m.position.copy(a).addScaledVector(dir, 0.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), dir.clone().normalize());
+  return m;
+}
 const avatar = (function buildAvatar(){
+  /* v2.2 golfer: believable proportions, skin/face/hair, real clothes.
+     Mechanics untouched — same pivots, same swing group, same putter rest. */
   const g = new THREE.Group();
   const body = new THREE.Group(); g.add(body); AV.body = body;
-  const skin  = avMat(new THREE.MeshPhongMaterial({ color:0xc98a5e, specular:0x553322, shininess:25 }));
+  const skinT = skinTex(), hairT = hairTex();
+  const skin  = avMat(new THREE.MeshPhongMaterial({ map:skinT, bumpMap:skinT, bumpScale:0.006, specular:0x664433, shininess:22 }));
+  const skinD = avMat(new THREE.MeshPhongMaterial({ color:0xbd7f4f, specular:0x553322, shininess:22 }));
+  const hair  = avMat(new THREE.MeshPhongMaterial({ map:hairT, bumpMap:hairT, bumpScale:0.01, specular:0x3a2a1c, shininess:34 }));
   const shirt = avMat(new THREE.MeshPhongMaterial({ map:fabricTex('#1c56c9','#9fc2ff'), specular:0x223355, shininess:18 }));
-  const pants = avMat(new THREE.MeshPhongMaterial({ map:fabricTex('#1a1e28','#4a5a78'), specular:0x111111, shininess:14 }));
+  const shirtD = avMat(new THREE.MeshPhongMaterial({ map:fabricTex('#14408f','#7ea8ef'), specular:0x1a2c55, shininess:16 }));
+  const pants = avMat(new THREE.MeshPhongMaterial({ map:fabricTex('#252a36','#5a6a86'), specular:0x111111, shininess:14 }));
+  const pantsD = avMat(new THREE.MeshPhongMaterial({ color:0x171b23, specular:0x0c0c10, shininess:12 }));
   const black = avMat(new THREE.MeshPhongMaterial({ color:0x14161c, specular:0x445577, shininess:35 }));
-  const shoeM = avMat(new THREE.MeshPhongMaterial({ color:0xe8ecf2, specular:0x666666, shininess:30 }));
-  const blueM = avMat(new THREE.MeshPhongMaterial({ color:0x2f7bff, emissive:0x2f7bff, emissiveIntensity:0.35, specular:0x88aaff, shininess:40 }));
+  const leather = avMat(new THREE.MeshPhongMaterial({ color:0x3a2a1a, specular:0x775533, shininess:38 }));
+  const soleM = avMat(new THREE.MeshPhongMaterial({ color:0xe3e6ea, specular:0x666666, shininess:26 }));
+  const darkM = avMat(new THREE.MeshPhongMaterial({ color:0x201612, specular:0x221a14, shininess:10 }));
+  const mouthM = avMat(new THREE.MeshPhongMaterial({ color:0x7c4630, specular:0x331d12, shininess:12 }));
   const shaftM = avMat(new THREE.MeshPhongMaterial({ color:0x9aa4b2, specular:0xffffff, shininess:80 }));
-  /* legs on hip pivots (walk swing) */
-  const legGeo = new THREE.BoxGeometry(0.17, 0.92, 0.20);
+  /* legs on hip pivots (walk swing) — tapered trousers, cuffed, leather shoes */
   function leg(side){
-    const pivot = new THREE.Group(); pivot.position.set(0.12*side, 0.94, 0);
-    const m = new THREE.Mesh(legGeo, pants); m.position.y = -0.46; pivot.add(m);
-    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.09, 0.31), shoeM);
-    shoe.position.set(0, -0.90, 0.055); pivot.add(shoe);
+    const pivot = new THREE.Group(); pivot.position.set(0.115*side, 0.94, 0);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.058, 0.84, 10), pants);
+    m.position.y = -0.44; pivot.add(m);
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.066, 0.09, 10), pantsD);
+    cuff.position.y = -0.83; pivot.add(cuff);
+    const sole = new THREE.Mesh(new THREE.BoxGeometry(0.185, 0.04, 0.335), soleM);
+    sole.position.set(0, -0.925, 0.045); pivot.add(sole);
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.168, 0.075, 0.30), leather);
+    shoe.position.set(0, -0.868, 0.04); pivot.add(shoe);
+    const toe = new THREE.Mesh(new THREE.SphereGeometry(0.082, 10, 8), leather);
+    toe.scale.set(1.02, 0.55, 1); toe.position.set(0, -0.885, 0.175); pivot.add(toe);
     body.add(pivot); return pivot;
   }
   AV.legL = leg(-1); AV.legR = leg(1);
-  const belt = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.09, 0.32), black); belt.position.y = 0.97; body.add(belt);
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.60, 0.30), shirt); torso.position.y = 1.26; body.add(torso);
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.12, 10), skin); neck.position.y = 1.58; body.add(neck);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 16, 12), skin); head.position.y = 1.76; body.add(head);
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.235, 0.13, 14), black); cap.position.y = 1.905; body.add(cap);
-  const brim = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.045, 0.24), blueM); brim.position.set(0, 1.86, 0.26); body.add(brim);
-  /* swing group: both arms + putter, pivoting at the shoulders.
-     Putter head rests at local (-0.58, 0.09, 0.08) — exactly where the
-     ball sits relative to the stance (see avStanceTarget). */
+  const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.24, 0.27), pants); pelvis.position.y = 1.03; body.add(pelvis);
+  const belt = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.075, 0.29), black); belt.position.y = 1.15; body.add(belt);
+  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.05, 0.02), shaftM); buckle.position.set(0, 1.15, 0.15); body.add(buckle);
+  /* polo torso: tapered, oval cross-section, collar + placket */
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.155, 0.52, 14), shirt);
+  torso.scale.set(1.18, 1, 0.8); torso.position.y = 1.33; body.add(torso);
+  const shoulders = new THREE.Mesh(new THREE.CylinderGeometry(0.198, 0.205, 0.15, 14), shirt);
+  shoulders.scale.set(1.18, 1, 0.8); shoulders.position.y = 1.545; body.add(shoulders);
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.10, 0.032, 8, 16), shirtD);
+  collar.position.y = 1.60; collar.rotation.x = 1.30; body.add(collar);
+  const placket = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.27, 0.016), shirtD);
+  placket.position.set(0, 1.40, 0.152); placket.rotation.x = 0.06; body.add(placket);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.062, 0.13, 10), skin); neck.position.y = 1.615; body.add(neck);
+  /* head: skull + jaw, hair, ears, eyes, brows, nose, mouth */
+  const headG = new THREE.Group(); headG.position.y = 1.76; body.add(headG);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.148, 20, 16), skin);
+  skull.scale.set(0.94, 1.12, 0.98); headG.add(skull);
+  const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.112, 14, 12), skin);
+  jaw.scale.set(0.92, 0.82, 0.95); jaw.position.set(0, -0.06, 0.02); headG.add(jaw);
+  const hairM = new THREE.Mesh(new THREE.SphereGeometry(0.158, 20, 14, 0, Math.PI*2, 0, Math.PI*0.58), hair);
+  hairM.scale.set(0.97, 1.1, 1.0); hairM.position.set(0, 0.012, -0.016); hairM.rotation.x = -0.30; headG.add(hairM);
+  for(const sx of [-1,1]){
+    const burn = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.075, 0.05), hair);
+    burn.position.set(0.133*sx, -0.012, 0.008); headG.add(burn);
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 8), skin);
+    ear.scale.set(0.45, 0.8, 0.65); ear.position.set(0.137*sx, -0.01, 0); headG.add(ear);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.019, 8, 8), darkM);
+    eye.position.set(0.052*sx, 0.015, 0.132); headG.add(eye);
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.013, 0.012), hair);
+    brow.position.set(0.052*sx, 0.054, 0.137); brow.rotation.z = -0.12*sx; headG.add(brow);
+  }
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.052, 8), skinD);
+  nose.position.set(0, -0.02, 0.148); nose.rotation.x = 1.85; headG.add(nose);
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.012, 0.01), mouthM);
+  mouth.position.set(0, -0.08, 0.126); headG.add(mouth);
+  /* swing group: two-segment arms (sleeve + forearm) + hands + putter,
+     pivoting at the shoulders. Putter head rests at local (-0.58,-1.38,0.08)
+     — exactly where the ball sits relative to the stance (see avStanceTarget). */
   const swing = new THREE.Group(); swing.position.set(0, 1.47, 0.04); body.add(swing); AV.swing = swing;
   const grip = new THREE.Vector3(-0.32, -0.50, 0.13);
-  swing.add(limbMesh(new THREE.Vector3(-0.25, -0.05, -0.02), grip, 0.13, shirt));
-  swing.add(limbMesh(new THREE.Vector3( 0.25, -0.05, -0.02), grip, 0.13, shirt));
-  const hand = new THREE.Mesh(new THREE.SphereGeometry(0.078, 10, 8), skin); hand.position.copy(grip); swing.add(hand);
-  swing.add(limbMesh(grip, new THREE.Vector3(-0.56, -1.33, 0.08), 0.045, shaftM));
-  const phead = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.09, 0.10), black);
+  const shL = new THREE.Vector3(-0.255, -0.02, 0), shR = new THREE.Vector3(0.255, -0.02, 0);
+  const elL = new THREE.Vector3(-0.375, -0.27, 0.055), elR = new THREE.Vector3(0.06, -0.30, 0.085);
+  swing.add(limbCyl(shL, elL, 0.060, 0.050, shirt));
+  swing.add(limbCyl(shR, elR, 0.060, 0.050, shirt));
+  swing.add(limbCyl(elL, grip, 0.044, 0.037, skin));
+  swing.add(limbCyl(elR, grip, 0.044, 0.037, skin));
+  const hand = new THREE.Mesh(new THREE.SphereGeometry(0.066, 10, 8), skin); hand.position.copy(grip); swing.add(hand);
+  const hand2 = new THREE.Mesh(new THREE.SphereGeometry(0.058, 10, 8), skin);
+  hand2.position.set(grip.x + 0.015, grip.y - 0.048, grip.z + 0.004); swing.add(hand2);
+  swing.add(limbCyl(new THREE.Vector3(-0.318,-0.335,0.132), new THREE.Vector3(-0.340,-0.52,0.126), 0.037, 0.037, black));
+  swing.add(limbCyl(new THREE.Vector3(-0.335,-0.38,0.128), new THREE.Vector3(-0.568,-1.315,0.08), 0.020, 0.020, shaftM));
+  const phead = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.085, 0.105), black);
   phead.position.set(-0.58, -1.38, 0.08); swing.add(phead);
-  /* blob shadow */
+  const ptop = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.02, 0.09), shaftM);
+  ptop.position.set(-0.58, -1.33, 0.08); swing.add(ptop);
+  /* real sun shadow does the grounding now — blob retired (kept, hidden) */
   const sh = new THREE.Mesh(new THREE.CircleGeometry(0.52, 18),
     avMat(new THREE.MeshBasicMaterial({ color:0x000000, transparent:true, opacity:0.32, depthWrite:false })));
-  sh.rotation.x = -Math.PI/2; sh.position.y = 0.02; g.add(sh);
+  sh.rotation.x = -Math.PI/2; sh.position.y = 0.02; sh.visible = false; g.add(sh);
+  shadowsIn(g);
   g.visible = false;
   scene.add(g);
   return g;
@@ -781,7 +1151,7 @@ const avatar = (function buildAvatar(){
 function avStanceTarget(){
   const B = S.B, H = S.H; if(!B || !H) return null;
   let fx, fz;
-  if(S.drag && (S.drag.dx || S.drag.dz)){ fx = S.drag.dx; fz = S.drag.dz; }
+  if(S.aim){ fx = S.aim.dx; fz = S.aim.dz; }
   else { fx = H.cup.x - B.x; fz = H.cup.z - B.z; const l = Math.hypot(fx, fz) || 1; fx /= l; fz /= l; }
   const lx = fz, lz = -fx; /* world left of the shot line */
   return { x: B.x + lx*0.58 - fx*0.12, z: B.z + lz*0.58 - fz*0.12, fx, fz };
@@ -900,7 +1270,7 @@ HOLE_BUILDERS.push(function(){
     tee:{ x:0, z:0 }, cup:{ x:1.2, z:-19.5, y:0 }, drop:{ x:0, z:-1 },
     desc:'The classic. Time your putt through the windmill door — the blades slap anything slow on timing back.',
     hazardMsg:'IN THE ROUGH! +1 STROKE',
-    cam:{ pos:[0,25,15.5], look:[0,0,-10.5] },
+    cam:{ pos:[0,19,20.5], look:[0,0,-10.5] },
   });
   H.surfaces.push(flatSurface());
   greenMesh(group, H, '#2e8b3a', '#2a7d34');
@@ -911,12 +1281,13 @@ HOLE_BUILDERS.push(function(){
   /* house front at z=-12, door gap |x|<1.1 */
   addWall(H, group, -6.5,-12, -1.1,-12, { mat:MAT.wood, h:0.9 });
   addWall(H, group,  1.1,-12,  6.5,-12, { mat:MAT.wood, h:0.9 });
-  const houseL = new THREE.Mesh(new THREE.BoxGeometry(5.4,3.1,1.3), new THREE.MeshPhongMaterial({ color:0x274068 }));
+  const siding = new THREE.MeshPhongMaterial({ map:TEX.wood, bumpMap:TEX.wood, bumpScale:0.04, color:0x86a3c4, specular:0x1c2733, shininess:12 });
+  const houseL = new THREE.Mesh(new THREE.BoxGeometry(5.4,3.1,1.3), siding);
   houseL.position.set(-3.8, 1.55, -12.7); group.add(houseL);
   const houseR = houseL.clone(); houseR.position.x = 3.8; group.add(houseR);
-  const beam = new THREE.Mesh(new THREE.BoxGeometry(2.2,3.1,1.3), new THREE.MeshPhongMaterial({ color:0x274068 }));
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(2.2,3.1,1.3), siding);
   beam.position.set(0, 2.6, -12.7); group.add(beam);
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(2.2, 1.5, 4), MAT.railRed);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(2.2, 1.5, 4), MAT.roofRed);
   roof.position.set(0, 4.9, -12.7); roof.rotation.y = Math.PI/4; group.add(roof);
   const tower = new THREE.Mesh(new THREE.BoxGeometry(1.1,2.6,1.1), MAT.wood);
   tower.position.set(0, 3.4, -12.7); group.add(tower);
@@ -924,7 +1295,7 @@ HOLE_BUILDERS.push(function(){
   const blades = new THREE.Group(); blades.position.set(0, 2.35, -11.95);
   for(let i=0;i<4;i++){
     const b = new THREE.Mesh(new THREE.BoxGeometry(0.52, 2.9, 0.14),
-      new THREE.MeshPhongMaterial({ color:0xf2f5f9, emissive:0x2f7bff, emissiveIntensity:0.25 }));
+      new THREE.MeshPhongMaterial({ map:TEX.wood, bumpMap:TEX.wood, bumpScale:0.03, color:0xdfe7f2, emissive:0x2f7bff, emissiveIntensity:0.10, specular:0x333f4d, shininess:16 }));
     b.position.y = 1.45;
     const holder = new THREE.Group(); holder.rotation.z = i*Math.PI/2; holder.add(b); blades.add(holder);
   }
@@ -965,7 +1336,7 @@ HOLE_BUILDERS.push(function(){
     tee:{ x:0, z:0 }, cup:{ x:0, z:-20, y:0 }, drop:{ x:0, z:-1 },
     desc:'A full loop-the-loop. Hit it with real pace — too soft and it rolls right back out at you.',
     hazardMsg:'IN THE ROUGH! +1 STROKE',
-    cam:{ pos:[0,25,15.5], look:[0,0,-11] },
+    cam:{ pos:[0,19,20.5], look:[0,0,-11] },
   });
   H.surfaces.push(flatSurface());
   greenMesh(group, H, '#1f7a6d', '#1c6f63');
@@ -1010,7 +1381,7 @@ HOLE_BUILDERS.push(function(){
     tee:{ x:0, z:-0.5 }, cup:{ x:0, z:-12.5, y:C.floor }, drop:{ x:0, z:-1.5 },
     desc:'Putt up the cone and drop it in the crater. Too soft rolls back down. Too hard lips out over the far side.',
     hazardMsg:'IN THE ROUGH! +1 STROKE',
-    cam:{ pos:[0,25,15], look:[0,0,-10] },
+    cam:{ pos:[0,19,20], look:[0,0,-10] },
   });
   H.surfaces.push(flatSurface());
   H.surfaces.push({
@@ -1022,11 +1393,11 @@ HOLE_BUILDERS.push(function(){
   greenMesh(group, H, '#2e8b3a', '#2a7d34');
   perimeter(H, group, {});
   const cone = new THREE.Mesh(new THREE.CylinderGeometry(C.rim, C.R, C.H, 28, 1, true),
-    new THREE.MeshPhongMaterial({ map:TEX.rock, color:0xb08a68, specular:0x332211, shininess:10, side:THREE.DoubleSide }));
+    new THREE.MeshPhongMaterial({ map:TEX.rock, bumpMap:TEX.rock, bumpScale:0.09, color:0xb08a68, specular:0x332211, shininess:10, side:THREE.DoubleSide }));
   cone.position.set(C.x, C.H/2, C.z); group.add(cone);
   /* open crater bowl interior (the heightfield bowl is real — the mesh must be too) */
   const bowl = new THREE.Mesh(new THREE.CylinderGeometry(C.rim, 0.2, C.H - C.floor, 24, 1, true),
-    new THREE.MeshPhongMaterial({ map:TEX.rock, color:0x7d6248, side:THREE.BackSide }));
+    new THREE.MeshPhongMaterial({ map:TEX.rock, bumpMap:TEX.rock, bumpScale:0.09, color:0x7d6248, side:THREE.BackSide }));
   bowl.position.set(C.x, (C.H + C.floor)/2, C.z); group.add(bowl);
   const rimT = new THREE.Mesh(new THREE.TorusGeometry(C.rim, 0.13, 8, 24), MAT.rock);
   rimT.rotation.x = Math.PI/2; rimT.position.set(C.x, C.H, C.z); group.add(rimT);
@@ -1077,7 +1448,7 @@ HOLE_BUILDERS.push(function(){
     tee:{ x:0, z:0 }, cup:{ x:0, z:-20.5, y:0 }, drop:{ x:0, z:-1 },
     desc:'The straight line is walled off. Work the chrome rails — the bank lines are the way home.',
     hazardMsg:'IN THE ROUGH! +1 STROKE',
-    cam:{ pos:[0,25,15.5], look:[0,0,-11] },
+    cam:{ pos:[0,19,20.5], look:[0,0,-11] },
   });
   H.surfaces.push(flatSurface());
   greenMesh(group, H, '#2e8b3a', '#2a7d34');
@@ -1102,7 +1473,7 @@ HOLE_BUILDERS.push(function(){
     tee:{ x:0, z:0.5 }, teeY:PLAT, cup:{ x:0.5, z:-18, y:0 }, drop:{ x:0, z:-1 },
     desc:'Putt it into the big street pipe up top — ride through the dark and pop out on the lower green by the cup.',
     hazardMsg:'IN THE ROUGH! +1 STROKE',
-    cam:{ pos:[0,26,16], look:[0,0,-10] },
+    cam:{ pos:[0,20,21], look:[0,0,-10] },
   });
   H.drop = { x:0, z:-0.5 };
   H.surfaces.push(flatSurface());
@@ -1112,16 +1483,18 @@ HOLE_BUILDERS.push(function(){
   /* plateau visual block + ramp face */
   const plat = new THREE.Mesh(new THREE.BoxGeometry(13, PLAT, 10), MAT.rock);
   plat.position.set(0, PLAT/2, -3); group.add(plat);
+  const platTopT = (()=>{ const t = feltTex('#2e8b3a','#2a7d34'); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(3,2.5); return t; })();
   const platTop = new THREE.Mesh(new THREE.PlaneGeometry(13, 10),
-    new THREE.MeshPhongMaterial({ map:(()=>{ const t = feltTex('#2e8b3a','#2a7d34'); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(3,2.5); return t; })() }));
+    new THREE.MeshPhongMaterial({ map:platTopT, bumpMap:platTopT, bumpScale:0.035 }));
   platTop.rotation.x = -Math.PI/2; platTop.position.set(0, PLAT + 0.005, -3); group.add(platTop);
   (function(){
     const g = new THREE.BufferGeometry();
     const pos = new Float32Array([ -6.5,PLAT,-8,  6.5,PLAT,-8,  -6.5,0,-9.6,
                                     6.5,PLAT,-8,  6.5,0,-9.6,  -6.5,0,-9.6 ]);
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0,2.6, 2.6,2.6, 0,0, 2.6,2.6, 2.6,0, 0,0]), 2));
     g.computeVertexNormals();
-    group.add(new THREE.Mesh(g, new THREE.MeshPhongMaterial({ color:0x55604f, side:THREE.DoubleSide })));
+    group.add(new THREE.Mesh(g, new THREE.MeshPhongMaterial({ map:TEX.rock, bumpMap:TEX.rock, bumpScale:0.06, side:THREE.DoubleSide })));
   })();
   /* perimeter: plateau level for z in [-8,2], ground level below */
   addWall(H, group, -6.5, 2, 6.5, 2, { baseY:PLAT });
@@ -1134,7 +1507,7 @@ HOLE_BUILDERS.push(function(){
   const mouth = new THREE.Vector3(0, PLAT + 0.28, -7.55), out = new THREE.Vector3(2.2, 0.30, -12.6);
   const axis = out.clone().sub(mouth), axisLen = axis.length();
   const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, axisLen, 18, 1, true),
-    new THREE.MeshPhongMaterial({ map:TEX.pipe, specular:0xcccccc, shininess:55, side:THREE.DoubleSide }));
+    new THREE.MeshPhongMaterial({ map:TEX.pipe, bumpMap:TEX.pipe, bumpScale:0.04, specular:0xcccccc, shininess:55, side:THREE.DoubleSide }));
   pipe.position.copy(mouth).add(out).multiplyScalar(0.5);
   pipe.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), axis.clone().normalize());
   group.add(pipe);
@@ -1178,7 +1551,7 @@ HOLE_BUILDERS.push(function(){
     tee:{ x:0, z:0 }, cup:{ x:0, z:-21, y:0 }, drop:{ x:0, z:-11.2 },
     desc:'The bridge rises and drops on its own clock. Cross it while it is down — or take the long bank around the water.',
     hazardMsg:'SPLASH! +1 STROKE',
-    cam:{ pos:[0,26,16], look:[0,0,-11.5] },
+    cam:{ pos:[0,20,21], look:[0,0,-11.5] },
   });
   H.surfaces.push(flatSurface());
   H.surfaces.push({
@@ -1191,7 +1564,7 @@ HOLE_BUILDERS.push(function(){
     function piece(x0,x1,z0,z1){
       const tex = feltTex('#2e8b3a','#2a7d34'); tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
       tex.repeat.set((x1-x0)/4, (z1-z0)/4);
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(x1-x0, z1-z0), new THREE.MeshPhongMaterial({ map:tex, shininess:4 }));
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(x1-x0, z1-z0), new THREE.MeshPhongMaterial({ map:tex, bumpMap:tex, bumpScale:0.035, shininess:4 }));
       m.rotation.x = -Math.PI/2; m.position.set((x0+x1)/2, 0, (z0+z1)/2); group.add(m);
     }
     piece(b.minX, b.maxX, CH.z1, b.maxZ);
@@ -1225,7 +1598,7 @@ HOLE_BUILDERS.push(function(){
   deckTrim.position.set(0, 0.1, CH.z1-CH.z0-0.15); pivot.add(deckTrim);
   group.add(pivot);
   for(const sx of [-1,1]){
-    const towerP = new THREE.Mesh(new THREE.BoxGeometry(0.5, 3.4, 0.5), MAT.black);
+    const towerP = new THREE.Mesh(new THREE.BoxGeometry(0.5, 3.4, 0.5), MAT.woodDark);
     towerP.position.set(sx*(CH.deckX+0.45), 1.7, CH.z0); group.add(towerP);
   }
   const lampMat = new THREE.MeshPhongMaterial({ color:0x22cc55, emissive:0x22cc55, emissiveIntensity:1 });
@@ -1249,6 +1622,7 @@ HOLE_BUILDERS.push(function(){
     const down = th < 5;
     lampMat.color.setHex(down ? 0x22cc55 : 0xff3333);
     lampMat.emissive.setHex(down ? 0x22cc55 : 0xff3333);
+    TEX.water.offset.x = (HT * 0.03) % 1; /* the channel flows */
   };
   H.bridgeAngle = bridgeAngle;
   holeSign(group, -3.7, 1.0, 0, '6 · DRAWBRIDGE', 'PAR 3', 0.35);
@@ -1269,7 +1643,7 @@ HOLE_BUILDERS.push(function(){
     tee:{ x:-4.15, z:-14 }, teeY:TOP, cup:{ x:-6.96, z:-9.65, y:0 }, drop:{ x:-4.15, z:-13 },
     desc:'Tee off on top of the tower and ride the spiral all the way down to the green at its base.',
     hazardMsg:'OFF THE TOWER! +1 STROKE',
-    cam:{ pos:[0,28,17], look:[0,0,-11.5] },
+    cam:{ pos:[0,21,22], look:[0,0,-11.5] },
   });
   H.drop = { x:-6.2, z:-8.6 };
   H.surfaces.push(flatSurface());
@@ -1281,45 +1655,50 @@ HOLE_BUILDERS.push(function(){
   /* tower */
   const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.9, 3.1, TOP + 0.6, 24), MAT.rock);
   tower.position.set(C.x, (TOP+0.6)/2 - 0.3, C.z); group.add(tower);
-  const roofC = new THREE.Mesh(new THREE.ConeGeometry(2.1, 1.05, 24),
-    new THREE.MeshPhongMaterial({ color:0x7e1f28, specular:0x441111, shininess:20 }));
+  const roofC = new THREE.Mesh(new THREE.ConeGeometry(2.1, 1.05, 24), MAT.roofRed);
   roofC.position.set(C.x, TOP + 0.82, C.z); group.add(roofC);
   const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), MAT.neonAmber);
   beacon.position.set(C.x, TOP + 1.5, C.z); group.add(beacon);
   H.circles.push({ x:C.x, z:C.z, r:2.95 });
-  /* spiral ribbon: top surface + outer rail strip */
-  const pos = [], idx = [];
+  /* spiral ribbon: top surface + outer rail strip (UVs added in v2.2 — without
+     them the felt texture sampled a single corner texel and read flat) */
+  const pos = [], idx = [], uvs = [];
   const steps = 90;
   for(let i=0;i<=steps;i++){
     const p = (i/steps)*360, a = p*Math.PI/180, h = trackH((p + SEAM) % 360);
     const ca = Math.cos(a), sa = Math.sin(a);
     pos.push(C.x + ca*RIN, h, C.z + sa*RIN,  C.x + ca*ROUT, h, C.z + sa*ROUT,
              C.x + ca*ROUT, h, C.z + sa*ROUT, C.x + ca*ROUT, h + 0.5, C.z + sa*ROUT);
+    const u = i/steps * 12;
+    uvs.push(u, 0,  u, 1,  u, 1,  u, 1.35);
     if(i < steps){ const b0 = i*4;
       idx.push(b0, b0+1, b0+4, b0+1, b0+5, b0+4,  b0+2, b0+3, b0+6, b0+3, b0+7, b0+6); }
   }
   const ribbonGeo = new THREE.BufferGeometry();
   ribbonGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  ribbonGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   ribbonGeo.setIndex(idx); ribbonGeo.computeVertexNormals();
+  const ribbonT = (()=>{ const t=feltTex('#7a3d99','#71378f'); t.wrapS=t.wrapT=THREE.RepeatWrapping; return t; })();
   const ribbon = new THREE.Mesh(ribbonGeo, new THREE.MeshPhongMaterial({
-    map:(()=>{ const t=feltTex('#7a3d99','#71378f'); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(10,1); return t; })(),
-    side:THREE.DoubleSide, shininess:6 }));
+    map:ribbonT, bumpMap:ribbonT, bumpScale:0.03, side:THREE.DoubleSide, shininess:6 }));
   group.add(ribbon);
   /* platform disc sector — manual fan in world coords, phi in [SEAM-2, 212] */
   (function(){
-    const pos = [], idx = [], a0 = (SEAM-2)*Math.PI/180, a1 = 212*Math.PI/180, N = 16;
+    const pos = [], idx = [], uvs = [0, 0], a0 = (SEAM-2)*Math.PI/180, a1 = 212*Math.PI/180, N = 16;
     pos.push(C.x, TOP, C.z);
     for(let i=0;i<=N;i++){
       const a = a0 + (a1-a0)*i/N;
       pos.push(C.x + Math.cos(a)*5.45, TOP, C.z + Math.sin(a)*5.45);
+      uvs.push(Math.cos(a)*5.45/4, Math.sin(a)*5.45/4);
     }
     for(let i=1;i<=N;i++) idx.push(0, i, i+1);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     g.setIndex(idx); g.computeVertexNormals();
+    const platT2 = (()=>{ const t=feltTex('#7a3d99','#71378f'); t.wrapS=t.wrapT=THREE.RepeatWrapping; return t; })();
     const m = new THREE.Mesh(g, new THREE.MeshPhongMaterial({
-      map:(()=>{ const t=feltTex('#7a3d99','#71378f'); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(3,3); return t; })(),
-      side:THREE.DoubleSide, shininess:6 }));
+      map:platT2, bumpMap:platT2, bumpScale:0.03, side:THREE.DoubleSide, shininess:6 }));
     group.add(m);
     const skirt = new THREE.Mesh(new THREE.CylinderGeometry(5.45, 5.45, TOP, 24, 1, true),
       new THREE.MeshPhongMaterial({ color:0x3a3f4a, side:THREE.DoubleSide }));
@@ -1362,7 +1741,7 @@ HOLE_BUILDERS.push(function(){
     tee:{ x:0, z:0 }, cup:{ x:-1.15, z:-20.5, y:0 }, drop:{ x:0, z:-1 },
     desc:'Two ways home: thread the narrow chute straight at the cup, or take the wide fairway the long way around.',
     hazardMsg:'IN THE ROUGH! +1 STROKE',
-    cam:{ pos:[0,26,16], look:[0,0,-11.5] },
+    cam:{ pos:[0,20,21], look:[0,0,-11.5] },
   });
   H.surfaces.push(flatSurface());
   greenMesh(group, H, '#2e8b3a', '#2a7d34');
@@ -1393,7 +1772,7 @@ HOLE_BUILDERS.push(function(){
     tee:{ x:0, z:0 }, cup:{ x:0, z:-25.5, y:B2 }, drop:{ x:2.9, z:-18.3 },
     desc:'Three rooftops, two ramps, one chrome J gate. The cup waits on the last roof under the Hustle City sign.',
     hazardMsg:'OFF THE ROOF! +1 STROKE',
-    cam:{ pos:[0,29,17], look:[0,0,-13] },
+    cam:{ pos:[0,22,23], look:[0,1.2,-13] },
   });
   /* NO flat surface: off a roof = a fall */
   H.surfaces.push(rectSurface(-6.5, 6.5, -9, 2, 0));                 /* roof A */
@@ -1411,8 +1790,9 @@ HOLE_BUILDERS.push(function(){
   function slab(x0,x1,z0,z1,top,thick){
     const m = new THREE.Mesh(new THREE.BoxGeometry(x1-x0, thick, z1-z0), MAT.roof);
     m.position.set((x0+x1)/2, top - thick/2, (z0+z1)/2); group.add(m);
+    const slabT = (()=>{ const tx=feltTex('#2e8b3a','#2a7d34'); tx.wrapS=tx.wrapT=THREE.RepeatWrapping; tx.repeat.set(3,2); return tx; })();
     const t = new THREE.Mesh(new THREE.PlaneGeometry(x1-x0, z1-z0),
-      new THREE.MeshPhongMaterial({ map:(()=>{ const tx=feltTex('#2e8b3a','#2a7d34'); tx.wrapS=tx.wrapT=THREE.RepeatWrapping; tx.repeat.set(3,2); return tx; })() }));
+      new THREE.MeshPhongMaterial({ map:slabT, bumpMap:slabT, bumpScale:0.035 }));
     t.rotation.x = -Math.PI/2; t.position.set((x0+x1)/2, top + 0.006, (z0+z1)/2); group.add(t);
   }
   slab(-6.5, 6.5, -9, 2, 0, 0.7); slab(-6.5, 6.5, -19, -11.5, B1, 0.7); slab(-5, 5, -28.5, -21.5, B2, 0.7);
@@ -1421,13 +1801,26 @@ HOLE_BUILDERS.push(function(){
     const pos = new Float32Array([ x0,hA+0.006,zA,  x1,hA+0.006,zA,  x0,hB+0.006,zB,
                                    x1,hA+0.006,zA,  x1,hB+0.006,zB,  x0,hB+0.006,zB ]);
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0,0, 1,0, 0,1, 1,0, 1,1, 0,1]), 2));
+    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0,0, 3,0, 0,1, 3,0, 3,1, 0,1]), 2));
     g.computeVertexNormals();
+    const rampT = (()=>{ const tx=feltTex('#2e8b3a','#2a7d34'); tx.wrapS=tx.wrapT=THREE.RepeatWrapping; return tx; })();
     const m = new THREE.Mesh(g, new THREE.MeshPhongMaterial({
-      map:(()=>{ const tx=feltTex('#2e8b3a','#2a7d34'); return tx; })(), side:THREE.DoubleSide }));
+      map:rampT, bumpMap:rampT, bumpScale:0.03, side:THREE.DoubleSide }));
     group.add(m);
   }
   rampMesh(-6.5, 6.5, -9, -11.5, 0, B1); rampMesh(1.2, 4.6, -19, -21.5, B1, B2);
+  /* the upper roofs sit ON buildings (they floated over the street before) */
+  const facadeT = buildingTex(); facadeT.wrapS = facadeT.wrapT = THREE.RepeatWrapping; facadeT.repeat.set(3, 1);
+  const facadeM = new THREE.MeshPhongMaterial({ map:facadeT, color:0xc9cfd6, specular:0x222a33, shininess:14 });
+  const supB = new THREE.Mesh(new THREE.BoxGeometry(12.6, 0.6, 7.1), facadeM);
+  supB.position.set(0, 0.2, -15.25); group.add(supB);
+  const supC = new THREE.Mesh(new THREE.BoxGeometry(9.6, 1.75, 6.6), facadeM);
+  supC.position.set(0, 0.78, -25); group.add(supC);
+  const concM = new THREE.MeshPhongMaterial({ color:0x4c525b, specular:0x111111, shininess:8 });
+  const rs1 = new THREE.Mesh(new THREE.BoxGeometry(12.6, 0.16, 2.9), concM);
+  rs1.position.set(0, 0.45, -10.25); rs1.rotation.x = 0.431; group.add(rs1);
+  const rs2 = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.16, 2.9), concM);
+  rs2.position.set(2.9, 1.6, -20.25); rs2.rotation.x = 0.431; group.add(rs2);
   /* parapets */
   addWall(H, group, -6.5, 2, 6.5, 2, {});
   addWall(H, group, -6.5, -9, -6.5, 2, {}); addWall(H, group, 6.5, -9, 6.5, 2, {});
@@ -1463,8 +1856,10 @@ HOLE_BUILDERS.push(function(){
 
 /* ============================================================ GAME FLOW */
 const S = { screen:'title', holeIdx:0, scores:Array(9).fill(null), strokes:0,
-            H:null, group:null, B:null, HT:0, offered:false, drag:null, splashT:0, doneT:-1 };
+            H:null, group:null, B:null, HT:0, offered:false, drag:null, splashT:0, doneT:-1,
+            aim:null, charge:0, charging:false };
 const HOLES = HOLE_BUILDERS.map(b=>b());
+HOLES.forEach(h=>shadowsIn(h.group));
 function shotSpeed(power){ return MAX_SPEED * Math.pow(power, 0.9); }
 function totalScore(){ return S.scores.reduce((a,b)=>a+(b||0), 0); }
 function totalPar(){ return HOLES.reduce((a,h)=>a+h.def.par, 0); }
@@ -1510,15 +1905,23 @@ function renderMap(){
 }
 function allDone(){ return S.scores.every(s=>s!==null); }
 
+function aimAtCup(){
+  if(!S.B || !S.H){ S.aim = null; return; }
+  const dx = S.H.cup.x - S.B.x, dz = S.H.cup.z - S.B.z, l = Math.hypot(dx, dz) || 1;
+  S.aim = { dx: dx/l, dz: dz/l };
+}
 function loadHole(i){
   if(S.group){ scene.remove(S.group); S.group.traverse(o=>{ if(o.geometry) o.geometry.dispose(); }); }
   S.holeIdx = i;
   const h = HOLES[i]; S.H = h.def; S.group = h.group;
   scene.add(S.group);
   S.HT = 0; S.strokes = 0; S.doneT = -1; S.splashT = 0;
+  S.charging = false; S.charge = 0;
+  const fill = $('power-fill'); if(fill) fill.style.height = '0%';
   const H = S.H;
   const gy = groundAt(H, H.tee.x, H.tee.z, (H.teeY||0) + 0.05);
   S.B = newBall(H.tee.x, H.tee.z, Number.isNaN(gy) ? (H.teeY||0) : gy);
+  aimAtCup();
   camera.position.set(H.cam.pos[0], H.cam.pos[1], H.cam.pos[2]);
   camera.lookAt(H.cam.look[0], H.cam.look[1], H.cam.look[2]);
   glow.position.set(H.cam.look[0], 12, H.cam.look[2]);
@@ -1544,6 +1947,7 @@ function resetToDrop(){
   const H = S.H;
   const gy = groundAt(H, H.drop.x, H.drop.z, S.B.y + 2);
   S.B = newBall(H.drop.x, H.drop.z, Number.isNaN(gy) ? 0 : gy);
+  aimAtCup();
   syncBallMesh();
   avStartFade(); /* the ball teleported to the drop — the golfer fade-moves to it */
 }
@@ -1590,7 +1994,14 @@ $('btn-again').addEventListener('click', ()=>{
   S.scores = Array(9).fill(null); S.offered = false; renderMap(); showScreen('screen-map');
 });
 
-/* ---------------- pull-back input ---------------- */
+/* ---------------- input: drag to AIM, hold POWER to charge ----------------
+   v2.2 control scheme (Joshua, 2026-12-05): "Aim it and then hold to charge."
+   A drag on the course sets the aim direction only (pull-back style, same
+   feel as before) and the aim STAYS set — the golfer lines up on it. Power
+   comes from the red POWER button: press and hold, the gauge fills over
+   CHARGE_TIME seconds (slow + smooth so soft putts are easy to dial), let
+   go and the golfer swings at exactly that charge. */
+const CHARGE_TIME = 2.4;
 const raycaster = new THREE.Raycaster();
 function pointerWorld(e){
   const r = renderer.domElement.getBoundingClientRect();
@@ -1611,43 +2022,38 @@ function aimCapLength(H, x, z, dx, dz, maxLen){
   }
   return best;
 }
+let aimKey = '';
+function refreshAim(){
+  if(S.screen !== 'play' || !S.B || S.B.mode !== 'aim' || AV.pending || !S.aim){
+    if(aimKey){ clearAim(); aimKey = ''; }
+    return;
+  }
+  const key = [S.B.x.toFixed(2), S.B.z.toFixed(2), S.aim.dx.toFixed(3), S.aim.dz.toFixed(3)].join(',');
+  if(key === aimKey) return;
+  aimKey = key;
+  const L = aimCapLength(S.H, S.B.x, S.B.z, S.aim.dx, S.aim.dz, 7);
+  const y = S.B.y + BALL_R + 0.03;
+  setAim([ new THREE.Vector3(S.B.x, y, S.B.z),
+           new THREE.Vector3(S.B.x + S.aim.dx*L, y, S.B.z + S.aim.dz*L) ]);
+}
 function dragStart(e){
-  if(S.screen !== 'play' || !S.B || S.B.mode !== 'aim' || !AV.ready) return;
+  if(S.screen !== 'play' || !S.B || S.B.mode !== 'aim' || !AV.ready || S.charging) return;
   const p = pointerWorld(e);
-  S.drag = { x0:p.x, z0:p.z, power:0, dx:0, dz:1 };
+  S.drag = { x0:p.x, z0:p.z };
   e.preventDefault();
 }
 function dragMove(e){
   if(!S.drag || !S.B) return;
   const p = pointerWorld(e);
-  let vx = S.drag.x0 - p.x, vz = S.drag.z0 - p.z; /* pull back: shot goes opposite the drag */
+  const vx = S.drag.x0 - p.x, vz = S.drag.z0 - p.z; /* pull back: aim goes opposite the drag */
   const len = Math.hypot(vx, vz);
-  const power = clamp(len / 7, 0, 1);
-  S.drag.power = power;
-  if(len > 0.001){ S.drag.dx = vx/len; S.drag.dz = vz/len; }
-  $('power-fill').style.width = (power*100).toFixed(1)+'%';
-  if(power > 0.02){
-    const L = aimCapLength(S.H, S.B.x, S.B.z, S.drag.dx, S.drag.dz, 1.6 + power*7);
-    const y = S.B.y + BALL_R + 0.03;
-    setAim([ new THREE.Vector3(S.B.x, y, S.B.z),
-             new THREE.Vector3(S.B.x + S.drag.dx*L, y, S.B.z + S.drag.dz*L) ]);
-  } else clearAim();
+  if(len > 0.35){ S.aim = { dx: vx/len, dz: vz/len }; refreshAim(); }
   e.preventDefault();
 }
 function dragEnd(e){
   if(!S.drag) return;
-  const d = S.drag; S.drag = null;
-  $('power-fill').style.width = '0%';
-  clearAim();
-  if(S.screen !== 'play' || !S.B || S.B.mode !== 'aim') return;
-  if(d.power < 0.05) return;
-  const sp = shotSpeed(d.power);
-  S.strokes++;
-  $('stroke-pill').textContent = 'STROKE '+(S.strokes+1);
-  /* the golfer swings — the ball launches when the putter comes through */
-  AV.pending = { vx: d.dx * sp, vz: d.dz * sp, launched:false };
-  AV.mode = 'swing'; AV.swingT = 0;
-  $('hint').style.opacity = '0.35';
+  S.drag = null;
+  refreshAim(); /* the aim stays set — the golfer stays lined up on it */
 }
 const cvs = renderer.domElement;
 cvs.addEventListener('touchstart', dragStart, { passive:false });
@@ -1656,6 +2062,46 @@ cvs.addEventListener('touchend', dragEnd);
 cvs.addEventListener('mousedown', dragStart);
 window.addEventListener('mousemove', e=>{ if(S.drag) dragMove(e); });
 window.addEventListener('mouseup', dragEnd);
+/* ---- the POWER button: hold to charge, release to putt ---- */
+function chargeStart(e){
+  if(e) e.preventDefault();
+  if(S.charging) return;
+  if(S.screen !== 'play' || !S.B || S.B.mode !== 'aim' || !AV.ready || AV.pending) return;
+  S.charging = true; S.charge = 0;
+  $('btn-power').classList.add('charging');
+  $('power-fill').style.height = '0%';
+}
+function chargeFire(){
+  if(!S.charging) return;
+  S.charging = false;
+  $('btn-power').classList.remove('charging');
+  const p = S.charge; S.charge = 0;
+  $('power-fill').style.height = '0%';
+  if(S.screen !== 'play' || !S.B || S.B.mode !== 'aim' || !AV.ready || AV.pending) return;
+  if(p < 0.04 || !S.aim) return; /* a tap too short to mean it — no stroke spent */
+  const sp = shotSpeed(p);
+  S.strokes++;
+  $('stroke-pill').textContent = 'STROKE '+(S.strokes+1);
+  /* the golfer swings — the ball launches when the putter comes through */
+  AV.pending = { vx: S.aim.dx * sp, vz: S.aim.dz * sp, launched:false };
+  AV.mode = 'swing'; AV.swingT = 0;
+  clearAim(); aimKey = '';
+  $('hint').style.opacity = '0.35';
+}
+function chargeCancel(){
+  if(!S.charging) return;
+  S.charging = false; S.charge = 0;
+  $('btn-power').classList.remove('charging');
+  $('power-fill').style.height = '0%';
+}
+const pbtn = $('btn-power');
+pbtn.addEventListener('pointerdown', chargeStart);
+pbtn.addEventListener('pointerup', chargeFire);
+pbtn.addEventListener('pointerleave', chargeFire);
+pbtn.addEventListener('pointercancel', chargeCancel);
+pbtn.addEventListener('touchstart', chargeStart, { passive:false });
+pbtn.addEventListener('touchend', e=>{ e.preventDefault(); chargeFire(); });
+pbtn.addEventListener('contextmenu', e=>e.preventDefault());
 
 /* ---------------- main loop ---------------- */
 const clock = new THREE.Clock();
@@ -1675,6 +2121,11 @@ function animate(){
     S.H._ht = S.HT;
     if(S.H.update) S.H.update(S.group, S.HT, S.B);
     if(S.screen === 'play' && S.B){
+      if(S.charging){
+        S.charge = Math.min(1, S.charge + dt / CHARGE_TIME);
+        $('power-fill').style.height = (S.charge*100).toFixed(1)+'%';
+      }
+      refreshAim();
       if(S.B.mode === 'splash'){
         S.splashT += dt;
         ballMesh.position.y -= dt * 1.4;
@@ -1710,9 +2161,11 @@ animate();
 
 /* ---------------- QA / debug hook ---------------- */
 window.__mini = {
-  version: 'hc-mini-2.1',
+  version: 'hc-mini-2.2',
   state(){ return { screen:S.screen, hole:S.holeIdx+1, name:S.H ? S.H.name : null,
     strokes:S.strokes, scores:S.scores.slice(), ballMode:S.B ? S.B.mode : null,
+    charge:+S.charge.toFixed(3), charging:S.charging,
+    aim:S.aim ? { dx:+S.aim.dx.toFixed(3), dz:+S.aim.dz.toFixed(3) } : null,
     ball:S.B ? { x:+S.B.x.toFixed(3), z:+S.B.z.toFixed(3), y:+S.B.y.toFixed(3) } : null,
     avatar:{ mode:AV.mode, ready:AV.ready, x:+AV.x.toFixed(3), z:+AV.z.toFixed(3), y:+AV.y.toFixed(3),
              distToBall: S.B ? +Math.hypot(AV.x-S.B.x, AV.z-S.B.z).toFixed(3) : null,
