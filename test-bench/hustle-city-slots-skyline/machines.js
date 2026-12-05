@@ -92,6 +92,26 @@ const SKYLINE = {
      spins. */
   blackoutShare: 0.25,
   blackoutLadder: [1, 2, 4, 7, 11, 16, 23, 32, 43, 60],
+  /* SKULL VAULT door share (2026-12-05, Joshua: "Add the skull vault
+     to all our slot machines as one of the bonus games. But keep them
+     random"): vaultShare of door triggers play the SKULL VAULT — the
+     same 12-door game as Casino Classics and Poker Luxe, ported whole
+     from Classics: 9 blue-chip prizes + 3 skulls behind riveted doors;
+     every door PAYS ON THE SPOT into the balance, a skull ENDS the
+     vault and never takes back what was collected, STOP ends it
+     early. The vault is dealt FIRST in doSpin's split, so the four
+     older games keep their conditional shares of what remains and
+     the door now deals five games at an even 20% each overall
+     (Bridge / Blackout / Wheel / Dice / Vault); the door frequency
+     itself is unchanged (exact 4.944% = 1 in 20.2 paid spins), so
+     the VAULT fires on ~1 in 101 paid spins. Prize scale is
+     Skyline's own: pick-until-skull EV = sum/(skulls+1) = 6.00/4
+     = 1.50x total bet — level with this machine's BONUS WHEEL
+     (EV 1.50x) and just over the DICE ROLL (1.38x) — mirroring
+     Classics' structure (one big door, the rest small) the way
+     Classics' scale mirrors Luxe's. */
+  vaultShare: 0.2,
+  vault: { prizes: [3.9, 0.45, 0.34, 0.34, 0.34, 0.16, 0.16, 0.16, 0.15], skulls: 3 },
   paytable: {
     VT: { 3: 61, 4: 219, 5: 2500 },
     WD: { 3: 37, 4: 137, 5: 500 },
