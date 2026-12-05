@@ -2049,7 +2049,13 @@ const Celeb = {
     $('#celeb').classList.add('show');
     try { v.currentTime = 0; } catch (e) { /* not seekable yet — plays from the top anyway */ }
     const p = v.play();
-    if (p && p.catch) p.catch(() => { this.failed[kind] = true; this.hide(); });
+    // An AbortError here is benign — it means our own hide()/pause()
+    // (the next throw starting, a newer celebration) interrupted a
+    // still-pending play(). Latching 'failed' on it would silence
+    // every later celebration of this kind for the whole session —
+    // the bug the v19 coverage rig caught (plays froze mid-game).
+    // Only a genuine playback failure marks the clip failed.
+    if (p && p.catch) p.catch(err => { if (!err || err.name !== 'AbortError') { this.failed[kind] = true; this.hide(); } });
     this.timer = setTimeout(() => this.hide(), 3300);
     return true;
   },
@@ -3499,7 +3505,7 @@ requestAnimationFrame(tick);
 /* debug / test hooks (used by the drift + match harnesses) */
 window.CB3D = {
   L, save: () => save,
-  version: 'v20-roster',
+  version: 'v21-celeb-fix',
   celeb: () => ({ kind: Celeb.kind, streaks: { ...streaks }, failed: { ...Celeb.failed },
     ready: { strike: Celeb.ready('strike'), spare: Celeb.ready('spare'), turkey: Celeb.ready('turkey') },
     plays: { ...Celeb.plays },
