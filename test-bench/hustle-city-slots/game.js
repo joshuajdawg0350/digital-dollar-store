@@ -1325,6 +1325,7 @@
      machine's standard 1,000 starting credits, $25 bet, unlocks reset to
      the fresh 1,000-credit peak. */
   newGameBtn.addEventListener('click', () => {
+    if(window.HC_HS&&peak>START_CREDITS)HC_HS.offer('slotsClassics',peak);
     credits = START_CREDITS; betSel = BET_MIN; peak = START_CREDITS; lastUnlocked = unlockedMax();
     newGameBtn.classList.remove('on');
     renderReadouts(0); renderBet(); buildPaytable(); save();
