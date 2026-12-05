@@ -224,6 +224,28 @@
   </div>
 </section>
 
+<div class="vault-overlay" id="vaultOverlay" aria-hidden="true" aria-label="Skull Vault">
+  <div class="bonus-card vault-card">
+    <h2 class="bonus-title">SKULL VAULT</h2>
+    <p class="bonus-rules">The BONUS DOOR cracked the vault — twelve doors, on the house. Nine hide <b>blue chips</b> worth <b>× your total bet</b> (one big door hides <b class="gold">3.9×</b>); three hide <b class="bad">SKULLS</b>. Every door you open <b>PAYS YOU ON THE SPOT</b> — watch your credits climb. Open a <b class="bad">SKULL</b> and the vault ends: you <b>keep everything you collected</b>, and whatever is still behind the other doors stays locked. Clear all nine for the full <b>6×</b>.</p>
+    <div class="vault-readouts">
+      <div class="vault-readout"><label>COLLECTED</label><div class="led vault-led" id="vaultLed">0</div></div>
+      <div class="vault-readout"><label>DOORS LEFT</label><div class="led vault-led" id="vaultDoorsLed">12</div></div>
+      <div class="vault-readout"><label>SKULLS LEFT</label><div class="led vault-led bad" id="vaultSkullsLed">3</div></div>
+    </div>
+    <div class="vault-grid" id="vaultGrid"></div>
+    <button class="btn vault-bank-btn" id="vaultBankBtn" type="button" disabled>STOP — END VAULT</button>
+    <div class="vault-end" id="vaultEnd" aria-hidden="true">
+      <img class="vault-end-img" id="vaultEndImg" src="assets/vault-skull.webp" alt="SKULL" draggable="false">
+      <h3 class="vault-end-title" id="vaultEndTitle">THE SKULL ENDS THE VAULT</h3>
+      <p class="vault-end-line" id="vaultEndLine1"></p>
+      <p class="vault-end-line dim" id="vaultEndLine2"></p>
+      <button class="btn vault-end-btn" id="vaultEndBtn" type="button" disabled>CONTINUE</button>
+    </div>
+    <div class="bonus-msg" id="vaultMsg" aria-live="polite">Pick a door!</div>
+  </div>
+</div>
+
 <div class="wheel-overlay" id="wheelOverlay" aria-hidden="true" aria-label="Bonus wheel">
   <div class="wheel-card">
     <h2 class="wheel-title">BONUS WHEEL</h2>
@@ -279,6 +301,7 @@
       <li>3+ <b>BONUS DOOR</b> symbols (the big green <b>$</b>) anywhere open the <b>BONUS DOOR</b> — the <b>only</b> way into the bonus games. Behind the door, the <b>DICE ROLL</b> bonus: the pot starts at 0 / 30 / 60 × your line bet for 3 / 4 / 5 dice. Every roll of the two dice adds its total × 3 × line bet to the pot — but roll a <b>7</b> and the pot <b>busts</b> to zero. After any safe roll you choose: <b>BANK IT</b> and keep the pot, or <b>ROLL AGAIN</b> and push your luck. Half the time the <b>BONUS WHEEL</b> opens instead: one spin, 12 wedges, every wedge pays × your total bet — MINI 4× · MINOR 9× · MAJOR 15× · GRAND 25×.</li>
       <li><b>BRIDGE RUN</b> (bonus pool game): race the rival across 5 neon spans paying 2× / 4× / 7× / 12× / 20× your total bet, plus a +20× finish bonus for crossing all five. Hold GAS to stage your launch, launch on green, and shift in the green zone — hold it in the red too long and the motor blows. After each span you may PIT and bank the prize or RACE ON; a lost or blown race costs one of your 2 engines, and spans 2 and 4 lock their prize in for good.</li>
       <li><b>BLACKOUT</b> (bonus pool game): the tower lights its windows in a sequence — watch, memorize, then tap the windows back in the same order. Round 1 shows 3 windows and every round adds one more; completing a round raises the prize up the ladder — 1× / 2× / 4× / 7× / 11× / 16× / 23× / 32× / 43× / 60× your total bet. After every round you choose: <b>BANK IT</b> and walk with the prize, or <b>KEEP GOING</b> for the next round. One wrong window and the building goes <b>DARK</b> — the unbanked prize is lost. Clear all 10 rounds and the top prize banks itself.</li>
+      <li><b>SKULL VAULT</b> (bonus pool game): 12 riveted doors — 9 hide <b>blue-chip prizes</b> (3.9×, 0.45×, 0.34×, 0.34×, 0.34×, 0.16×, 0.16×, 0.16× and 0.15× your total bet — 6× in all) and 3 hide <b>SKULLS</b>. Every door you open <b>pays you on the spot</b> — open a SKULL and the vault ends: you keep everything you collected, and what is still behind the other doors stays locked. Tap <b>STOP</b> any time to end the vault early and keep what you have. Clear all nine chip doors to take the whole 6×.</li>
       <li>Credits are saved on this device. Run out of credits — or drop below your bet — and a <b>NEW GAME</b> button appears: it starts you over with 1,000 fresh credits (and resets the max-bet ladder).</li>
     </ul>
     <p class="sheet-legal">Play credits only — no cash value, no prizes. © 2026 J-Dawgs Industries LLC</p>
