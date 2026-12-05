@@ -1,10 +1,17 @@
 /* Hustle City Cosmic Bowling — 3D REBUILD: renderer, input, game flow.
    True 3D (Three.js WebGL) on the proven logic core (logic3d.js).
-   Default alley is a clean neutral house lane — Joshua picks the final
-   looks separately; nothing aesthetic blocks the game.
+   Looks: v4–v7 shipped the REGULAR white classic face; v8 added the
+   COSMIC black-neon face. v10 (Joshua, 2026-12-03: "I like all ten.
+   Make them options") makes the looks selectable: the ten cosmic
+   faces (cosmic-10/SPECS.md) plus the ten regular lights-up faces
+   (regular-10/SPECS.md) in one picker, saved with the career. Skin
+   only — the same alley and the same game wearing the picked look,
+   menus included. Every sign carries the unified Sign Spec: HUSTLE
+   CITY 20% bigger in electric chrome, J-DAWGS across the top in
+   near-black letters with a chrome outline, on every version.
    Sound is the standing synthesized WebAudio placeholder (flagged in
    the build record — bowling sound direction is Joshua's open call).
-   (c) 2026 J-Dawgs Industries LLC. */
+   (c) 2026 J-Dawgs Industries. */
 'use strict';
 const L = window.BowlLogic3D;
 const $ = s => document.querySelector(s);
@@ -15,12 +22,475 @@ let save;
 try { save = JSON.parse(localStorage.getItem(SAVE_KEY)) || L.defaultSave(); }
 catch (e) { save = L.defaultSave(); }
 if (!save.balls) save = L.defaultSave();
+/* v18 migration: records for balls added since the save was made,
+   and the starter rack is always open (never un-owns anything). */
+for (const b of L.BALLS) if (!save.balls[b.id]) save.balls[b.id] = { owned: false, level: 1, cards: 0 };
+for (const id of L.STARTER_BALLS) save.balls[id].owned = true;
+if (typeof save.skin !== 'string') save.skin = null;
+if (typeof save.ballDesign !== 'string') save.ballDesign = null;
+if (typeof save.p1Name !== 'string' || !save.p1Name) save.p1Name = 'PLAYER 1';
+if (typeof save.p2Name !== 'string' || !save.p2Name) save.p2Name = 'PLAYER 2';
+if (typeof save.hintOff !== 'boolean') save.hintOff = false;
 let savedT = null;
 function persist() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
   const el = $('#savedTag'); el.classList.add('on');
   clearTimeout(savedT); savedT = setTimeout(() => el.classList.remove('on'), 900);
 }
+
+/* ================= looks: lane skins + ball designs (v10) =================
+   Joshua, 2026-12-03: "I like all ten. Make them options." — the ten
+   cosmic faces (cosmic-10/SPECS.md) and the ten regular lights-up
+   faces (regular-10/SPECS.md) as selectable lane skins, plus a ball
+   DESIGN picker: 50 custom designs wear over the 9-ball roster's stat
+   lines (the pick changes the look only; PWR/SPN/ACC/CTL stay the
+   roster's). Both picks persist in the save. Skin-only: nothing here
+   touches gameplay, physics, scoring, career, or input.
+   Every skin def is a partial merged over SKIN_BASE (the exact v8
+   values), so the default look stays pixel-faithful. The unified Sign
+   Spec lives in signTexture(): HUSTLE CITY at size 110 (20% bigger)
+   in electric chrome, J-DAWGS across the top in near-black letters
+   with a chrome outline — every version, cosmic and regular alike. */
+function hxA(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`;
+}
+function mixHex(h1, h2, f) {
+  const a = parseInt(h1.slice(1), 16), b = parseInt(h2.slice(1), 16);
+  const ch = (s) => Math.round(((a >> s) & 255) * (1 - f) + ((b >> s) & 255) * f);
+  return '#' + [16, 8, 0].map(s => ch(s).toString(16).padStart(2, '0')).join('');
+}
+function deepMerge(base, over) {
+  const o = Array.isArray(base) ? base.slice() : { ...base };
+  if (!over) return o;
+  for (const k in over) {
+    const v = over[k];
+    if (v && typeof v === 'object' && !Array.isArray(v) && base && base[k] && typeof base[k] === 'object' && !Array.isArray(base[k])) o[k] = deepMerge(base[k], v);
+    else o[k] = v;
+  }
+  return o;
+}
+
+const SKIN_BASE = {
+  id: 'v8', name: 'House Cosmic', group: 'cosmic',
+  desc: 'The original cosmic face — black lanes, electric blue and magenta under the black light.',
+  css: { accent: '#38b6ff', accHi: '#7fd0ff', accPale: '#bfe6ff', btn: ['#57c8ff', '#1c6fd9', '#0f4d99', '#2f8fe8'], soft: '#8fb8dd', soft2: '#a9c6e2', hot: '#ffd75e' },
+  lane: { mode: 'hsl', hsl: { h: 232, s: 32, l: 7 }, base: '#0a0d18', shade: 0.05, groove: 'rgba(56,182,255,0.28)', sheen: ['rgba(150,90,255,0.05)', 'rgba(120,80,255,0.025)'], foul: '#ff2bd6', foulGlow: 'rgba(255,43,214,0.35)', foulCore: false, arrow: 'rgba(64,224,255,0.95)', dot: 'rgba(64,224,255,0.95)', spot: 'rgba(255,43,214,0.8)', rough: 0.42, perLane: null, speckle: null },
+  pins: { body: '#aef4ff', stripe: '#ff2bd6', glow: '#8fd8ff', glowI: 0.5 },
+  rail: { color: '#9fd4ff', emissive: '#2255ff', emissiveI: 0.55 },
+  gutter: '#14161c', seating: '#14273d', cushion: '#150a2e', approach: '#120e24', floor: '#05040c', wall: '#07040f', ret: '#1a2230',
+  strips: ['#38b6ff', '#ff2bd6', '#38b6ff', '#ff2bd6'],
+  cosmos: { mode: 'nebula', grad: ['#05020f', '#0a0620', '#030208'], blobs: [[240, 150, 300, 'rgba(124,58,255,0.20)'], [790, 120, 260, 'rgba(56,182,255,0.15)'], [560, 300, 320, 'rgba(255,43,214,0.10)']], stars: 420, aurora: ['#3dff9c', '#7df9ff'], sunBands: ['#ff7ad9', '#ff2bd6', '#c44dff', '#8a2bff'], checker: null, awning: null, halftonePanel: null, band: null, wallStars: false, panelLine: '#c9d4dc' },
+  sign: { field: '#0a0e16', border: '#46536a', borderW: 6, sub: '#38b6ff', headlineStroke: null },
+  monitor: { bg: '#0b1220', header: '#38b6ff', grid: '#46536a', foot: '#8fb8dd', emissive: '#223349', emissiveI: 0.7, variants: null },
+  poster: { bg: '#0a0e16', border: '#38b6ff', small: '#38b6ff', tag: '#8fb8dd', motif: 'none', bigMode: 'chrome', bigColor: '#ffffff', emissive: '#111a26', emissiveI: 0.8, borderSide: null },
+  returnSkins: null, returnGlowI: 0.3,
+  ballGlow: { tint: null, i: 0.45 },
+  lights: { hemiSky: '#8fb8ff', hemiGround: '#0a0618', hemiI: 0.5, key: '#cfe0ff', keyI: 1.6, fill: '#9fc4ff', fillI: 0.4, deck: '#7a4dff', deckI: 36, uv: '#38b6ff', uvI: 16 },
+  bg: '#030208', fog: '#070312',
+};
+
+/* The lights-up conversion shared by all ten regular faces:
+   the room runs on light instead of glow (regular-10/SPECS.md). */
+const REG_CONV = {
+  lane: { mode: 'flat', shade: 0.05, sheen: ['rgba(255,255,255,0.08)', 'rgba(255,255,255,0.04)'] },
+  pins: { body: '#ffffff', glow: '#ffffff', glowI: 0.06 },
+  rail: { color: '#c9d4de', emissive: '#ffffff', emissiveI: 0.06 },
+  strips: ['#ffffff', '#ffffff', '#ffffff', '#ffffff'],
+  cosmos: { mode: 'solid', stars: 0, blobs: [] },
+  monitor: { emissiveI: 0.35 },
+  poster: { emissiveI: 0.25 },
+  returnGlowI: 0.08,
+  ballGlow: { tint: null, i: 0.08 },
+  lights: { hemiSky: '#ffffff', hemiGround: '#3a4a5f', hemiI: 1.05, key: '#ffffff', keyI: 1.9, fill: '#ffffff', fillI: 0.7, deck: '#ffffff', deckI: 18, uv: '#ffffff', uvI: 8 },
+  bg: '#11151b', fog: '#9aa8b5',
+};
+
+const COSMIC_DEFS = [
+  { id: 'high-roller', name: 'High Roller Nights', group: 'cosmic',
+    desc: 'Casino-floor emerald and red neon. The family\'s #1 pick — three first-place votes.',
+    css: { accent: '#00e676', hot: '#ff5a36' },
+    lane: { mode: 'flat', base: '#04120c', groove: 'rgba(0,230,118,0.30)', sheen: ['rgba(0,230,118,0.04)', 'rgba(0,230,118,0.02)'], foul: '#ff2438', foulGlow: 'rgba(255,36,56,0.35)', foulCore: true, arrow: '#e8f4ff', dot: '#e8f4ff', spot: '#00e676' },
+    pins: { body: '#ffffff', stripe: '#00b368', glow: '#00e676', glowI: 0.45 },
+    rail: { emissive: '#ff2438' },
+    gutter: '#0a1410', seating: '#06231a',
+    strips: ['#00e676', '#ff2438', '#00e676', '#ff2438'],
+    cosmos: { grad: ['#04120c', '#07040f', '#030208'], stars: 300, blobs: [[240, 150, 300, 'rgba(255,36,56,0.10)'], [790, 120, 260, 'rgba(124,58,255,0.10)'], [560, 300, 320, 'rgba(0,230,118,0.05)']] },
+    sign: { border: 'chrome', borderW: 10, sub: '#ff2438' },
+    monitor: { header: '#00e676' },
+    poster: { border: '#00e676', small: '#00e676' },
+    returnSkins: [{ base: '#06231a', swirl: '#00e676', glow: '#00e676' }, { base: '#06231a', swirl: '#ff2438', glow: '#00e676' }, { base: '#04150e', swirl: '#00e676', glow: '#ff2438' }],
+    ballGlow: { tint: '#00e676', i: 0.4 },
+    lights: { uv: '#2bffc4', deck: '#8a2bff' } },
+  { id: 'aurora', name: 'Aurora Icehouse', group: 'cosmic',
+    desc: 'Ice cyan lanes under a northern-lights sky — aurora ribbons on the back wall.',
+    css: { accent: '#7df9ff', hot: '#3dff9c' },
+    lane: { mode: 'flat', base: '#071318', groove: 'rgba(125,249,255,0.30)', sheen: ['rgba(61,255,156,0.05)', 'rgba(61,255,156,0.025)'], foul: '#3dff9c', foulGlow: 'rgba(61,255,156,0.35)', arrow: '#dffbff', dot: '#dffbff', spot: '#3dff9c' },
+    pins: { body: '#f4feff', stripe: '#3dff9c', glow: '#7df9ff', glowI: 0.45 },
+    rail: { emissive: '#7df9ff' },
+    gutter: '#0c161c', seating: '#14222b',
+    strips: ['#7df9ff', '#3dff9c', '#7df9ff', '#3dff9c'],
+    cosmos: { mode: 'aurora', grad: ['#050a14', '#07182a', '#030208'], stars: 380, blobs: [] },
+    sign: { border: '#bfe6f2', sub: '#3dff9c' },
+    monitor: { header: '#7df9ff' },
+    poster: { border: '#7df9ff', small: '#7df9ff', motif: 'aurora' },
+    returnSkins: [{ base: '#0a2530', swirl: '#7df9ff', glow: '#7df9ff' }, { base: '#0a2530', swirl: '#3dff9c', glow: '#7df9ff' }, { base: '#081c26', swirl: '#7df9ff', glow: '#3dff9c' }],
+    ballGlow: { tint: '#7df9ff', i: 0.45 },
+    lights: { uv: '#38e1ff', deck: '#2bffb0' } },
+  { id: 'nebula', name: 'Nebula Reef', group: 'cosmic',
+    desc: 'Deep-space reef: teal water-light over a violet deep.',
+    css: { accent: '#29f3e2', hot: '#ff4d6d' },
+    lane: { mode: 'flat', base: '#04141c', groove: 'rgba(41,243,226,0.30)', sheen: ['rgba(15,181,166,0.05)', 'rgba(15,181,166,0.025)'], foul: '#ff4d6d', foulGlow: 'rgba(255,77,109,0.35)', arrow: '#29f3e2', dot: '#29f3e2', spot: '#29f3e2' },
+    pins: { body: '#cfffee', stripe: '#0fb5a6', glow: '#29f3e2', glowI: 0.45 },
+    rail: { emissive: '#29f3e2' },
+    gutter: '#101820', seating: '#06222b',
+    strips: ['#29f3e2', '#ff4d6d', '#29f3e2', '#ff4d6d'],
+    cosmos: { grad: ['#04141c', '#0a0620', '#030208'], blobs: [[240, 150, 300, 'rgba(15,181,166,0.20)'], [790, 120, 260, 'rgba(124,58,255,0.16)'], [560, 300, 320, 'rgba(41,243,226,0.10)']] },
+    sign: { border: '#29f3e2', borderW: 4, sub: '#29f3e2' },
+    monitor: { header: '#29f3e2' },
+    poster: { border: '#29f3e2', small: '#29f3e2' },
+    returnSkins: [{ base: '#062a33', swirl: '#29f3e2', glow: '#29f3e2' }, { base: '#052029', swirl: '#7c3aff', glow: '#29f3e2' }, { base: '#062a33', swirl: '#0fb5a6', glow: '#29f3e2' }],
+    ballGlow: { tint: '#29f3e2', i: 0.5 },
+    lights: { uv: '#29f3e2' } },
+  { id: 'blacklight', name: 'Blacklight Violet', group: 'cosmic',
+    desc: 'Pure UV purple, darker than the house face — the room itself goes blacklight.',
+    css: { accent: '#a35cff', hot: '#ff2bd6' },
+    lane: { mode: 'flat', base: '#0d0518', groove: 'rgba(138,43,255,0.32)', sheen: ['rgba(124,58,255,0.07)', 'rgba(124,58,255,0.035)'], foul: '#ff2bd6', foulGlow: 'rgba(255,43,214,0.35)', arrow: '#c44dff', dot: '#c44dff', spot: '#ff2bd6' },
+    pins: { body: '#b98cff', stripe: '#ff2bd6', glow: '#8a2bff', glowI: 0.55 },
+    rail: { emissive: '#8a2bff' },
+    gutter: '#120a20', seating: '#140a26',
+    strips: ['#8a2bff', '#ff2bd6', '#8a2bff', '#ff2bd6'],
+    cosmos: { grad: ['#0d0518', '#0a0420', '#030208'], blobs: [[240, 150, 300, 'rgba(124,58,255,0.24)'], [790, 120, 260, 'rgba(255,43,214,0.12)'], [560, 300, 320, 'rgba(138,43,255,0.14)']] },
+    sign: { border: '#8a2bff', sub: '#ff2bd6' },
+    monitor: { header: '#a35cff' },
+    poster: { border: '#8a2bff', small: '#c44dff' },
+    returnSkins: [{ base: '#1b0b33', swirl: '#8a2bff', glow: '#c44dff' }, { base: '#1b0b33', swirl: '#ff2bd6', glow: '#8a2bff' }, { base: '#12081f', swirl: '#8a2bff', glow: '#c44dff' }],
+    ballGlow: { tint: '#8a2bff', i: 0.55 },
+    lights: { uv: '#7a4dff', deck: '#5a2bd6', deckI: 44, hemiI: 0.42 } },
+  { id: 'synthwave', name: 'Synthwave Strip', group: 'cosmic',
+    desc: 'Cyan grid lanes, magenta rails, a banded sun going down over the pins.',
+    css: { accent: '#ff2bd6', hot: '#ff7ad9' },
+    lane: { mode: 'grid', base: '#0a0616', groove: 'rgba(0,229,255,0.55)', sheen: null, foul: '#ff5e3a', foulGlow: 'rgba(255,94,58,0.35)', arrow: '#ff2bd6', dot: '#ff2bd6', spot: '#00e5ff' },
+    pins: { body: '#8ff6ff', stripe: '#ff2bd6', glow: '#ff2bd6', glowI: 0.5 },
+    rail: { emissive: '#ff2bd6' },
+    gutter: '#120a24', seating: '#1b0b33', approach: '#150a2e',
+    strips: ['#00e5ff', '#ff2bd6', '#00e5ff', '#ff2bd6'],
+    cosmos: { mode: 'sunset', grad: ['#2a0a4a', '#3d0a3a', '#0a0616'], stars: 200, blobs: [] },
+    sign: { border: '#ff2bd6', sub: '#ff2bd6' },
+    monitor: { header: '#00e5ff' },
+    poster: { border: '#ff2bd6', small: '#00e5ff', motif: 'sunset' },
+    returnSkins: [{ base: '#160a2e', swirl: '#00e5ff', glow: '#ff2bd6' }, { base: '#160a2e', swirl: '#ff2bd6', glow: '#00e5ff' }, { base: '#0f0620', swirl: '#00e5ff', glow: '#ff2bd6' }],
+    ballGlow: { tint: '#ff2bd6', i: 0.5 },
+    lights: { uv: '#38e1ff', deck: '#c44dff' } },
+  { id: 'red-giant', name: 'Red Giant', group: 'cosmic',
+    desc: 'Ember red and orange — white-hot pins under a dying star.',
+    css: { accent: '#ff4a1f', hot: '#ff6a00' },
+    lane: { mode: 'flat', base: '#160507', groove: 'rgba(255,106,0,0.30)', sheen: ['rgba(255,36,56,0.05)', 'rgba(255,36,56,0.025)'], foul: '#ff2438', foulGlow: 'rgba(255,36,56,0.35)', arrow: '#ff2438', dot: '#ff2438', spot: '#ff2438' },
+    pins: { body: '#fff6ec', stripe: '#ff2438', glow: '#ff6a00', glowI: 0.5 },
+    rail: { emissive: '#ff2438' },
+    gutter: '#180a0a', seating: '#1a0508',
+    strips: ['#ff2438', '#ff6a00', '#ff2438', '#ff6a00'],
+    cosmos: { grad: ['#160507', '#12041a', '#030208'], blobs: [[240, 150, 300, 'rgba(255,36,56,0.20)'], [790, 120, 260, 'rgba(124,58,255,0.14)'], [560, 300, 320, 'rgba(255,106,0,0.12)']] },
+    sign: { border: '#ff2438', sub: '#ff2438' },
+    monitor: { header: '#ff4a1f' },
+    poster: { border: '#ff4a1f', small: '#ff4a1f' },
+    returnSkins: [{ base: '#2a0505', swirl: '#ff6a00', glow: '#ff2438' }, { base: '#2a0505', swirl: '#ff2438', glow: '#ff6a00' }, { base: '#1a0303', swirl: '#ff6a00', glow: '#ff2438' }],
+    ballGlow: { tint: '#ff6a00', i: 0.5 },
+    lights: { uv: '#ff3b30', deck: '#b04dff' } },
+  { id: 'toxic', name: 'Toxic Orbit', group: 'cosmic',
+    desc: 'Acid lime and teal — the loudest room in the building.',
+    css: { accent: '#b6ff00', hot: '#d8ff3d' },
+    lane: { mode: 'flat', base: '#061206', groove: 'rgba(182,255,0,0.30)', sheen: ['rgba(57,255,106,0.05)', 'rgba(57,255,106,0.025)'], foul: '#00e5a0', foulGlow: 'rgba(0,229,160,0.35)', arrow: '#d8ff3d', dot: '#d8ff3d', spot: '#00e5a0' },
+    pins: { body: '#d9ff7a', stripe: '#0b6b5a', glow: '#b6ff00', glowI: 0.5 },
+    rail: { emissive: '#b6ff00' },
+    gutter: '#0a140a', seating: '#0a1a0e',
+    strips: ['#b6ff00', '#00e5a0', '#b6ff00', '#00e5a0'],
+    cosmos: { grad: ['#061206', '#04140a', '#030208'], blobs: [[240, 150, 300, 'rgba(57,255,106,0.18)'], [790, 120, 260, 'rgba(0,229,160,0.14)'], [560, 300, 320, 'rgba(182,255,0,0.10)']] },
+    sign: { border: '#b6ff00', sub: '#b6ff00' },
+    monitor: { header: '#b6ff00' },
+    poster: { border: '#b6ff00', small: '#b6ff00' },
+    returnSkins: [{ base: '#12290a', swirl: '#b6ff00', glow: '#b6ff00' }, { base: '#0a2018', swirl: '#00e5a0', glow: '#b6ff00' }, { base: '#12290a', swirl: '#39ff6a', glow: '#b6ff00' }],
+    ballGlow: { tint: '#b6ff00', i: 0.5 },
+    lights: { uv: '#2bff88' } },
+  { id: 'candy', name: 'Candy Nebula', group: 'cosmic',
+    desc: 'Pink, mint and lavender — a sweet shop at the edge of space.',
+    css: { accent: '#ff7ad9', hot: '#7dffc4' },
+    lane: { mode: 'flat', base: '#170a1e', groove: 'rgba(255,122,217,0.30)', sheen: ['rgba(185,140,255,0.06)', 'rgba(185,140,255,0.03)'], foul: '#b98cff', foulGlow: 'rgba(185,140,255,0.35)', arrow: '#7dffc4', dot: '#7dffc4', spot: '#b98cff' },
+    pins: { body: '#ffd3f2', stripe: '#2be8b0', glow: '#ff7ad9', glowI: 0.5 },
+    rail: { emissive: '#ff7ad9' },
+    gutter: '#1c0e26', seating: '#241031',
+    strips: ['#ff7ad9', '#7dffc4', '#ff7ad9', '#7dffc4'],
+    cosmos: { grad: ['#170a1e', '#12041f', '#030208'], stars: 620, blobs: [[240, 150, 300, 'rgba(255,122,217,0.18)'], [790, 120, 260, 'rgba(185,140,255,0.16)'], [560, 300, 320, 'rgba(125,255,196,0.08)']] },
+    sign: { border: '#b98cff', sub: '#7dffc4' },
+    monitor: { header: '#ff7ad9' },
+    poster: { border: '#ff7ad9', small: '#ff7ad9' },
+    returnSkins: [{ base: '#2b1030', swirl: '#ff7ad9', glow: '#ff7ad9' }, { base: '#2b1030', swirl: '#7dffc4', glow: '#ff7ad9' }, { base: '#1e0a24', swirl: '#b98cff', glow: '#ff7ad9' }],
+    ballGlow: { tint: '#ff7ad9', i: 0.5 },
+    lights: { uv: '#ff9cf0', uvI: 14, deck: '#c44dff' } },
+  { id: 'ghostlight', name: 'Ghostlight', group: 'cosmic',
+    desc: 'Moonlight silver monochrome under a full moon — the quiet room.',
+    css: { accent: '#b8cce0', hot: '#ffffff' },
+    lane: { mode: 'flat', base: '#0a0d12', groove: 'rgba(184,204,224,0.30)', sheen: ['rgba(184,204,224,0.04)', 'rgba(184,204,224,0.02)'], foul: '#e8f4ff', foulGlow: 'rgba(232,244,255,0.30)', arrow: '#ffffff', dot: '#ffffff', spot: '#e8f4ff', rough: 0.55 },
+    pins: { body: '#ffffff', stripe: '#9fb2c8', glow: '#dff2ff', glowI: 0.35 },
+    rail: { emissive: '#a8c8e8', emissiveI: 0.15 },
+    gutter: '#0e1218', seating: '#12161c',
+    strips: ['#dff2ff', '#dff2ff', '#dff2ff', '#dff2ff'],
+    cosmos: { mode: 'moon', grad: ['#04060a', '#0a0e16', '#04060a'], stars: 300, blobs: [] },
+    sign: { border: '#9fb6cc', sub: '#b8cce0' },
+    monitor: { header: '#b8cce0', emissive: '#141c26', emissiveI: 0.45 },
+    poster: { border: '#b8cce0', small: '#b8cce0', motif: 'moon' },
+    returnSkins: [{ base: '#1a222c', swirl: '#b8cce0', glow: '#dff2ff' }, { base: '#1a222c', swirl: '#8fa8c8', glow: '#dff2ff' }, { base: '#12161c', swirl: '#b8cce0', glow: '#dff2ff' }],
+    ballGlow: { tint: '#dff2ff', i: 0.3 },
+    lights: { hemiSky: '#bfd4ea', hemiGround: '#0a0c12', hemiI: 0.65, key: '#dfeaff', keyI: 1.7, uv: '#a8c8e8', uvI: 9, deck: '#6a7bd6', deckI: 30 } },
+  { id: 'spectrum', name: 'Full Spectrum', group: 'cosmic',
+    desc: 'Every lane its own colour family — the whole rainbow on the floor at once.',
+    css: { accent: '#00e5ff', hot: '#f4feff' },
+    lane: { mode: 'flat', base: '#07070d', groove: 'rgba(0,229,255,0.30)', sheen: ['rgba(255,255,255,0.03)', 'rgba(255,255,255,0.015)'], foul: '#ffffff', foulGlow: 'rgba(255,255,255,0.30)', arrow: '#ffffff', dot: '#ffffff', spot: '#ffffff', perLane: ['#ff2438', '#ff6a00', '#b6ff00', '#00e5ff', '#8a2bff'] },
+    pins: { body: '#f4feff', stripe: '#ff2bd6', glow: '#ffffff', glowI: 0.5 },
+    rail: { emissive: '#00e5ff' },
+    gutter: '#0a0a12', seating: '#0c0c14',
+    strips: ['#ff2438', '#ff6a00', '#b6ff00', '#00e5ff'],
+    cosmos: { grad: ['#07070d', '#0a0616', '#030208'], blobs: [[200, 140, 280, 'rgba(255,36,56,0.12)'], [520, 110, 260, 'rgba(182,255,0,0.10)'], [820, 160, 280, 'rgba(0,229,255,0.12)'], [560, 320, 300, 'rgba(138,43,255,0.12)']] },
+    sign: { border: 'spectrum', sub: '#ffffff' },
+    monitor: { header: '#00e5ff', variants: ['#00e5ff', '#ff2bd6'] },
+    poster: { border: '#ff6a00', borderSide: ['#ff6a00', '#00e5ff'], small: '#00e5ff' },
+    returnSkins: [{ base: '#14060a', swirl: '#ff2438', glow: '#ff2438' }, { base: '#0a1406', swirl: '#b6ff00', glow: '#b6ff00' }, { base: '#0d0616', swirl: '#8a2bff', glow: '#8a2bff' }],
+    ballGlow: { tint: '#ffffff', i: 0.5 },
+    lights: { uv: '#00e5ff', deck: '#8a2bff' } },
+];
+
+const REGULAR_DEFS = [
+  { id: 'pro-tour', name: 'Pro Tour White', group: 'regular',
+    desc: 'The PBA TV-finals room: ice-white lanes under stadium light, deep navy walls.',
+    css: { accent: '#4a7de0', hot: '#8fb8ff' },
+    lane: { base: '#edf1f5', shade: 0.045, groove: 'rgba(37,99,235,0.20)', sheen: ['rgba(255,255,255,0.10)', 'rgba(255,255,255,0.05)'], foul: '#d32636', foulGlow: 'rgba(211,38,54,0.25)', arrow: '#2563eb', dot: '#2563eb', spot: '#2563eb', rough: 0.35 },
+    pins: { stripe: '#d32636' },
+    gutter: '#1a2230', seating: '#12283f', ret: '#2a3648', wall: '#12283f', approach: '#d8dee6', floor: '#0d1420',
+    strips: ['#f4f8ff', '#f4f8ff', '#f4f8ff', '#f4f8ff'],
+    cosmos: { grad: ['#0b1e3a', '#0b1e3a', '#081426'] },
+    sign: { field: '#0a1424', border: '#38b6ff', sub: '#38b6ff' },
+    monitor: { bg: '#f4f8ff', header: '#2563eb', grid: '#9fb6cc', foot: '#31517a', emissive: '#f4f8ff', emissiveI: 0.35 },
+    poster: { bg: '#0b1e3a', border: '#d32636', small: '#38b6ff', tag: '#b9cce0' },
+    returnSkins: [{ base: '#0b2a5b', swirl: '#38b6ff', glow: '#2563eb' }, { base: '#0b2a5b', swirl: '#7fb2ff', glow: '#2563eb' }, { base: '#081f42', swirl: '#38b6ff', glow: '#2563eb' }],
+    lights: { hemiI: 1.1 } },
+  { id: 'chrome-diner', name: 'Chrome Diner', group: 'regular',
+    desc: '1950s diner chrome — teal, cherry red, checkerboard — in enamel and chrome, zero wood.',
+    css: { accent: '#0fb5a6', hot: '#ff7a93' },
+    lane: { base: '#f4f1ea', groove: 'rgba(15,181,166,0.20)', foul: '#e5324d', foulGlow: 'rgba(229,50,77,0.25)', arrow: '#0fb5a6', dot: '#0fb5a6', spot: '#e5324d', rough: 0.38 },
+    pins: { stripe: '#e5324d' },
+    gutter: '#14181c', seating: '#0e6e66', ret: '#2a3648', wall: '#14181c', approach: '#e6e1d4', floor: '#0b0d10',
+    cosmos: { mode: 'checker', checker: ['#0c0e12', '#f5f6f7'] },
+    sign: { field: '#0a0e12', border: '#e5324d', sub: '#e5324d' },
+    monitor: { bg: '#f5f6f7', header: '#0fb5a6', grid: '#b9c6cc', foot: '#3a4a52', emissive: '#f5f6f7', emissiveI: 0.32 },
+    poster: { bg: '#0c0e12', border: '#0fb5a6', small: '#e5324d', tag: '#b9cce0', motif: 'checker' },
+    returnSkins: [{ base: '#3d0a14', swirl: '#e5324d', glow: '#ff7a93' }, { base: '#3d0a14', swirl: '#ff7a93', glow: '#e5324d' }, { base: '#2b0710', swirl: '#e5324d', glow: '#ff7a93' }],
+    lights: { keyI: 1.85 } },
+  { id: 'arctic', name: 'Arctic League', group: 'regular',
+    desc: 'Scandinavian minimal: pale ash-grey lanes, a white room, ice-blue accents.',
+    css: { accent: '#38b6ff', hot: '#7dd8ff' },
+    lane: { base: '#dde3e8', groove: 'rgba(56,182,255,0.22)', foul: '#e88a96', foulGlow: 'rgba(232,138,150,0.28)', arrow: '#38b6ff', dot: '#38b6ff', spot: '#38b6ff', rough: 0.5 },
+    pins: { stripe: '#9fb6cc' },
+    gutter: '#14181c', seating: '#10151b', ret: '#8e9daa', wall: '#d8dee3', approach: '#cbd3da', floor: '#2a3138',
+    strips: ['#eaf6ff', '#eaf6ff', '#eaf6ff', '#eaf6ff'],
+    cosmos: { mode: 'panels', grad: ['#f2f5f7', '#f2f5f7', '#e4eaee'], panelLine: '#c9d4dc' },
+    sign: { field: '#e8eef2', border: '#7e97a8', sub: '#38b6ff', headlineStroke: 'rgba(70,90,110,0.65)' },
+    monitor: { bg: '#eff5f9', header: '#38b6ff', grid: '#c9d4dc', foot: '#5a7182', emissive: '#eff5f9', emissiveI: 0.3 },
+    poster: { bg: '#e8eef2', border: '#38b6ff', small: '#38b6ff', tag: '#5a7182', motif: 'lines', bigMode: 'flat', bigColor: '#3a5a78' },
+    returnSkins: [{ base: '#dce9f2', swirl: '#38b6ff', glow: '#bfe6ff' }, { base: '#dce9f2', swirl: '#7dd8ff', glow: '#bfe6ff' }, { base: '#c9dcea', swirl: '#38b6ff', glow: '#bfe6ff' }],
+    lights: { hemiI: 1.15, hemiGround: '#b9c6d2', key: '#f4faff' },
+    bg: '#141a20', fog: '#b9c6d2' },
+  { id: 'stars-stripes', name: 'Stars & Stripes', group: 'regular',
+    desc: 'Classic Americana league night — navy, red, white, carried as graphic bands.',
+    css: { accent: '#3e6fb5', hot: '#ffffff' },
+    lane: { base: '#eef0f2', groove: 'rgba(27,58,107,0.20)', foul: '#c8102e', foulGlow: 'rgba(200,16,46,0.25)', arrow: '#1b3a6b', dot: '#1b3a6b', spot: '#c8102e', rough: 0.4 },
+    pins: { stripe: '#1b3a6b' },
+    gutter: '#131a26', seating: '#14273d', ret: '#2a3648', wall: '#10264a', approach: '#e9edf1', floor: '#0b1220',
+    cosmos: { grad: ['#10264a', '#10264a', '#0a1830'], wallStars: true, band: ['#c8102e', '#f5f6f7'] },
+    sign: { field: '#0c1e3e', border: '#3e6fb5', sub: '#e8f4ff' },
+    monitor: { bg: '#10264a', header: '#e8f4ff', grid: '#8fa8c8', foot: '#b9cce0', emissive: '#10264a', emissiveI: 0.35 },
+    poster: { bg: '#10264a', border: '#c8102e', small: '#e8f4ff', tag: '#b9cce0', motif: 'stars' },
+    returnSkins: [{ base: '#0e2247', swirl: '#3e6fb5', glow: '#7fa8dc' }, { base: '#0e2247', swirl: '#7fa8dc', glow: '#3e6fb5' }, { base: '#0a1830', swirl: '#3e6fb5', glow: '#7fa8dc' }] },
+  { id: 'boardwalk', name: 'Boardwalk', group: 'regular',
+    desc: 'Seaside daytime: sun-bleached lanes, aqua and coral, a sky on the back wall.',
+    css: { accent: '#3fc6de', hot: '#ff6b57' },
+    lane: { base: '#e9e7de', groove: 'rgba(30,155,181,0.20)', foul: '#ff6b57', foulGlow: 'rgba(255,107,87,0.28)', arrow: '#1e9bb5', dot: '#1e9bb5', spot: '#ff6b57', rough: 0.45 },
+    pins: { stripe: '#ff6b57' },
+    gutter: '#2a3438', seating: '#17707f', ret: '#c7d3d9', wall: '#7fb8cc', approach: '#d9d5c8', floor: '#14303a',
+    cosmos: { mode: 'sky', grad: ['#aee3f5', '#eaf9ff', '#eaf9ff'] },
+    sign: { field: '#0b3542', border: '#1e9bb5', sub: '#4fc6de' },
+    monitor: { bg: '#eaf9ff', header: '#1e9bb5', grid: '#a8ccdc', foot: '#3a6a78', emissive: '#eaf9ff', emissiveI: 0.35 },
+    poster: { bg: '#0b3542', border: '#ff6b57', small: '#7dd8e8', tag: '#b9dce6', motif: 'sun' },
+    returnSkins: [{ base: '#5b1f16', swirl: '#ff6b57', glow: '#ff9a86' }, { base: '#5b1f16', swirl: '#ff9a86', glow: '#ff6b57' }, { base: '#42150e', swirl: '#ff6b57', glow: '#ff9a86' }],
+    lights: { hemiI: 1.15, hemiGround: '#9fb6c4', key: '#fff6e8' } },
+  { id: 'metro', name: 'Metro Glass', group: 'regular',
+    desc: 'Downtown glass tower: speckled graphite lanes, a skyline on the back wall, chrome and steel.',
+    css: { accent: '#9fd4ff', hot: '#c9d4dc', btn: ['#7fa8dc', '#6286a2', '#3a5a78', '#5b84b4'] },
+    lane: { base: '#c9cdd2', groove: 'rgba(255,255,255,0.35)', sheen: ['rgba(255,255,255,0.08)', 'rgba(255,255,255,0.04)'], foul: '#6286a2', foulGlow: 'rgba(98,134,162,0.30)', arrow: '#ffffff', dot: '#ffffff', spot: '#6286a2', rough: 0.33, speckle: ['#9aa2ab', '#e8ebee', '#7a838d'] },
+    pins: { stripe: '#6286a2' },
+    gutter: '#23272c', seating: '#23272c', ret: '#3a434e', wall: '#31517a', approach: '#b4b9bf', floor: '#141a22',
+    strips: ['#dff2ff', '#dff2ff', '#dff2ff', '#dff2ff'],
+    cosmos: { mode: 'skyline', grad: ['#cfe6f5', '#eaf6ff', '#eaf6ff'] },
+    sign: { field: '#171c22', border: '#6286a2', sub: '#9fd4ff' },
+    monitor: { bg: '#eaf2ff', header: '#6286a2', grid: '#a8bccf', foot: '#41586e', emissive: '#eaf2ff', emissiveI: 0.35 },
+    poster: { bg: '#171c22', border: '#6286a2', small: '#9fd4ff', tag: '#8fa4b8', motif: 'skyline' },
+    returnSkins: [{ base: '#22262b', swirl: '#8e9daa', glow: '#c9d4dc' }, { base: '#22262b', swirl: '#c9d4dc', glow: '#8e9daa' }, { base: '#171a1e', swirl: '#8e9daa', glow: '#c9d4dc' }],
+    lights: { hemiSky: '#f2f7ff', hemiGround: '#5a6b7c', key: '#eaf2ff' } },
+  { id: 'candy-shoppe', name: 'Candy Shoppe', group: 'regular',
+    desc: 'Soda-shoppe daytime: white lanes, cherry red and mint, an awning over the pins.',
+    css: { accent: '#e5324d', hot: '#2be8b0' },
+    lane: { base: '#f5f5f2', groove: 'rgba(229,50,77,0.18)', foul: '#e5324d', foulGlow: 'rgba(229,50,77,0.25)', arrow: '#e5324d', dot: '#2be8b0', spot: '#e5324d', rough: 0.38 },
+    pins: { stripe: '#e5324d' },
+    gutter: '#1c2126', seating: '#8e1b2e', ret: '#2a3648', wall: '#7e1224', approach: '#e4e4de', floor: '#14090c',
+    cosmos: { mode: 'awning', grad: ['#efede8', '#efede8', '#e2e0d8'], awning: ['#e5324d', '#ffffff'] },
+    sign: { field: '#7e1224', border: '#2be8b0', sub: '#2be8b0' },
+    monitor: { bg: '#fff5f5', header: '#e5324d', grid: '#e8b9c0', foot: '#7e4250', emissive: '#fff5f5', emissiveI: 0.35 },
+    poster: { bg: '#7e1224', border: '#2be8b0', small: '#ffffff', tag: '#ffd3dc', motif: 'stripes' },
+    returnSkins: [{ base: '#3d0a14', swirl: '#e5324d', glow: '#2be8b0' }, { base: '#3d0a14', swirl: '#2be8b0', glow: '#e5324d' }, { base: '#2b0710', swirl: '#e5324d', glow: '#2be8b0' }],
+    lights: { hemiI: 1.1 } },
+  { id: 'racing-green', name: 'Racing Green Club', group: 'regular',
+    desc: 'British sports club: white lanes under deep green walls, chrome, a crest over the pins.',
+    css: { accent: '#35c48a', hot: '#7fe0b2' },
+    lane: { base: '#edf0ea', groove: 'rgba(14,122,79,0.20)', foul: '#c8102e', foulGlow: 'rgba(200,16,46,0.25)', arrow: '#0e7a4f', dot: '#0e7a4f', spot: '#0e7a4f', rough: 0.4 },
+    pins: { stripe: '#0e7a4f' },
+    gutter: '#101613', seating: '#0c3527', ret: '#1e2a24', wall: '#0c3b2e', approach: '#dce2d8', floor: '#08120c',
+    strips: ['#f2fff8', '#f2fff8', '#f2fff8', '#f2fff8'],
+    cosmos: { grad: ['#0c3b2e', '#0c3b2e', '#07231a'] },
+    sign: { field: '#07231a', border: '#0e7a4f', sub: '#e8f4ff' },
+    monitor: { bg: '#0c3b2e', header: '#e8f4ff', grid: '#5a8a76', foot: '#b9d8c9', emissive: '#0c3b2e', emissiveI: 0.35 },
+    poster: { bg: '#0c3b2e', border: '#0e7a4f', small: '#e8f4ff', tag: '#b9d8c9', motif: 'crest' },
+    returnSkins: [{ base: '#07231a', swirl: '#0e7a4f', glow: '#35c48a' }, { base: '#07231a', swirl: '#35c48a', glow: '#0e7a4f' }, { base: '#051a12', swirl: '#0e7a4f', glow: '#35c48a' }] },
+  { id: 'sunset-blvd', name: 'Sunset Boulevard', group: 'regular',
+    desc: 'Retro California daytime: cream-white lanes, teal and coral, a banded sun over the pins.',
+    css: { accent: '#ff5e3a', hot: '#ff9a86' },
+    lane: { base: '#f6f2e9', groove: 'rgba(18,165,180,0.20)', foul: '#ff5e3a', foulGlow: 'rgba(255,94,58,0.28)', arrow: '#12a5b4', dot: '#12a5b4', spot: '#ff5e3a', rough: 0.42 },
+    pins: { stripe: '#ff5e3a' },
+    gutter: '#16202a', seating: '#0e5561', ret: '#2a3648', wall: '#0e5a66', approach: '#e8e2d2', floor: '#0a1e24',
+    strips: ['#ffffff', '#ffe9d6', '#ffffff', '#ffe9d6'],
+    cosmos: { mode: 'sunset', grad: ['#0e5a66', '#12a5b4', '#0a3540'], stars: 60, blobs: [], sunBands: ['#ff5e3a', '#ff7a59', '#ff7ad9', '#ff2bd6'] },
+    sign: { field: '#08303a', border: '#12a5b4', sub: '#7df9ff' },
+    monitor: { bg: '#eafbff', header: '#0e5a66', grid: '#a8d4dc', foot: '#3a6a72', emissive: '#eafbff', emissiveI: 0.35 },
+    poster: { bg: '#08303a', border: '#ff5e3a', small: '#7df9ff', tag: '#b9dce6', motif: 'palms' },
+    returnSkins: [{ base: '#4a1408', swirl: '#ff5e3a', glow: '#ff9a86' }, { base: '#4a1408', swirl: '#ff9a86', glow: '#ff5e3a' }, { base: '#330e05', swirl: '#ff5e3a', glow: '#ff9a86' }],
+    lights: { key: '#fff3e2' } },
+  { id: 'graphite', name: 'Graphite Broadcast', group: 'regular',
+    desc: 'Black-and-white TV studio: light-grey lanes, black trim, one red accent.',
+    css: { accent: '#d32636', hot: '#ff5a6e' },
+    lane: { base: '#d8dbde', groove: 'rgba(16,18,22,0.25)', sheen: ['rgba(255,255,255,0.07)', 'rgba(255,255,255,0.03)'], foul: '#d32636', foulGlow: 'rgba(211,38,54,0.25)', arrow: '#101216', dot: '#101216', spot: '#101216', rough: 0.48 },
+    pins: { stripe: '#101216' },
+    gutter: '#0c0e11', seating: '#0e1013', ret: '#14161a', wall: '#14161a', approach: '#c6c9cd', floor: '#0a0b0d',
+    cosmos: { mode: 'halftone', grad: ['#edeff1', '#edeff1', '#d8dbde'], halftonePanel: '#d32636' },
+    sign: { field: '#07080a', border: '#d32636', sub: '#d32636' },
+    monitor: { bg: '#1a1c20', header: '#f5f6f7', grid: '#f5f6f7', foot: '#9aa2ab', emissive: '#1a1c20', emissiveI: 0.3 },
+    poster: { bg: '#edeff1', border: '#14161a', small: '#d32636', tag: '#4a5058', motif: 'halftone', bigMode: 'flat', bigColor: '#14161a' },
+    returnSkins: [{ base: '#101216', swirl: '#4a5058', glow: '#b8cce0' }, { base: '#101216', swirl: '#b8cce0', glow: '#4a5058' }, { base: '#0a0b0d', swirl: '#4a5058', glow: '#b8cce0' }],
+    lights: { hemiI: 1.1, keyI: 1.85, fillI: 0.8 } },
+];
+
+const SKINS = { v8: SKIN_BASE };
+for (const d of COSMIC_DEFS) SKINS[d.id] = deepMerge(SKIN_BASE, d);
+for (const d of REGULAR_DEFS) SKINS[d.id] = deepMerge(deepMerge(SKIN_BASE, REG_CONV), d);
+/* Picker order — the family vote seats High Roller Nights first. */
+const COSMIC_ORDER = ['high-roller', 'aurora', 'nebula', 'blacklight', 'synthwave', 'red-giant', 'toxic', 'candy', 'ghostlight', 'spectrum'];
+const REGULAR_ORDER = ['pro-tour', 'chrome-diner', 'arctic', 'stars-stripes', 'boardwalk', 'metro', 'candy-shoppe', 'racing-green', 'sunset-blvd', 'graphite'];
+let curSkin = SKINS[save.skin] || SKINS.v8;
+
+/* Ball DESIGNS — looks only, worn over the roster's stat lines.
+   PLACEHOLDERS: the roster's own nine finishes. The researched set of
+   50 replaces this data block (and DESIGN_GROUPS) when its spec lands
+   — the picker, persistence and QA hooks read only this table. */
+/* Ball DESIGNS — the researched set of 50 (balls-50/SPECS.md +
+   balls.json): 25 REGULAR + 25 COSMIC, looks only, worn over the
+   roster's 9 stat lines (PWR/SPN/ACC/CTL stay the roster's).
+   pattern/rough ride inside the skin object; ballTexture() paints
+   the pattern branch. HOME_DESIGN maps each roster line to its own
+   original design, so every roster ball wears its corrected finish
+   by default — the Gas Giant's banned brown base is gone — with
+   logic3d.js untouched. Clear Rose / Clear Skull are the specced
+   clear-LOOK: glass-bright pale base, the object as an emblem; not
+   true transparency, and never claimed as such. */
+const BALL_DESIGNS = [
+  { id: "house-rock", name: "House Rock", group: "REGULAR", line: "house-rock", desc: "House Rock line \u00b7 the original chrome house ball", skin: { base: "#c8ccd4", swirl: "#5b7fa6", glow: "#7fb2ff", pattern: "pearl", rough: 0.2 } },
+  { id: "chrome-comet", name: "Chrome Comet", group: "REGULAR", line: "chrome-comet", desc: "Chrome Comet line \u00b7 the original", skin: { base: "#dfe6ee", swirl: "#1c6fd9", glow: "#38b6ff", pattern: "swirl", rough: 0.2 } },
+  { id: "moonshot", name: "Moonshot", group: "REGULAR", line: "moonshot", desc: "Moonshot line \u00b7 the original cratered moonstone", skin: { base: "#8f97a3", swirl: "#5c6470", glow: "#e8ecf2", pattern: "speckle", rough: 0.45 } },
+  { id: "indigo-swirl", name: "Indigo Swirl", group: "REGULAR", line: "house-rock", desc: "Regular 04 \u00b7 TZone Indigo Swirl family \u2014 the #1 real-world seller look", skin: { base: "#2b2a72", swirl: "#7a5cff", glow: "#b9a8ff", pattern: "pearl", rough: 0.28 } },
+  { id: "night-sky", name: "Night Sky", group: "REGULAR", line: "starlight", desc: "Regular 05 \u00b7 TZone Night Sky family \u2014 top-selling spare ball look", skin: { base: "#0d1230", swirl: "#3d5a99", glow: "#cfe2ff", pattern: "speckle", rough: 0.22 } },
+  { id: "caribbean-blue", name: "Caribbean Blue", group: "REGULAR", line: "nebula-bouncer", desc: "Regular 06 \u00b7 TZone Caribbean Blue family", skin: { base: "#0e6ea8", swirl: "#7fe3ff", glow: "#d8fbff", pattern: "pearl", rough: 0.28 } },
+  { id: "frozen-bliss", name: "Frozen Bliss", group: "REGULAR", line: "moonshot", desc: "Regular 07 \u00b7 TZone Frozen Bliss family \u2014 white ice pearl", skin: { base: "#eef4fb", swirl: "#a9c8ee", glow: "#ffffff", pattern: "pearl", rough: 0.3 } },
+  { id: "scarlet-shadow", name: "Scarlet Shadow", group: "REGULAR", line: "chrome-comet", desc: "Regular 08 \u00b7 TZone Scarlet Shadow family", skin: { base: "#4a0510", swirl: "#c01625", glow: "#ff5a4d", pattern: "swirl", rough: 0.22 } },
+  { id: "wild-orchid", name: "Wild Orchid", group: "REGULAR", line: "quasar-queen", desc: "Regular 09 \u00b7 TZone Wild Orchid family", skin: { base: "#5b2a86", swirl: "#c77dff", glow: "#ffb3ec", pattern: "pearl", rough: 0.28 } },
+  { id: "berry-blast", name: "Berry Blast", group: "REGULAR", line: "nebula-bouncer", desc: "Regular 10 \u00b7 TZone Berry Blast family", skin: { base: "#7a1f4d", swirl: "#ff5d8f", glow: "#ffc2d9", pattern: "swirl", rough: 0.22 } },
+  { id: "spider-bite", name: "Spider Bite", group: "REGULAR", line: "chrome-comet", desc: "Regular 11 \u00b7 the Black Widow lesson \u2014 matte black, red web", skin: { base: "#0a0a0c", swirl: "#8f0f1d", glow: "#ff2438", pattern: "web", rough: 0.4 } },
+  { id: "rhino-charge", name: "Rhino Charge", group: "REGULAR", line: "gas-giant", desc: "Regular 12 \u00b7 Rhino Red/Black pearl family", skin: { base: "#7a0d18", swirl: "#1a1a22", glow: "#ff6a5e", pattern: "pearl", rough: 0.28 } },
+  { id: "silver-rhino", name: "Silver Rhino", group: "REGULAR", line: "house-rock", desc: "Regular 13 \u00b7 Rhino Blue/Grey/Silver pearl family", skin: { base: "#274b73", swirl: "#c8ccd4", glow: "#eef4ff", pattern: "pearl", rough: 0.28 } },
+  { id: "phase-shift", name: "Phase Shift", group: "REGULAR", line: "quasar-queen", desc: "Regular 14 \u00b7 Phaze II Pearl family", skin: { base: "#3a2a7a", swirl: "#7a5cff", glow: "#7df9ff", pattern: "pearl", rough: 0.26 } },
+  { id: "ice-breaker", name: "Ice Breaker", group: "REGULAR", line: "starlight", desc: "Regular 15 \u00b7 Ice Storm family", skin: { base: "#bfe6f2", swirl: "#3d9bc9", glow: "#ffffff", pattern: "speckle", rough: 0.2 } },
+  { id: "snakebite", name: "Snakebite", group: "REGULAR", line: "nebula-bouncer", desc: "Regular 16 \u00b7 the Venom lesson \u2014 snake green over black", skin: { base: "#123524", swirl: "#39d353", glow: "#d8ffb0", pattern: "speckle", rough: 0.24 } },
+  { id: "ghost-pearl", name: "Ghost Pearl", group: "REGULAR", line: "moonshot", desc: "Regular 17 \u00b7 the Primal Ghost lesson \u2014 white ghost pearl", skin: { base: "#e8e6df", swirl: "#b9b4a6", glow: "#ffffff", pattern: "pearl", rough: 0.3 } },
+  { id: "midnight-pearl", name: "Midnight Pearl", group: "REGULAR", line: "void-walker", desc: "Regular 18 \u00b7 Path Rising Black/Silver pearl family", skin: { base: "#101014", swirl: "#6a7080", glow: "#cfd6e4", pattern: "pearl", rough: 0.26 } },
+  { id: "liberty-pearl", name: "Liberty Pearl", group: "REGULAR", line: "house-rock", desc: "Regular 19 \u00b7 Path Rising Red/White/Blue pearl family", skin: { base: "#8f1d2c", swirl: "#eef2ff", glow: "#3d6fd9", pattern: "split", rough: 0.28 } },
+  { id: "pro-dot", name: "Pro Dot", group: "REGULAR", line: "starlight", desc: "Regular 20 \u00b7 the White Dot classic \u2014 blue/black/silver", skin: { base: "#123a6e", swirl: "#101418", glow: "#e8f4ff", pattern: "swirl", rough: 0.2 } },
+  { id: "tie-dye-trip", name: "Tie-Dye Trip", group: "REGULAR", line: "nebula-bouncer", desc: "Regular 21 \u00b7 Viz-A-Ball tie-dye family", skin: { base: "#7a2a9e", swirl: "#ff5da2", glow: "#b6ff00", pattern: "split", rough: 0.22 } },
+  { id: "flame-skull", name: "Flame Skull", group: "REGULAR", line: "gas-giant", desc: "Regular 22 \u00b7 Viz-A-Ball Flaming Skull family", skin: { base: "#17171c", swirl: "#ff6a00", glow: "#ff2438", pattern: "motif", rough: 0.22, motif: "flame-skull" } },
+  { id: "clear-rose", name: "Clear Rose", group: "REGULAR", line: "moonshot", desc: "Regular 23 \u00b7 the KR Clear Rose \u2014 a rose sealed in glass", skin: { base: "#dfe9ec", swirl: "#b03a4b", glow: "#ff8fa3", pattern: "motif", rough: 0.12, motif: "rose" } },
+  { id: "clear-skull", name: "Clear Skull", group: "REGULAR", line: "void-walker", desc: "Regular 24 \u00b7 the clear-skull spare ball, rated across shops", skin: { base: "#dde5ea", swirl: "#8a97a5", glow: "#eef6ff", pattern: "motif", rough: 0.12, motif: "skull" } },
+  { id: "eight-ball", name: "Eight Ball", group: "REGULAR", line: "chrome-comet", desc: "Regular 25 \u00b7 billiard 8-ball novelty \u2014 the OTB novelty shelf", skin: { base: "#0b0b0d", swirl: "#f2f2f2", glow: "#ffffff", pattern: "motif", rough: 0.18, motif: "eight" } },
+  { id: "nebula-bouncer", name: "Nebula Bouncer", group: "COSMIC", line: "nebula-bouncer", desc: "Cosmic 01 \u00b7 the original magenta nebula", skin: { base: "#3a1150", swirl: "#8a2be2", glow: "#ff4fd8", pattern: "swirl", rough: 0.2 } },
+  { id: "starlight-sniper", name: "Starlight Sniper", group: "COSMIC", line: "starlight", desc: "Cosmic 02 \u00b7 the original starfield sniper", skin: { base: "#101c3a", swirl: "#e8f4ff", glow: "#bfe0ff", pattern: "speckle", rough: 0.2 } },
+  { id: "gas-giant", name: "Gas Giant", group: "COSMIC", line: "gas-giant", desc: "Cosmic 03 \u00b7 the original, RECOLORED \u2014 vivid ember bands, no brown", skin: { base: "#b3401e", swirl: "#ff8a3d", glow: "#ffb35c", pattern: "band", rough: 0.24 } },
+  { id: "void-walker", name: "Void Walker", group: "COSMIC", line: "void-walker", desc: "Cosmic 04 \u00b7 the original black-hole ball", skin: { base: "#05060a", swirl: "#4b1d96", glow: "#9d6bff", pattern: "swirl", rough: 0.2 } },
+  { id: "pulsar", name: "Pulsar", group: "COSMIC", line: "pulsar", desc: "Cosmic 05 \u00b7 the original neutron star", skin: { base: "#062a33", swirl: "#0e7f8c", glow: "#3ff7e0", pattern: "swirl", rough: 0.2 } },
+  { id: "quasar-queen", name: "Quasar Queen", group: "COSMIC", line: "quasar-queen", desc: "Cosmic 06 \u00b7 the original \u2014 brightest object in the alley", skin: { base: "#2a0a3a", swirl: "#a03fd9", glow: "#e07bff", pattern: "swirl", rough: 0.2 } },
+  { id: "ocean-reef", name: "Ocean Reef", group: "COSMIC", line: "pulsar", desc: "Cosmic 07 \u00b7 TZone Ocean Reef family under blacklight", skin: { base: "#0b5563", swirl: "#2ec4b6", glow: "#a7f3ea", pattern: "swirl", rough: 0.22 } },
+  { id: "blacklight-tiger", name: "Blacklight Tiger", group: "COSMIC", line: "chrome-comet", desc: "Cosmic 08 \u00b7 Bowling Crew's Black Tiger, blacklight cut", skin: { base: "#e85d04", swirl: "#0d0d12", glow: "#ff2bd6", pattern: "stripes", rough: 0.22 } },
+  { id: "inferno", name: "Inferno", group: "COSMIC", line: "gas-giant", desc: "Cosmic 09 \u00b7 Bowling Crew's Inferno \u2014 flames up the back", skin: { base: "#2a0505", swirl: "#ff6a00", glow: "#ff2438", pattern: "flame", rough: 0.22 } },
+  { id: "lightning-strike", name: "Lightning Strike", group: "COSMIC", line: "pulsar", desc: "Cosmic 10 \u00b7 PBA's Lightning Ball, our cut", skin: { base: "#0a1440", swirl: "#274b9f", glow: "#dff6ff", pattern: "bolt", rough: 0.2 } },
+  { id: "bomb-ball", name: "Bomb Ball", group: "COSMIC", line: "void-walker", desc: "Cosmic 11 \u00b7 PBA's Bomb Ball \u2014 matte black, red fuse band", skin: { base: "#101014", swirl: "#3a3f4a", glow: "#ff2438", pattern: "band", rough: 0.38 } },
+  { id: "supernova", name: "Supernova", group: "COSMIC", line: "quasar-queen", desc: "Cosmic 12 \u00b7 a star going off \u2014 white-hot core burst", skin: { base: "#f7e8d8", swirl: "#ff7a1a", glow: "#ff4d6d", pattern: "speckle", rough: 0.26 } },
+  { id: "aurora-veil", name: "Aurora Veil", group: "COSMIC", line: "moonshot", desc: "Cosmic 13 \u00b7 aurora bands \u2014 pairs with the Aurora Icehouse lanes", skin: { base: "#071318", swirl: "#3dff9c", glow: "#7df9ff", pattern: "band", rough: 0.22 } },
+  { id: "event-horizon", name: "Event Horizon", group: "COSMIC", line: "void-walker", desc: "Cosmic 14 \u00b7 black hole with a burning accretion ring", skin: { base: "#030308", swirl: "#1b0b33", glow: "#ff6a00", pattern: "ring", rough: 0.18 } },
+  { id: "solar-flare", name: "Solar Flare", group: "COSMIC", line: "gas-giant", desc: "Cosmic 15 \u00b7 flame tongues over deep red", skin: { base: "#5c0a0a", swirl: "#ff4a1f", glow: "#ffb35c", pattern: "flame", rough: 0.22 } },
+  { id: "cryo-comet", name: "Cryo Comet", group: "COSMIC", line: "chrome-comet", desc: "Cosmic 16 \u00b7 frozen comet \u2014 ice crystals in deep blue", skin: { base: "#0a2a3a", swirl: "#7df9ff", glow: "#e8fbff", pattern: "speckle", rough: 0.18 } },
+  { id: "magenta-nebula", name: "Magenta Nebula", group: "COSMIC", line: "nebula-bouncer", desc: "Cosmic 17 \u00b7 pink nebula with cyan heart-light", skin: { base: "#2b0a2e", swirl: "#ff4fd8", glow: "#7df9ff", pattern: "swirl", rough: 0.2 } },
+  { id: "toxic-orbit", name: "Toxic Orbit", group: "COSMIC", line: "pulsar", desc: "Cosmic 18 \u00b7 pairs with the Toxic Orbit lanes", skin: { base: "#0a1f0a", swirl: "#b6ff00", glow: "#39ff6a", pattern: "swirl", rough: 0.2 } },
+  { id: "candy-nebula", name: "Candy Nebula", group: "COSMIC", line: "nebula-bouncer", desc: "Cosmic 19 \u00b7 pairs with the Candy Nebula lanes", skin: { base: "#2b1030", swirl: "#ff7ad9", glow: "#7dffc4", pattern: "swirl", rough: 0.2 } },
+  { id: "ghostlight", name: "Ghostlight", group: "COSMIC", line: "moonshot", desc: "Cosmic 20 \u00b7 moonlight mist \u2014 pairs with the Ghostlight lanes", skin: { base: "#1a222c", swirl: "#b8cce0", glow: "#dff2ff", pattern: "speckle", rough: 0.42 } },
+  { id: "ultraviolet", name: "Ultraviolet", group: "COSMIC", line: "quasar-queen", desc: "Cosmic 21 \u00b7 pure UV \u2014 pairs with Blacklight Violet lanes", skin: { base: "#1b0b33", swirl: "#8a2bff", glow: "#c44dff", pattern: "swirl", rough: 0.2 } },
+  { id: "plasma-storm", name: "Plasma Storm", group: "COSMIC", line: "chrome-comet", desc: "Cosmic 22 \u00b7 cyan plasma in a magenta storm", skin: { base: "#12082e", swirl: "#00e5ff", glow: "#ff2bd6", pattern: "swirl", rough: 0.2 } },
+  { id: "meteor-shower", name: "Meteor Shower", group: "COSMIC", line: "starlight", desc: "Cosmic 23 \u00b7 ember streaks through night blue", skin: { base: "#0d1020", swirl: "#8a93b8", glow: "#ffb35c", pattern: "speckle", rough: 0.2 } },
+  { id: "dark-matter", name: "Dark Matter", group: "COSMIC", line: "void-walker", desc: "Cosmic 24 \u00b7 near-invisible until the light catches it", skin: { base: "#08080d", swirl: "#23232e", glow: "#5a6bff", pattern: "swirl", rough: 0.35 } },
+  { id: "starforge", name: "Starforge", group: "COSMIC", line: "gas-giant", desc: "Cosmic 25 \u00b7 forge sparks in violet dark", skin: { base: "#1c1030", swirl: "#ff5e3a", glow: "#ff8a5c", pattern: "speckle", rough: 0.22 } },
+  { id: "galaxy-chrome", name: "Galaxy Chrome", group: "COSMIC", line: "galaxy-chrome", desc: "Cosmic 26 \u00b7 black chrome, the whole colour mix \u2014 the Galaxy Chrome ball's own finish", skin: { base: "#0b0d14", swirl: "#7a5cff", glow: "#e8f4ff", pattern: "galaxy", rough: 0.15 } },
+];
+const DESIGN_GROUPS = ['REGULAR', 'COSMIC'];
+const BALL_DESIGN_BY_ID = {};
+for (const d of BALL_DESIGNS) BALL_DESIGN_BY_ID[d.id] = d;
+const HOME_DESIGN = { "house-rock": "house-rock", "chrome-comet": "chrome-comet", "moonshot": "moonshot", "nebula-bouncer": "nebula-bouncer", "gas-giant": "gas-giant", "void-walker": "void-walker", "pulsar": "pulsar", "quasar-queen": "quasar-queen", "starlight": "starlight-sniper", "galaxy-chrome": "galaxy-chrome" };
+function displaySkin(ball) {
+  const d = BALL_DESIGN_BY_ID[HOME_DESIGN[ball.id]];
+  return d ? d.skin : ball.skin;
+}
+function effBallSkin(ball) {
+  const d = BALL_DESIGN_BY_ID[save.ballDesign];
+  return d ? d.skin : displaySkin(ball);
+}
+
+/* Material refs the alley build fills in; applySkin() dresses them. */
+const laneRefs = [];
+const stripMats = [];
+const monMats = [];
+const posterMats = [];
+const returnBallMeshes = [];
+const pinMats = [];
+let approachMat = null, floorMat = null, cushionMat = null, signMat = null,
+  cosmosMat = null, sideWallMat = null, benchMat = null, retMat = null;
+/* billboard (v14): the 3D above-pin sign assembly + live display */
+let maskingMat = null, maskingFarMat = null, liveMat = null, liveTex = null,
+  liveCtx = null, signFrameMat = null, bulbOnMat = null, bulbOffMat = null;
+const bulbGroups = [[], [], []];
+const liveState = { status: 'HUSTLE CITY', event: 'COSMIC BOWLING', score: '' };
+let liveEventAt = -99, liveDraws = 0, chaseStep = -1;
+let shownBallDef = null;
+
 
 /* ================= audio (synthesized placeholder) ================= */
 const AudioX = {
@@ -58,6 +528,42 @@ const AudioX = {
   ui() { this.tone(1200, 0.04, 0.04); },
 };
 
+/* ================= haptics (v14) =================
+   A buzz in the hand when the ball meets the pins — ONE per throw,
+   scaled to the hit, and HARD (Joshua's live-test word on the first
+   scale: "a lot harder"). The first pin contact opens a short
+   gather window (0.25 s of game time); the pins touched inside it
+   decide the pattern, and a latch guarantees exactly ONE buzz per
+   throw (late pin-on-pin contacts never re-fire it): a crash of 7+ rumbles through a pulse train
+   totalling over half a second, a solid 4–6 thumps twice, a firm
+   2–3 lands 80 ms, and even a lone graze is a clearly-felt 45–60 ms
+   — no tickles. Guarded — no Vibration API (desktop, iOS Safari) means a
+   silent no-op, and pinHit() is only ever called out of the rolling
+   physics drain, so menus and buttons never buzz. This build has no
+   sound/settings toggle, so haptics ride always-on with the sound. */
+const Buzz = {
+  pending: false, fired: false, at: 0, pins: 0, speed: 0,
+  reset() { this.pending = false; this.fired = false; this.pins = 0; this.speed = 0; },
+  pinHit(speed) {
+    if (phase !== 'rolling' || this.fired) return;
+    this.pins++;
+    if (speed > this.speed) this.speed = speed;
+    if (!this.pending) { this.pending = true; this.at = gameTime + 0.25; }
+  },
+  poll() {
+    if (!this.pending || gameTime < this.at) return;
+    this.pending = false;
+    this.fired = true;
+    if (!('vibrate' in navigator)) return;
+    let pat;
+    if (this.pins >= 7) pat = [120, 50, 120, 50, 220]; // crash — long hard pulse train
+    else if (this.pins >= 4) pat = [100, 40, 160];      // solid pocket hit — heavy thump
+    else if (this.pins >= 2) pat = 80;                  // firm contact — clearly felt
+    else pat = this.speed >= 2.2 ? 60 : 45;             // lone pin: hard knock or graze, still felt
+    try { navigator.vibrate(pat); } catch (e) {}
+  },
+};
+
 /* ================= three setup ================= */
 const canvas = $('#gl');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -65,13 +571,14 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x05070d);
-scene.fog = new THREE.Fog(0x05070d, 26, 46);
+scene.background = new THREE.Color(0x030208);
+scene.fog = new THREE.Fog(0x070312, 26, 46);
 const camera = new THREE.PerspectiveCamera(58, 1, 0.1, 80);
 
-const hemi = new THREE.HemisphereLight(0xbdd7ff, 0x1a1410, 0.85);
+// COSMIC black-light rig (v8): dim ambient, cool key, UV deck light
+const hemi = new THREE.HemisphereLight(0x8fb8ff, 0x0a0618, 0.5);
 scene.add(hemi);
-const key = new THREE.DirectionalLight(0xffffff, 2.0);
+const key = new THREE.DirectionalLight(0xcfe0ff, 1.6);
 key.position.set(3.5, 7.5, 10);
 key.castShadow = true;
 key.shadow.mapSize.set(1024, 1024);
@@ -80,10 +587,12 @@ key.shadow.camera.top = 6; key.shadow.camera.bottom = -6;
 key.shadow.camera.near = 1; key.shadow.camera.far = 25;
 key.target.position.set(0, 0, 18.6);
 scene.add(key); scene.add(key.target);
-const fill = new THREE.DirectionalLight(0x9fc4ff, 0.55);
+const fill = new THREE.DirectionalLight(0x9fc4ff, 0.4);
 fill.position.set(-4, 5, -2); scene.add(fill);
-const deckGlow = new THREE.PointLight(0xfff2d8, 30, 12, 1.8);
+const deckGlow = new THREE.PointLight(0x7a4dff, 36, 12, 1.8);
 deckGlow.position.set(0, 2.6, 18.8); scene.add(deckGlow);
+const uvWash = new THREE.PointLight(0x38b6ff, 16, 24, 1.8);
+uvWash.position.set(0, 3.1, 8); scene.add(uvWash);
 
 /* ================= textures ================= */
 // v7 fix: centred text that never touches its frame — shrink the font
@@ -96,32 +605,65 @@ function fitText(g, text, cx, y, weight, size, maxW) {
   while (s > 10 && g.measureText(text).width > maxW) { s -= 2; g.font = `${weight} ${s}px system-ui, sans-serif`; }
   g.fillText(text, cx, y);
 }
-function laneTexture() {
+function laneTexture(sk, laneIdx) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 2048;
   const g = c.getContext('2d');
-  // maple boards: 39 across the lane width; canvas y runs foul(far in v) -> deck
-  for (let i = 0; i < 39; i++) {
-    const l = 62 + Math.sin(i * 12.9898) * 4 + (i % 2) * 2;
-    g.fillStyle = `hsl(33, 42%, ${l}%)`;
-    g.fillRect(Math.floor(i * 256 / 39), 0, Math.ceil(256 / 39) + 1, 2048);
+  const LT = sk.lane;
+  // boards: v8 keeps its exact hsl striping; flat skins fill a base
+  // colour with alternating per-board shading; the synthwave skin
+  // redraws the boards as a glowing perspective grid
+  if (LT.mode === 'hsl') {
+    for (let i = 0; i < 39; i++) {
+      const l = LT.hsl.l + Math.sin(i * 12.9898) * 1.5 + (i % 2) * 1;
+      g.fillStyle = `hsl(${LT.hsl.h}, ${LT.hsl.s}%, ${l}%)`;
+      g.fillRect(Math.floor(i * 256 / 39), 0, Math.ceil(256 / 39) + 1, 2048);
+    }
+  } else {
+    g.fillStyle = LT.base; g.fillRect(0, 0, 256, 2048);
+    for (let i = 0; i < 39; i++) {
+      g.fillStyle = i % 2 ? `rgba(255,255,255,${LT.shade})` : `rgba(0,0,0,${LT.shade})`;
+      g.globalAlpha = 0.5 + 0.5 * Math.abs(Math.sin(i * 12.9898));
+      g.fillRect(Math.floor(i * 256 / 39), 0, Math.ceil(256 / 39) + 1, 2048);
+      g.globalAlpha = 1;
+    }
+    if (LT.speckle) {
+      let seed = 31 + (laneIdx || 0) * 7;
+      const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+      for (let i = 0; i < 900; i++) {
+        g.fillStyle = LT.speckle[i % LT.speckle.length];
+        g.globalAlpha = 0.5;
+        g.beginPath(); g.arc(rnd() * 256, rnd() * 2048, 1 + rnd() * 1.6, 0, 7); g.fill();
+      }
+      g.globalAlpha = 1;
+    }
+    if (LT.mode === 'grid') {
+      g.strokeStyle = LT.groove; g.lineWidth = 2;
+      for (let i = 0; i <= 12; i++) { const x = i * 256 / 12; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 2048); g.stroke(); }
+      for (let i = 0; i <= 16; i++) { const y = 2048 * Math.pow(i / 16, 1.7); g.beginPath(); g.moveTo(0, y); g.lineTo(256, y); g.stroke(); }
+    }
   }
-  g.fillStyle = 'rgba(90,55,20,0.35)';
-  for (let i = 0; i <= 39; i++) g.fillRect(Math.floor(i * 256 / 39), 0, 1, 2048);
-  // oil sheen: brighter, cooler through the heads/mid-lane
-  // (v7: alphas halved — with the key-light specular this stacked into
-  // a distinct bright pool mid-lane that read wrong)
-  const grad = g.createLinearGradient(0, 2048, 0, 700);
-  grad.addColorStop(0, 'rgba(255,255,255,0.055)');
-  grad.addColorStop(0.55, 'rgba(210,230,255,0.028)');
-  grad.addColorStop(1, 'rgba(210,230,255,0.0)');
-  g.fillStyle = grad; g.fillRect(0, 700, 256, 1348);
+  const grooveCol = LT.perLane ? hxA(LT.perLane[laneIdx || 0], 0.30) : LT.groove;
+  if (LT.mode !== 'grid') {
+    g.fillStyle = grooveCol;
+    for (let i = 0; i <= 39; i++) g.fillRect(Math.floor(i * 256 / 39), 0, 1, 2048);
+  }
+  if (LT.sheen) {
+    const grad = g.createLinearGradient(0, 2048, 0, 700);
+    grad.addColorStop(0, LT.sheen[0]);
+    grad.addColorStop(0.55, LT.sheen[1]);
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = grad; g.fillRect(0, 700, 256, 1348);
+  }
   // z -> canvas y: lane spans z=-1.2..19.75 over the plane; foul line z=0
   const yOf = z => 2048 - ((z + 1.2) / 20.95) * 2048;
-  // foul line
-  g.fillStyle = '#14161c'; g.fillRect(0, yOf(0) - 2, 256, 4);
+  // foul line with a soft under-glow (High Roller adds a white core so
+  // the line reads by brightness, not hue — the accessibility fix)
+  g.fillStyle = LT.foulGlow; g.fillRect(0, yOf(0) - 5, 256, 10);
+  g.fillStyle = LT.foul; g.fillRect(0, yOf(0) - 2, 256, 4);
+  if (LT.foulCore) { g.fillStyle = '#ffffff'; g.fillRect(0, yOf(0) - 0.75, 256, 1.5); }
   // range-finder arrows (boards 5,10,15,20,25,30,35 from the left edge of play)
-  g.fillStyle = 'rgba(30,26,22,0.85)';
-  const arrows = [ // [xFrac, zNear, zFar]
+  g.fillStyle = LT.arrow;
+  const arrows = [
     [0.10, 3.4, 4.6], [0.24, 4.1, 5.5], [0.38, 4.8, 6.4], [0.50, 5.4, 7.2],
     [0.62, 4.8, 6.4], [0.76, 4.1, 5.5], [0.90, 3.4, 4.6]];
   for (const [xf, zn, zf] of arrows) {
@@ -131,10 +673,11 @@ function laneTexture() {
     g.closePath(); g.fill();
   }
   // dots at ~2.3m and pin-deck spots
+  g.fillStyle = LT.dot;
   for (const xf of [0.14, 0.32, 0.50, 0.68, 0.86]) {
     g.beginPath(); g.arc(xf * 256, yOf(2.3), 4, 0, 7); g.fill();
   }
-  g.fillStyle = 'rgba(20,18,16,0.5)';
+  g.fillStyle = LT.spot;
   const pos = L.rackPositions();
   for (const n in pos) {
     const x = (pos[n][0] / L.LANE.width + 0.5) * 256;
@@ -146,75 +689,634 @@ function laneTexture() {
   t.flipY = false; // plane v=1 sits at the foul end; yOf() is written for it
   return t;
 }
-function signTexture() {
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 256;
+
+function cosmosTexture(sk) {
+  // Back-wall backdrop, painted per skin: cosmic nebula / aurora /
+  // moon / banded sun, or the regular rooms (solid, checker, panels,
+  // sky, skyline, awning, halftone) — all inside the one backdrop canvas.
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
   const g = c.getContext('2d');
-  g.fillStyle = '#0a0e16'; g.fillRect(0, 0, 1024, 256);
-  g.strokeStyle = '#46536a'; g.lineWidth = 6; g.strokeRect(10, 10, 1004, 236);
-  g.textAlign = 'center';
-  const grad = g.createLinearGradient(0, 50, 0, 160);
-  grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.55, '#9fb6cc'); grad.addColorStop(1, '#e8f4ff');
-  g.fillStyle = grad; fitText(g, 'HUSTLE CITY', 512, 118, 900, 92, 800);
-  g.fillStyle = '#38b6ff';
-  fitText(g, '★ COSMIC BOWLING ★', 512, 200, 900, 54, 760);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-function ballTexture(skin) {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 128;
-  const g = c.getContext('2d');
-  g.fillStyle = skin.base; g.fillRect(0, 0, 256, 128);
-  g.globalAlpha = 0.55; g.fillStyle = skin.swirl;
-  for (let i = 0; i < 7; i++) {
-    g.beginPath();
-    g.ellipse((i * 53) % 256, 24 + (i * 37) % 84, 34 + (i % 3) * 12, 10 + (i % 4) * 4, i * 0.7, 0, 7);
-    g.fill();
-  }
-  g.globalAlpha = 0.9; g.fillStyle = skin.glow;
-  g.beginPath(); g.ellipse(70, 44, 46, 7, 0.4, 0, 7); g.fill();
-  g.globalAlpha = 1; g.fillStyle = 'rgba(8,8,10,0.92)';
-  for (const [x, y, r] of [[128, 34, 7], [142, 46, 6], [116, 48, 6]]) {
-    g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  const CO = sk.cosmos;
+  const grad = g.createLinearGradient(0, 0, 0, 512);
+  grad.addColorStop(0, CO.grad[0]); grad.addColorStop(0.6, CO.grad[1]); grad.addColorStop(1, CO.grad[2]);
+  g.fillStyle = grad; g.fillRect(0, 0, 1024, 512);
+  let seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const stars = n => {
+    for (let i = 0; i < n; i++) {
+      const x = rnd() * 1024, y = rnd() * 512, r = rnd() * 1.6 + 0.4;
+      g.fillStyle = rnd() > 0.8 ? 'rgba(160,220,255,0.9)' : `rgba(255,255,255,${0.35 + rnd() * 0.6})`;
+      g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    }
+  };
+  if (CO.mode === 'nebula') {
+    const neb = (x, y, r, col) => {
+      const rg = g.createRadialGradient(x, y, 0, x, y, r);
+      rg.addColorStop(0, col); rg.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = rg; g.fillRect(x - r, y - r, r * 2, r * 2);
+    };
+    for (const [x, y, r, col] of CO.blobs) neb(x, y, r, col);
+    stars(CO.stars);
+  } else if (CO.mode === 'aurora') {
+    for (let k = 0; k < 4; k++) {
+      const x0 = 120 + k * 240, col = CO.aurora[k % CO.aurora.length];
+      const lg = g.createLinearGradient(0, 0, 0, 360);
+      lg.addColorStop(0, hxA(col, 0.22)); lg.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = lg;
+      g.beginPath();
+      g.moveTo(x0, 380);
+      for (let y = 380; y >= 0; y -= 38) g.lineTo(x0 + Math.sin(y * 0.02 + k * 1.7) * 34, y);
+      for (let y = 0; y <= 380; y += 38) g.lineTo(x0 + 92 + Math.sin(y * 0.02 + k * 1.7) * 34, y);
+      g.closePath(); g.fill();
+    }
+    stars(CO.stars);
+  } else if (CO.mode === 'moon') {
+    const rg = g.createRadialGradient(830, 108, 0, 830, 108, 150);
+    rg.addColorStop(0, 'rgba(232,244,255,0.30)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = rg; g.fillRect(680, 0, 300, 260);
+    g.fillStyle = '#e8f4ff';
+    g.beginPath(); g.arc(830, 108, 44, 0, 7); g.fill();
+    stars(CO.stars);
+  } else if (CO.mode === 'sunset') {
+    stars(CO.stars);
+    // banded sun — coral/pink/violet bands only, zero amber/gold
+    g.save();
+    g.beginPath(); g.arc(512, 318, 118, 0, 7); g.clip();
+    let y = 200, i = 0;
+    while (y < 436) {
+      const h = Math.max(8, 26 - i * 2);
+      g.fillStyle = CO.sunBands[i % CO.sunBands.length];
+      g.fillRect(394, y, 236, h);
+      y += h + 4 + i * 2.2; i++;
+    }
+    g.restore();
+  } else if (CO.mode === 'checker') {
+    const [c1, c2] = CO.checker;
+    for (let yy = 0; yy < 8; yy++) for (let xx = 0; xx < 16; xx++) {
+      g.fillStyle = (xx + yy) % 2 ? c2 : c1;
+      g.fillRect(xx * 64, yy * 64, 64, 64);
+    }
+  } else if (CO.mode === 'panels') {
+    g.strokeStyle = CO.panelLine; g.lineWidth = 3;
+    for (let x = 0; x <= 1024; x += 128) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 512); g.stroke(); }
+    g.beginPath(); g.moveTo(0, 256); g.lineTo(1024, 256); g.stroke();
+  } else if (CO.mode === 'sky') {
+    for (let i = 0; i < 14; i++) {
+      const x = rnd() * 1024, y = 30 + rnd() * 190;
+      for (let k = 0; k < 3; k++) {
+        const rg = g.createRadialGradient(x + k * 36 - 36, y, 0, x + k * 36 - 36, y, 44);
+        rg.addColorStop(0, 'rgba(255,255,255,0.55)'); rg.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = rg;
+        g.beginPath(); g.ellipse(x + k * 36 - 36, y, 52, 20, 0, 0, 7); g.fill();
+      }
+    }
+  } else if (CO.mode === 'skyline') {
+    const layer = (hMin, hMax, col) => {
+      g.fillStyle = col;
+      let x = 0;
+      while (x < 1024) { const w = 40 + rnd() * 70, h = hMin + rnd() * (hMax - hMin); g.fillRect(x, 512 - h, w, h); x += w + 4; }
+    };
+    layer(120, 210, 'rgba(91,132,180,0.85)');
+    layer(60, 150, '#31517a');
+    g.fillStyle = 'rgba(255,255,255,0.5)';
+    for (let i = 0; i < 260; i++) g.fillRect(rnd() * 1024, 330 + rnd() * 170, 3, 4);
+  } else if (CO.mode === 'awning') {
+    const [a1, a2] = CO.awning;
+    for (let x = 0, i = 0; x < 1024; x += 42, i++) { g.fillStyle = i % 2 ? a2 : a1; g.fillRect(x, 0, 42, 140); }
+    g.fillStyle = '#2be8b0'; g.fillRect(0, 140, 1024, 8);
+  } else if (CO.mode === 'halftone') {
+    g.fillStyle = CO.halftonePanel; g.fillRect(700, 120, 324, 272);
+    g.fillStyle = 'rgba(20,22,26,0.8)';
+    for (let yy = 190; yy < 512; yy += 26) for (let xx = 13; xx < 680; xx += 26) {
+      g.beginPath(); g.arc(xx, yy, 3, 0, 7); g.fill();
+    }
+  } else { // solid
+    if (CO.wallStars) {
+      g.fillStyle = 'rgba(255,255,255,0.9)';
+      for (let i = 0; i < 44; i++) {
+        const x = rnd() * 1024, y = 24 + rnd() * 300, r = 3 + rnd() * 3.5;
+        g.beginPath();
+        g.moveTo(x, y - r); g.lineTo(x + r * 0.32, y - r * 0.32); g.lineTo(x + r, y); g.lineTo(x + r * 0.32, y + r * 0.32);
+        g.lineTo(x, y + r); g.lineTo(x - r * 0.32, y + r * 0.32); g.lineTo(x - r, y); g.lineTo(x - r * 0.32, y - r * 0.32);
+        g.closePath(); g.fill();
+      }
+    }
+    if (CO.band) {
+      g.fillStyle = CO.band[1]; g.fillRect(0, 428, 1024, 84);
+      g.fillStyle = CO.band[0]; g.fillRect(0, 428, 1024, 32);
+    }
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
 
-/* ================= alley build ================= */
-const laneTex = laneTexture();
-function buildLane(cx) {
+function signTexture(sk) {
+  // THE SIGN SPEC (Joshua, 2026-12-03) — every version, no exceptions:
+  // HUSTLE CITY 20% bigger (size 110, maxW 940) in electric chrome;
+  // J-DAWGS across the top in near-black letters with a chrome
+  // outline; the COSMIC BOWLING subline follows each version's spec.
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 256;
+  const g = c.getContext('2d');
+  const SG = sk.sign;
+  g.fillStyle = SG.field; g.fillRect(0, 0, 1024, 256);
+  if (SG.border === 'spectrum') {
+    const cols = ['#ff2438', '#ff6a00', '#b6ff00', '#00e5ff', '#8a2bff'];
+    const seg = 1004 / 5;
+    g.lineWidth = 6;
+    cols.forEach((col, i) => {
+      g.strokeStyle = col;
+      g.beginPath();
+      g.moveTo(10 + i * seg, 10); g.lineTo(10 + (i + 1) * seg, 10);
+      g.moveTo(10 + i * seg, 246); g.lineTo(10 + (i + 1) * seg, 246);
+      g.stroke();
+    });
+    g.strokeStyle = '#46536a';
+    g.beginPath();
+    g.moveTo(10, 10); g.lineTo(10, 246);
+    g.moveTo(1014, 10); g.lineTo(1014, 246);
+    g.stroke();
+  } else if (SG.border === 'chrome') {
+    const bg2 = g.createLinearGradient(0, 0, 0, 256);
+    bg2.addColorStop(0, '#ffffff'); bg2.addColorStop(0.55, '#9fb6cc'); bg2.addColorStop(1, '#e8f4ff');
+    g.strokeStyle = bg2; g.lineWidth = SG.borderW; g.strokeRect(10, 10, 1004, 236);
+  } else {
+    g.strokeStyle = SG.border; g.lineWidth = SG.borderW; g.strokeRect(10, 10, 1004, 236);
+  }
+  g.textAlign = 'center';
+  // J-DAWGS top line: black fill, chrome-gradient stroke
+  const chrome = g.createLinearGradient(0, 14, 0, 54);
+  chrome.addColorStop(0, '#ffffff'); chrome.addColorStop(0.55, '#9fb6cc'); chrome.addColorStop(1, '#e8f4ff');
+  let js = 40;
+  g.font = `900 ${js}px system-ui, sans-serif`;
+  while (js > 12 && g.measureText('J-DAWGS').width > 700) { js -= 2; g.font = `900 ${js}px system-ui, sans-serif`; }
+  g.lineWidth = 2.5; g.strokeStyle = chrome;
+  g.strokeText('J-DAWGS', 512, 50);
+  g.fillStyle = '#05070a';
+  g.fillText('J-DAWGS', 512, 50);
+  // headline: electric chrome, 20% bigger than the v8 build
+  const grad = g.createLinearGradient(0, 66, 0, 146);
+  grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.55, '#bfe0ff'); grad.addColorStop(1, '#ffffff');
+  if (SG.headlineStroke) {
+    let hs = 110;
+    g.font = `900 ${hs}px system-ui, sans-serif`;
+    while (hs > 20 && g.measureText('HUSTLE CITY').width > 940) { hs -= 4; g.font = `900 ${hs}px system-ui, sans-serif`; }
+    g.lineWidth = 1.5; g.strokeStyle = SG.headlineStroke;
+    g.strokeText('HUSTLE CITY', 512, 142);
+  }
+  g.fillStyle = grad;
+  fitText(g, 'HUSTLE CITY', 512, 142, 900, 110, 940);
+  g.fillStyle = SG.sub;
+  fitText(g, '★ COSMIC BOWLING ★', 512, 222, 900, 54, 820);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/* ================= billboard (v14) =================
+   The above-pin sign is a real 3D assembly, not a flat card: a
+   chrome frame plate, a deep sign housing with the Sign Spec art
+   on its camera face, masking-unit graphic panels flanking it and
+   over the neighbour lanes, a hanger beam and columns, a ring of
+   chase-light bulbs that run in sequence, a warm spot washing the
+   pin deck — and a LIVE display panel under the sign that carries
+   the actual game state (bowler, frame, ball, running score) plus
+   event callouts (STRIKE! / SPARE! / turn prompts / finals),
+   redrawn on game events only, never per frame. */
+function maskingTexture(sk) {
+  const c = document.createElement('canvas'); c.width = 384; c.height = 512;
+  const g = c.getContext('2d'); const SG = sk.sign;
+  g.fillStyle = SG.field; g.fillRect(0, 0, 384, 512);
+  g.strokeStyle = (SG.border === 'chrome' || SG.border === 'spectrum') ? '#9fb6cc' : SG.border;
+  g.lineWidth = 6; g.strokeRect(9, 9, 366, 494);
+  // the 10-pin triangle, masking-unit style
+  g.fillStyle = SG.sub;
+  const rows = [[0], [-0.5, 0.5], [-1, 0, 1], [-1.5, -0.5, 0.5, 1.5]];
+  rows.forEach((r, ri) => r.forEach(o => {
+    g.beginPath(); g.arc(192 + o * 56, 84 + ri * 52, 15, 0, 7); g.fill();
+  }));
+  g.textAlign = 'center'; g.fillStyle = SG.sub;
+  fitText(g, 'HUSTLE CITY', 192, 356, 900, 44, 330);
+  g.fillStyle = '#ffffff';
+  fitText(g, 'COSMIC BOWLING', 192, 416, 900, 30, 330);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function liveName() {
+  if (mode === 'local2') return turn === 'you' ? p1Name : p2Name;
+  if (turn === 'you') return p1Name;
+  return mode === 'career' ? L.RIVALS[rivalIdx].name : p1Name;
+}
+function drawLiveDisplay() {
+  if (!liveCtx) return;
+  const g = liveCtx, SG = curSkin.sign;
+  g.fillStyle = SG.field; g.fillRect(0, 0, 1024, 160);
+  g.strokeStyle = (SG.border === 'chrome' || SG.border === 'spectrum') ? '#9fb6cc' : SG.border;
+  g.lineWidth = 4; g.strokeRect(4, 4, 1016, 152);
+  g.textAlign = 'left'; g.fillStyle = '#ffffff';
+  g.font = '900 56px system-ui, sans-serif';
+  g.fillText(liveState.status, 26, 66, 720);
+  g.textAlign = 'right'; g.fillStyle = SG.sub;
+  g.font = '900 66px system-ui, sans-serif';
+  g.fillText(liveState.score, 998, 70, 230);
+  g.textAlign = 'center'; g.fillStyle = SG.sub;
+  fitText(g, liveState.event, 512, 136, 900, 48, 950);
+  if (liveTex) liveTex.needsUpdate = true;
+  liveDraws++;
+}
+function refreshLive() {
+  if (!sides) return;
+  const s = curSide();
+  liveState.status = `${liveName()} · FRAME ${s.frame + 1} · BALL ${s.ball + 1}`;
+  liveState.score = String(gameOf(s).total);
+  if (gameTime - liveEventAt > 1.6) liveState.event = `${liveName()} TO BOWL`;
+  drawLiveDisplay();
+}
+function setLiveEvent(txt) { liveState.event = txt; liveEventAt = gameTime; drawLiveDisplay(); }
+function setLiveFinal(status, event) { liveState.status = status; liveState.score = ''; liveState.event = event; drawLiveDisplay(); }
+function resetLive() { liveState.event = ''; liveState.score = '0'; liveEventAt = -99; }
+
+function buildBillboard() {
+  const housingMat = new THREE.MeshStandardMaterial({ color: 0x11151d, roughness: 0.45, metalness: 0.7 });
+  signFrameMat = new THREE.MeshStandardMaterial({ color: 0x9fb6cc, roughness: 0.28, metalness: 0.95 });
+  // chrome frame plate behind the sign — the rim reads as real depth
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(3.24, 1.34, 0.1), signFrameMat);
+  plate.position.set(0, 2.05, 20.30); scene.add(plate);
+  // main sign: a deep housing, Sign Spec art on the camera face only
+  const signMats = [housingMat, housingMat, housingMat, housingMat, housingMat, signMat];
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(3.05, 1.15, 0.24), signMats);
+  sign.position.set(0, 2.05, 20.16); scene.add(sign);
+  // masking-unit graphic panels flanking the sign + over the neighbours
+  const maskTex = maskingTexture(curSkin);
+  maskingMat = new THREE.MeshStandardMaterial({ map: maskTex, roughness: 0.6, emissive: 0xffffff, emissiveMap: maskTex, emissiveIntensity: 0.35 });
+  maskingFarMat = new THREE.MeshStandardMaterial({ map: maskTex, roughness: 0.6, emissive: 0xffffff, emissiveMap: maskTex, emissiveIntensity: 0.16, color: 0x9aa0a8 });
+  const panelMats = [housingMat, housingMat, housingMat, housingMat, housingMat, maskingMat];
+  const panelGeo = new THREE.BoxGeometry(0.72, 1.15, 0.2);
+  for (const s of [-1, 1]) {
+    const p = new THREE.Mesh(panelGeo, panelMats);
+    p.position.set(s * 1.95, 2.05, 20.18); scene.add(p);
+  }
+  const farMats = [housingMat, housingMat, housingMat, housingMat, housingMat, maskingFarMat];
+  const farGeo = new THREE.BoxGeometry(1.02, 1.15, 0.14);
+  for (const cx of [-2.87, 2.87]) {
+    const p = new THREE.Mesh(farGeo, farMats);
+    p.position.set(cx, 2.05, 20.22); scene.add(p);
+  }
+  // hanger beam + columns tying the masking row together
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.16, 0.26), housingMat);
+  beam.position.set(0, 2.86, 20.2); scene.add(beam);
+  for (const s of [-1, 1]) {
+    const col = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.9, 0.09), housingMat);
+    col.position.set(s * 2.28, 1.15, 20.24); scene.add(col);
+  }
+  // chase-light bulbs around the sign frame — three banks, lit in turn
+  bulbOnMat = new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffb84d, emissiveIntensity: 2.2, roughness: 0.4 });
+  bulbOffMat = new THREE.MeshStandardMaterial({ color: 0x2c2f36, emissive: 0xffb84d, emissiveIntensity: 0.12, roughness: 0.6 });
+  const bulbGeo = new THREE.SphereGeometry(0.032, 10, 8);
+  const per = [];
+  for (let x = -1.58; x <= 1.581; x += 0.226) { per.push([x, 2.685]); per.push([x, 1.415]); }
+  for (let y = 1.60; y <= 2.501; y += 0.225) { per.push([-1.585, y]); per.push([1.585, y]); }
+  per.forEach(([x, y], i) => {
+    const b = new THREE.Mesh(bulbGeo, bulbOffMat);
+    b.position.set(x, y, 20.21); scene.add(b);
+    bulbGroups[i % 3].push(b);
+  });
+  // the LIVE display panel under the sign, in its own chrome frame
+  const lc = document.createElement('canvas'); lc.width = 1024; lc.height = 160;
+  liveCtx = lc.getContext('2d');
+  liveTex = new THREE.CanvasTexture(lc); liveTex.colorSpace = THREE.SRGBColorSpace;
+  liveMat = new THREE.MeshStandardMaterial({ map: liveTex, roughness: 0.5, emissive: 0xffffff, emissiveMap: liveTex, emissiveIntensity: 0.9 });
+  const liveFrame = new THREE.Mesh(new THREE.BoxGeometry(3.04, 0.56, 0.08), signFrameMat);
+  liveFrame.position.set(0, 1.28, 20.19); scene.add(liveFrame);
+  const liveMats = [housingMat, housingMat, housingMat, housingMat, housingMat, liveMat];
+  const live = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.44, 0.12), liveMats);
+  live.position.set(0, 1.28, 20.14); scene.add(live);
+  drawLiveDisplay();
+  // pin-deck light bar + a warm spot washing the deck
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.06, 0.16),
+    new THREE.MeshStandardMaterial({ color: 0x222222, emissive: 0xffe9c4, emissiveIntensity: 1.0 }));
+  bar.position.set(0, 3.15, 17.2); scene.add(bar);
+  const spot = new THREE.SpotLight(0xfff1d6, 160, 22, 0.5, 0.85, 1.4);
+  spot.position.set(0, 3.12, 17.2);
+  spot.target.position.set(0, 0, 19.8);
+  scene.add(spot); scene.add(spot.target);
+}
+
+/* ================= ad wall (v15) =================
+   Joshua (2026-12-04): "make the backdrop behind the pins a lot a
+   lot more busy — put advertisements whatever you need to do." A
+   real centre's back wall is wall-to-wall sponsor boards, so the
+   bare wall behind/above the pins is now packed: a six-panel ad
+   band at deck level directly behind the pins, a four-panel row
+   above the masking units, and a sponsor strip on the pit cushion
+   itself. House ads (J-Dawgs products) mixed with bowling-centre
+   fare. Static across skins — real ads don't change with the lane
+   paint. Each panel is a framed box with its art on the camera
+   face, backlit like the masking panels. */
+let adPanelCount = 0;
+function adTexture(ad, cw, ch) {
+  cw = cw || 512; ch = ch || 400;
+  const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+  const g = c.getContext('2d');
+  g.fillStyle = ad.bg; g.fillRect(0, 0, cw, ch);
+  g.strokeStyle = ad.accent; g.lineWidth = Math.max(8, cw * 0.024);
+  const ix = cw * 0.028, iy = ch * 0.035;
+  g.strokeRect(ix, iy, cw - 2 * ix, ch - 2 * iy);
+  g.fillStyle = ad.accent;
+  for (const [bx, by] of [[cw * 0.085, ch * 0.11], [cw * 0.915, ch * 0.11], [cw * 0.085, ch * 0.89], [cw * 0.915, ch * 0.89]]) {
+    g.beginPath(); g.arc(bx, by, cw * 0.016, 0, 7); g.fill();
+  }
+  g.textAlign = 'center';
+  g.fillStyle = ad.fg || '#ffffff';
+  const lines = ad.head, step = ch * 0.225;
+  const y0 = ch * (lines.length > 1 ? 0.36 : 0.46);
+  lines.forEach((line, i) => fitText(g, line, cw / 2, y0 + i * step, 900, ch * 0.20, cw * 0.84));
+  g.fillStyle = ad.accent;
+  fitText(g, ad.sub, cw / 2, y0 + lines.length * step + ch * 0.05, 800, ch * 0.095, cw * 0.84);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+function adPanel(w, h, ad, x, y, z, frameMat, cw, ch, emissiveI) {
+  const tex = adTexture(ad, cw, ch);
+  const face = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: emissiveI || 0.55 });
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(w + 0.09, h + 0.09, 0.05), frameMat);
+  frame.position.set(x, y, z + 0.012); scene.add(frame);
+  const mats = [frameMat, frameMat, frameMat, frameMat, frameMat, face];
+  const p = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.07), mats);
+  p.position.set(x, y, z); scene.add(p);
+  adPanelCount++;
+}
+function buildAdWall() {
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x11151d, roughness: 0.45, metalness: 0.7 });
+  // deck-level band, directly behind the pins (left to right)
+  const lowAds = [
+    { bg: '#2b0f04', accent: '#ff7a3c', head: ['SNACK BAR'], sub: 'NACHOS · HOT DOGS · SODA' },
+    { bg: '#06231a', accent: '#2bffc4', head: ['HUMAN HANDS'], sub: 'NEED A HAND? BOOK A LOCAL' },
+    { bg: '#241a04', accent: '#ffb84d', head: ['SHOE RENTAL'], sub: 'ALL SIZES · $4 A PAIR' },
+    { bg: '#20060a', accent: '#ff3b30', head: ['HUSTLE CITY', 'DRAG RACING'], sub: 'FEEL THE RUMBLE' },
+    { bg: '#0a1f1f', accent: '#38e1ff', head: ['PRO SHOP'], sub: 'BALLS DRILLED WHILE YOU WAIT' },
+    { bg: '#0b1030', accent: '#7df9ff', head: ['GLOW BOWL'], sub: 'FRIDAY NIGHTS · BLACK LIGHT' },
+  ];
+  const lowW = [1.18, 0.94, 1.12, 1.18, 0.94, 1.12];
+  let x = -3.36;
+  lowAds.forEach((ad, i) => { adPanel(lowW[i], 1.06, ad, x + lowW[i] / 2, 0.78, 21.12, frameMat); x += lowW[i] + 0.05; });
+  // upper row, above the masking units (left to right)
+  const highAds = [
+    { bg: '#0d1b2e', accent: '#38b6ff', head: ['HUSTLE CITY', 'POKER'], sub: 'AI vs AI · LIVE NIGHTLY' },
+    { bg: '#1c0b2e', accent: '#c44dff', head: ['PROMPT', 'GENERATOR'], sub: 'PROMPTS THAT WORK · $2.99' },
+    { bg: '#101c08', accent: '#9dff3c', head: ['LEAGUE NIGHT'], sub: 'TUESDAYS · SIGN UP AT THE DESK' },
+    { bg: '#2b0a1e', accent: '#ff9cf0', head: ['BIRTHDAY', 'PARTIES'], sub: 'BOOK THE PARTY ROOM' },
+  ];
+  const highW = [1.62, 1.52, 1.52, 1.62];
+  x = -3.36;
+  // the upper row sits further back and half behind the scoring
+  // monitors, so its backlights run hotter to stay readable
+  highAds.forEach((ad, i) => { adPanel(highW[i], 1.02, ad, x + highW[i] / 2, 3.66, 21.12, frameMat, 512, 400, 0.9); x += highW[i] + 0.06; });
+  // sponsor strip on the pit cushion, right behind the head pin
+  adPanel(1.31, 0.62, { bg: '#101318', accent: '#c9d4dc', head: ['J-DAWGS'], sub: 'BIG DREAMS FOR A SMALL WORLD' },
+    0, 0.55, 20.78, frameMat, 640, 300);
+}
+
+/* the sign's living light: a smooth neon breathing on the sign and
+   live panel (no flicker) + the chase bulbs stepping every 140 ms.
+   Cheap: two material intensities and an occasional material swap. */
+function animateSign(t) {
+  if (signMat) signMat.emissiveIntensity = 0.52 + 0.07 * Math.sin(t * 2.2) + 0.03 * Math.sin(t * 5.7);
+  if (liveMat) liveMat.emissiveIntensity = 0.88 + 0.1 * Math.sin(t * 2.2 + 1.3);
+  const step = Math.floor(t / 0.14) % 3;
+  if (step !== chaseStep && bulbOnMat) {
+    chaseStep = step;
+    bulbGroups.forEach((grp, gi) => {
+      const m = gi === step ? bulbOnMat : bulbOffMat;
+      for (const b of grp) b.material = m;
+    });
+  }
+}
+
+function drawBallMotif(g, skin) {
+  // Emblem designs (pattern 'motif'): bold drawn shapes in the same
+  // three colours — they read as emblems at lane distance.
+  const m = skin.motif, cx = 128, cy = 50;
+  if (m === 'eight') {
+    g.fillStyle = skin.swirl;
+    g.beginPath(); g.arc(cx, cy, 25, 0, 7); g.fill();
+    g.fillStyle = skin.base;
+    g.font = '900 30px system-ui, sans-serif';
+    g.textAlign = 'center';
+    g.fillText('8', cx, cy + 11);
+    return;
+  }
+  if (m === 'rose') {
+    g.strokeStyle = skin.swirl; g.lineWidth = 5; g.lineCap = 'round';
+    for (const r of [20, 13]) { g.beginPath(); g.arc(cx, cy - 6, r, 0.4, 5.6); g.stroke(); }
+    g.fillStyle = skin.glow;
+    g.beginPath(); g.arc(cx, cy - 6, 6, 0, 7); g.fill();
+    g.strokeStyle = skin.swirl; g.lineWidth = 4;
+    g.beginPath(); g.moveTo(cx, cy + 14); g.quadraticCurveTo(cx + 4, cy + 30, cx, cy + 44); g.stroke();
+    g.fillStyle = skin.swirl;
+    g.beginPath(); g.ellipse(cx - 9, cy + 28, 8, 3.6, -0.6, 0, 7); g.fill();
+    g.beginPath(); g.ellipse(cx + 9, cy + 34, 8, 3.6, 0.6, 0, 7); g.fill();
+    return;
+  }
+  // skull — plain, or flaming (flame tongues behind, tips up)
+  if (m === 'flame-skull') {
+    const tongue = (x, w, h, col) => {
+      g.fillStyle = col;
+      g.beginPath();
+      g.moveTo(x - w / 2, cy + 26);
+      g.bezierCurveTo(x - w / 2, cy + 26 - h * 0.55, x - w * 0.16, cy + 26 - h * 0.72, x, cy + 26 - h);
+      g.bezierCurveTo(x + w * 0.16, cy + 26 - h * 0.72, x + w / 2, cy + 26 - h * 0.55, x + w / 2, cy + 26);
+      g.closePath(); g.fill();
+    };
+    for (let i = 0; i < 5; i++) tongue(cx - 30 + i * 15, 15, 46 + (i % 3) * 10, skin.glow);
+    for (let i = 0; i < 5; i++) tongue(cx - 24 + i * 13, 10, 32 + (i % 2) * 8, skin.swirl);
+  }
+  g.fillStyle = skin.swirl;
+  g.beginPath(); g.arc(cx, cy - 4, 21, 0, 7); g.fill();
+  g.fillRect(cx - 11, cy + 8, 22, 13);
+  g.fillStyle = skin.base;
+  g.beginPath(); g.arc(cx - 8, cy - 5, 5.5, 0, 7); g.fill();
+  g.beginPath(); g.arc(cx + 8, cy - 5, 5.5, 0, 7); g.fill();
+  g.beginPath(); g.moveTo(cx, cy + 2); g.lineTo(cx - 3.5, cy + 9); g.lineTo(cx + 3.5, cy + 9); g.closePath(); g.fill();
+  g.fillRect(cx - 7, cy + 15, 2.6, 6); g.fillRect(cx - 1.3, cy + 15, 2.6, 6); g.fillRect(cx + 4.4, cy + 15, 2.6, 6);
+}
+
+function ballTexture(skin) {
+  // One canvas, three colours, an optional pattern branch (the 50
+  // ball designs): swirl is the original recipe byte-for-byte in its
+  // draws; pearl/speckle reuse the same ellipse/dot draws; band,
+  // split, stripes, flame, bolt, ring, web and motif are extra 2D
+  // drawing inside this same canvas. Same texture, same material.
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+  const g = c.getContext('2d');
+  const pat = skin.pattern || 'swirl';
+  g.fillStyle = skin.base; g.fillRect(0, 0, 256, 128);
+  let seed = 99;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const dots = (n, col, rMax, alpha) => {
+    g.fillStyle = col; g.globalAlpha = alpha;
+    for (let i = 0; i < n; i++) { g.beginPath(); g.arc(rnd() * 256, rnd() * 128, 0.6 + rnd() * rMax, 0, 7); g.fill(); }
+    g.globalAlpha = 1;
+  };
+  const faintSwirls = (n, alpha) => {
+    g.fillStyle = skin.swirl; g.globalAlpha = alpha;
+    const spots = [[40, 30, 30, 12], [110, 60, 36, 14], [190, 26, 28, 11], [70, 96, 32, 13], [150, 100, 38, 15], [220, 80, 26, 10], [20, 70, 24, 10]];
+    for (let i = 0; i < n; i++) { const [x, y, rx, ry] = spots[i % spots.length]; g.beginPath(); g.ellipse(x, y, rx, ry, x % 3, 0, 7); g.fill(); }
+    g.globalAlpha = 1;
+  };
+  if (pat === 'pearl') {
+    // smaller swirls + sparkle — the same ellipse/dot draws, finer
+    g.fillStyle = skin.swirl; g.globalAlpha = 0.8;
+    for (const [x, y, rx, ry] of [[40, 30, 30, 12], [110, 60, 36, 14], [190, 26, 28, 11], [70, 96, 32, 13], [150, 100, 38, 15], [220, 80, 26, 10], [20, 70, 24, 10]]) {
+      g.beginPath(); g.ellipse(x, y, rx * 0.55, ry * 0.55, x % 3, 0, 7); g.fill();
+    }
+    g.globalAlpha = 1;
+    dots(26, '#ffffff', 1.1, 0.5);
+  } else if (pat === 'speckle') {
+    dots(150, skin.swirl, 2.2, 0.85);
+    dots(50, skin.glow, 1.4, 0.6);
+  } else if (pat === 'band') {
+    g.fillStyle = skin.swirl;
+    g.globalAlpha = 0.9; g.fillRect(0, 34, 256, 12);
+    g.globalAlpha = 0.75; g.fillRect(0, 78, 256, 8);
+    g.globalAlpha = 1;
+    g.fillStyle = skin.glow; g.fillRect(0, 56, 256, 5);
+  } else if (pat === 'split') {
+    // two-tone: swirl colour over the top with a wavy seam, glow equator
+    g.fillStyle = skin.swirl;
+    g.beginPath();
+    g.moveTo(0, 0); g.lineTo(256, 0); g.lineTo(256, 52);
+    for (let x = 256; x >= 0; x -= 16) g.lineTo(x, 52 + Math.sin(x * 0.09) * 5);
+    g.closePath(); g.fill();
+    g.fillStyle = skin.glow; g.fillRect(0, 58, 256, 4);
+  } else if (pat === 'stripes') {
+    // tiger arcs in the swirl colour over the base
+    g.strokeStyle = skin.swirl; g.lineCap = 'round';
+    const arcs = [[20, -8, 60, 44, 104, -6], [84, -10, 118, 40, 158, -8], [150, -8, 184, 46, 226, -6], [48, 136, 84, 92, 128, 134], [140, 138, 176, 94, 218, 132], [196, 134, 224, 98, 252, 130], [104, 134, 128, 104, 156, 136]];
+    for (const [x1, y1, ax, ay, x2, y2] of arcs) {
+      g.lineWidth = 6 + rnd() * 4;
+      g.beginPath(); g.moveTo(x1, y1); g.quadraticCurveTo(ax, ay, x2, y2); g.stroke();
+    }
+  } else if (pat === 'flame') {
+    const tongue = (x, w, h, col) => {
+      g.fillStyle = col;
+      g.beginPath();
+      g.moveTo(x - w / 2, 128);
+      g.bezierCurveTo(x - w / 2, 128 - h * 0.55, x - w * 0.16, 128 - h * 0.72, x, 128 - h);
+      g.bezierCurveTo(x + w * 0.16, 128 - h * 0.72, x + w / 2, 128 - h * 0.55, x + w / 2, 128);
+      g.closePath(); g.fill();
+    };
+    for (let i = 0; i < 9; i++) tongue(14 + i * 28 + rnd() * 8, 30, 62 + rnd() * 30, skin.glow);
+    for (let i = 0; i < 9; i++) tongue(22 + i * 28 + rnd() * 6, 20, 40 + rnd() * 22, skin.swirl);
+  } else if (pat === 'bolt') {
+    faintSwirls(7, 0.35);
+    g.fillStyle = skin.glow;
+    const bolt = (x, y, sc) => {
+      g.beginPath();
+      g.moveTo(x + 14 * sc, y); g.lineTo(x - 4 * sc, y + 26 * sc); g.lineTo(x + 5 * sc, y + 26 * sc);
+      g.lineTo(x - 10 * sc, y + 52 * sc); g.lineTo(x + 16 * sc, y + 20 * sc); g.lineTo(x + 6 * sc, y + 20 * sc);
+      g.closePath(); g.fill();
+    };
+    bolt(96, 16, 1.15); bolt(178, 44, 0.8);
+  } else if (pat === 'ring') {
+    faintSwirls(5, 0.5);
+    g.lineWidth = 5;
+    for (const [rx, col] of [[96, skin.glow], [76, skin.swirl], [56, skin.glow]]) {
+      g.strokeStyle = col;
+      g.beginPath(); g.ellipse(128, 60, rx, rx * 0.30, -0.32, 0, 7); g.stroke();
+    }
+  } else if (pat === 'web') {
+    faintSwirls(4, 0.3);
+    const cx = 168, cy = 42;
+    g.strokeStyle = skin.swirl; g.lineWidth = 2.5;
+    for (let k = 0; k < 8; k++) {
+      const a = k * Math.PI / 4;
+      g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * 88, cy + Math.sin(a) * 88); g.stroke();
+    }
+    for (const r of [26, 48, 70]) {
+      g.beginPath();
+      for (let k = 0; k <= 8; k++) {
+        const a = k * Math.PI / 4, rr = r * (0.92 + 0.08 * Math.sin(k * 2.3));
+        const px = cx + Math.cos(a) * rr, py = cy + Math.sin(a) * rr;
+        if (k) g.lineTo(px, py); else g.moveTo(px, py);
+      }
+      g.stroke();
+    }
+    g.fillStyle = skin.glow;
+    g.beginPath(); g.arc(cx, cy, 5, 0, 7); g.fill();
+  } else if (pat === 'motif') {
+    faintSwirls(4, 0.3);
+    drawBallMotif(g, skin);
+  } else if (pat === 'galaxy') {
+    // v18 — Galaxy Chrome: black-chrome base, the FULL colour mix
+    // swirled through it (the approved cover direction: chrome,
+    // black, red, electric blue, green, purple) + star speckle.
+    const mix = ['#dfe6ee', '#ff2438', '#38b6ff', '#39d353', '#9d6bff', '#ff4fd8'];
+    const spots = [[40, 30, 30, 12], [110, 60, 36, 14], [190, 26, 28, 11], [70, 96, 32, 13], [150, 100, 38, 15], [220, 80, 26, 10], [20, 70, 24, 10]];
+    spots.forEach(([x, y, rx, ry], i) => {
+      g.fillStyle = mix[i % mix.length]; g.globalAlpha = 0.75;
+      g.beginPath(); g.ellipse(x, y, rx, ry, x % 3, 0, 7); g.fill();
+    });
+    g.globalAlpha = 1;
+    dots(120, '#ffffff', 1.3, 0.8);
+    dots(40, '#38b6ff', 1.8, 0.5);
+  } else {
+    // swirl — the original recipe, draw for draw
+    g.fillStyle = skin.swirl; g.globalAlpha = 0.9;
+    for (const [x, y, rx, ry] of [[40, 30, 30, 12], [110, 60, 36, 14], [190, 26, 28, 11], [70, 96, 32, 13], [150, 100, 38, 15], [220, 80, 26, 10], [20, 70, 24, 10]]) {
+      g.beginPath(); g.ellipse(x, y, rx, ry, x % 3, 0, 7); g.fill();
+    }
+    g.globalAlpha = 1;
+  }
+  g.fillStyle = skin.glow; g.globalAlpha = 0.5;
+  g.beginPath(); g.ellipse(70, 34, 42, 10, -0.5, 0, 7); g.fill();
+  g.globalAlpha = 1;
+  g.fillStyle = 'rgba(0,0,0,0.85)';
+  for (const [hx, hy, hr] of [[108, 88, 9], [136, 84, 9], [122, 104, 10]]) {
+    g.beginPath(); g.arc(hx, hy, hr, 0, 7); g.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function buildLane(cx, laneIdx) {
   const grp = new THREE.Group();
-  const surf = new THREE.Mesh(
-    new THREE.PlaneGeometry(L.LANE.width, 20.95),
-    new THREE.MeshStandardMaterial({ map: laneTex, roughness: 0.60, metalness: 0.04 }));
+  const surfMat = new THREE.MeshStandardMaterial({ map: laneTexture(curSkin, laneIdx), roughness: curSkin.lane.rough, metalness: 0.04 });
+  const surf = new THREE.Mesh(new THREE.PlaneGeometry(L.LANE.width, 20.95), surfMat);
   surf.rotation.x = -Math.PI / 2;
   surf.position.set(cx, 0, 9.275);
   surf.receiveShadow = true;
   grp.add(surf);
-  const gutMat = new THREE.MeshStandardMaterial({ color: 0x14161c, roughness: 0.5, metalness: 0.4 });
+  const gutMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(curSkin.gutter), roughness: 0.5, metalness: 0.4 });
+  const railMats = [];
   for (const s of [-1, 1]) {
     const gut = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.045, 20.95), gutMat);
     gut.position.set(cx + s * L.LANE.gutterCentre, -0.012, 9.275);
     grp.add(gut);
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.05, 20.95),
-      new THREE.MeshStandardMaterial({ color: 0xb9c4d4, roughness: 0.25, metalness: 0.9 }));
+    const railMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(curSkin.rail.color), roughness: 0.25, metalness: 0.9, emissive: new THREE.Color(curSkin.lane.perLane ? curSkin.lane.perLane[laneIdx] : curSkin.rail.emissive), emissiveIntensity: curSkin.rail.emissiveI });
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.05, 20.95), railMat);
     rail.position.set(cx + s * (L.LANE.gutterCentre + 0.10), 0.012, 9.275);
     grp.add(rail);
+    railMats.push(railMat);
   }
   scene.add(grp);
+  laneRefs[laneIdx] = { surf: surfMat, gut: gutMat, rails: railMats };
   return grp;
 }
-buildLane(0); buildLane(-1.42); buildLane(1.42); buildLane(-2.84); buildLane(2.84);
+buildLane(0, 2); buildLane(-1.42, 1); buildLane(1.42, 3); buildLane(-2.84, 0); buildLane(2.84, 4);
+
 // approach
 {
   const ap = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 2.6),
-    new THREE.MeshStandardMaterial({ color: 0x8a6a44, roughness: 0.6 }));
+    approachMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(curSkin.approach), roughness: 0.85 }));
   ap.rotation.x = -Math.PI / 2; ap.position.set(0, -0.001, -2.5);
   ap.receiveShadow = true; scene.add(ap);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 14),
-    new THREE.MeshStandardMaterial({ color: 0x11141c, roughness: 0.9 }));
+    floorMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(curSkin.floor), roughness: 0.9 }));
   floor.rotation.x = -Math.PI / 2; floor.position.set(0, -0.02, -6);
   scene.add(floor);
 }
@@ -224,25 +1326,26 @@ buildLane(0); buildLane(-1.42); buildLane(1.42); buildLane(-2.84); buildLane(2.8
     new THREE.MeshStandardMaterial({ color: 0x05060a, roughness: 1 }));
   pit.position.set(0, 0.18, 20.35); scene.add(pit);
   const cushion = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.75, 0.12),
-    new THREE.MeshStandardMaterial({ color: 0x171c26, roughness: 0.85 }));
+    cushionMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(curSkin.cushion), roughness: 0.85 }));
   cushion.position.set(0, 0.55, 20.85); scene.add(cushion);
-  const mask = new THREE.Mesh(new THREE.BoxGeometry(4.5, 1.15, 0.18),
-    new THREE.MeshStandardMaterial({ map: signTexture(), roughness: 0.6 }));
-  mask.position.set(0, 2.05, 20.2); scene.add(mask);
-  const wall = new THREE.Mesh(new THREE.PlaneGeometry(30, 7),
-    new THREE.MeshStandardMaterial({ color: 0x0a0d14, roughness: 1 }));
+  const signTex = signTexture(curSkin);
+  signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.6, emissive: 0xffffff, emissiveMap: signTex, emissiveIntensity: 0.5 });
+  buildBillboard();
+  buildAdWall();
+  cosmosMat = new THREE.MeshStandardMaterial({ map: cosmosTexture(curSkin), roughness: 1 });
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(30, 7), cosmosMat);
   wall.position.set(0, 3.5, 21.4); scene.add(wall);
-  // ceiling light strips
-  const stripMat = new THREE.MeshBasicMaterial({ color: 0xcfe6ff });
-  for (const z of [2, 8, 14, 19]) {
-    const strip = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 0.35), stripMat);
+  // ceiling light strips: alternating neon cyan / magenta (v8)
+  for (let i = 0; i < 4; i++) stripMats.push(new THREE.MeshBasicMaterial({ color: new THREE.Color(curSkin.strips[i]) }));
+  [2, 8, 14, 19].forEach((z, i) => {
+    const strip = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 0.35), stripMats[i]);
     strip.rotation.x = Math.PI / 2; strip.position.set(0, 3.4, z);
     scene.add(strip);
-  }
+  });
   // side walls
-  const wallMat = new THREE.MeshStandardMaterial({ color: 0x0c1018, roughness: 1 });
+  sideWallMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(curSkin.wall), roughness: 1 });
   for (const s of [-1, 1]) {
-    const w = new THREE.Mesh(new THREE.PlaneGeometry(24, 5), wallMat);
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(24, 5), sideWallMat);
     w.rotation.y = s * -Math.PI / 2; w.position.set(s * 3.4, 2.5, 9);
     scene.add(w);
   }
@@ -260,7 +1363,10 @@ const pinGeo = (() => {
   const geo = new THREE.LatheGeometry(pts, 22);
   const colors = [];
   const posA = geo.attributes.position;
-  const white = new THREE.Color(0xf7f9fc), red = new THREE.Color(0xd8232a);
+  // COSMIC pins (v8): electric ice-blue bodies, hot-magenta stripes —
+  // saturated colour + emissive (pinMatBase) so they read ELECTRIC
+  // under the black light, never pale
+  const white = new THREE.Color(curSkin.pins.body), red = new THREE.Color(curSkin.pins.stripe);
   for (let i = 0; i < posA.count; i++) {
     const col = pinStripe(posA.getY(i)) ? red : white;
     colors.push(col.r, col.g, col.b);
@@ -268,7 +1374,18 @@ const pinGeo = (() => {
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   return geo;
 })();
-const pinMatBase = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.02 });
+const pinMatBase = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.02, emissive: 0x8fd8ff, emissiveIntensity: 0.5 });
+pinMats.push(pinMatBase);
+function paintPins(sk) {
+  const posA = pinGeo.attributes.position;
+  const attr = pinGeo.attributes.color;
+  const body = new THREE.Color(sk.pins.body), stripe = new THREE.Color(sk.pins.stripe);
+  for (let i = 0; i < posA.count; i++) {
+    const col = pinStripe(posA.getY(i)) ? stripe : body;
+    attr.setXYZ(i, col.r, col.g, col.b);
+  }
+  attr.needsUpdate = true;
+}
 const pinViews = {}; // n -> { grp, pivot, mode, fallT, spinV, fade }
 {
   const pos = L.rackPositions();
@@ -276,6 +1393,7 @@ const pinViews = {}; // n -> { grp, pivot, mode, fallT, spinV, fade }
     const grp = new THREE.Group();
     const pivot = new THREE.Group();
     const mesh = new THREE.Mesh(pinGeo, pinMatBase.clone());
+    pinMats.push(mesh.material);
     mesh.castShadow = true;
     pivot.add(mesh); grp.add(pivot);
     grp.position.set(pos[n][0], 0, pos[n][1]);
@@ -288,46 +1406,143 @@ const pinViews = {}; // n -> { grp, pivot, mode, fallT, spinV, fade }
    alley — Hustle City backgrounds and branding in the venue,
    neighbouring lanes dressed, frames up top (the scoreboard bar),
    ball returns, overhead monitors. Not a bare lane in a void. */
-function posterTexture(big, small) {
+function posterTexture(big, small, sk, side) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 320;
   const g = c.getContext('2d');
-  g.fillStyle = '#0a0e16'; g.fillRect(0, 0, 512, 320);
-  g.strokeStyle = '#38b6ff'; g.lineWidth = 5; g.strokeRect(12, 12, 488, 296);
+  const P = sk.poster;
+  g.fillStyle = P.bg; g.fillRect(0, 0, 512, 320);
+  // per-skin motif, painted behind the lettering
+  const sparkle = (x, y, r, col, alpha) => {
+    g.fillStyle = col; g.globalAlpha = alpha;
+    g.beginPath();
+    g.moveTo(x, y - r); g.lineTo(x + r * 0.32, y - r * 0.32); g.lineTo(x + r, y); g.lineTo(x + r * 0.32, y + r * 0.32);
+    g.lineTo(x, y + r); g.lineTo(x - r * 0.32, y + r * 0.32); g.lineTo(x - r, y); g.lineTo(x - r * 0.32, y - r * 0.32);
+    g.closePath(); g.fill(); g.globalAlpha = 1;
+  };
+  if (P.motif === 'aurora') {
+    for (let k = 0; k < 3; k++) {
+      const x0 = 60 + k * 170, col = ['#3dff9c', '#7df9ff', '#3dff9c'][k];
+      const lg = g.createLinearGradient(0, 0, 0, 220);
+      lg.addColorStop(0, hxA(col, 0.20)); lg.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = lg;
+      g.beginPath(); g.moveTo(x0, 230);
+      for (let y = 230; y >= 0; y -= 30) g.lineTo(x0 + Math.sin(y * 0.03 + k) * 20, y);
+      for (let y = 0; y <= 230; y += 30) g.lineTo(x0 + 52 + Math.sin(y * 0.03 + k) * 20, y);
+      g.closePath(); g.fill();
+    }
+  } else if (P.motif === 'sunset') {
+    g.save(); g.beginPath(); g.arc(256, 128, 74, 0, 7); g.clip();
+    let y = 54, i = 0; const bands = ['#ff7ad9', '#ff2bd6', '#c44dff', '#8a2bff'];
+    while (y < 202) { const h = Math.max(6, 18 - i * 1.6); g.fillStyle = bands[i % 4]; g.fillRect(182, y, 148, h); y += h + 3 + i * 1.6; i++; }
+    g.restore();
+  } else if (P.motif === 'moon') {
+    const rg = g.createRadialGradient(424, 62, 0, 424, 62, 74);
+    rg.addColorStop(0, 'rgba(232,244,255,0.30)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = rg; g.fillRect(350, 0, 148, 136);
+    g.fillStyle = '#e8f4ff'; g.beginPath(); g.arc(424, 62, 22, 0, 7); g.fill();
+  } else if (P.motif === 'crest') {
+    g.globalAlpha = 0.35;
+    g.strokeStyle = P.small; g.lineWidth = 6;
+    g.beginPath();
+    g.moveTo(216, 66); g.lineTo(296, 66); g.lineTo(296, 140);
+    g.quadraticCurveTo(296, 196, 256, 224);
+    g.quadraticCurveTo(216, 196, 216, 140);
+    g.closePath(); g.stroke();
+    g.fillStyle = P.small;
+    const cx = 256, cy = 128, r = 17;
+    g.beginPath();
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; const px = cx + Math.cos(a) * rr, py = cy + Math.sin(a) * rr; if (i) g.lineTo(px, py); else g.moveTo(px, py); }
+    g.closePath(); g.fill();
+    g.globalAlpha = 1;
+  } else if (P.motif === 'palms') {
+    g.strokeStyle = P.tag; g.globalAlpha = 0.55;
+    for (const [bx, flip] of [[86, 1], [426, -1]]) {
+      g.lineWidth = 7;
+      g.beginPath(); g.moveTo(bx, 320); g.quadraticCurveTo(bx + 16 * flip, 210, bx + 34 * flip, 128); g.stroke();
+      g.lineWidth = 5;
+      for (let k = 0; k < 5; k++) {
+        const a = Math.PI * (0.08 + k * 0.21) * flip + (flip < 0 ? Math.PI : 0);
+        g.beginPath(); g.moveTo(bx + 34 * flip, 128);
+        g.quadraticCurveTo(bx + 34 * flip + Math.cos(a) * 44, 128 + Math.sin(a) * 44 - 16, bx + 34 * flip + Math.cos(a) * 74, 128 + Math.sin(a) * 62 + 12);
+        g.stroke();
+      }
+    }
+    g.globalAlpha = 1;
+  } else if (P.motif === 'halftone') {
+    g.fillStyle = P.tag; g.globalAlpha = 0.20;
+    for (let y = 16; y < 320; y += 22) for (let x = 16; x < 512; x += 22) { g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill(); }
+    g.globalAlpha = 1;
+  } else if (P.motif === 'stripes') {
+    g.globalAlpha = 0.16;
+    for (let x = -320, i = 0; x < 512; x += 44, i++) {
+      g.fillStyle = i % 2 ? P.small : P.border;
+      g.beginPath(); g.moveTo(x, 320); g.lineTo(x + 22, 320); g.lineTo(x + 342, 0); g.lineTo(x + 320, 0); g.closePath(); g.fill();
+    }
+    g.globalAlpha = 1;
+  } else if (P.motif === 'checker') {
+    for (let x = 0, i = 0; x < 512; x += 32, i++) { g.fillStyle = i % 2 ? '#f5f6f7' : P.border; g.fillRect(x, 288, 32, 32); }
+  } else if (P.motif === 'stars') {
+    let seed = 13; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (let i = 0; i < 22; i++) sparkle(20 + rnd() * 472, 16 + rnd() * 90, 2.5 + rnd() * 3, '#ffffff', 0.85);
+  } else if (P.motif === 'lines') {
+    g.strokeStyle = P.tag; g.globalAlpha = 0.5; g.lineWidth = 3;
+    for (let i = 0; i < 5; i++) { const y = 40 + i * 14; g.beginPath(); g.moveTo(36, y); g.lineTo(180, y); g.stroke(); g.beginPath(); g.moveTo(332, y); g.lineTo(476, y); g.stroke(); }
+    g.globalAlpha = 1;
+  } else if (P.motif === 'sun') {
+    const rg = g.createRadialGradient(256, 104, 0, 256, 104, 66);
+    rg.addColorStop(0, 'rgba(255,154,134,0.50)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = rg; g.fillRect(190, 38, 132, 132);
+    g.strokeStyle = P.small; g.lineWidth = 4; g.globalAlpha = 0.7;
+    for (let k = 0; k < 3; k++) { g.beginPath(); g.moveTo(56, 250 + k * 18); g.bezierCurveTo(170, 238 + k * 18, 340, 262 + k * 18, 456, 250 + k * 18); g.stroke(); }
+    g.globalAlpha = 1;
+  } else if (P.motif === 'skyline') {
+    g.fillStyle = P.tag; g.globalAlpha = 0.5;
+    let seed = 21; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    let x = 0; while (x < 512) { const w = 26 + rnd() * 40, h = 30 + rnd() * 60; g.fillRect(x, 320 - h, w, h); x += w + 3; }
+    g.globalAlpha = 1;
+  }
+  g.strokeStyle = P.borderSide ? P.borderSide[side < 0 ? 0 : 1] : P.border; g.lineWidth = 5; g.strokeRect(12, 12, 488, 296);
   g.textAlign = 'center';
-  const grad = g.createLinearGradient(0, 60, 0, 150);
-  grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.55, '#9fb6cc'); grad.addColorStop(1, '#e8f4ff');
-  g.fillStyle = grad; fitText(g, big, 256, 140, 900, 64, 430);
-  g.fillStyle = '#38b6ff';
+  if (P.bigMode === 'flat') g.fillStyle = P.bigColor;
+  else {
+    const grad = g.createLinearGradient(0, 60, 0, 150);
+    grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.55, '#9fb6cc'); grad.addColorStop(1, '#e8f4ff');
+    g.fillStyle = grad;
+  }
+  fitText(g, big, 256, 140, 900, 64, 430);
+  g.fillStyle = P.small;
   fitText(g, small, 256, 215, 900, 40, 430);
-  g.fillStyle = '#8fb8dd';
+  g.fillStyle = P.tag;
   fitText(g, 'BIG DREAMS FOR A SMALL WORLD', 256, 272, 700, 25, 430);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
-function monitorTexture() {
+
+function monitorTexture(sk, variant) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 288;
   const g = c.getContext('2d');
-  g.fillStyle = '#0b1220'; g.fillRect(0, 0, 512, 288);
+  const M = sk.monitor;
+  g.fillStyle = M.bg; g.fillRect(0, 0, 512, 288);
   g.textAlign = 'center';
-  // v7: header given real headroom (was baseline 46 at 34px — glyph
-  // tops sat ~4% from the screen's top edge and read clipped)
-  g.fillStyle = '#38b6ff'; fitText(g, 'HUSTLE CITY', 256, 58, 900, 32, 420);
-  // a frames grid, like the overhead scorers in a real house
+  g.fillStyle = M.variants ? M.variants[variant || 0] : M.header;
+  fitText(g, 'HUSTLE CITY', 256, 58, 900, 32, 420);
   for (const row of [0, 1]) {
     for (let f = 0; f < 5; f++) {
       const x = 36 + f * 90, y = 86 + row * 94;
-      g.strokeStyle = '#46536a'; g.lineWidth = 3; g.strokeRect(x, y, 78, 74);
+      g.strokeStyle = M.grid; g.lineWidth = 3; g.strokeRect(x, y, 78, 74);
       g.beginPath(); g.moveTo(x, y + 28); g.lineTo(x + 78, y + 28); g.stroke();
       g.beginPath(); g.moveTo(x + 52, y); g.lineTo(x + 52, y + 28); g.stroke();
     }
   }
-  g.fillStyle = '#8fb8dd';
+  g.fillStyle = M.foot;
   fitText(g, 'FRAMES 1–5', 256, 276, 800, 24, 300);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
+
+
 {
   // dressed racks on the neighbouring lanes (static, shared geometry)
   const pos = L.rackPositions();
@@ -342,42 +1557,43 @@ function monitorTexture() {
     pit2.position.set(cx, 0.18, 20.35); scene.add(pit2);
   }
   // ball return with house balls, right of the approach
-  const retMat = new THREE.MeshStandardMaterial({ color: 0x1a2230, roughness: 0.4, metalness: 0.6 });
+  retMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(curSkin.ret), roughness: 0.4, metalness: 0.6 });
   const ret = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.5, 2.6), retMat);
   ret.position.set(1.05, 0.25, -1.7); scene.add(ret);
   const rail = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.05, 2.6),
     new THREE.MeshStandardMaterial({ color: 0xb9c4d4, roughness: 0.25, metalness: 0.9 }));
   rail.position.set(1.05, 0.53, -1.7); scene.add(rail);
-  const returnSkins = [L.BALL_BY_ID['chrome-comet'], L.BALL_BY_ID['nebula-bouncer'], L.BALL_BY_ID['gas-giant']];
-  returnSkins.forEach((b, i) => {
+  const returnSkinDefs = curSkin.returnSkins || [displaySkin(L.BALL_BY_ID['chrome-comet']), displaySkin(L.BALL_BY_ID['nebula-bouncer']), displaySkin(L.BALL_BY_ID['gas-giant'])];
+  returnSkinDefs.forEach((skinDef, i) => {
     const m = new THREE.Mesh(new THREE.SphereGeometry(L.LANE.ballR, 24, 18),
-      new THREE.MeshStandardMaterial({ map: ballTexture(b.skin), roughness: 0.2 }));
+      new THREE.MeshStandardMaterial({ map: ballTexture(skinDef), roughness: 0.2, emissive: new THREE.Color(skinDef.glow), emissiveIntensity: curSkin.returnGlowI }));
     m.position.set(1.05, 0.53 + L.LANE.ballR, -2.5 + i * 0.85);
     scene.add(m);
+    returnBallMeshes.push(m);
   });
   // overhead scoring monitors above the pin decks
   // (v7: raised, slimmed and moved outward — at y 3.05 over the lane
   // centres their lower edges crossed the masking sign's HUSTLE CITY
   // line from the menu/aim cameras and clipped it)
-  const monTex = monitorTexture();
-  for (const cx of [-1.62, 1.62]) {
-    const mon = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.85, 0.08),
-      new THREE.MeshStandardMaterial({ map: monTex, roughness: 0.5, emissive: 0x223349, emissiveIntensity: 0.7 }));
+  [-1.62, 1.62].forEach((cx, mi) => {
+    const monMat = new THREE.MeshStandardMaterial({ map: monitorTexture(curSkin, mi), roughness: 0.5, emissive: new THREE.Color(curSkin.monitor.emissive), emissiveIntensity: curSkin.monitor.emissiveI });
+    monMats.push(monMat);
+    const mon = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.85, 0.08), monMat);
     mon.position.set(cx, 3.22, 17.6); mon.rotation.x = 0.18;
     scene.add(mon);
-  }
+  });
   // Hustle City posters on both side walls
-  const postTex = posterTexture('HUSTLE CITY', 'COSMIC BOWLING');
   for (const s of [-1, 1]) {
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.25),
-      new THREE.MeshStandardMaterial({ map: postTex, roughness: 0.7, emissive: 0x111a26, emissiveIntensity: 0.8 }));
+    const postMat = new THREE.MeshStandardMaterial({ map: posterTexture('HUSTLE CITY', 'COSMIC BOWLING', curSkin, s), roughness: 0.7, emissive: new THREE.Color(curSkin.poster.emissive), emissiveIntensity: curSkin.poster.emissiveI });
+    posterMats[s < 0 ? 0 : 1] = postMat;
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.25), postMat);
     p.rotation.y = s * -Math.PI / 2 + (s < 0 ? Math.PI : 0);
     p.position.set(s * 3.35, 2.3, 6.5);
     if (s < 0) p.rotation.y = Math.PI / 2; else p.rotation.y = -Math.PI / 2;
     scene.add(p);
   }
   // bench seating behind the approach
-  const benchMat = new THREE.MeshStandardMaterial({ color: 0x14273d, roughness: 0.7 });
+  benchMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(curSkin.seating), roughness: 0.7 });
   for (let i = 0; i < 4; i++) {
     const seat = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.12, 0.5), benchMat);
     seat.position.set(-1.35 + i * 0.9, 0.45, -4.6); scene.add(seat);
@@ -395,10 +1611,179 @@ ballGrp.add(ballMesh);
 ballGrp.position.set(0, L.LANE.ballR, -0.4);
 scene.add(ballGrp);
 function setBallSkin(ball) {
-  ballMesh.material.map = ballTexture(ball.skin);
-  ballMesh.material.emissive = new THREE.Color(ball.skin.glow);
-  ballMesh.material.emissiveIntensity = 0.07;
+  shownBallDef = ball;
+  const skin = effBallSkin(ball);
+  ballMesh.material.map = ballTexture(skin);
+  ballMesh.material.roughness = skin.rough != null ? skin.rough : 0.2;
+  // the lane skin may re-tint the ball's glow (its spec's ball colour);
+  // a picked ball DESIGN keeps its own glow unless the lane spec wins
+  ballMesh.material.emissive = new THREE.Color(curSkin.ballGlow.tint || skin.glow);
+  ballMesh.material.emissiveIntensity = curSkin.ballGlow.i;
   ballMesh.material.needsUpdate = true;
+}
+
+/* ================= looks: apply + pickers ================= */
+function applyCssVars(sk) {
+  const css = sk.css, root = document.documentElement.style;
+  const acc = css.accent;
+  root.setProperty('--acc', acc);
+  root.setProperty('--accHi', css.accHi || mixHex(acc, '#ffffff', 0.42));
+  root.setProperty('--accPale', css.accPale || mixHex(acc, '#ffffff', 0.76));
+  const btn = css.btn || [mixHex(acc, '#ffffff', 0.34), mixHex(acc, '#000000', 0.20), mixHex(acc, '#000000', 0.52), mixHex(acc, '#ffffff', 0.06)];
+  root.setProperty('--btn1', btn[0]);
+  root.setProperty('--btn2', btn[1]);
+  root.setProperty('--btn3', btn[2]);
+  root.setProperty('--btn4', btn[3]);
+  root.setProperty('--soft', css.soft || mixHex(acc, '#cfe0f2', 0.62));
+  root.setProperty('--soft2', css.soft2 || mixHex(acc, '#cfe0f2', 0.45));
+  root.setProperty('--hot', css.hot);
+  root.setProperty('--accA13', hxA(acc, 0.13));
+  root.setProperty('--accA33', hxA(acc, 0.33));
+  root.setProperty('--accA40', hxA(acc, 0.40));
+  root.setProperty('--accA53', hxA(acc, 0.53));
+  root.setProperty('--accA90', hxA(acc, 0.90));
+}
+
+function applySkin(id) {
+  const sk = SKINS[id] || SKINS.v8;
+  curSkin = sk;
+  laneRefs.forEach((r, i) => {
+    if (!r) return;
+    const t = laneTexture(sk, i);
+    if (r.surf.map) r.surf.map.dispose();
+    r.surf.map = t; r.surf.roughness = sk.lane.rough; r.surf.needsUpdate = true;
+    r.gut.color.set(sk.gutter);
+    r.rails.forEach(rm => {
+      rm.color.set(sk.rail.color);
+      rm.emissive.set(sk.lane.perLane ? sk.lane.perLane[i] : sk.rail.emissive);
+      rm.emissiveIntensity = sk.rail.emissiveI;
+    });
+  });
+  const st = signTexture(sk);
+  if (signMat.map) signMat.map.dispose();
+  signMat.map = st; signMat.emissiveMap = st; signMat.emissiveIntensity = 0.5; signMat.needsUpdate = true;
+  if (maskingMat && maskingFarMat) {
+    const mt = maskingTexture(sk);
+    if (maskingMat.map) maskingMat.map.dispose();
+    maskingMat.map = mt; maskingMat.emissiveMap = mt; maskingMat.needsUpdate = true;
+    maskingFarMat.map = mt; maskingFarMat.emissiveMap = mt; maskingFarMat.needsUpdate = true;
+  }
+  drawLiveDisplay();
+  const ct = cosmosTexture(sk);
+  if (cosmosMat.map) cosmosMat.map.dispose();
+  cosmosMat.map = ct; cosmosMat.needsUpdate = true;
+  stripMats.forEach((m, i) => m.color.set(sk.strips[i % sk.strips.length]));
+  sideWallMat.color.set(sk.wall);
+  approachMat.color.set(sk.approach);
+  floorMat.color.set(sk.floor);
+  cushionMat.color.set(sk.cushion);
+  benchMat.color.set(sk.seating);
+  retMat.color.set(sk.ret);
+  posterMats.forEach((pm, idx) => {
+    if (!pm) return;
+    const t = posterTexture('HUSTLE CITY', 'COSMIC BOWLING', sk, idx === 0 ? -1 : 1);
+    if (pm.map) pm.map.dispose();
+    pm.map = t; pm.emissive.set(sk.poster.emissive); pm.emissiveIntensity = sk.poster.emissiveI; pm.needsUpdate = true;
+  });
+  monMats.forEach((mm, i) => {
+    const t = monitorTexture(sk, i);
+    if (mm.map) mm.map.dispose();
+    mm.map = t; mm.emissive.set(sk.monitor.emissive); mm.emissiveIntensity = sk.monitor.emissiveI; mm.needsUpdate = true;
+  });
+  const rs = sk.returnSkins || [displaySkin(L.BALL_BY_ID['chrome-comet']), displaySkin(L.BALL_BY_ID['nebula-bouncer']), displaySkin(L.BALL_BY_ID['gas-giant'])];
+  returnBallMeshes.forEach((m, i) => {
+    const sd = rs[i % rs.length];
+    const t = ballTexture(sd);
+    if (m.material.map) m.material.map.dispose();
+    m.material.map = t;
+    m.material.emissive = new THREE.Color(sd.glow);
+    m.material.emissiveIntensity = sk.returnGlowI;
+    m.material.needsUpdate = true;
+  });
+  paintPins(sk);
+  pinMats.forEach(m => { m.emissive.set(sk.pins.glow); m.emissiveIntensity = sk.pins.glowI; });
+  hemi.color.set(sk.lights.hemiSky); hemi.groundColor.set(sk.lights.hemiGround); hemi.intensity = sk.lights.hemiI;
+  key.color.set(sk.lights.key); key.intensity = sk.lights.keyI;
+  fill.color.set(sk.lights.fill); fill.intensity = sk.lights.fillI;
+  deckGlow.color.set(sk.lights.deck); deckGlow.intensity = sk.lights.deckI;
+  uvWash.color.set(sk.lights.uv); uvWash.intensity = sk.lights.uvI;
+  scene.background.set(sk.bg);
+  scene.fog.color.set(sk.fog);
+  applyCssVars(sk);
+  if (shownBallDef) setBallSkin(shownBallDef);
+}
+
+function renderLooks() {
+  const list = $('#looksList');
+  list.innerHTML = '';
+  const mkHead = (t) => {
+    const h = document.createElement('div');
+    h.className = 'grouphead';
+    h.textContent = t;
+    list.appendChild(h);
+  };
+  const mkCard = (sk) => {
+    const cur = curSkin.id === sk.id;
+    const card = document.createElement('div');
+    card.className = 'card';
+    const sw = [sk.lane.base, sk.css.accent, sk.lane.foul, sk.pins.body, sk.sign.sub]
+      .map(col => `<i style="background:${col}"></i>`).join('');
+    card.innerHTML = `<div class="row"><div style="flex:1;min-width:0"><div class="nm">${sk.name}</div><div class="ds">${sk.desc}</div><div class="swatches">${sw}</div></div>${cur ? '<span class="tagchip done">ON THE LANES ✓</span>' : `<button class="btn mini" data-look="${sk.id}">SELECT</button>`}</div>`;
+    list.appendChild(card);
+  };
+  mkHead('COSMIC');
+  COSMIC_ORDER.forEach(id => mkCard(SKINS[id]));
+  mkHead('REGULAR — LIGHTS UP');
+  REGULAR_ORDER.forEach(id => mkCard(SKINS[id]));
+  list.querySelectorAll('[data-look]').forEach(b => b.addEventListener('click', () => { pickSkin(b.dataset.look); AudioX.ui(); }));
+}
+function pickSkin(id) {
+  applySkin(id);
+  save.skin = id;
+  persist();
+  renderLooks();
+  if ($('#setupScreen').classList.contains('open')) renderSetupLanes();
+  toast(`${curSkin.name} — on the lanes`);
+}
+
+function renderDesigns() {
+  const list = $('#designList');
+  if (!list) return;
+  list.innerHTML = '';
+  const mkHead = (t) => {
+    const h = document.createElement('div');
+    h.className = 'grouphead';
+    h.textContent = t;
+    list.appendChild(h);
+  };
+  const mkCard = (d) => {
+    const cur = d ? save.ballDesign === d.id : !save.ballDesign;
+    const card = document.createElement('div');
+    card.className = 'card';
+    const prev = d
+      ? `<span class="ballprev" style="background:radial-gradient(circle at 32% 30%, ${d.skin.swirl}, ${d.skin.base} 68%);box-shadow:0 0 12px ${d.skin.glow}"></span>`
+      : '<span class="ballprev" style="background:radial-gradient(circle at 32% 30%, #46536a, #0b1220 68%)"></span>';
+    const nm = d ? d.name : 'Roster Look';
+    const ds = d ? d.desc : 'No design picked — each ball wears its own roster finish.';
+    card.innerHTML = `<div class="row">${prev}<div style="flex:1;min-width:0"><div class="nm">${nm}</div><div class="ds">${ds}</div></div>${cur ? '<span class="tagchip done">ON THE BALL ✓</span>' : `<button class="btn mini" data-design="${d ? d.id : ''}">WEAR IT</button>`}</div>`;
+    list.appendChild(card);
+  };
+  mkCard(null);
+  for (const grp of DESIGN_GROUPS) {
+    mkHead(grp);
+    for (const d of BALL_DESIGNS) if (d.group === grp) mkCard(d);
+  }
+  list.querySelectorAll('[data-design]').forEach(b => b.addEventListener('click', () => { pickDesign(b.dataset.design || null); AudioX.ui(); }));
+}
+function pickDesign(id) {
+  save.ballDesign = id || null;
+  persist();
+  if (shownBallDef) setBallSkin(shownBallDef);
+  renderBag();
+  renderDesigns();
+  refreshDeck();
+  if ($('#setupScreen').classList.contains('open')) renderSetupDesigns();
+  toast(id ? `${BALL_DESIGN_BY_ID[id].name} — on the ball` : 'Roster look — back on the ball');
 }
 
 /* ================= game state ================= */
@@ -409,6 +1794,13 @@ let sides = null;              // { you: side, ai: side }
 let turn = 'you';
 let curBallId = save.bag[0] || 'house-rock';
 if (!save.balls[curBallId] || !save.balls[curBallId].owned) curBallId = 'house-rock';
+/* local 2-player (v11): sides.ai is PLAYER 2 — a second human on the
+   same phone, not the house AI. p2BallId is their picked ball. */
+let p2BallId = 'house-rock';
+let p1Name = save.p1Name, p2Name = save.p2Name;
+let setupPlayers = 1;
+function humanTurn() { return turn === 'you' || mode === 'local2'; }
+function activeBallId() { return (mode === 'local2' && turn === 'ai') ? p2BallId : curBallId; }
 let aim = { startX: -0.10, angleDeg: 0 }; // near-centre default stance, like the top games — a casual diagonal flick from the default stance must curve, not gutter
 let throwState = null;
 let settleT = 0, pendingAfterSettle = null;
@@ -422,8 +1814,12 @@ const seedBox = { s: (Date.now() % 2147483647) || 7 };
 const rand = L.rng(seedBox);
 
 function curSide() { return turn === 'you' ? sides.you : sides.ai; }
-function curBallDef() { return turn === 'you' ? L.BALL_BY_ID[curBallId] : { id: 'rival', name: 'Rival', type: L.RIVALS[rivalIdx].type }; }
+function curBallDef() {
+  if (mode === 'local2') return L.BALL_BY_ID[activeBallId()];
+  return turn === 'you' ? L.BALL_BY_ID[curBallId] : { id: 'rival', name: 'Rival', type: L.RIVALS[rivalIdx].type };
+}
 function curStats() {
+  if (mode === 'local2') { const id = activeBallId(); return L.ballStatsAt(L.BALL_BY_ID[id], save.balls[id].level); }
   if (turn === 'you') return L.ballStatsAt(L.BALL_BY_ID[curBallId], save.balls[curBallId].level);
   return { ...L.RIVALS[rivalIdx].stats };
 }
@@ -441,14 +1837,34 @@ function banner(big, sub, ms) {
   b.classList.add('show');
   clearTimeout(b._h); b._h = setTimeout(() => b.classList.remove('show'), ms || 1500);
 }
+function soFarOf(side) { return side.frames ? L.scoreSoFarN(side.rolls, side.frames) : L.scoreSoFar5(side.rolls); }
+function gameOf(side) { return side.frames ? L.scoreGameN(side.rolls, side.frames) : L.scoreGame5(side.rolls); }
+/* Rebuild the scoreboard grid for a match of nFrames frames (5 for
+   career/practice, 10 for local 2-player). Same ids the renderers use. */
+function buildScoreboard(nFrames) {
+  const t = $('#scoreTable');
+  let head = '<tr><th></th>';
+  for (let f = 1; f <= nFrames; f++) head += `<th>FRAME ${f}</th>`;
+  head += '</tr>';
+  const row = (cls, nameHtml) => {
+    let r = `<tr class="${cls}"><td class="name">${nameHtml}</td>`;
+    for (let f = 0; f < nFrames; f++) r += `<td data-f="${f}"><div class="rolls"></div><div class="cum"></div></td>`;
+    return r + '</tr>';
+  };
+  t.innerHTML = head
+    + row('me', '<span id="meName">YOU</span><small id="myTier">ROOKIE</small>')
+    + row('ai', '<span id="aiName">—</span><small id="aiTitle">PRACTICE</small>');
+  t.classList.toggle('f10', nFrames > 5);
+}
 function rollMarks(rolls, frameIdx, side) {
   // display marks for one frame from the flat roll list
-  const scored = L.scoreSoFar5(side.rolls);
+  const last = (side.frames || 5) - 1;
+  const scored = soFarOf(side);
   const fr = scored.frames[frameIdx];
   if (!fr || !fr.rolls.length) return '';
   const r = fr.rolls;
-  const rackOf = idx => { // pins available to roll idx within this frame (frame 5 resets)
-    if (frameIdx < 4) return idx === 0 ? 10 : 10 - r[0];
+  const rackOf = idx => { // pins available to roll idx within this frame (last frame resets)
+    if (frameIdx < last) return idx === 0 ? 10 : 10 - r[0];
     if (idx === 0) return 10;
     if (r[0] === 10) return idx === 1 ? 10 : (r[1] === 10 ? 10 : 10 - r[1]);
     return idx === 1 ? 10 - r[0] : 10;
@@ -457,8 +1873,8 @@ function rollMarks(rolls, frameIdx, side) {
     if (v === 0) return '–';
     if (v === rackOf(i)) {
       if (i === 0) return 'X';
-      // a full clear on a later ball of frame 5 after a strike is a strike too
-      if (frameIdx === 4 && (r[0] === 10) && (i === 1 || r[1] === 10)) return 'X';
+      // a full clear on a later ball of the last frame after a strike is a strike too
+      if (frameIdx === last && (r[0] === 10) && (i === 1 || r[1] === 10)) return 'X';
       return '/';
     }
     return String(v);
@@ -471,14 +1887,22 @@ function refreshScore() {
     const cells = rows[who].querySelectorAll('td[data-f]');
     cells.forEach((td, f) => {
       td.querySelector('.rolls').textContent = side ? rollMarks(null, f, side) : '';
-      const sc = side ? L.scoreSoFar5(side.rolls) : null;
+      const sc = side ? soFarOf(side) : null;
       td.querySelector('.cum').textContent = sc && sc.frames[f] && sc.frames[f].cum !== null ? sc.frames[f].cum : '';
       td.classList.toggle('cur', !!side && !side.done && side.frame === f && turn === who && phase !== 'over');
     });
   }
-  $('#aiName').textContent = mode === 'practice' ? '—' : L.RIVALS[rivalIdx].name.toUpperCase();
-  $('#aiTitle').textContent = mode === 'practice' ? 'PRACTICE' : L.RIVALS[rivalIdx].title.toUpperCase();
-  $('#myTier').textContent = L.leagueTier(save.trophies).toUpperCase();
+  if (mode === 'local2') {
+    $('#meName').textContent = p1Name;
+    $('#myTier').textContent = 'PLAYER 1';
+    $('#aiName').textContent = p2Name;
+    $('#aiTitle').textContent = 'PLAYER 2';
+  } else {
+    $('#meName').textContent = save.p1Char ? p1Name : 'YOU';
+    $('#aiName').textContent = (mode === 'practice' || mode === 'solo') ? '—' : L.RIVALS[rivalIdx].name.toUpperCase();
+    $('#aiTitle').textContent = mode === 'practice' ? 'PRACTICE' : mode === 'solo' ? 'SOLO' : L.RIVALS[rivalIdx].title.toUpperCase();
+    $('#myTier').textContent = L.leagueTier(save.trophies).toUpperCase();
+  }
 }
 function refreshTop() {
   $('#chips').textContent = save.chips;
@@ -502,19 +1926,22 @@ function refreshPinDots() {
   });
 }
 function orbStyle(ball) {
-  const s = ball.skin;
+  const s = displaySkin(ball);
+  // Galaxy Chrome wears the full colour mix even as a flat orb.
+  if (ball.id === 'galaxy-chrome') return 'background: radial-gradient(circle at 32% 28%, #ffffffcc 0%, #38b6ff 16%, #9d6bff 36%, #ff4fd8 54%, #39d353 72%, #0b0d14 96%), #0b0d14;';
   return `background: radial-gradient(circle at 32% 28%, #ffffffcc 0%, ${s.glow} 12%, ${s.swirl} 42%, ${s.base} 78%, #00000088 100%), ${s.base};`;
 }
 function refreshDeck() {
-  const def = L.BALL_BY_ID[curBallId];
-  const st = L.ballStatsAt(def, save.balls[curBallId].level);
+  const bid = activeBallId();
+  const def = L.BALL_BY_ID[bid];
+  const st = L.ballStatsAt(def, save.balls[bid].level);
   $('#curOrb').setAttribute('style', orbStyle(def));
   $('#ballName').textContent = def.name;
-  $('#ballType').textContent = `${def.type.toUpperCase()} · Lv ${save.balls[curBallId].level}`;
+  $('#ballType').textContent = `${def.type.toUpperCase()} · Lv ${save.balls[bid].level}`;
   $('#ballStats').textContent = `PWR ${st.power.toFixed(0)} · SPN ${st.spin.toFixed(0)} · ACC ${st.accuracy.toFixed(0)} · CTL ${st.control.toFixed(0)}`;
   const bag = $('#bagRow'); bag.innerHTML = '';
   for (const b of L.BALLS) {
-    if (!save.balls[b.id].owned || b.id === curBallId) continue;
+    if (!save.balls[b.id].owned || b.id === bid) continue;
     const o = document.createElement('div');
     o.className = 'orb'; o.style.cssText = orbStyle(b) + 'width:34px;height:34px;';
     o.title = b.name;
@@ -524,9 +1951,10 @@ function refreshDeck() {
 }
 function selectBall(id) {
   if (!save.balls[id] || !save.balls[id].owned) return;
-  curBallId = id;
+  if (mode === 'local2' && turn === 'ai') p2BallId = id; else curBallId = id;
   setBallSkin(L.BALL_BY_ID[id]);
   refreshDeck();
+  if ($('#setupScreen').classList.contains('open')) renderSetupBalls();
 }
 
 /* ================= pins: view sync ================= */
@@ -600,8 +2028,15 @@ function tickCamera(dt) {
     desired.set(Math.sin(menuOrbit) * 1.7, 1.5 + Math.sin(menuOrbit * 0.7) * 0.25, -2.9 + Math.cos(menuOrbit) * 0.5);
     look.set(0, 0.3, 12);
   } else if (camMode === 'aim') {
-    desired.set(aim.startX * 0.85, 1.52, -2.5);
-    look.set(aim.startX * 0.35, 0.22, 9);
+    // v15 — the aim camera holds the lane centre instead of chasing
+    // the stance (it used to sit at 0.85 * startX with the look
+    // target at 0.35 * startX, which compounded the inverted drag
+    // mapping fixed in the input handler and swung the whole view
+    // on every stance change). The pins stay centred,
+    // laneMetersPerPx is stable through a drag, and with the
+    // screen-true input sign the ball tracks the finger 1:1.
+    desired.set(0, 1.52, -2.5);
+    look.set(0, 0.22, 9);
   } else if (camMode === 'chase' && b) {
     // TRUE FOLLOW CAM (Joshua, 2026-11-22: "a camera that follows the
     // ball down the alley just like the good ones"): one continuous
@@ -615,7 +2050,7 @@ function tickCamera(dt) {
     desired.set(1.05, 0.85, 16.1);
     look.set(-0.1, 0.22, 18.9);
   } else {
-    desired.set(aim.startX * 0.85, 1.52, -2.5);
+    desired.set(0, 1.52, -2.5);
     look.set(0, 0.25, 12);
   }
   const kp = 1 - Math.exp(-dt * (camMode === 'chase' ? 7.5 : 3.2));
@@ -631,72 +2066,193 @@ function project(x, z) {
 }
 
 /* ================= input — the throw =================
-   Bowling Crew's documented scheme on our proven v3 integrity:
-   drag the ball to position · drag the lane to angle · pull back and
-   hold (hook needle sweeps) · flick up to throw. Every sample is
-   recorded (coalesced events unpacked); a tremor accumulator with a
-   deadband keeps aim from ratcheting; parseThrow's dip-averaging and
-   +/-4.5 deg deadzone keep straight flicks dead straight. */
+   Bowling Crew's documented scheme: drag the ball to position · drag
+   the lane to angle · pull back and hold (hook needle sweeps) · flick
+   up to throw. Every sample is recorded (coalesced events unpacked);
+   a tremor accumulator with a deadband keeps aim from ratcheting
+   while positioning. 2026-12-03 touch-fidelity pass (Joshua: the
+   ball "needs to be correct to your finger on the pad"): once the
+   flick begins the aim freezes — the flick's lateral motion is read
+   once, by parseThrow's release-half fit, and no longer also drags
+   the start position/angle through the carry path; the hook needle
+   is timed from the bottom of the backswing; the visible ball
+   follows a ball-drag 1:1 instead of easing behind the finger. */
 let gesture = null;
 function laneMetersPerPx() {
   const a = project(-L.LANE.halfWidth, -0.4), b = project(L.LANE.halfWidth, -0.4);
   return L.LANE.width / Math.max(40, Math.abs(b.x - a.x));
 }
-canvas.addEventListener('pointerdown', e => {
-  AudioX.ensure();
-  if (phase !== 'aim' || turn !== 'you' || gesture) return;
-  try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+/* v16 — the gesture machine is factored out of the pointer handlers
+   so a genuine Touch Events path can drive the SAME machine when
+   Pointer Events never arrive (some webviews/browsers deliver
+   touch without usable pointer events; v15 listened to pointer
+   only, and its QA dispatched synthetic PointerEvents straight at
+   the canvas, so the real touch pipeline was never exercised —
+   Joshua's phone was the first real test, and it failed). The
+   pointer path stays primary: a pointerdown stamps lastPointerT,
+   and the touch path stays dormant for any touch that a
+   pointerdown just claimed. */
+let lastPointerT = -1e9;
+function gestureStart(x, y, t, id, src) {
+  if (phase !== 'aim' || !humanTurn() || gesture) return false;
   const bp = project(aim.startX, -0.4);
-  const zone = Math.hypot(e.clientX - bp.x, e.clientY - bp.y) < 78 ? 'ball' : 'lane';
+  // v16 zone rule: POSITION is the generous default low on the
+  // stage — a press lands in the position zone when it is on the
+  // ball (78 px, as before) OR anywhere in the bottom band of the
+  // stage (from 64 px above the ball's row down to the bottom
+  // edge, full width). v15 made everything outside the 78 px
+  // circle an ANGLE drag, so a thumb starting beside or below the
+  // ball — the natural spots, worse with a case lip in the way —
+  // turned the arrows a few degrees and never moved the ball at
+  // all: "throwing the ball side to side... none of it" (Joshua,
+  // 2026-12-04). Angle drags still live where they belong, up the
+  // lane toward the pins.
+  const zone = (Math.hypot(x - bp.x, y - bp.y) < 78 || y > bp.y - 64) ? 'ball' : 'lane';
   gesture = {
-    id: e.pointerId, zone, samples: [{ x: e.clientX, y: e.clientY, t: e.timeStamp }],
-    armed: false, armT: 0, carry: 0, lastX: e.clientX, startY: e.clientY, mpp: laneMetersPerPx(),
+    id, src, zone, samples: [{ x, y, t }],
+    armed: false, armT: 0, carry: 0, lastX: x, startY: y,
+    deepY: y, mpp: laneMetersPerPx(), flicked: false,
   };
-});
-canvas.addEventListener('pointermove', e => {
-  if (!gesture || e.pointerId !== gesture.id) return;
-  const evs = (e.getCoalescedEvents && e.getCoalescedEvents().length) ? e.getCoalescedEvents() : [e];
-  for (const ev of evs) {
-    gesture.samples.push({ x: ev.clientX, y: ev.clientY, t: ev.timeStamp });
-    const dx = ev.clientX - gesture.lastX;
-    gesture.lastX = ev.clientX;
-    if (!gesture.armed && ev.clientY - gesture.startY > 10) {
-      gesture.armed = true; gesture.armT = ev.timeStamp;
+  return true;
+}
+function gestureMoveSample(x, y, t) {
+  // Meters-per-pixel from the CURRENT camera, once per sample: the
+  // cached press-time value goes stale while the aim camera is
+  // still flying in (measured up to ~5% gain error).
+  const mppNow = laneMetersPerPx();
+  {
+    gesture.samples.push({ x, y, t });
+    const dx = x - gesture.lastX;
+    gesture.lastX = x;
+    if (!gesture.armed && y - gesture.startY > 10) {
+      gesture.armed = true; gesture.armT = t;
     }
+    if (y > gesture.deepY) gesture.deepY = y;
+    // Once the flick has begun the aim is committed: lateral finger
+    // motion from here is the THROW, read by parseThrow — it must not
+    // ALSO drag the start position / set angle through the carry path.
+    // (2026-12-03 audit: a diagonal flick used to slide the start
+    // position up to +/-0.44 m AND add its angle on top.)
+    // v15: the freeze engages only on a REAL flick — risen >20 px off
+    // the bottom of the backswing AND rising at flick speed (>700
+    // px/s averaged over the last ~40 ms of samples; a throw's rise
+    // peaks at 2000+ px/s, a positioning slide rises at a few hundred
+    // at most). The old rule froze on ANY 20 px rise, so a
+    // positioning drag that dipped into a pull and came back up
+    // stopped moving the ball mid-drag — the rest of the slide was
+    // silently eaten (Joshua, 2026-12-04: left/right move "isn't
+    // working correctly"). Once latched it stays latched for the
+    // whole gesture, so a true flick can never re-open the stance.
+    if (!gesture.flicked && gesture.armed && (gesture.deepY - y) > 20) {
+      const sm = gesture.samples, cur = sm[sm.length - 1];
+      let ref = sm[0];
+      for (let i = sm.length - 1; i >= 0; i--) { ref = sm[i]; if (cur.t - ref.t >= 40) break; }
+      const vRise = (ref.y - cur.y) / Math.max(20, cur.t - ref.t) * 1000;
+      if (vRise > 700) gesture.flicked = true;
+    }
+    if (gesture.flicked) return;
     const deadband = gesture.armed ? 7 : 2;
     gesture.carry += dx;
     if (Math.abs(gesture.carry) > deadband) {
       const apply = gesture.carry - Math.sign(gesture.carry) * deadband;
       gesture.carry = Math.sign(gesture.carry) * deadband;
       if (gesture.zone === 'ball') {
-        aim.startX = Math.max(-0.44, Math.min(0.44, aim.startX + apply * gesture.mpp));
+        // SCREEN-TRUE mapping (v15 root-cause fix): the camera looks
+        // down +z in a right-handed world, so world +x renders on
+        // the LEFT of the screen. This line used to ADD the finger's
+        // dx to startX, so dragging right slid the ball LEFT on
+        // screen and vice versa — the "move your ball left and right
+        // isn't working correctly" Joshua reported (2026-12-04;
+        // proven on the rig: a 170 px screen-left drag parked the
+        // ball at the screen's right edge). The finger now moves the
+        // ball the way the finger moves: drag right, ball goes right.
+        aim.startX = Math.max(-0.44, Math.min(0.44, aim.startX - apply * mppNow));
       } else {
-        aim.angleDeg = Math.max(-9, Math.min(9, aim.angleDeg + apply * 0.03));
+        // same screen-true sign for the lane (angle) drag: drag
+        // right, the aim angles toward the right of the screen
+        aim.angleDeg = Math.max(-9, Math.min(9, aim.angleDeg - apply * 0.03));
       }
     }
   }
-});
-function endGesture(e, cancelled) {
-  if (!gesture || e.pointerId !== gesture.id) return;
+}
+function gestureEnd(x, y, t, id, src, cancelled) {
+  if (!gesture || gesture.id !== id || gesture.src !== src) return;
   const g = gesture; gesture = null;
   $('#needleWrap').style.visibility = 'hidden';
-  if (cancelled || phase !== 'aim' || turn !== 'you') return;
-  g.samples.push({ x: e.clientX, y: e.clientY, t: e.timeStamp });
+  if (cancelled || phase !== 'aim' || !humanTurn()) return;
+  g.samples.push({ x, y, t });
   const parsed = L.parseThrow(g.samples);
   if (!parsed) return; // a drag, not a throw — ball stays lined up
+  /* v18 THROW MODEL — the needle is gone. Through v17 the hook was
+     read off a ~1 Hz timing needle (needleValue sampled at the
+     bottom of the backswing): how long your pull-back and hold
+     happened to take decided how much — and WHICH WAY — the ball
+     curved, so the same flick bowled a different ball depending on
+     sub-second timing. That lottery is the heart of "the controls
+     are totally whack" (Joshua, 2026-12-04). The throw is now the
+     flick itself:
+       direction — where the flick points, SCREEN-TRUE (flick right,
+         ball goes right; the old read was world-signed, mirrored
+         against the screen-true drag v15 fixed — a flick toward
+         the right side launched at the left);
+       hook — how much the flick itself bends (parseThrow's
+         curveDeg, through the same effectiveHook shaping the
+         needle used, so ball spin stats still matter);
+       a straight flick hooks ~0 at any pull speed, any hold time.
+     launchStraighten still forgives small slop on a middle aim. */
   let hook = 0;
-  if (g.armed) {
-    const tSec = Math.max(0, (parsed.from.t - g.armT) / 1000);
-    hook = L.effectiveHook(L.needleValue(tSec, curStats().control), curStats());
+  if (parsed.curveDeg !== null && parsed.curveDeg !== undefined) {
+    hook = L.effectiveHook(Math.max(-1, Math.min(1, parsed.curveDeg / 7)), curStats());
   }
   doThrow({
     startX: aim.startX,
-    angleDeg: Math.max(-9, Math.min(9, aim.angleDeg + parsed.errDeg)),
+    angleDeg: Math.max(-9, Math.min(9, L.launchStraighten(aim.angleDeg - parsed.errDeg, parsed.power, aim.angleDeg))),
     power: parsed.power, hook, loft: parsed.loft,
   });
 }
-canvas.addEventListener('pointerup', e => endGesture(e, false));
-canvas.addEventListener('pointercancel', e => endGesture(e, true));
+/* ---- pointer path (primary) ---- */
+canvas.addEventListener('pointerdown', e => {
+  lastPointerT = performance.now();
+  AudioX.ensure();
+  if (gestureStart(e.clientX, e.clientY, e.timeStamp, e.pointerId, 'pointer')) {
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+  }
+});
+canvas.addEventListener('pointermove', e => {
+  if (!gesture || gesture.src !== 'pointer' || e.pointerId !== gesture.id) return;
+  const evs = (e.getCoalescedEvents && e.getCoalescedEvents().length) ? e.getCoalescedEvents() : [e];
+  for (const ev of evs) gestureMoveSample(ev.clientX, ev.clientY, ev.timeStamp);
+});
+canvas.addEventListener('pointerup', e => gestureEnd(e.clientX, e.clientY, e.timeStamp, e.pointerId, 'pointer', false));
+canvas.addEventListener('pointercancel', e => gestureEnd(e.clientX, e.clientY, e.timeStamp, e.pointerId, 'pointer', true));
+/* ---- touch path (fallback: drives the same machine when pointer
+   events never arrive for a touch). Dormant whenever a pointerdown
+   just claimed the touch, so the two paths can never double-drive
+   one gesture. preventDefault only while the touch path owns the
+   gesture — that is also what stops the browser from treating the
+   drag as a scroll/zoom on engines that fall back this far. ---- */
+canvas.addEventListener('touchstart', e => {
+  if (performance.now() - lastPointerT < 250) return; // pointer path owns it
+  const t = e.changedTouches[0];
+  if (t && gestureStart(t.clientX, t.clientY, e.timeStamp, 'touch' + t.identifier, 'touch')) e.preventDefault();
+}, { passive: false });
+canvas.addEventListener('touchmove', e => {
+  if (!gesture || gesture.src !== 'touch') return;
+  const t = e.changedTouches[0];
+  if (!t || gesture.id !== 'touch' + t.identifier) return;
+  gestureMoveSample(t.clientX, t.clientY, e.timeStamp);
+  e.preventDefault();
+}, { passive: false });
+canvas.addEventListener('touchend', e => {
+  if (!gesture || gesture.src !== 'touch') return;
+  const t = e.changedTouches[0];
+  if (t) gestureEnd(t.clientX, t.clientY, e.timeStamp, 'touch' + t.identifier, 'touch', false);
+});
+canvas.addEventListener('touchcancel', e => {
+  if (!gesture || gesture.src !== 'touch') return;
+  const t = e.changedTouches[0];
+  if (t) gestureEnd(t.clientX, t.clientY, e.timeStamp, 'touch' + t.identifier, 'touch', true);
+});
 
 /* ================= throwing & flow ================= */
 function doThrow(params) {
@@ -704,6 +2260,7 @@ function doThrow(params) {
   leaveBefore = side.standing.slice();
   const pins = L.makeRack(side.standing);
   throwState = L.createThrow(curBallDef(), curStats(), params, pins, 1.0);
+  Buzz.reset();
   phase = 'rolling';
   clockOn = false;
   $('#clockWrap').style.visibility = 'hidden';
@@ -714,8 +2271,22 @@ function doThrow(params) {
   ballGrp.position.set(params.startX, L.LANE.ballR, -0.4);
   setHint('');
 }
-function setHint(t) { $('#hint').innerHTML = t; }
-const AIM_HINT = '<b>Drag ball</b> to line up · <b>drag lane</b> to angle · <b>pull back, hold</b> (hook needle sweeps) · <b>flick up</b> to throw';
+/* The hint is a one-liner pinned to the TOP of the stage (v11 fix —
+   it used to sit across the bottom, in front of the ball controls).
+   Full instructions live in the help screen; the ✕ dismisses the
+   hint for good (persisted), and it never shows during a roll. */
+function setHint(t) {
+  const h = $('#hint');
+  if (!t || save.hintOff) { h.classList.remove('show'); return; }
+  h.querySelector('.txt').innerHTML = t;
+  h.classList.add('show');
+}
+$('#hintX').addEventListener('click', () => {
+  save.hintOff = true; persist();
+  $('#hint').classList.remove('show');
+  AudioX.ui();
+});
+const AIM_HINT = '<b>Drag</b> to line up · <b>flick up</b> to throw · <b>curve the flick</b> to hook';
 
 function isSplitLeave(standing) {
   if (standing.length < 2 || standing.length > 6 || standing.includes(1)) return false;
@@ -727,14 +2298,16 @@ function isSplitLeave(standing) {
 
 function finalizeThrow(downNums) {
   const side = curSide();
+  const throwerName = mode === 'local2' ? (turn === 'you' ? p1Name : p2Name)
+    : turn === 'you' ? p1Name : (mode === 'career' ? L.RIVALS[rivalIdx].name : p1Name);
   const wasBall = side.ball, frameIdx = side.frame;
   const fr = side.frameRolls.slice();
   const downCount = downNums.length;
   const strike = downCount === 10 && leaveBefore.length === 10;
   const spare = !strike && wasBall >= 1 && fr[0] < 10 && fr[0] + downCount === 10 &&
-    (frameIdx < 4 || wasBall === 1);
+    (frameIdx < (side.frames || 5) - 1 || wasBall === 1);
   const splitPickup = !strike && !spare && wasBall >= 1 && isSplitLeave(leaveBefore) && downCount === leaveBefore.length;
-  if (turn === 'you') {
+  if (turn === 'you' && mode !== 'local2') {
     save.stats.totalPins += downCount;
     if (strike) { save.stats.strikes++; matchStats.strikes++; matchStats.run++; save.stats.bestStrikeRun = Math.max(save.stats.bestStrikeRun, matchStats.run); }
     else matchStats.run = 0;
@@ -742,11 +2315,16 @@ function finalizeThrow(downNums) {
     if (splitPickup) { save.stats.splitPickups++; toast('SPLIT PICKUP! 🎳'); }
     matchStats.pins += downCount;
   }
-  if (strike) { banner('STRIKE!', turn === 'you' ? '' : `${L.RIVALS[rivalIdx].name} strikes`, 1300); AudioX.strike(); }
+  if (strike) { banner('STRIKE!', mode === 'local2' ? (turn === 'you' ? p1Name : p2Name) : (turn === 'you' ? '' : `${L.RIVALS[rivalIdx].name} strikes`), 1300); AudioX.strike(); }
   else if (spare) { banner('SPARE!', '', 1100); AudioX.spare(); }
   else if (downCount === 0) banner('MISS', '', 800);
+  // the billboard over the pins calls it too — same moment, real state
+  if (strike) setLiveEvent(`${throwerName} — STRIKE!`);
+  else if (spare) setLiveEvent(`${throwerName} — SPARE!`);
+  else if (splitPickup) setLiveEvent(`${throwerName} — SPLIT PICKUP!`);
+  else if (downCount === 0) setLiveEvent(`${throwerName} — MISS`);
 
-  const ev = L.feedRoll(side, downNums);
+  const ev = side.frames ? L.feedRollN(side, downNums) : L.feedRoll(side, downNums);
   sweepDeadPins();
   throwState = null;
   $('#mph').style.visibility = 'hidden';
@@ -755,24 +2333,30 @@ function finalizeThrow(downNums) {
 
   if (ev.matchEnded || side.done) {
     const other = turn === 'you' ? sides.ai : sides.you;
-    if (mode === 'practice' || other.done) { schedule(0.9, endMatch); phase = 'settle'; return; }
+    if (mode === 'practice' || mode === 'solo' || other.done) { schedule(0.9, endMatch); phase = 'settle'; return; }
     turn = turn === 'you' ? 'ai' : 'you';
     beginTurn();
     return;
   }
   if (ev.frameEnded) {
-    if (mode === 'practice') { beginTurn(); return; }
+    if (mode === 'practice' || mode === 'solo') { beginTurn(); return; }
     turn = turn === 'you' ? 'ai' : 'you';
     beginTurn();
     return;
   }
   // same side, next ball
-  if (turn === 'you') beginAim();
+  if (humanTurn()) beginAim();
   else { phase = 'aithrow'; schedule(0.65, aiStep); }
 }
 
 function beginTurn() {
-  refreshScore();
+  refreshScore(); refreshLive();
+  if (mode === 'local2') {
+    setBallSkin(L.BALL_BY_ID[activeBallId()]);
+    banner(turn === 'you' ? p1Name : p2Name, `Frame ${curSide().frame + 1} of 10`, 900);
+    beginAim();
+    return;
+  }
   if (turn === 'you') {
     setBallSkin(L.BALL_BY_ID[curBallId]);
     banner('YOUR THROW', `Frame ${curSide().frame + 1}`, 800);
@@ -786,13 +2370,15 @@ function beginTurn() {
 }
 function beginAim() {
   phase = 'aim';
+  refreshExit();
   camMode = 'aim';
   clockLeft = 20; clockOn = true;
   $('#clockWrap').style.visibility = 'visible';
   $('#angleStrip').style.visibility = 'visible';
   ballGrp.visible = true;
   ballGrp.position.set(aim.startX, L.LANE.ballR, -0.4);
-  $('#turnTag').textContent = mode === 'practice' ? `PRACTICE · FRAME ${curSide().frame + 1}` : `FRAME ${curSide().frame + 1} · BALL ${curSide().ball + 1}`;
+  $('#turnTag').textContent = mode === 'local2' ? `${turn === 'you' ? p1Name : p2Name} · FRAME ${curSide().frame + 1} · BALL ${curSide().ball + 1}` : mode === 'practice' ? `PRACTICE · FRAME ${curSide().frame + 1}` : mode === 'solo' ? `${p1Name} · FRAME ${curSide().frame + 1} · BALL ${curSide().ball + 1}` : `FRAME ${curSide().frame + 1} · BALL ${curSide().ball + 1}`;
+  refreshLive();
   setHint(AIM_HINT);
   refreshPinDots();
 }
@@ -801,7 +2387,11 @@ function aiStep() {
   const side = sides.ai;
   const pins = L.makeRack(side.standing);
   const params = L.aiChooseParams(L.RIVALS[rivalIdx], pins, side.ball === 0, rand);
-  aim.startX = params.startX;
+  // v15: the AI's stance is its own — it used to overwrite aim.startX
+  // here, so the player started every one of their turns standing
+  // wherever the AI had just stood and had to re-drag from there.
+  // doThrow takes params directly; the player's stance now survives
+  // the AI's turn untouched.
   doThrow(params);
 }
 function forfeitThrow() {
@@ -821,6 +2411,8 @@ function startMatch(idx, practice) {
   turn = 'you';
   matchStats = { strikes: 0, spares: 0, pins: 0, run: 0 };
   aiQueue = [];
+  resetLive();
+  buildScoreboard(5);
   resetPinViews([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   refreshScore(); refreshTop();
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('open'));
@@ -829,19 +2421,110 @@ function startMatch(idx, practice) {
   beginAim();
   $('#playBtn').disabled = true; $('#practiceBtn').disabled = true;
 }
+/* Local 2-player: two humans, one phone, a full ten frames each.
+   sides.ai is PLAYER 2 (human — see humanTurn/activeBallId). No
+   career booking: no chips, trophies, ladder or missions — just the
+   game. Players bowl alternate frames, standard bowling scoring. */
+function startLocal2() {
+  mode = 'local2';
+  rivalIdx = 0;
+  sides = { you: L.newSideN(10), ai: L.newSideN(10) };
+  turn = 'you';
+  matchStats = { strikes: 0, spares: 0, pins: 0, run: 0 };
+  aiQueue = [];
+  resetLive();
+  buildScoreboard(10);
+  resetPinViews([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  refreshScore(); refreshTop(); refreshDeck();
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('open'));
+  $('#playBtn').disabled = true; $('#practiceBtn').disabled = true;
+  beginTurn();
+}
+/* Solo game (v14 fix): the wizard's 1 PLAYER pick means ONE bowler.
+   Through v13 that pick started a career match against a house pro
+   who bowled every other frame — the pick only chose "vs computer"
+   over "two humans", never a one-bowler game, so 1 PLAYER still
+   played as two bowlers (Joshua's live-test catch, 2026-12-04).
+   Solo honors the pick literally: one side, one row on the card,
+   every frame yours, results yours alone. Career ladder fights
+   still start from the CAREER screen via startMatch. */
+function startSolo() {
+  mode = 'solo';
+  rivalIdx = 0;
+  sides = { you: L.newSide(), ai: L.newSide() };
+  turn = 'you';
+  matchStats = { strikes: 0, spares: 0, pins: 0, run: 0 };
+  aiQueue = [];
+  resetLive();
+  buildScoreboard(5);
+  const aiRow = document.querySelector('#scoreTable tr.ai');
+  if (aiRow) aiRow.style.display = 'none';
+  resetPinViews([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  refreshScore(); refreshTop();
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('open'));
+  banner(p1Name, 'Solo game — five frames, just you and the pins', 1500);
+  beginAim();
+  $('#playBtn').disabled = true; $('#practiceBtn').disabled = true;
+}
+const escHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function endLocal2() {
+  const a = L.scoreGameN(sides.you.rolls, 10).total;
+  const b = L.scoreGameN(sides.ai.rolls, 10).total;
+  const rows = [];
+  rows.push(`<div class="kv"><span>${escHtml(p1Name)}</span><b>${a}</b></div>`);
+  rows.push(`<div class="kv"><span>${escHtml(p2Name)}</span><b>${b}</b></div>`);
+  rows.push(`<div class="kv"><span>Frames</span><b>10</b></div>`);
+  // v18: a finished 2P game earns ball cards too (both bowlers'
+  // pins count — it's one phone, one rack to unlock).
+  const pinsBoth = sides.you.rolls.reduce((s, r) => s + r, 0) + sides.ai.rolls.reduce((s, r) => s + r, 0);
+  awardPlayCards(Math.floor(pinsBoth / 75), rows, 'pins + game');
+  setLiveFinal(`${p1Name} ${a} — ${b} ${p2Name}`, a === b ? 'DEAD EVEN' : `${a > b ? p1Name : p2Name} WINS!`);
+  $('#resTitle').textContent = a === b ? 'DEAD EVEN' : `${a > b ? p1Name : p2Name} WINS!`;
+  $('#resSub').textContent = a === b ? 'Ten frames and nothing between you — run it back.' : 'Ten frames · same lane · no excuses.';
+  $('#resRows').innerHTML = rows.join('');
+  $('#resultsScreen').classList.add('open');
+  $('#playBtn').disabled = false; $('#practiceBtn').disabled = false;
+  refreshScore(); persist();
+}
 function applyCards(ballId, count) {
   const rec = save.balls[ballId];
   rec.cards += count;
   let unlocked = false;
-  if (!rec.owned && rec.cards >= L.UNLOCK_CARDS) { rec.owned = true; unlocked = true; }
+  if (!rec.owned && rec.cards >= L.unlockCost(L.BALL_BY_ID[ballId])) { rec.owned = true; unlocked = true; }
   return unlocked;
+}
+/* v18: PLAYING earns ball cards in every mode (Joshua: "you have
+   to earn better balls... lock a lot of the balls"). Each strike
+   pays a card and finishing the game pays one more; cards pour
+   into the next locked balls in rack order (cheapest tier first),
+   and the results card shows exactly where they went. Career
+   ladder case prizes stay as they were, on top of this. */
+function awardPlayCards(strikes, rows, label) {
+  const earned = Math.max(1, (strikes || 0) + 1);
+  let n = earned;
+  const got = [];
+  for (const b of L.BALLS) {
+    if (n <= 0) break;
+    const rec = save.balls[b.id];
+    if (rec.owned) continue;
+    const give = Math.min(L.unlockCost(b) - rec.cards, n);
+    if (give <= 0) continue;
+    const un = applyCards(b.id, give);
+    n -= give;
+    got.push(`${b.name} ${rec.cards}/${L.unlockCost(b)}${un ? ' — UNLOCKED!' : ''}`);
+  }
+  rows.push(`<div class="kv"><span>🎴 Cards earned</span><b>+${earned} (${label})</b></div>`);
+  for (const g of got) rows.push(`<div class="kv"><span>Card progress</span><b>${g}</b></div>`);
+  persist();
 }
 function endMatch() {
   phase = 'over';
+  refreshExit();
   clockOn = false;
   $('#clockWrap').style.visibility = 'hidden';
+  if (mode === 'local2') { endLocal2(); return; }
   const youTotal = L.scoreGame5(sides.you.rolls).total;
-  const aiTotal = mode === 'practice' ? null : L.scoreGame5(sides.ai.rolls).total;
+  const aiTotal = (mode === 'practice' || mode === 'solo') ? null : L.scoreGame5(sides.ai.rolls).total;
   save.stats.matches++;
   save.stats.bestScore = Math.max(save.stats.bestScore, youTotal);
   const rows = [];
@@ -851,6 +2534,12 @@ function endMatch() {
     title = 'PRACTICE DONE';
     sub = `Best score: ${save.stats.bestScore}`;
     save.chips += 10; rows.push(`<div class="kv"><span>Practice chips</span><b>+10</b></div>`);
+  } else if (mode === 'solo') {
+    title = 'GAME OVER';
+    sub = `Best score: ${save.stats.bestScore}`;
+    save.chips += 10; rows.push(`<div class="kv"><span>Solo chips</span><b>+10</b></div>`);
+    rows.push(`<div class="kv"><span>Strikes</span><b>${matchStats.strikes}</b></div>`);
+    rows.push(`<div class="kv"><span>Spares</span><b>${matchStats.spares}</b></div>`);
   } else {
     rows.push(`<div class="kv"><span>${L.RIVALS[rivalIdx].name}</span><b>${aiTotal}</b></div>`);
     const win = youTotal > aiTotal, push = youTotal === aiTotal;
@@ -878,6 +2567,8 @@ function endMatch() {
     bumpMission('score100', youTotal >= 100 ? 1 : 0); bumpMission('spares2', matchStats.spares);
     bumpMission('pins300', matchStats.pins); bumpMission('play4', 1);
   }
+  // v18: playing earns ball cards (strikes + finishing the game)
+  awardPlayCards(matchStats.strikes, rows, 'strikes + game');
   // achievements
   const snap = {
     strikes: save.stats.strikes, bestStrikeRun: save.stats.bestStrikeRun, spares: save.stats.spares,
@@ -894,6 +2585,9 @@ function endMatch() {
       setTimeout(() => toast(`🏅 ${a.name}`), 600);
     }
   }
+  if (mode === 'practice') setLiveFinal(`${p1Name} · ${youTotal}`, 'PRACTICE COMPLETE');
+  else if (mode === 'solo') setLiveFinal(`${p1Name} · ${youTotal}`, 'FINAL SCORE');
+  else setLiveFinal(`${p1Name} ${youTotal} — ${aiTotal} ${L.RIVALS[rivalIdx].name}`, title);
   $('#resTitle').textContent = title;
   $('#resSub').textContent = sub;
   $('#resRows').innerHTML = rows.join('');
@@ -906,6 +2600,316 @@ function bumpMission(id, by) {
   if (save.missions[id] === -1) return;
   save.missions[id] = (save.missions[id] || 0) + by;
 }
+
+/* ================= characters (v12) =================
+   The bowler cast. Picking a character is picking who you play as:
+   the character's name rides the scorecard, the results and the turn
+   banner. Portraits are hand-drawn flat vector busts (charPortrait) —
+   every character has their own face, hair, shirt and accent colour. */
+const CHARACTERS = [
+  { id: 'ace',     name: 'ACE',       title: 'The Closer',          skin: '#c68863', hair: 'flattop', hairC: '#17120e', shirt: '#8a6d1f', accent: '#ffd94d', extra: 'none' },
+  { id: 'duchess', name: 'DUCHESS',   title: 'Lane Royalty',        skin: '#8a5a3b', hair: 'bun',     hairC: '#1d1410', shirt: '#5e2a72', accent: '#c77dff', extra: 'earring' },
+  { id: 'rico',    name: 'BIG RICO',  title: 'The Powerhouse',      skin: '#a06a42', hair: 'bald',    hairC: '#241a12', shirt: '#8c2b23', accent: '#ff7a5e', extra: 'none' },
+  { id: 'velvet',  name: 'VELVET',    title: 'The Smooth Operator', skin: '#e8b48c', hair: 'waves',   hairC: '#3a2415', shirt: '#175e57', accent: '#4fe3c1', extra: 'shades' },
+  { id: 'sparky',  name: 'SPARKY',    title: 'The Wild Card',       skin: '#f0c8a0', hair: 'mohawk',  hairC: '#d43d8f', shirt: '#27449e', accent: '#6ea8ff', extra: 'none' },
+  { id: 'mama',    name: 'MAMA ROSE', title: 'The Veteran',         skin: '#b57a52', hair: 'curls',   hairC: '#ddd6cc', shirt: '#7c1d3a', accent: '#ff8fab', extra: 'glasses' },
+  { id: 'ghost',   name: 'GHOST',     title: 'The Silent Striker',  skin: '#6e4a2f', hair: 'crop',    hairC: '#101318', shirt: '#22262d', accent: '#9fb4c8', extra: 'none' },
+  { id: 'champ',   name: 'CHAMP',     title: 'The Comeback Kid',    skin: '#d99e6a', hair: 'cap',     hairC: '#1d4d21', shirt: '#274e13', accent: '#43a047', extra: 'none' },
+];
+const CHAR_BY_ID = {};
+for (const c of CHARACTERS) CHAR_BY_ID[c.id] = c;
+function charPortrait(ch) {
+  const skin = ch.skin, hair = ch.hairC, acc = ch.accent;
+  const capHair = `<path d="M38 52 Q36 30 60 29 Q84 30 82 52 Q71 41 60 41 Q49 41 38 52 Z" fill="${hair}"/>`;
+  let hairSvg = '', beard = '';
+  switch (ch.hair) {
+    case 'flattop':
+      hairSvg = `<path d="M38 52 L38 35 Q38 27 46 27 L74 27 Q82 27 82 35 L82 52 Q71 40 60 40 Q49 40 38 52 Z" fill="${hair}"/>`; break;
+    case 'bun':
+      hairSvg = `<circle cx="60" cy="24" r="9" fill="${hair}"/>` + capHair; break;
+    case 'bald':
+      hairSvg = `<ellipse cx="51" cy="38" rx="7" ry="4" fill="#ffffff" opacity="0.28"/>`;
+      beard = `<path d="M39 55 Q40 84 60 85 Q80 84 81 55 Q79 73 60 74 Q41 73 39 55 Z" fill="${hair}"/>`; break;
+    case 'waves':
+      hairSvg = `<path d="M37 54 Q34 28 60 27 Q86 28 83 54 Q78 44 71 47 Q66 39 58 43 Q50 38 45 46 Q40 44 37 54 Z" fill="${hair}"/>`; break;
+    case 'mohawk':
+      hairSvg = `<path d="M54 50 L54 15 Q60 8 66 15 L66 50 Q60 42 54 50 Z" fill="${hair}"/><path d="M38 52 Q37 34 48 30 Q44 42 45 50 Q41 50 38 52 Z" fill="#241a12"/><path d="M82 52 Q83 34 72 30 Q76 42 75 50 Q79 50 82 52 Z" fill="#241a12"/>`; break;
+    case 'curls':
+      hairSvg = [[42, 42], [48, 33], [60, 29], [72, 33], [78, 42], [39, 52], [81, 52]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="8" fill="${hair}"/>`).join(''); break;
+    case 'cap':
+      hairSvg = `<path d="M37 48 Q37 25 60 25 Q83 25 83 48 L83 49 Q60 41 37 49 Z" fill="${acc}"/><rect x="31" y="46" width="58" height="6" rx="3" fill="${hair}"/>`; break;
+    default:
+      hairSvg = capHair;
+  }
+  let face = '';
+  if (ch.extra === 'shades') {
+    face = `<rect x="41" y="49" width="38" height="12" rx="6" fill="#10131a"/><rect x="45" y="52" width="12" height="3" rx="1.5" fill="#ffffff" opacity="0.35"/>`;
+  } else {
+    face = `<path d="M47 48 Q52 45.5 57 48 M63 48 Q68 45.5 73 48" stroke="${hair}" stroke-width="2" fill="none" stroke-linecap="round"/>`
+      + `<circle cx="52" cy="55" r="2.7" fill="#1c1512"/><circle cx="68" cy="55" r="2.7" fill="#1c1512"/>`;
+    if (ch.extra === 'glasses') {
+      face += `<g stroke="#dfe6ee" stroke-width="1.8" fill="#ffffff" fill-opacity="0.07"><circle cx="52" cy="55" r="8"/><circle cx="68" cy="55" r="8"/></g><path d="M44 53 L37 51 M76 53 L83 51" stroke="#dfe6ee" stroke-width="1.8"/>`;
+    }
+  }
+  const mouth = ch.hair === 'bald' ? '#e9b98d' : '#8a4632';
+  return `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${ch.name}">`
+    + `<rect width="120" height="120" fill="#131a26"/><circle cx="60" cy="58" r="47" fill="${acc}" opacity="0.15"/>`
+    + `<circle cx="60" cy="58" r="47" fill="none" stroke="${acc}" stroke-opacity="0.55" stroke-width="2"/>`
+    + `<path d="M14 120 C14 93 34 82 60 82 C86 82 106 93 106 120 Z" fill="${ch.shirt}"/>`
+    + `<rect x="53" y="66" width="14" height="17" rx="4" fill="${skin}"/>`
+    + `<path d="M49 83 L60 95 L71 83 L66 81 L60 88 L54 81 Z" fill="${acc}"/>`
+    + `<circle cx="38.5" cy="58" r="4" fill="${skin}"/><circle cx="81.5" cy="58" r="4" fill="${skin}"/>`
+    + `<ellipse cx="60" cy="56" rx="21" ry="24" fill="${skin}"/>`
+    + beard + hairSvg + face
+    + `<path d="M60 59 L58.4 64 Q60 65.6 61.6 64" stroke="rgba(0,0,0,0.22)" stroke-width="1.6" fill="none" stroke-linecap="round"/>`
+    + `<path d="M52 68 Q60 74.5 68 68" stroke="${mouth}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`
+    + (ch.extra === 'earring' ? `<circle cx="82" cy="67" r="2.6" fill="#ffd94d"/>` : '')
+    + `</svg>`;
+}
+
+/* ================= match setup (v12, flow v17) =================
+   PLAY opens this BEFORE the first ball, as a step-by-step wizard in
+   Joshua's order (v17, 2026-12-04): STEP 1 players (1 or 2), STEP 2
+   cosmic or regular, STEP 3 pick your alley, STEP 4 pick your ball,
+   STEP 5 pick your character — then PLAY. In a 2-player game both
+   bowlers pick a ball and a character (player 1, then player 2)
+   before the game starts. BACK and the step pills let you revisit
+   any pick before the first ball. Picks ride the same proven paths
+   as the LOOKS/BALLS screens — pickSkin, selectBall, pickDesign —
+   so what you pick is what the match wears, and the picks persist
+   with the career. */
+let setupStep = 1;
+/* v17: STEP 2 is the world pick — COSMIC or REGULAR — its own
+   screen, per Joshua's order. The world is the lane-skin family.
+   Cosmic and regular render through the SAME scene: same lane mesh,
+   same pin models, same depth and shadows — a family is palette,
+   lighting and backdrop only (REG_CONV is a colour/light conversion
+   over the shared base, never different geometry), which is the
+   standing art direction for the two worlds. The lane step lists
+   only the chosen world's alleys, and each world remembers the
+   alley it was last left on. */
+let setupMode = curSkin.group === 'regular' ? 'regular' : 'cosmic';
+const setupLaneByMode = {
+  cosmic: setupMode === 'cosmic' ? curSkin.id : 'v8',
+  regular: setupMode === 'regular' ? curSkin.id : REGULAR_ORDER[0],
+};
+function skinFamily(id) { const sk = SKINS[id]; return sk && sk.group === 'regular' ? 'regular' : 'cosmic'; }
+let p1CharId = CHAR_BY_ID[save.p1Char] ? save.p1Char : 'ace';
+let p2CharId = CHAR_BY_ID[save.p2Char] ? save.p2Char : 'duchess';
+if (p2CharId === p1CharId) p2CharId = p1CharId === 'duchess' ? 'ace' : 'duchess';
+const STEP_LABELS = { 1: 'Step 1 of 5 — Players', 2: 'Step 2 of 5 — Cosmic or Regular', 3: 'Step 3 of 5 — Pick Your Lane', 4: 'Step 4 of 5 — Pick Your Ball', 5: 'Step 5 of 5 — Pick Your Character' };
+function openSetup(players) {
+  setupPlayers = players === 2 ? 2 : 1;
+  setupMode = skinFamily(curSkin.id);
+  setupLaneByMode[setupMode] = curSkin.id;
+  renderSetup();
+  $('#setupScreen').classList.add('open');
+  showStep(2);
+}
+function showStep(n) {
+  setupStep = Math.max(1, Math.min(5, n));
+  const ids = { 1: '#stepPlayers', 2: '#stepMode', 3: '#stepAlley', 4: '#stepBall', 5: '#stepChar' };
+  for (const k of [1, 2, 3, 4, 5]) $(ids[k]).style.display = k === setupStep ? '' : 'none';
+  document.querySelectorAll('.stepPill').forEach(b => b.classList.toggle('primary', +b.dataset.step === setupStep));
+  $('#setupStepLabel').textContent = STEP_LABELS[setupStep];
+  $('#setupBack').style.display = setupStep > 1 ? '' : 'none';
+  $('#setupNext').style.display = setupStep < 5 ? '' : 'none';
+  $('#setupStart').style.display = setupStep === 5 ? '' : 'none';
+  if (setupStep === 2) renderSetupMode();
+  if (setupStep === 3) renderSetupLanes();
+  if (setupStep === 5) { renderSetupChars(); renderSetupSummary(); }
+  $('#setupScreen').scrollTop = 0;
+}
+function renderSetupMode() {
+  const c = $('#modeCosmic'), r = $('#modeRegular');
+  if (!c || !r) return;
+  c.classList.toggle('sel', setupMode === 'cosmic');
+  r.classList.toggle('sel', setupMode === 'regular');
+}
+function pickMode(m) {
+  setupMode = m === 'regular' ? 'regular' : 'cosmic';
+  if (skinFamily(curSkin.id) !== setupMode) pickSkin(setupLaneByMode[setupMode]);
+  else renderSetupLanes();
+  renderSetupMode();
+  renderSetupSummary();
+}
+function renderSetup() {
+  $('#sp1').classList.toggle('primary', setupPlayers === 1);
+  $('#sp2').classList.toggle('primary', setupPlayers === 2);
+  $('#setupOpp').style.display = setupPlayers === 1 ? '' : 'none';
+  $('#setup2pNote').style.display = setupPlayers === 2 ? '' : 'none';
+  $('#setupOppName').textContent = 'SOLO GAME — NO OPPONENT';
+  $('#ballHead1').textContent = setupPlayers === 2 ? 'PLAYER 1 — PICK YOUR BALL' : 'PICK YOUR BALL';
+  $('#charHead1').textContent = setupPlayers === 2 ? 'PLAYER 1 — PICK YOUR CHARACTER' : 'PICK YOUR CHARACTER';
+  renderSetupMode();
+  renderSetupLanes(); renderSetupBalls(); renderSetupDesigns(); renderSetupChars(); renderSetupSummary();
+}
+function syncCharNames() {
+  p1Name = CHAR_BY_ID[p1CharId].name;
+  p2Name = CHAR_BY_ID[p2CharId].name;
+  save.p1Name = p1Name; save.p2Name = p2Name;
+}
+function pickChar(who, id) {
+  if (!CHAR_BY_ID[id]) return;
+  if (who === 1) {
+    if (setupPlayers === 2 && id === p2CharId) p2CharId = p1CharId;
+    p1CharId = id;
+  } else {
+    if (id === p1CharId) p1CharId = p2CharId;
+    p2CharId = id;
+  }
+  syncCharNames();
+  save.p1Char = p1CharId; save.p2Char = p2CharId; persist();
+  renderSetupChars(); renderSetupSummary();
+}
+function charCard(ch, selected, otherTag, onPick) {
+  const wrap = document.createElement('div');
+  wrap.className = 'charCard' + (selected ? ' sel' : '');
+  wrap.dataset.char = ch.id;
+  if (selected) { wrap.style.borderColor = ch.accent; wrap.style.boxShadow = `0 0 10px ${ch.accent}`; }
+  wrap.innerHTML = `<span class="port"${selected ? ` style="border-color:${ch.accent}"` : ''}>${charPortrait(ch)}</span>`
+    + `<span style="flex:1;min-width:0;"><span class="cn" style="display:block;">${ch.name}</span><span class="ct" style="display:block;">${ch.title.toUpperCase()}</span></span>`
+    + (otherTag ? `<span class="who">${otherTag}</span>` : '');
+  wrap.addEventListener('click', () => { onPick(ch.id); AudioX.ui(); });
+  return wrap;
+}
+function renderSetupChars() {
+  const a = $('#setupChars'); if (!a) return;
+  a.innerHTML = '';
+  for (const ch of CHARACTERS) {
+    a.appendChild(charCard(ch, ch.id === p1CharId, setupPlayers === 2 && ch.id === p2CharId ? 'PLAYER 2' : null, id => pickChar(1, id)));
+  }
+  const w2 = $('#setupChar2Wrap');
+  w2.style.display = setupPlayers === 2 ? '' : 'none';
+  if (setupPlayers === 2) {
+    const c = $('#setupChars2'); c.innerHTML = '';
+    for (const ch of CHARACTERS) {
+      c.appendChild(charCard(ch, ch.id === p2CharId, ch.id === p1CharId ? 'PLAYER 1' : null, id => pickChar(2, id)));
+    }
+  }
+}
+function renderSetupSummary() {
+  const el = $('#setupSummaryText'); if (!el) return;
+  const b1 = L.BALL_BY_ID[curBallId], c1 = CHAR_BY_ID[p1CharId];
+  if (setupPlayers === 2) {
+    const b2 = L.BALL_BY_ID[p2BallId], c2 = CHAR_BY_ID[p2CharId];
+    el.textContent = `${c1.name} (${b1.name}) vs ${c2.name} (${b2.name}) · ${curSkin.name} · 10 frames`;
+  } else {
+    el.textContent = `${c1.name} with the ${b1.name} · ${curSkin.name} · solo · 5 frames`;
+  }
+}
+function renderSetupLanes() {
+  const el = $('#setupLanes'); if (!el) return;
+  el.innerHTML = '';
+  const head = $('#alleyHead');
+  if (head) head.textContent = setupMode === 'regular' ? 'PICK YOUR LANE — REGULAR' : 'PICK YOUR LANE — COSMIC';
+  const sub = $('#alleySub');
+  if (sub) sub.textContent = setupMode === 'regular'
+    ? 'Ten lights-up faces for the alley. Your pick wears everywhere: lanes, sign, menus, scoreboard.'
+    : 'Ten cosmic faces plus the house original. Your pick wears everywhere: lanes, sign, menus, scoreboard.';
+  const mk = (sk) => {
+    const b = document.createElement('button');
+    b.className = 'btn mini' + (curSkin.id === sk.id ? ' primary' : '');
+    b.textContent = sk.name;
+    b.dataset.skin = sk.id;
+    b.addEventListener('click', () => { setupLaneByMode[skinFamily(sk.id)] = sk.id; pickSkin(sk.id); AudioX.ui(); });
+    el.appendChild(b);
+  };
+  if (setupMode === 'regular') REGULAR_ORDER.forEach(id => mk(SKINS[id]));
+  else { mk(SKINS.v8); COSMIC_ORDER.forEach(id => mk(SKINS[id])); }
+  renderSetupSummary();
+}
+function ballChip(ball, selected, onPick) {
+  const rec = save.balls[ball.id];
+  const wrap = document.createElement('div');
+  wrap.className = 'setupBall' + (selected ? ' sel' : '') + (!rec.owned ? ' locked' : '');
+  wrap.innerHTML = `<div class="orb" style="${orbStyle(ball)}"></div><div class="bn">${ball.name}</div><div class="bt">${rec.owned ? `${ball.rarity.toUpperCase()} · ${ball.type.toUpperCase()}` : `🔒 ${rec.cards}/${L.unlockCost(ball)} CARDS TO EARN`}</div>`;
+  if (rec.owned) wrap.addEventListener('click', () => { onPick(ball.id); AudioX.ui(); });
+  return wrap;
+}
+function renderSetupBalls() {
+  const a = $('#setupBalls'); if (!a) return;
+  a.innerHTML = '';
+  for (const b of L.BALLS) a.appendChild(ballChip(b, b.id === curBallId, id => { selectBall(id); }));
+  const wrap2 = $('#setupBall2Wrap');
+  wrap2.style.display = setupPlayers === 2 ? '' : 'none';
+  if (setupPlayers === 2) {
+    const c = $('#setupBalls2'); c.innerHTML = '';
+    for (const b of L.BALLS) c.appendChild(ballChip(b, b.id === p2BallId, id => { p2BallId = id; renderSetupBalls(); }));
+  }
+  renderSetupSummary();
+}
+function renderSetupDesigns() {
+  const el = $('#setupDesigns'); if (!el) return;
+  el.innerHTML = '';
+  const mk = (d) => {
+    const cur = d ? save.ballDesign === d.id : !save.ballDesign;
+    const b = document.createElement('button');
+    b.className = 'dchip' + (cur ? ' sel' : '');
+    b.title = d ? d.name : 'Roster Look';
+    b.innerHTML = d
+      ? `<span class="ballprev" style="background:radial-gradient(circle at 32% 30%, ${d.skin.swirl}, ${d.skin.base} 68%);box-shadow:0 0 10px ${d.skin.glow}"></span>`
+      : '<span class="ballprev" style="background:radial-gradient(circle at 32% 30%, #46536a, #0b1220 68%)"></span>';
+    b.addEventListener('click', () => { pickDesign(d ? d.id : null); AudioX.ui(); });
+    el.appendChild(b);
+  };
+  mk(null);
+  for (const d of BALL_DESIGNS) mk(d);
+  $('#setupDesignName').textContent = save.ballDesign ? BALL_DESIGN_BY_ID[save.ballDesign].name : 'Roster Look';
+}
+$('#sp1').addEventListener('click', () => { setupPlayers = 1; renderSetup(); AudioX.ui(); });
+$('#sp2').addEventListener('click', () => { setupPlayers = 2; renderSetup(); AudioX.ui(); });
+$('#modeCosmic').addEventListener('click', () => { pickMode('cosmic'); AudioX.ui(); });
+$('#modeRegular').addEventListener('click', () => { pickMode('regular'); AudioX.ui(); });
+document.querySelectorAll('.stepPill').forEach(b => b.addEventListener('click', () => { showStep(+b.dataset.step); AudioX.ui(); }));
+$('#setupBack').addEventListener('click', () => { showStep(setupStep - 1); AudioX.ui(); });
+$('#setupNext').addEventListener('click', () => { showStep(setupStep + 1); AudioX.ui(); });
+$('#setupStart').addEventListener('click', () => {
+  AudioX.ui();
+  syncCharNames();
+  save.p1Char = p1CharId; save.p2Char = p2CharId; persist();
+  if (setupPlayers === 2) {
+    startLocal2();
+  } else {
+    startSolo();
+  }
+});
+
+/* ================= arcade title screen (v13) =================
+   The game opens like a regular old-school video game: a title
+   screen with a blinking PRESS START and an arcade menu — 1 PLAYER
+   or 2 PLAYERS, picked right there on the title screen. PRESS
+   START hands that player count to the setup wizard and lands on
+   the world pick (cosmic or regular); then the alley, the ball,
+   the character, then BOWL. The wizard's own step 1 still holds
+   the same player choice for BACK / step-pill navigation. SKIP TO MENU drops to the deck
+   (career, practice, balls, looks) without starting a match. */
+let titlePlayers = 1;
+function renderTitleMenu() {
+  $('#tp1').classList.toggle('sel', titlePlayers === 1);
+  $('#tp2').classList.toggle('sel', titlePlayers === 2);
+}
+function showTitle() {
+  renderTitleMenu();
+  $('#titleScreen').classList.add('open');
+  $('#titleScreen').scrollTop = 0;
+}
+$('#tp1').addEventListener('click', () => { titlePlayers = 1; renderTitleMenu(); AudioX.ui(); });
+$('#tp2').addEventListener('click', () => { titlePlayers = 2; renderTitleMenu(); AudioX.ui(); });
+$('#titleStart').addEventListener('click', () => {
+  AudioX.ui();
+  $('#titleScreen').classList.remove('open');
+  openSetup(titlePlayers);
+});
+$('#titleMenu').addEventListener('click', () => {
+  $('#titleScreen').classList.remove('open');
+  AudioX.ui();
+});
+document.addEventListener('keydown', e => {
+  if (!$('#titleScreen').classList.contains('open')) return;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { titlePlayers = titlePlayers === 1 ? 2 : 1; renderTitleMenu(); AudioX.ui(); }
+  if (e.key === 'Enter') $('#titleStart').click();
+});
 
 /* ================= screens ================= */
 function renderCareer() {
@@ -970,9 +2974,9 @@ function renderBag() {
     const cost = rec.level < L.MAX_LEVEL ? L.upgradeCost(b, rec.level) : null;
     const card = document.createElement('div'); card.className = 'card';
     let action = '';
-    if (!rec.owned) action = rec.cards >= L.UNLOCK_CARDS
+    if (!rec.owned) action = rec.cards >= L.unlockCost(b)
       ? `<button class="btn mini primary" data-unlock="${b.id}">UNLOCK</button>`
-      : `<span class="tagchip lock">${rec.cards}/${L.UNLOCK_CARDS} CARDS</span>`;
+      : `<span class="tagchip lock">${rec.cards}/${L.unlockCost(b)} CARDS</span>`;
     else if (b.id === curBallId) action = '<span class="tagchip done">IN HAND</span>';
     else action = `<button class="btn mini" data-select="${b.id}">SELECT</button>`;
     card.innerHTML = `<div class="row">
@@ -989,7 +2993,7 @@ function renderBag() {
   list.querySelectorAll('[data-select]').forEach(x => x.addEventListener('click', () => { selectBall(x.dataset.select); renderBag(); AudioX.ui(); }));
   list.querySelectorAll('[data-unlock]').forEach(x => x.addEventListener('click', () => {
     const rec = save.balls[x.dataset.unlock];
-    rec.cards -= L.UNLOCK_CARDS; rec.owned = true;
+    rec.cards -= L.unlockCost(L.BALL_BY_ID[x.dataset.unlock]); rec.owned = true;
     toast(`${L.BALL_BY_ID[x.dataset.unlock].name} unlocked!`);
     persist(); renderBag(); refreshDeck();
   }));
@@ -1006,13 +3010,52 @@ document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click
   b.closest('.screen').classList.remove('open'); AudioX.ui();
 }));
 $('#careerBtn').addEventListener('click', () => { renderCareer(); $('#careerScreen').classList.add('open'); AudioX.ui(); });
-$('#bagBtn').addEventListener('click', () => { renderBag(); $('#bagScreen').classList.add('open'); AudioX.ui(); });
+$('#bagBtn').addEventListener('click', () => { renderBag(); renderDesigns(); $('#bagScreen').classList.add('open'); AudioX.ui(); });
+$('#lookBtn').addEventListener('click', () => { renderLooks(); $('#looksScreen').classList.add('open'); AudioX.ui(); });
+$('#lookReset').addEventListener('click', () => { pickSkin('v8'); AudioX.ui(); });
 $('#helpBtn').addEventListener('click', () => { $('#helpScreen').classList.add('open'); AudioX.ui(); });
-$('#curOrb').addEventListener('click', () => { renderBag(); $('#bagScreen').classList.add('open'); });
-$('#playBtn').addEventListener('click', () => { startMatch(Math.min(save.ladder, L.RIVALS.length - 1), false); });
+$('#curOrb').addEventListener('click', () => { renderBag(); renderDesigns(); $('#bagScreen').classList.add('open'); });
+$('#playBtn').addEventListener('click', () => { showTitle(); AudioX.ui(); });
 $('#practiceBtn').addEventListener('click', () => { startMatch(0, true); });
 $('#resClose').addEventListener('click', () => { $('#resultsScreen').classList.remove('open'); phase = 'menu'; camMode = 'menu'; $('#turnTag').textContent = 'COSMIC BOWLING'; setHint(''); });
-$('#resAgain').addEventListener('click', () => { startMatch(mode === 'practice' ? 0 : rivalIdx, mode === 'practice'); });
+$('#resAgain').addEventListener('click', () => {
+  if (mode === 'local2') { $('#resultsScreen').classList.remove('open'); startLocal2(); }
+  else if (mode === 'solo') { $('#resultsScreen').classList.remove('open'); startSolo(); }
+  else startMatch(mode === 'practice' ? 0 : rivalIdx, mode === 'practice');
+});
+/* v18: mid-game EXIT (Joshua, 2026-12-04: the game "needs a way
+   to back out once you're playing"). The topbar EXIT button shows
+   whenever a game is live; one tap quits the match from any phase
+   — aim, roll, even the rival's turn — records nothing, awards
+   nothing, and lands back on the title/start flow. */
+function refreshExit() {
+  // explicit 'block': the stylesheet default is display:none, so an
+  // empty inline value would leave the button hidden mid-game.
+  $('#exitBtn').style.display = (mode && phase !== 'over') ? 'block' : 'none';
+}
+function exitMatch() {
+  gesture = null;
+  aiQueue = [];
+  pendingAfterSettle = null;
+  throwState = null;
+  clockOn = false;
+  mode = null;
+  phase = 'menu';
+  camMode = 'menu';
+  $('#clockWrap').style.visibility = 'hidden';
+  $('#angleStrip').style.visibility = 'hidden';
+  $('#mph').style.visibility = 'hidden';
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('open'));
+  buildScoreboard(5);
+  resetPinViews([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  $('#playBtn').disabled = false; $('#practiceBtn').disabled = false;
+  $('#turnTag').textContent = 'COSMIC BOWLING';
+  setHint('');
+  refreshExit();
+  showTitle();
+  AudioX.ui();
+}
+$('#exitBtn').addEventListener('click', exitMatch);
 
 /* ================= main loop ================= */
 function resize() {
@@ -1036,7 +3079,7 @@ function tick(now) {
   // advances in real time instead of slow-motion.
   let dt = Math.min(0.25, (now - lastT) / 1000);
   lastT = now;
-  timeScale = window.__fast ? 6 : (turn === 'ai' && (phase === 'rolling' || phase === 'aithrow') ? 1.6 : 1);
+  timeScale = window.__fast ? 6 : (mode !== 'local2' && turn === 'ai' && (phase === 'rolling' || phase === 'aithrow') ? 1.6 : 1);
   const sdt = dt * timeScale;
   gameTime += sdt;
   // scheduled callbacks
@@ -1062,13 +3105,14 @@ function tick(now) {
       if (ballLog) ballLog.push({ x: throwState.ball.x, z: throwState.ball.z, vx: throwState.ball.vx, vz: throwState.ball.vz });
       const evs = throwState.events.splice(0);
       for (const ev of evs) {
-        if (ev.type === 'pinhit') AudioX.pinHit(1);
+        if (ev.type === 'pinhit') { AudioX.pinHit(1); Buzz.pinHit(ev.speed || 0); }
         else if (ev.type === 'pinfall') { const p = throwState.pins.find(q => q.n === ev.pin); if (p) pinFallStart(p); }
         else if (ev.type === 'gutter') AudioX.gutter();
         else if (ev.type === 'land') AudioX.land();
       }
       if (throwState.ball.done) break;
     }
+    Buzz.poll();
     const b = throwState.ball;
     // ball visual
     let y = L.LANE.ballR;
@@ -1089,55 +3133,100 @@ function tick(now) {
       pendingAfterSettle = () => finalizeThrow(L.pinsDown(st2));
     }
   } else if (phase === 'settle') {
+    Buzz.poll();
     settleT -= sdt;
     if (settleT <= 0 && pendingAfterSettle) { const f = pendingAfterSettle; pendingAfterSettle = null; f(); }
-  } else if (phase === 'aim' && turn === 'you') {
-    ballGrp.position.x += (aim.startX - ballGrp.position.x) * Math.min(1, dt * 14);
+  } else if (phase === 'aim' && humanTurn()) {
+    // While the player is dragging the ball, the visible ball follows
+    // the drag 1:1 — the eased follow (tau ~71 ms) left it trailing
+    // the finger by centimetres on a fast drag. Easing stays for
+    // non-drag changes (AI setups, ball switches).
+    const followK = (gesture && gesture.zone === 'ball') ? 1 : Math.min(1, dt * 14);
+    ballGrp.position.x += (aim.startX - ballGrp.position.x) * followK;
     ballGrp.position.z = -0.4;
     ballGrp.position.y = L.LANE.ballR;
     const strip = $('#angleStrip');
     strip.querySelector('.deg').textContent = `${aim.angleDeg.toFixed(1)}°`;
   }
-  // needle UI while holding the pull-back
-  if (gesture && gesture.armed && phase === 'aim') {
-    $('#needleWrap').style.visibility = 'visible';
-    const tSec = Math.max(0, (performance.now() - gesture.armT) / 1000);
-    const n = L.needleValue(tSec, curStats().control);
-    $('#needleMark').style.left = `${50 + n * 47}%`;
-  }
+  // (v18: the hook needle UI is retired with the needle itself —
+  //  hook now comes from the flick's own curve, see gestureEnd.)
   tickPins(sdt);
   tickCamera(dt);
+  animateSign(now / 1000);
   if (!renderPaused && !document.hidden) renderer.render(scene, camera);
 }
 
 /* ================= boot ================= */
+applySkin(curSkin.id);
 setBallSkin(L.BALL_BY_ID[curBallId]);
+buildScoreboard(5);
 refreshTop(); refreshDeck(); refreshScore(); refreshPinDots();
 resetPinViews([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 resize();
 setTimeout(resize, 60);
 $('#turnTag').textContent = 'COSMIC BOWLING';
-setHint('<b>PLAY</b> starts your career match · <b>PRACTICE</b> is five frames solo');
+setHint('<b>PLAY</b> sets up your match · <b>?</b> = full how-to');
 requestAnimationFrame(tick);
 
 /* debug / test hooks (used by the drift + match harnesses) */
 window.CB3D = {
   L, save: () => save,
+  version: 'v18-controls',
+  adWall: () => adPanelCount,
   phase: () => phase,
   state: () => ({
-    phase, mode, turn,
+    phase, mode, turn, skin: curSkin.id, ballDesign: save.ballDesign,
+    p1Name, p2Name, p2BallId, curBallId,
+    setupStep, setupPlayers, setupMode, skinGroup: curSkin.group, p1Char: p1CharId, p2Char: p2CharId,
     frame: sides ? curSide().frame : -1,
     ballInFrame: sides ? curSide().ball : -1,
     aim: { ...aim },
     ball: throwState ? { x: throwState.ball.x, z: throwState.ball.z, vx: throwState.ball.vx, vz: throwState.ball.vz, done: throwState.ball.done } : null,
     standing: sides ? curSide().standing.slice() : null,
-    scores: sides ? { you: L.scoreGame5(sides.you.rolls).total, ai: L.scoreGame5(sides.ai.rolls).total } : null,
+    scores: sides ? { you: gameOf(sides.you).total, ai: gameOf(sides.ai).total } : null,
     rolls: sides ? { you: sides.you.rolls.slice(), ai: sides.ai.rolls.slice() } : null,
   }),
   project,
   startMatch: i => startMatch(i, false),
   startPractice: () => startMatch(0, true),
-  debugThrow: p => { if (phase === 'aim' && turn === 'you') { doThrow({ loft: 0, ...p }); return true; } return false; },
+  startSolo: () => { startSolo(); return true; },
+  billboard: () => ({ status: liveState.status, event: liveState.event, score: liveState.score, draws: liveDraws }),
+  openSetup: () => { openSetup(); return true; },
+  titleOpen: () => $('#titleScreen').classList.contains('open'),
+  titlePlayers: () => titlePlayers,
+  setTitlePlayers: n => { titlePlayers = n === 2 ? 2 : 1; renderTitleMenu(); return titlePlayers; },
+  pressStart: () => { $('#titleStart').click(); return true; },
+  showTitle: () => { showTitle(); return true; },
+  setupStep: () => setupStep,
+  setStep: n => { showStep(n); return setupStep; },
+  setupMode: () => setupMode,
+  pickMode: m => { pickMode(m); return setupMode; },
+  /* v17 art-direction proof: geometry census of the live scene.
+     Pins share ONE lathe geometry across every skin (paintPins only
+     rewrites vertex colours); lanes share one plane geometry. A
+     family swap must move colours/lights only — never these counts. */
+  sceneStats: () => {
+    let meshes = 0, verts = 0;
+    scene.traverse(o => { if (o.isMesh) { meshes++; const p = o.geometry && o.geometry.attributes && o.geometry.attributes.position; if (p) verts += p.count; } });
+    const ca = pinGeo.attributes.color;
+    return { meshes, verts, pinVerts: pinGeo.attributes.position.count,
+             pinSample: [ +ca.getX(120).toFixed(3), +ca.getY(120).toFixed(3), +ca.getZ(120).toFixed(3) ] };
+  },
+  laneChoices: () => [...document.querySelectorAll('#setupLanes [data-skin]')].map(b => b.dataset.skin),
+  chars: () => CHARACTERS.map(c => ({ id: c.id, name: c.name })),
+  pickChar: (who, id) => { pickChar(who, id); return { p1: p1CharId, p2: p2CharId }; },
+  startLocal2: (n1, n2, b2) => {
+    if (n1) { p1Name = String(n1).toUpperCase().slice(0, 12); save.p1Name = p1Name; }
+    if (n2) { p2Name = String(n2).toUpperCase().slice(0, 12); save.p2Name = p2Name; }
+    if (b2 && save.balls[b2] && save.balls[b2].owned) p2BallId = b2;
+    persist();
+    startLocal2();
+    return true;
+  },
+  setSkin: (id) => { if (!SKINS[id]) return false; pickSkin(id); return true; },
+  skinId: () => curSkin.id,
+  setBallDesign: (id) => { if (id !== null && !BALL_DESIGN_BY_ID[id]) return false; pickDesign(id); return true; },
+  debugThrow: p => { if (phase === 'aim' && humanTurn()) { doThrow({ loft: 0, ...p }); return true; } return false; },
   setFast: v => { window.__fast = !!v; },
   startBallLog: () => { ballLog = []; },
   ballLogLen: () => (ballLog || []).length,
