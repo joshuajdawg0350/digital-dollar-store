@@ -3,34 +3,43 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#05070d">
 <title>Hustle City Cosmic Bowling — 3D</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-  html, body { height: 100%; overflow: hidden; background: #000000; }
+
+  :root { --acc:var(--acc); --accHi:var(--accHi); --accPale:var(--accPale); --btn1:var(--btn1); --btn2:var(--btn2); --btn3:var(--btn3); --btn4:var(--btn4);
+    --soft:var(--soft); --soft2:var(--soft2); --hot:var(--hot);
+    --accA13:rgba(56,182,255,.13); --accA33:rgba(56,182,255,.33); --accA40:rgba(56,182,255,.40); --accA53:rgba(56,182,255,.53); --accA90:rgba(56,182,255,.90); }
+  .grouphead { font-size: 12px; font-weight: 1000; letter-spacing: .18em; color: var(--acc); margin: 14px 0 8px; }
+  .ballprev { width: 44px; height: 44px; border-radius: 50%; flex: none; border: 2px solid #ffffff40; }
+  .swatches { display: flex; gap: 4px; margin-top: 7px; }
+  .swatches i { width: 24px; height: 13px; border-radius: 4px; border: 1px solid #ffffff30; display: block; }
+  #btnRow .btn { font-size: 11px; letter-spacing: .03em; padding-left: 1px; padding-right: 1px; }
+  html, body { height: 100%; overflow: hidden; background: #05070d; }
   body {
     font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
     color: #e8eef7; user-select: none; -webkit-user-select: none; touch-action: none;
   }
   #app { display: flex; flex-direction: column; height: 100dvh; max-width: 560px; margin: 0 auto;
-         background: linear-gradient(180deg, #070a13 0%, #000000 100%); }
+         background: linear-gradient(180deg, #070a13 0%, #05070d 100%); }
 
   /* ---------- top chrome bar ---------- */
   #topbar {
     display: flex; align-items: center; gap: 8px; padding: 7px 10px;
-    background: linear-gradient(180deg, #2a3242 0%, #161c28 45%, #000000 55%, #000000 100%);
-    border-bottom: 1px solid #38b6ff55; box-shadow: 0 2px 10px #000c, inset 0 1px 0 #ffffff2a;
+    background: linear-gradient(180deg, #2a3242 0%, #161c28 45%, #0b0f16 55%, #1a2230 100%);
+    border-bottom: 1px solid var(--accA33); box-shadow: 0 2px 10px #000c, inset 0 1px 0 #ffffff2a;
   }
   #topbar .title { font-weight: 900; letter-spacing: .06em; font-size: 12.5px; line-height: 1.05;
     background: linear-gradient(180deg, #fff, #9fb6cc 55%, #e8f4ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  #topbar .title small { display: block; font-size: 8.5px; letter-spacing: .22em; color: #38b6ff; -webkit-text-fill-color: #38b6ff; }
+  #topbar .title small { display: block; font-size: 8.5px; letter-spacing: .22em; color: var(--acc); -webkit-text-fill-color: var(--acc); }
   .pill { margin-left: auto; display: flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 20px;
-    background: linear-gradient(180deg, #232c3c, #000000); border: 1px solid #46536a; font-size: 12.5px; font-weight: 800;
+    background: linear-gradient(180deg, #232c3c, #10151f); border: 1px solid #46536a; font-size: 12.5px; font-weight: 800;
     box-shadow: inset 0 1px 0 #ffffff22, 0 1px 3px #000a; white-space: nowrap; }
   .pill + .pill { margin-left: 0; }
-  .pill .lab { font-size: 8.5px; color: #8fb8dd; letter-spacing: .08em; }
+  .pill .lab { font-size: 8.5px; color: var(--soft); letter-spacing: .08em; }
   #savedTag { font-size: 9px; color: #59ffa0; opacity: 0; transition: opacity .3s; letter-spacing: .08em; }
   #savedTag.on { opacity: 1; }
 
@@ -38,56 +47,146 @@
   #scoreWrap { padding: 6px 8px 2px; }
   #scoreTable { width: 100%; border-collapse: separate; border-spacing: 2px; }
   #scoreTable th, #scoreTable td {
-    background: linear-gradient(180deg, #1b2331, #000000); border: 1px solid #39465c; border-radius: 5px;
+    background: linear-gradient(180deg, #1b2331, #0d1219); border: 1px solid #39465c; border-radius: 5px;
     text-align: center; padding: 2px 1px; box-shadow: inset 0 1px 0 #ffffff14;
   }
-  #scoreTable th { font-size: 8.5px; color: #8fb8dd; letter-spacing: .1em; padding: 1px; }
+  #scoreTable th { font-size: 8.5px; color: var(--soft); letter-spacing: .1em; padding: 1px; }
   #scoreTable td.name { width: 15%; font-size: 9.5px; font-weight: 900; color: #cfe6ff; letter-spacing: .02em; }
   #scoreTable td.name small { display: block; font-size: 7.5px; color: #7d94ad; font-weight: 700; }
-  #scoreTable td.cur { border-color: #38b6ff; box-shadow: 0 0 7px #38b6ff66, inset 0 1px 0 #ffffff14; }
-  .rolls { font-size: 10px; font-weight: 800; color: #ffd75e; min-height: 12px; letter-spacing: .12em; }
+  #scoreTable td.cur { border-color: var(--acc); box-shadow: 0 0 7px var(--accA40), inset 0 1px 0 #ffffff14; }
+  .rolls { font-size: 10px; font-weight: 800; color: var(--hot); min-height: 12px; letter-spacing: .12em; }
   .cum { font-size: 13px; font-weight: 900; color: #fff; min-height: 16px; }
-  tr.me td.name { color: #7fd0ff; }
+  tr.me td.name { color: var(--accHi); }
 
   /* ---------- 3D stage ---------- */
   #stage { position: relative; flex: 1 1 auto; min-height: 0; margin: 4px 8px 0; border-radius: 12px; overflow: hidden;
-    border: 1px solid #39465c; box-shadow: 0 0 0 1px #000, 0 0 22px #38b6ff22, inset 0 0 40px #000; background: #000; }
+    border: 1px solid #39465c; box-shadow: 0 0 0 1px #000, 0 0 22px var(--accA13), inset 0 0 40px #000; background: #000; }
   #gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
   .tag { position: absolute; z-index: 5; padding: 4px 10px; border-radius: 16px; font-size: 11px; font-weight: 900; letter-spacing: .08em;
     background: linear-gradient(180deg, #232c3ccc, #10151fdd); border: 1px solid #46536a; color: #dff1ff;
-    box-shadow: 0 2px 8px #000a, inset 0 1px 0 #ffffff22; }
+    box-shadow: 0 2px 8px #000a, inset 0 1px 0 #ffffff22; pointer-events: none; }
+  /* v16: every pure-display overlay on the stage is touch-transparent
+     — a drag that starts on the turn tag, the pin card or the speed
+     readout must still reach the canvas (they are readouts, not
+     controls). */
+  #pinCard, #mph { pointer-events: none; }
   #turnTag { top: 8px; left: 8px; }
   #clockWrap { top: 8px; right: 8px; text-align: center; visibility: hidden; }
-  #clockNum { font-size: 17px; font-weight: 900; color: #fff; text-shadow: 0 0 8px #38b6ffe6; line-height: 1; }
-  #clockWrap .lab { font-size: 7.5px; color: #8fb8dd; letter-spacing: .14em; }
+  #clockNum { font-size: 17px; font-weight: 900; color: #fff; text-shadow: 0 0 8px var(--accA90); line-height: 1; }
+  #clockWrap .lab { font-size: 7.5px; color: var(--soft); letter-spacing: .14em; }
   #clockWrap.low #clockNum { color: #ff6b6b; text-shadow: 0 0 8px #ff6b6b; }
   #pinCard { position: absolute; z-index: 5; top: 52px; right: 8px; padding: 5px 7px; border-radius: 8px;
     background: #0b0f16cc; border: 1px solid #39465c; }
-  #pinCard .lab { font-size: 7.5px; color: #8fb8dd; letter-spacing: .12em; text-align: center; margin-bottom: 2px; }
+  #pinCard .lab { font-size: 7.5px; color: var(--soft); letter-spacing: .12em; text-align: center; margin-bottom: 2px; }
   #pinDots { display: grid; grid-template-columns: repeat(4, 9px); gap: 2.5px; justify-content: center; }
   #pinDots i { width: 9px; height: 9px; border-radius: 50%; background: #f4f7fb; box-shadow: 0 0 3px #fff8; display: block; }
   #pinDots i.off { background: #2a3242; box-shadow: none; }
   #pinDots i.sp { background: transparent; box-shadow: none; }
-  #mph { position: absolute; z-index: 5; left: 8px; bottom: 64px; font-size: 12px; font-weight: 900; color: #bfe6ff;
-    text-shadow: 0 0 8px #38b6ff; visibility: hidden; }
+  #mph { position: absolute; z-index: 5; left: 8px; bottom: 64px; font-size: 12px; font-weight: 900; color: var(--accPale);
+    text-shadow: 0 0 8px var(--acc); visibility: hidden; }
   #banner { position: absolute; z-index: 6; left: 0; right: 0; top: 34%; text-align: center; pointer-events: none; opacity: 0; transform: scale(.8); }
   #banner.show { opacity: 1; transform: scale(1); transition: opacity .15s, transform .15s; }
   #banner .big { font-size: 40px; font-weight: 1000; letter-spacing: .04em; color: #fff;
-    text-shadow: 0 0 18px #38b6ff, 0 0 42px #38b6ff88, 0 3px 0 #0b3d5c; }
+    text-shadow: 0 0 18px var(--acc), 0 0 42px var(--accA53), 0 3px 0 var(--btn3); }
   #banner .sub { font-size: 13px; font-weight: 800; color: #cfe9ff; text-shadow: 0 1px 6px #000; margin-top: 2px; }
-  #hint { position: absolute; z-index: 5; left: 0; right: 0; bottom: 6px; text-align: center; font-size: 10.5px; color: #a9c6e2;
-    text-shadow: 0 1px 4px #000; padding: 0 12px; pointer-events: none; line-height: 1.45; }
+  /* hint: a slim one-liner pinned to the TOP of the stage — never over
+     the ball, the drag area or any control (v11 fix: it used to sit
+     across the bottom, in front of the ball controls). Dismissible. */
+  /* v18: in-game EXIT — lives in the topbar during a game: always
+     reachable mid-game, never under the throwing thumb */
+  #exitBtn { margin-left: auto; min-width: 72px; min-height: 40px;
+    padding: 8px 13px; border-radius: 10px; font-size: 12.5px; font-weight: 900; letter-spacing: .07em;
+    color: #ffd9d9; background: linear-gradient(180deg, #4a2326, #2a1214); border: 1px solid #8a4a4a;
+    box-shadow: 0 3px 10px #000a, inset 0 1px 0 #ffffff26; cursor: pointer; display: none; }
+  #exitBtn:active { transform: translateY(1px); }
+  #hint { position: absolute; z-index: 7; top: 44px; left: 8px; right: 76px; display: none; align-items: flex-start; gap: 6px;
+    font-size: 10.5px; color: var(--soft2); line-height: 1.35; pointer-events: none; }
+  #hint.show { display: flex; }
+  #hint .txt { background: #0b0f16b8; border: 1px solid #39465c; border-radius: 10px; padding: 4px 9px;
+    text-shadow: 0 1px 4px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #hint b { color: #fff; }
+  #hintX { pointer-events: auto; flex: 0 0 auto; width: 20px; height: 20px; border-radius: 50%; border: 1px solid #46536a;
+    background: #10151fdd; color: #dff1ff; font-size: 11px; font-weight: 900; line-height: 1; cursor: pointer; padding: 0;
+    box-shadow: 0 2px 5px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.22), inset 0 -1px 2px rgba(0,0,0,.4); }
+  /* ten-frame scoreboard (local 2-player): narrower cells */
+  #scoreTable.f10 th { font-size: 7px; letter-spacing: .04em; }
+  #scoreTable.f10 td { padding: 2px 0; }
+  #scoreTable.f10 td.name { width: 11%; font-size: 8px; }
+  #scoreTable.f10 td.name small { font-size: 6.5px; }
+  #scoreTable.f10 .rolls { font-size: 8.5px; letter-spacing: .03em; }
+  #scoreTable.f10 .cum { font-size: 11px; min-height: 13px; }
+  /* match setup */
+  .nameIn { flex: 1; min-width: 0; background: #0a0e14; border: 1px solid #46536a; border-radius: 8px; color: #fff;
+    font-size: 14px; font-weight: 800; padding: 8px 10px; letter-spacing: .04em; text-transform: uppercase; }
+  .chipGrid { display: flex; flex-wrap: wrap; gap: 6px; }
+  .setupBall { width: calc(33.33% - 4px); text-align: center; padding: 8px 2px 6px; border-radius: 12px; cursor: pointer;
+    background: linear-gradient(180deg, #26334a, #141d2d 58%, #0d1219); border: 1px solid #46536a; border-bottom-color: #1c2536;
+    box-shadow: 0 4px 9px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.20), inset 0 -2px 4px rgba(0,0,0,.40);
+    transition: transform .07s ease, box-shadow .07s ease; }
+  .setupBall:active { transform: translateY(1px); }
+  .setupBall .orb { margin: 0 auto; cursor: pointer; }
+  .setupBall .bn { font-size: 9.5px; font-weight: 900; color: #fff; margin-top: 5px; line-height: 1.15; }
+  .setupBall .bt { font-size: 8px; color: var(--soft); letter-spacing: .05em; margin-top: 1px; }
+  .setupBall.sel { border-color: var(--acc); box-shadow: 0 0 9px var(--accA40), 0 4px 9px rgba(0,0,0,.5),
+    inset 0 1px 0 rgba(255,255,255,.28), inset 0 -2px 4px rgba(0,0,0,.30); }
+  .setupBall.locked { opacity: .45; cursor: default; }
+  .dchip { width: 40px; height: 40px; border-radius: 50%; border: 2px solid #39465c; background: none; padding: 0; cursor: pointer; flex: 0 0 auto;
+    box-shadow: 0 3px 7px rgba(0,0,0,.55), inset 0 1px 2px rgba(255,255,255,.25), inset 0 -3px 5px rgba(0,0,0,.45);
+    transition: transform .07s ease, box-shadow .07s ease; }
+  .dchip:active { transform: translateY(1px); }
+  .dchip .ballprev { width: 34px; height: 34px; border: none; display: block; margin: 1px auto; }
+  .dchip.sel { border-color: var(--acc); box-shadow: 0 0 9px var(--accA53); }
+  /* match setup wizard (v12): one pick per step, in order */
+  .stepPills { display: flex; gap: 5px; margin: 10px 0 4px; }
+  .stepPill { flex: 1; font-size: 9.5px; font-weight: 900; letter-spacing: .04em; padding: 7px 2px; }
+  .charGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .charCard { position: relative; display: flex; align-items: center; gap: 9px; text-align: left; padding: 8px 9px;
+    border-radius: 14px; cursor: pointer; background: linear-gradient(180deg, #27334c, #141d2e 58%, #0d1219);
+    border: 2px solid #46536a; border-bottom-color: #232f45; color: #fff; font-family: inherit;
+    box-shadow: 0 4px 10px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.20), inset 0 -2px 4px rgba(0,0,0,.40);
+    transition: transform .07s ease, box-shadow .07s ease; }
+  .charCard:active { transform: translateY(1px); }
+  .charCard.sel { border-color: var(--acc);
+    box-shadow: 0 0 10px var(--accA40), 0 4px 10px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.28), inset 0 -2px 4px rgba(0,0,0,.30); }
+  .charCard .port { flex: 0 0 auto; width: 54px; height: 54px; border-radius: 50%; overflow: hidden;
+    border: 2px solid #39465c; background: #0a0e14; }
+  .charCard .port svg { display: block; width: 100%; height: 100%; }
+  .charCard .cn { font-size: 13px; font-weight: 1000; letter-spacing: .03em; line-height: 1.1; }
+  .charCard .ct { font-size: 9px; color: var(--soft); letter-spacing: .05em; margin-top: 2px; line-height: 1.25; }
+  .charCard .who { position: absolute; top: 5px; right: 7px; font-size: 7.5px; font-weight: 900; letter-spacing: .08em;
+    color: #0a0e14; background: var(--soft); border-radius: 4px; padding: 1px 4px; }
+  .setupNav { display: flex; gap: 7px; margin-top: 16px; }
+  .setupNav .btn { padding: 13px 4px; }
+  /* v17: mode step — two worlds, one pick, each card a little poster */
+  .modeGrid { display: flex; flex-direction: column; gap: 9px; }
+  .modeCard { position: relative; text-align: left; padding: 13px 13px 11px; border-radius: 16px; cursor: pointer; width: 100%;
+    border: 2px solid #46536a; border-bottom-color: #232f45; color: #fff; font-family: inherit;
+    box-shadow: 0 4px 10px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.18), inset 0 -2px 4px rgba(0,0,0,.40);
+    transition: transform .07s ease, box-shadow .07s ease; }
+  .modeCard:active { transform: translateY(1px); }
+  .modeCard .mt { font-size: 20px; font-weight: 1000; letter-spacing: .06em; line-height: 1.05; }
+  .modeCard .md { font-size: 10.5px; color: var(--soft2); letter-spacing: .03em; margin-top: 4px; line-height: 1.4; }
+  .modeCard .msw { display: flex; gap: 4px; margin-top: 9px; }
+  .modeCard .msw i { flex: 1; height: 12px; border-radius: 4px; box-shadow: inset 0 1px 2px rgba(255,255,255,.35), inset 0 -2px 3px rgba(0,0,0,.35); }
+  .modeCard .mtag { position: absolute; top: 9px; right: 10px; font-size: 8px; font-weight: 900; letter-spacing: .09em;
+    color: #0a0e14; background: var(--soft); border-radius: 4px; padding: 2px 5px; display: none; }
+  .modeCard.sel .mtag { display: block; }
+  #modeCosmic { background: linear-gradient(160deg, #160a2e, #07040f 60%, #0a0620); }
+  #modeCosmic.sel { border-color: #ff2bd6; box-shadow: 0 0 14px rgba(255,43,214,.45), 0 4px 10px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.22); }
+  #modeCosmic .mt { color: #7fd0ff; text-shadow: 0 0 12px rgba(56,182,255,.8); }
+  #modeRegular { background: linear-gradient(160deg, #3d4c63, #232f45 60%, #182233); }
+  #modeRegular.sel { border-color: #ffd75e; box-shadow: 0 0 14px rgba(255,215,94,.4), 0 4px 10px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.25); }
+  #modeRegular .mt { color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.5); }
   /* hook needle */
   #needleWrap { position: absolute; z-index: 6; left: 12%; right: 12%; bottom: 40px; visibility: hidden; }
-  #needleWrap .lab { text-align: center; font-size: 8.5px; letter-spacing: .18em; color: #8fb8dd; margin-bottom: 3px; }
+  #needleWrap .lab { text-align: center; font-size: 8.5px; letter-spacing: .18em; color: var(--soft); margin-bottom: 3px; }
   #needleTrack { position: relative; height: 14px; border-radius: 7px; border: 1px solid #46536a;
-    background: linear-gradient(90deg, #123a5c, #000000 38%, #1d5c2e 50%, #000000 62%, #123a5c); box-shadow: 0 2px 8px #000a; }
-  #needleMark { position: absolute; top: -3px; width: 4px; height: 18px; border-radius: 2px; background: #ffd75e;
-    box-shadow: 0 0 8px #ffd75e; left: 50%; margin-left: -2px; }
+    background: linear-gradient(90deg, #123a5c, #0d1219 38%, #1d5c2e 50%, #0d1219 62%, #123a5c); box-shadow: 0 2px 8px #000a; }
+  #needleMark { position: absolute; top: -3px; width: 4px; height: 18px; border-radius: 2px; background: var(--hot);
+    box-shadow: 0 0 8px var(--hot); left: 50%; margin-left: -2px; }
   /* angle arrows strip */
   #angleStrip { position: absolute; z-index: 5; left: 50%; transform: translateX(-50%); bottom: 26px; width: 150px; text-align: center;
-    font-size: 15px; color: #7fd0ff; letter-spacing: .3em; text-shadow: 0 0 8px #38b6ff88; pointer-events: none; visibility: hidden; }
+    font-size: 15px; color: var(--accHi); letter-spacing: .3em; text-shadow: 0 0 8px var(--accA53); pointer-events: none; visibility: hidden; }
   #angleStrip .deg { font-size: 10px; letter-spacing: .05em; color: #dff1ff; font-weight: 900; }
 
   /* ---------- deck ---------- */
@@ -96,52 +195,137 @@
   #ballRow { display: flex; align-items: center; gap: 8px; }
   .orb { width: 44px; height: 44px; border-radius: 50%; flex: 0 0 auto; position: relative; cursor: pointer;
     border: 2px solid #46536a; box-shadow: inset -6px -8px 14px #000a, inset 4px 6px 10px #ffffff30, 0 2px 6px #000; }
-  .orb.sel { border-color: #38b6ff; box-shadow: 0 0 10px #38b6ff88, inset -6px -8px 14px #000a, inset 4px 6px 10px #ffffff30; }
-  .orb .lv { position: absolute; bottom: -5px; right: -5px; background: #000000; border: 1px solid #38b6ff; color: #bfe6ff;
+  .orb.sel { border-color: var(--acc); box-shadow: 0 0 10px var(--accA53), inset -6px -8px 14px #000a, inset 4px 6px 10px #ffffff30; }
+  .orb .lv { position: absolute; bottom: -5px; right: -5px; background: #10151f; border: 1px solid var(--acc); color: var(--accPale);
     font-size: 8px; font-weight: 900; border-radius: 8px; padding: 0 4px; }
   #ballInfo { flex: 1 1 auto; min-width: 0; }
   #ballInfo .nm { font-size: 13.5px; font-weight: 900; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #ballInfo .tp { font-size: 9.5px; color: #8fb8dd; letter-spacing: .06em; }
-  #ballInfo .st { font-size: 9.5px; color: #ffd75e; font-weight: 800; letter-spacing: .03em; }
+  #ballInfo .tp { font-size: 9.5px; color: var(--soft); letter-spacing: .06em; }
+  #ballInfo .st { font-size: 9.5px; color: var(--hot); font-weight: 800; letter-spacing: .03em; }
   #btnRow { display: flex; gap: 7px; margin-top: 8px; }
-  .btn { flex: 1; padding: 10px 4px; border-radius: 10px; border: 1px solid #55637c; cursor: pointer;
-    background: linear-gradient(180deg, #39445a 0%, #000000 48%, #000000 52%, #232c3c 100%);
+  /* buttons (v14): machined 3D — layered gradient body, bright top
+     bevel, dark bottom edge, a real drop shadow, and a pressed state
+     that sinks the button into the panel. */
+  .btn { flex: 1; padding: 10px 4px; border-radius: 12px; cursor: pointer;
+    border: 1px solid #6d7f9e; border-bottom-color: #202a3c;
+    background: linear-gradient(180deg, #4b5a76 0%, #2d3952 32%, #1b2436 58%, #131b2a 100%);
     color: #eaf4ff; font-size: 12px; font-weight: 900; letter-spacing: .07em; text-align: center;
-    box-shadow: 0 3px 8px #000a, inset 0 1px 0 #ffffff30; }
-  .btn:active { transform: translateY(1px); }
-  .btn.primary { background: linear-gradient(180deg, #57c8ff 0%, #1c6fd9 48%, #0f4d99 52%, #2f8fe8 100%); border-color: #9fdcff; color: #fff;
-    text-shadow: 0 1px 3px #00355e; box-shadow: 0 3px 10px #1c6fd966, inset 0 1px 0 #ffffff50; }
+    text-shadow: 0 1px 2px rgba(0,0,0,.6);
+    box-shadow: 0 4px 10px rgba(0,0,0,.55), 0 1px 2px rgba(0,0,0,.65),
+      inset 0 1px 0 rgba(255,255,255,.40), inset 0 -2px 4px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.05);
+    transition: transform .07s ease, box-shadow .07s ease; }
+  .btn:active { transform: translateY(2px);
+    box-shadow: 0 1px 3px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.22),
+      inset 0 3px 7px rgba(0,0,0,.55), inset 0 -1px 2px rgba(0,0,0,.30); }
+  .btn.primary { background: linear-gradient(180deg, var(--btn1) 0%, var(--btn2) 38%, var(--btn3) 64%, var(--btn4) 100%);
+    border-color: #c4e9ff; border-bottom-color: #0a3a5f; color: #fff;
+    text-shadow: 0 1px 3px rgba(0,30,60,.85);
+    box-shadow: 0 5px 14px rgba(0,0,0,.60), 0 0 12px color-mix(in srgb, var(--btn2) 33%, transparent),
+      inset 0 1px 0 rgba(255,255,255,.55), inset 0 -3px 6px rgba(0,20,50,.45), inset 0 0 0 1px rgba(255,255,255,.08); }
+  .btn.primary:active { transform: translateY(2px);
+    box-shadow: 0 1px 4px rgba(0,0,0,.65), 0 0 6px color-mix(in srgb, var(--btn2) 27%, transparent),
+      inset 0 1px 0 rgba(255,255,255,.25), inset 0 3px 8px rgba(0,20,50,.60), inset 0 -1px 2px rgba(0,0,0,.30); }
   .btn:disabled { opacity: .45; }
 
   /* ---------- overlay screens ---------- */
   .screen { position: fixed; inset: 0; z-index: 20; background: #05070df2; display: none; overflow-y: auto; padding: 14px 12px 30px; }
   .screen.open { display: block; }
   .screen .box { max-width: 520px; margin: 0 auto; }
-  .screen h2 { font-size: 19px; font-weight: 1000; letter-spacing: .05em; color: #fff; text-shadow: 0 0 12px #38b6ff66; margin: 4px 0 2px; }
-  .screen .sub { font-size: 11.5px; color: #8fb8dd; margin-bottom: 12px; line-height: 1.5; }
-  .card { background: linear-gradient(180deg, #1b2331, #000000); border: 1px solid #39465c; border-radius: 12px;
+  .screen h2 { font-size: 19px; font-weight: 1000; letter-spacing: .05em; color: #fff; text-shadow: 0 0 12px var(--accA40); margin: 4px 0 2px; }
+  .screen .sub { font-size: 11.5px; color: var(--soft); margin-bottom: 12px; line-height: 1.5; }
+  .card { background: linear-gradient(180deg, #1b2331, #0d1219); border: 1px solid #39465c; border-radius: 12px;
     padding: 10px 12px; margin-bottom: 9px; box-shadow: inset 0 1px 0 #ffffff14, 0 3px 10px #0008; }
   .card .row { display: flex; align-items: center; gap: 10px; }
   .card .nm { font-size: 14.5px; font-weight: 900; color: #fff; }
-  .card .ds { font-size: 11px; color: #a9c6e2; line-height: 1.45; margin-top: 2px; }
-  .card .st { font-size: 10px; color: #ffd75e; font-weight: 800; margin-top: 3px; letter-spacing: .03em; }
-  .tagchip { font-size: 8.5px; font-weight: 900; letter-spacing: .08em; padding: 2px 7px; border-radius: 10px; border: 1px solid #38b6ff; color: #bfe6ff; }
+  .card .ds { font-size: 11px; color: var(--soft2); line-height: 1.45; margin-top: 2px; }
+  .card .st { font-size: 10px; color: var(--hot); font-weight: 800; margin-top: 3px; letter-spacing: .03em; }
+  .tagchip { font-size: 8.5px; font-weight: 900; letter-spacing: .08em; padding: 2px 7px; border-radius: 10px; border: 1px solid var(--acc); color: var(--accPale); }
   .tagchip.done { border-color: #59ffa0; color: #59ffa0; }
   .tagchip.lock { border-color: #39465c; color: #7d94ad; }
   .mini { flex: 0 0 auto; padding: 8px 12px; font-size: 11px; }
-  .prog { height: 6px; border-radius: 3px; background: #000000; border: 1px solid #39465c; margin-top: 6px; overflow: hidden; }
-  .prog i { display: block; height: 100%; background: linear-gradient(90deg, #1c6fd9, #38b6ff); }
+  .prog { height: 6px; border-radius: 3px; background: #0a0e14; border: 1px solid #39465c; margin-top: 6px; overflow: hidden; }
+  .prog i { display: block; height: 100%; background: linear-gradient(90deg, var(--btn2), var(--acc)); }
   .x { float: right; }
   #toast { position: fixed; z-index: 40; left: 50%; transform: translateX(-50%) translateY(-16px); top: 12px; opacity: 0;
-    background: linear-gradient(180deg, #232c3c, #000000); border: 1px solid #ffd75e; color: #ffeeb0; font-size: 12.5px; font-weight: 900;
+    background: linear-gradient(180deg, #232c3c, #10151f); border: 1px solid var(--hot); color: #ffeeb0; font-size: 12.5px; font-weight: 900;
     padding: 9px 16px; border-radius: 22px; box-shadow: 0 6px 20px #000c; transition: all .25s; pointer-events: none; text-align: center; }
   #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   #resultsCard .big { font-size: 24px; font-weight: 1000; color: #fff; text-align: center; letter-spacing: .03em; }
   .kv { display: flex; justify-content: space-between; font-size: 12.5px; padding: 3px 0; color: #cfe6ff; }
   .kv b { color: #fff; }
   .help p { font-size: 12.5px; color: #cfe6ff; line-height: 1.65; margin-bottom: 8px; }
-  .help b { color: #7fd0ff; }
+  .help b { color: var(--accHi); }
   .foot { text-align: center; font-size: 9.5px; color: #5f748e; margin-top: 14px; letter-spacing: .05em; }
+
+  /* ---------- arcade title screen (v13) ----------
+     Classic old-school start screen: starfield + scanlines, chunky
+     arcade title type, a blinking PRESS START, and a 1 PLAYER /
+     2 PLAYERS menu with a moving cursor — then the picks begin. */
+  #titleScreen { z-index: 30;
+    background:
+      radial-gradient(circle, #dfeeff 1.2px, transparent 1.4px) 0 0 / 90px 90px,
+      radial-gradient(circle, #7fb2ff 1px, transparent 1.2px) 30px 44px / 130px 130px,
+      radial-gradient(circle, #ff4fd8 1px, transparent 1.2px) 62px 12px / 170px 170px,
+      linear-gradient(180deg, #060a18 0%, #02040a 100%); }
+  #titleScreen .scan { position: fixed; inset: 0; z-index: 1; pointer-events: none;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,.25) 0 1px, transparent 1px 3px); }
+  #titleScreen .box { position: relative; z-index: 2; }
+  .arcKicker { text-align: center; font-family: "Courier New", monospace; font-weight: 700;
+    letter-spacing: .42em; font-size: 11px; color: #7fd0ff; text-shadow: 0 0 8px #38b6ff; margin-top: 10px; }
+  .arcTitle { text-align: center; font-family: "Arial Black", "Segoe UI", system-ui, sans-serif; font-weight: 900;
+    line-height: .98; font-size: 54px; letter-spacing: .02em; color: #fff; margin-top: 10px;
+    text-shadow: 0 0 6px #38b6ff, 0 0 24px #1c6fd9, 3px 3px 0 #ff4fd8, 6px 6px 0 #12082b; }
+  .arcTitle .l2 { display: block; font-size: 46px; color: #ffe95c;
+    text-shadow: 0 0 6px #ffb35c, 0 0 22px #d97b2b, 3px 3px 0 #38b6ff, 6px 6px 0 #12082b; }
+  .arcSub { text-align: center; font-family: "Courier New", monospace; font-weight: 700; letter-spacing: .5em;
+    font-size: 12px; color: #ff4fd8; text-shadow: 0 0 9px #ff4fd8; margin-top: 8px; }
+  .arcMenu { margin: 22px auto 0; max-width: 290px; }
+  .arcItem { display: flex; align-items: center; gap: 10px; width: 100%; background: none; cursor: pointer;
+    border: 1px solid transparent; border-radius: 12px;
+    font-family: "Courier New", monospace; font-weight: 700; font-size: 22px; letter-spacing: .14em;
+    color: #5f748e; padding: 9px 12px; text-align: left;
+    transition: transform .07s ease, box-shadow .07s ease, background .12s ease; }
+  .arcItem .cur { opacity: 0; color: #ffe95c; text-shadow: 0 0 9px #ffb35c; }
+  .arcItem.sel { color: #fff; text-shadow: 0 0 12px #38b6ff;
+    background: linear-gradient(180deg, #2e3d5c 0%, #1a263f 55%, #111a2c 100%);
+    border-color: #5b6f92; border-bottom-color: #0d1524;
+    box-shadow: 0 4px 11px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.32), inset 0 -2px 4px rgba(0,0,0,.45); }
+  .arcItem:active { transform: translateY(1px); }
+  .arcItem.sel .cur { opacity: 1; animation: arcBlink .9s steps(1) infinite; }
+  @keyframes arcBlink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: .1; } }
+  #titleStart { display: block; margin: 20px auto 0; cursor: pointer;
+    font-family: "Courier New", monospace; font-weight: 700; font-size: 24px; letter-spacing: .22em; color: #ffe95c;
+    text-shadow: 0 0 12px #ffb35c, 0 2px 0 #7a4a00; padding: 12px 26px;
+    background: linear-gradient(180deg, #5a4a1c 0%, #3a2f0e 48%, #251c05 100%);
+    border: 1px solid rgba(255,233,92,.55); border-bottom-color: #6b5200; border-radius: 14px;
+    box-shadow: 0 6px 16px rgba(0,0,0,.65), 0 0 14px rgba(255,179,92,.22),
+      inset 0 1px 0 rgba(255,255,255,.35), inset 0 -3px 6px rgba(0,0,0,.50);
+    animation: arcBlinkSoft 1.15s steps(1) infinite; transition: transform .07s ease, box-shadow .07s ease; }
+  #titleStart:active { transform: translateY(2px);
+    box-shadow: 0 2px 6px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,255,255,.20),
+      inset 0 3px 8px rgba(0,0,0,.55), inset 0 -1px 2px rgba(0,0,0,.30); }
+  @keyframes arcBlinkSoft { 0%, 55% { opacity: 1; } 56%, 100% { opacity: .62; } }
+  .arcHint { text-align: center; font-family: "Courier New", monospace; font-size: 10px; letter-spacing: .18em;
+    color: #7d94ad; margin-top: 8px; }
+  .arcSkip { display: block; margin: 16px auto 0; cursor: pointer;
+    font-family: "Courier New", monospace; font-weight: 700; font-size: 11px; letter-spacing: .2em; color: #7fd0ff;
+    padding: 9px 18px; border: 1px solid #46536a; border-bottom-color: #141c2a; border-radius: 999px;
+    background: linear-gradient(180deg, #26334a, #131c2c 60%, #0e141f);
+    box-shadow: 0 3px 8px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.24), inset 0 -2px 3px rgba(0,0,0,.40);
+    transition: transform .07s ease, box-shadow .07s ease; }
+  .arcSkip:active { transform: translateY(1px); }
+  /* regular vs cosmic panel */
+  .vsPanel { margin: 20px auto 0; max-width: 500px; border: 2px solid #39465c; border-radius: 10px;
+    background: rgba(7,12,22,.92); overflow: hidden; box-shadow: 0 0 18px rgba(56,182,255,.15); }
+  .vsTitle { text-align: center; font-family: "Courier New", monospace; font-weight: 700; letter-spacing: .14em;
+    font-size: 11.5px; color: #fff; padding: 8px 6px 2px; text-shadow: 0 0 8px #38b6ff; }
+  .vsRow { display: grid; grid-template-columns: 62px 1fr 1fr; border-top: 1px solid #22304a; }
+  .vsRow > div { padding: 6px 7px; font-size: 10.5px; line-height: 1.4; }
+  .vsRow.head { background: #0d1524; border-top: none; }
+  .vsRow.head > div { font-family: "Courier New", monospace; font-weight: 700; letter-spacing: .05em; font-size: 10.5px; padding: 7px; }
+  .vsLab { font-family: "Courier New", monospace; font-weight: 700; font-size: 9.5px; letter-spacing: .05em; color: #7fd0ff; }
+  .vsReg { color: #8fa3ba; }
+  .vsCos { color: #eaf6ff; font-weight: 700; }
 </style>
 </head>
 <body>
@@ -149,6 +333,7 @@
   <div id="topbar">
     <div class="title">HUSTLE CITY<small>COSMIC BOWLING 3D</small></div>
     <span id="savedTag">SAVED ✓</span>
+    <button id="exitBtn">✕ EXIT</button>
     <div class="pill"><span class="lab">CHIPS</span><span id="chips">0</span></div>
     <div class="pill"><span class="lab">🏆</span><span id="trophies">0</span></div>
   </div>
@@ -180,7 +365,7 @@
     <div id="banner"><div class="big"></div><div class="sub"></div></div>
     <div id="needleWrap"><div class="lab">HOOK</div><div id="needleTrack"><div id="needleMark"></div></div></div>
     <div id="angleStrip">◀ <span class="deg">0.0°</span> ▶</div>
-    <div id="hint"></div>
+    <div id="hint"><span class="txt"></span><button id="hintX" aria-label="Dismiss hint">✕</button></div>
   </div>
 
   <div id="deck">
@@ -198,6 +383,7 @@
       <button class="btn" id="practiceBtn">PRACTICE</button>
       <button class="btn" id="careerBtn">CAREER</button>
       <button class="btn" id="bagBtn">BALLS</button>
+      <button class="btn" id="lookBtn">LANES</button>
       <button class="btn" id="helpBtn">?</button>
     </div>
   </div>
@@ -212,26 +398,129 @@
   <div id="missionList"></div>
   <h2 style="margin-top:16px;">ACHIEVEMENTS</h2>
   <div id="achList"></div>
-  <div class="foot">© 2026 J-Dawgs Industries LLC · Hustle City Cosmic Bowling™</div>
+  <div class="foot">© 2026 J-Dawgs Industries · Hustle City Cosmic Bowling™</div>
 </div></div>
 
 <div class="screen" id="bagScreen"><div class="box">
   <button class="btn mini x" data-close>CLOSE ✕</button>
   <h2>BALL BAG</h2>
-  <div class="sub">Three kinds of ball — <b style="color:#7fd0ff">Power</b> plows big sets, <b style="color:#7fd0ff">Bounce</b> throws pins hardest (split medicine), <b style="color:#7fd0ff">Precise</b> aims truest. Switch between shots. Cards unlock and upgrade — win matches and open cases to earn them.</div>
+  <div class="sub">Three kinds of ball — <b style="color:var(--accHi)">Power</b> plows big sets, <b style="color:var(--accHi)">Bounce</b> throws pins hardest (split medicine), <b style="color:var(--accHi)">Precise</b> aims truest. Switch between shots. Cards unlock and upgrade — win matches and open cases to earn them.</div>
   <div id="bagList"></div>
-  <div class="foot">© 2026 J-Dawgs Industries LLC · Hustle City Cosmic Bowling™</div>
+<div class="grouphead">BALL DESIGNS — LOOKS ONLY, YOUR STATS STAY</div>
+<div class="sub">Fifty custom designs — 25 regular, 25 cosmic. A design changes how your ball looks — never how it plays: your stats stay your roster ball's.</div>
+<div id="designList"></div>
+  <div class="foot">© 2026 J-Dawgs Industries · Hustle City Cosmic Bowling™</div>
+</div></div>
+
+
+<div class="screen" id="looksScreen"><div class="box">
+  <button class="btn mini x" data-close>CLOSE ✕</button>
+  <h2>LANES</h2>
+  <div class="sub">Twenty faces for the alley — ten cosmic, ten regular, the family's full set. Pick one and it wears everywhere: lanes, sign, menus, scoreboard. Your pick is saved with your career. Until you pick, the house wears its original cosmic face.</div>
+  <div id="looksList"></div>
+  <button class="btn mini" id="lookReset" style="margin-top:4px;">RESET TO HOUSE COSMIC</button>
+  <div class="foot">© 2026 J-Dawgs Industries · Hustle City Cosmic Bowling™</div>
 </div></div>
 
 <div class="screen" id="helpScreen"><div class="box help">
   <button class="btn mini x" data-close>CLOSE ✕</button>
   <h2>HOW TO BOWL</h2>
   <p><b>1 · Line up.</b> Drag the ball sideways to position it. Drag on the lane to set your angle — the arrows under the ball show it.</p>
-  <p><b>2 · Pull back &amp; hold.</b> Drag down on the ball and hold. The HOOK needle starts sweeping — dead centre throws straight, off to a side hooks the ball that way.</p>
-  <p><b>3 · Flick up to throw.</b> A fast, long flick lofts the ball; a shorter, slower one keeps it rolling on the ground. Flick speed is your power.</p>
-  <p><b>The match:</b> 5 frames against a house pro. The 5th frame plays like the 10th — strike or spare and you can throw up to three balls. 20 seconds a throw; dawdle and the throw is gone. Perfect game is 150.</p>
+  <p><b>2 · The flick is the throw.</b> Pull back and flick up. Where your flick points is where the ball goes — and if your flick bends on the way up, the ball hooks with the bend. Flick dead straight and it rolls dead straight. There's no timing trick: the ball reads your finger, nothing else.</p>
+  <p><b>3 · Power.</b> Flick speed is your power. A hard flick can loft the ball; a medium one keeps it rolling on the ground.</p>
+  <p><b>Backing out:</b> the EXIT button in the top bar quits any game in progress and takes you back to the start. Nothing is recorded, nothing is lost.</p>
+  <p><b>Better balls are earned:</b> most of the rack starts locked. Strikes and finished games earn ball cards — fill a ball's cards and it's yours. The higher balls hit harder, hook stronger and look wilder, all the way up to Galaxy Chrome.</p>
+  <p><b>The career match:</b> 5 frames against a house pro (start those from the CAREER screen). The 5th frame plays like the 10th — strike or spare and you can throw up to three balls. 20 seconds a throw; dawdle and the throw is gone. Perfect game is 150.</p>
+  <p><b>Setup &amp; 2 players:</b> PLAY opens the title screen: pick 1 PLAYER or 2 PLAYERS, press START, then one step at a time — cosmic or regular, your alley, your ball, your character — then you bowl. 1 PLAYER is a solo game: five frames, just you and the pins. In a 2-player game each bowler picks their own ball and character. 2 PLAYER is a full ten-frame game for two bowlers on this phone: alternate frames, both names and scores on the card, pass the phone between frames.</p>
   <p><b>Balls:</b> switch any time between shots with the orbs below the lane. Power, Bounce and Precise balls genuinely bowl differently — there is no single best ball, only the right ball for the leave.</p>
-  <div class="foot">© 2026 J-Dawgs Industries LLC · Hustle City Cosmic Bowling™</div>
+  <div class="foot">© 2026 J-Dawgs Industries · Hustle City Cosmic Bowling™</div>
+</div></div>
+
+<div class="screen" id="setupScreen"><div class="box">
+  <button class="btn mini x" data-close>CLOSE ✕</button>
+  <h2>MATCH SETUP</h2>
+  <div class="sub" id="setupStepLabel">Step 1 of 5 — Players</div>
+  <div class="stepPills">
+    <button class="btn mini stepPill" data-step="1">1 · PLAYERS</button>
+    <button class="btn mini stepPill" data-step="2">2 · MODE</button>
+    <button class="btn mini stepPill" data-step="3">3 · LANES</button>
+    <button class="btn mini stepPill" data-step="4">4 · BALL</button>
+    <button class="btn mini stepPill" data-step="5">5 · CHARACTER</button>
+  </div>
+
+  <div class="setupStep" id="stepPlayers">
+    <div class="grouphead">HOW MANY PLAYERS?</div>
+    <div style="display:flex;gap:7px;">
+      <button class="btn" id="sp1" style="flex:1;">1 PLAYER</button>
+      <button class="btn" id="sp2" style="flex:1;">2 PLAYERS</button>
+    </div>
+    <div class="card" id="setupOpp" style="margin-top:10px;">
+      <div class="nm" id="setupOppName">VS —</div>
+      <div class="ds">Five frames, just you and the pins — no opponent, nobody else bowls. Every frame is yours; chase your own best score.</div>
+    </div>
+    <div class="card" id="setup2pNote" style="display:none;margin-top:10px;">
+      <div class="nm">TWO PLAYERS · ONE PHONE</div>
+      <div class="ds">A full ten frames each on the same lane, bowling alternate frames. Each of you picks a ball and a character in the next steps. Pass the phone when your frame is done.</div>
+    </div>
+  </div>
+
+  <div class="setupStep" id="stepMode" style="display:none;">
+    <div class="grouphead">COSMIC OR REGULAR?</div>
+    <div class="modeGrid">
+      <button class="modeCard" id="modeCosmic">
+        <span class="mtag">YOUR WORLD ✓</span>
+        <div class="mt">COSMIC</div>
+        <div class="md">Black lights on. Neon lanes, glowing pins and planets overhead — the full cosmic show.</div>
+        <div class="msw"><i style="background:#38b6ff"></i><i style="background:#ff2bd6"></i><i style="background:#8a2bff"></i><i style="background:#aef4ff"></i><i style="background:#00e676"></i></div>
+      </button>
+      <button class="modeCard" id="modeRegular">
+        <span class="mtag">YOUR WORLD ✓</span>
+        <div class="mt">REGULAR</div>
+        <div class="md">Lights up, classic wood and chrome — the straight-up bowling alley you grew up in.</div>
+        <div class="msw"><i style="background:#edf1f5"></i><i style="background:#d8dee6"></i><i style="background:#ffd75e"></i><i style="background:#d32636"></i><i style="background:#4a7de0"></i></div>
+      </button>
+    </div>
+    <div class="sub" style="margin-top:9px;">Next you pick your alley — every alley in the world you chose. Same lanes, same pins, same depth either way: the world only changes the light.</div>
+  </div>
+
+  <div class="setupStep" id="stepAlley" style="display:none;">
+    <div class="grouphead" id="alleyHead">PICK YOUR LANE</div>
+    <div class="sub" id="alleySub">Your pick wears everywhere: lanes, sign, menus, scoreboard.</div>
+    <div class="chipGrid" id="setupLanes"></div>
+  </div>
+
+  <div class="setupStep" id="stepBall" style="display:none;">
+    <div class="grouphead" id="ballHead1">PICK YOUR BALL</div>
+    <div class="sub">A few house balls are open. The rest are locked — strikes and finished games earn ball cards, and a full set of cards makes the ball yours. The higher balls hit harder and look wilder.</div>
+    <div class="chipGrid" id="setupBalls"></div>
+    <div id="setupBall2Wrap" style="display:none;">
+      <div class="grouphead">PLAYER 2 — PICK YOUR BALL</div>
+      <div class="chipGrid" id="setupBalls2"></div>
+    </div>
+    <div class="grouphead">BALL DESIGN — LOOKS ONLY, STATS STAY</div>
+    <div class="sub" style="margin-bottom:6px;">Now wearing: <b id="setupDesignName" style="color:#fff;">Roster Look</b></div>
+    <div class="chipGrid" id="setupDesigns" style="gap:5px;"></div>
+  </div>
+
+  <div class="setupStep" id="stepChar" style="display:none;">
+    <div class="grouphead" id="charHead1">PICK YOUR CHARACTER</div>
+    <div class="charGrid" id="setupChars"></div>
+    <div id="setupChar2Wrap" style="display:none;">
+      <div class="grouphead">PLAYER 2 — PICK YOUR CHARACTER</div>
+      <div class="charGrid" id="setupChars2"></div>
+    </div>
+    <div class="card" id="setupSummary" style="margin-top:12px;">
+      <div class="nm" style="font-size:13px;">YOUR MATCH</div>
+      <div class="ds" id="setupSummaryText">—</div>
+    </div>
+  </div>
+
+  <div class="setupNav">
+    <button class="btn" id="setupBack" style="flex:1;display:none;">← BACK</button>
+    <button class="btn primary" id="setupNext" style="flex:2;">NEXT →</button>
+    <button class="btn primary" id="setupStart" style="flex:2;display:none;">BOWL — START MATCH</button>
+  </div>
+  <div class="foot">© 2026 J-Dawgs Industries · Hustle City Cosmic Bowling™ · BUILD v18-controls</div>
 </div></div>
 
 <div class="screen" id="resultsScreen"><div class="box">
@@ -246,13 +535,67 @@
   </div>
 </div></div>
 
+<div class="screen open" id="titleScreen"><div class="scan"></div><div class="box">
+  <div class="arcKicker">HUSTLE CITY PRESENTS</div>
+  <div class="arcTitle">COSMIC<span class="l2">BOWLING</span></div>
+  <div class="arcSub">· 3 D ·</div>
+  <div class="arcMenu">
+    <button class="arcItem sel" id="tp1"><span class="cur">▶</span>1 PLAYER</button>
+    <button class="arcItem" id="tp2"><span class="cur">▶</span>2 PLAYERS</button>
+  </div>
+  <button id="titleStart">PRESS START</button>
+  <div class="arcHint">PICK YOUR PLAYERS · THEN PRESS START</div>
+  <div class="vsPanel">
+    <div class="vsTitle">REGULAR BOWLING vs COSMIC BOWLING</div>
+    <div class="vsRow head"><div></div><div class="vsReg">REGULAR</div><div class="vsCos">COSMIC</div></div>
+    <div class="vsRow"><div class="vsLab">LANES</div><div class="vsReg">One plain lane, same every game</div><div class="vsCos">21 lanes to pick from — space alleys, blacklight, retro &amp; more</div></div>
+    <div class="vsRow"><div class="vsLab">BALLS</div><div class="vsReg">One house ball for everyone</div><div class="vsCos">9 balls with real stats, plus 50 designs</div></div>
+    <div class="vsRow"><div class="vsLab">BOWLERS</div><div class="vsReg">A nameless bowler</div><div class="vsCos">8 characters — pick who you are</div></div>
+    <div class="vsRow"><div class="vsLab">MATCHES</div><div class="vsReg">Frames against nobody</div><div class="vsCos">Career ladder vs house pros, missions &amp; trophies</div></div>
+    <div class="vsRow"><div class="vsLab">THROWING</div><div class="vsReg">Just roll it straight</div><div class="vsCos">Flick to throw · curve your flick to hook · 20-second shot clock</div></div>
+  </div>
+  <button class="arcSkip" id="titleMenu">SKIP TO MENU ▸</button>
+  <div class="foot">© 2026 J-Dawgs Industries · Hustle City Cosmic Bowling™ · BUILD v18-controls</div>
+</div></div>
+
 <div id="toast"></div>
 
 <script src="three.min.js"></script>
 <script src="logic3d.js"></script>
 <script src="game3d.js"></script>
 <script>
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  /* v16 — self-updating shell. The v15 registration only registered:
+     a client that opened the game before an update kept running the
+     OLD build for that whole visit (the old worker served the old
+     shell from cache, the new worker waited in the background, and
+     nothing ever reloaded the page) — fixes shipped but never
+     arrived, which is how a "fixed" drag reached Joshua's phone as
+     the same broken one. Now: check for an update on load, on an
+     interval and whenever the app comes back to the front, bypass
+     the HTTP cache for the worker script itself, and when a NEW
+     worker takes over, reload ONCE so the new build is what plays.
+     The hadController guard keeps a first-ever install from
+     reloading a page that has nothing stale to lose, and the
+     sessionStorage stamp keeps a pathological update loop from
+     reloading more than once a minute. */
+  if ('serviceWorker' in navigator) {
+    const hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController) return;
+      try {
+        const last = +sessionStorage.getItem('cb-sw-reload') || 0;
+        if (Date.now() - last < 60000) return;
+        sessionStorage.setItem('cb-sw-reload', String(Date.now()));
+      } catch (e) {}
+      location.reload();
+    });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+      const check = () => { reg.update().catch(() => {}); };
+      check();
+      setInterval(check, 60000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+    }).catch(() => {});
+  }
 </script>
 </body>
 </html>
