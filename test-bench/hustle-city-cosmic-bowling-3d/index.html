@@ -469,14 +469,9 @@
 <div class="screen" id="setupScreen"><div class="box">
   <button class="btn mini x" data-close>CLOSE ✕</button>
   <h2>MATCH SETUP</h2>
-  <div class="sub" id="setupStepLabel">Step 1 of 5 — Players</div>
-  <div class="stepPills">
-    <button class="btn mini stepPill" data-step="1">1 · PLAYERS</button>
-    <button class="btn mini stepPill" data-step="2">2 · MODE</button>
-    <button class="btn mini stepPill" data-step="3">3 · LANES</button>
-    <button class="btn mini stepPill" data-step="4">4 · BALL</button>
-    <button class="btn mini stepPill" data-step="5">5 · CHARACTER</button>
-  </div>
+  <div class="sub" id="setupStepLabel">Step 1 of 6 — Players</div>
+  <div class="stepPills" id="stepPills"></div>
+  <button class="btn" id="setupBackTop" style="width:100%;margin:0 0 10px;">← BACK</button>
 
   <div class="setupStep" id="stepPlayers">
     <div class="grouphead">HOW MANY PLAYERS?</div>
@@ -526,10 +521,16 @@
     <div class="grouphead" id="ballHead1">PICK YOUR BALL</div>
     <div class="sub">A few house balls are open. The rest are locked — strikes and finished games earn ball cards, and a full set of cards makes the ball yours. The higher balls hit harder and look wilder.</div>
     <div class="chipGrid" id="setupBalls"></div>
-    <div id="setupBall2Wrap" style="display:none;">
+  </div>
+
+  <div class="setupStep" id="stepBall2" style="display:none;">
+    <div id="setupBall2Wrap">
       <div class="grouphead">PLAYER 2 — PICK YOUR BALL</div>
       <div class="chipGrid" id="setupBalls2"></div>
     </div>
+  </div>
+
+  <div class="setupStep" id="stepDesign" style="display:none;">
     <div class="grouphead">BALL DESIGN — LOOKS ONLY, STATS STAY</div>
     <div class="sub" style="margin-bottom:6px;">Now wearing: <b id="setupDesignName" style="color:#fff;">Roster Look</b></div>
     <div class="chipGrid" id="setupDesigns" style="gap:5px;"></div>
@@ -538,13 +539,16 @@
   <div class="setupStep" id="stepChar" style="display:none;">
     <div class="grouphead" id="charHead1">PICK YOUR CHARACTER</div>
     <div class="charGrid" id="setupChars"></div>
-    <div id="setupChar2Wrap" style="display:none;">
-      <div class="grouphead">PLAYER 2 — PICK YOUR CHARACTER</div>
-      <div class="charGrid" id="setupChars2"></div>
-    </div>
     <div class="card" id="setupSummary" style="margin-top:12px;">
       <div class="nm" style="font-size:13px;">YOUR MATCH</div>
       <div class="ds" id="setupSummaryText">—</div>
+    </div>
+  </div>
+
+  <div class="setupStep" id="stepChar2" style="display:none;">
+    <div id="setupChar2Wrap">
+      <div class="grouphead">PLAYER 2 — PICK YOUR CHARACTER</div>
+      <div class="charGrid" id="setupChars2"></div>
     </div>
   </div>
 
@@ -553,7 +557,7 @@
     <button class="btn primary" id="setupNext" style="flex:2;">NEXT →</button>
     <button class="btn primary" id="setupStart" style="flex:2;display:none;">BOWL — START MATCH</button>
   </div>
-  <div class="foot">© 2026 J-Dawgs Industries · Hustle City Cosmic Bowling™ · BUILD v22-calibration</div>
+  <div class="foot">© 2026 J-Dawgs Industries · Hustle City Cosmic Bowling™ · BUILD v23-flow-celeb</div>
 </div></div>
 
 <div class="screen" id="advScreen"><div class="box">
@@ -582,7 +586,7 @@
     <div class="nm" id="calibReadoutTitle">DIALED IN</div>
     <div class="ds" id="calibReadoutText">—</div>
   </div>
-  <div class="foot">© 2026 J-Dawgs Industries · Hustle City Cosmic Bowling™ · BUILD v22-calibration</div>
+  <div class="foot">© 2026 J-Dawgs Industries · Hustle City Cosmic Bowling™ · BUILD v23-flow-celeb</div>
 </div></div>
 
 
@@ -602,12 +606,8 @@
   <div class="arcKicker">HUSTLE CITY PRESENTS</div>
   <div class="arcTitle">COSMIC<span class="l2">BOWLING</span></div>
   <div class="arcSub">· 3 D ·</div>
-  <div class="arcMenu">
-    <button class="arcItem sel" id="tp1"><span class="cur">▶</span>1 PLAYER</button>
-    <button class="arcItem" id="tp2"><span class="cur">▶</span>2 PLAYERS</button>
-  </div>
   <button id="titleStart">PRESS START</button>
-  <div class="arcHint">PICK YOUR PLAYERS · THEN PRESS START</div>
+  <div class="arcHint">PRESS START · THEN PICK YOUR PLAYERS, LANE, BALL &amp; CHARACTER — ONE PER SCREEN</div>
   <div class="vsPanel">
     <div class="vsTitle">REGULAR BOWLING vs COSMIC BOWLING</div>
     <div class="vsRow head"><div></div><div class="vsReg">REGULAR</div><div class="vsCos">COSMIC</div></div>
@@ -618,7 +618,7 @@
     <div class="vsRow"><div class="vsLab">THROWING</div><div class="vsReg">Just roll it straight</div><div class="vsCos">Flick to throw · curve your flick to hook · 20-second shot clock</div></div>
   </div>
   <button class="arcSkip" id="titleMenu">SKIP TO MENU ▸</button>
-  <div class="foot">© 2026 J-Dawgs Industries · Hustle City Cosmic Bowling™ · BUILD v22-calibration</div>
+  <div class="foot">© 2026 J-Dawgs Industries · Hustle City Cosmic Bowling™ · BUILD v23-flow-celeb</div>
 </div></div>
 
 <div id="toast"></div>
