@@ -1038,7 +1038,7 @@ function renderCard(final){
     $('final-sub').textContent = S.char.name+' · Best hole: #'+(bestI+1)+' '+HOLES[bestI].name+' ('+scoreName(S.scores[bestI]-HOLES[bestI].par)+')';
   } else { $('final-line').textContent=''; $('final-sub').textContent=''; }
 }
-function showFinal(){ renderCard(true); $('card-title').textContent='Final Card';
+function showFinal(){ if(window.HC_HS)HC_HS.offer('golf', S.scores.reduce(function(a,b){return a+(b||0);},0)); renderCard(true); $('card-title').textContent='Final Card';
   $('final-btns').classList.remove('hidden'); $('btn-card-close').classList.add('hidden'); $('btn-picknext').classList.add('hidden');
   $('screen-card').classList.remove('hidden'); S.screen='final'; }
 function openCard(){ renderCard(false); $('card-title').textContent='Scorecard';
@@ -1260,5 +1260,6 @@ window.__golf = {
 </style>
 <a id="arcadeBackBtn" href="https://digitaldollarstore.org/arcade/" aria-label="Back to the Hustle City Arcade">&#8592; BACK TO ARCADE</a>
 <!-- /ARCADE-BACK-BTN -->
+<script src="https://digitaldollarstore.org/arcade/hs.js"></script>
 </body>
 </html>
