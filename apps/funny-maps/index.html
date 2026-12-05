@@ -384,6 +384,7 @@
     box-shadow:0 8px 26px rgba(29,158,80,.55), inset 0 1px 0 rgba(255,255,255,.4), 0 0 22px rgba(55,214,122,.3);
     text-shadow:0 1px 3px rgba(0,0,0,.4); }
   #mapStartBtn:active{ transform:translateX(-50%) scale(.985); }
+  #mapStartBtn.waiting{ opacity:.78; filter:saturate(.55); }
   /* Pre-trip trip facts ON THE MAP (ETA + arrival clock + distance),
      sitting just above START JOURNEY in the ready state. */
   #tripMeta{ position:absolute; left:50%; transform:translateX(-50%);
@@ -1614,13 +1615,78 @@ function destPlaceName(){
   return (destination.label || '').split(',')[0].trim();
 }
 function destSlug(s){ return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
+/* ===== TRIP-START VOICE GUARANTEE + INTRODUCTIONS (Joshua, Dec 4) =====
+   The picked character's recorded voice is heard at every trip
+   start: the destination line leads when its recording is in the
+   cache; the cache is probed (HEAD) whenever setup changes, and on
+   a KNOWN miss the character's INTRODUCTION plays in its place --
+   their own recorded voice, never a substitute voice, never the
+   synth -- and the miss is still logged exactly as a missing dest
+   line. An unresolved probe (offline, or too fast to answer) keeps
+   the original behaviour: try the destination line. */
+let destProbe = { key: '', ok: null };
+function probeDestLine(){
+  const tpl = DEST_LINE_TEMPLATES[charKey];
+  if (!tpl || !destination){ destProbe = { key: '', ok: null }; return; }
+  const place = destPlaceName(); if (!place){ destProbe = { key: '', ok: null }; return; }
+  const slug = destSlug(place); if (!slug){ destProbe = { key: '', ok: null }; return; }
+  const key = charKey + '|' + slug;
+  if (destProbe.key === key) return;
+  destProbe = { key: key, ok: null };
+  try {
+    fetch('audio/dest/' + charKey + '--' + slug + '.mp3', { method: 'HEAD' })
+      .then(r => { if (destProbe.key === key) destProbe.ok = !!r.ok; })
+      .catch(() => { if (destProbe.key === key) destProbe.ok = null; });
+  } catch(e) {}
+}
 function speakDestLine(){
   const tpl = DEST_LINE_TEMPLATES[charKey];
   if (!tpl) return;                    /* the 8 characters only */
   const place = destPlaceName(); if (!place) return;
   const slug = destSlug(place); if (!slug) return;
+  if (destProbe.key === charKey + '|' + slug && destProbe.ok === false){
+    logMissingAudio(charKey, tpl(place), 'audio/dest/' + charKey + '--' + slug + '.mp3');
+    playIntro(charKey);
+    return;
+  }
   enqueueSpeech(tpl(place), 'destline', { stage: 'destline' },
                 charKey, 'audio/dest/' + charKey + '--' + slug + '.mp3');
+}
+/* ===== CHARACTER INTRODUCTIONS (Joshua, Dec 4 20:36 CT) =====
+   Picking a character makes THAT character introduce themselves,
+   out loud, in their own recorded spec voice (audio/intro/<char>.mp3,
+   gen_intro_lines.py -- the same voices/route/chain as the shipped
+   lines). Before this fix a pick was silent for 6 of 8 characters
+   (no sting, no speech) and music-only for Bubba and Jermaine.
+   Steve's line is Joshua's exact words, verbatim. */
+const INTRO_LINES = {
+  bubba: "Well hey there — I'm Bubba, ridin' shotgun. You handle the wheel, I'll call the turns, and we'll get there with a smile.",
+  jermaine: "Yo — Jermaine's in the car! I'm your co-pilot: loud, proud, and I never sleep on a turn. Let's ride.",
+  hurt: "Major Hurt, reporting for duty! I'm your co-pilot, soldier — when I call a turn, you MOVE. Let's roll out!",
+  doright: "Officer Doright, at your service. I'll be riding along to keep this trip safe, legal, and strictly by the book.",
+  steve: "Roll a joint and we'll roll out.",
+  nora: "I'm Nora, and yes, I'll be watching the turns — somebody has to, because we are NOT getting lost again.",
+  smiri: "I'm Smiri. I'll tell you where to turn. That's the whole arrangement. Let's just go.",
+  dislexa: "Hi, I'm Dislexa! I read the map so you don't have to. It all makes sense in there to me. Mostly."
+};
+function playIntro(k){
+  const t = INTRO_LINES[k]; if (!t) return;   /* characters only -- Regular has no one to introduce */
+  enqueueSpeech(t, 'intro', { stage: 'intro' }, k, 'audio/intro/' + k + '.mp3');
+}
+let pickIntroToken = 0;
+function speakIntroOnPick(k){
+  if (nav) return;   /* mid-trip pick: guidance owns the queue, no intro (T11) */
+  const tok = ++pickIntroToken;
+  if (STINGS[k] && soundOn && stingAudio){
+    /* Bubba and Jermaine's approved stings lead; the introduction
+       follows the sting. A newer pick cancels a pending intro. */
+    let fired = false;
+    const go = () => { if (!fired && !nav && tok === pickIntroToken && charKey === k){ fired = true; playIntro(k); } };
+    try { stingAudio.addEventListener('ended', go, { once: true }); } catch(e){}
+    try { stingAudio.addEventListener('error', go, { once: true }); } catch(e){}
+    setTimeout(go, 6000);
+    if (isQA) go();
+  } else playIntro(k);
 }
 function speakOpener(){
   if (!destination) return;
@@ -1791,7 +1857,11 @@ async function fetchRoute(){
   setStatus(steveNote || window.__dislexaNote || 'Route is real and ready. Start it live, or run the Demo Drive to hear your co-pilot work.');
   if (!charPicked && destination && !nav) promptCoPilot();  /* the co-pilot prompt is the last word until one is picked */
   $('startBtn').style.display = 'block';
-  refreshMapStart();  /* route landed — if we're flipped to the map, START JOURNEY + ETA show now */
+  /* Route landed: if setup completed by any path that did not flip
+     the view, flip now -- START TRIP belongs on the map the moment
+     the route is in (Joshua, 2026-12-04). */
+  if (destination && charPicked && !nav && !mapFlipped) flipToMap();
+  refreshMapStart();  /* route landed — if we're flipped to the map, START TRIP + ETA show now */
   stopScan();  /* landmark photo stops along this route */
   preloadTrip();  /* offline trips: save the whole trip onto the phone */
   return route;
@@ -2184,10 +2254,30 @@ async function doSearch(){
       navigation from the current live position — opener first, then
       the first turn (see startJourney / beginNav). */
 let mapFlipped = false;   /* the view has flipped to the map (ready state) */
-let charPicked = false;   /* a co-pilot was explicitly picked this session */
+let charPicked = !!(storedChar && CHARS[storedChar]) || !!(QA.get('char') && CHARS[QA.get('char')]);
+/* A co-pilot counts as picked when the player taps one this session
+   (setChar) OR when the app opens with his saved co-pilot already
+   selected in the picker (storedChar, restored from fm-char above):
+   the character showing on the card IS his pick. Before this fix a
+   returning player never flipped to the map, so the on-map START
+   TRIP never appeared (Joshua, 2026-12-04 20:33 CT). A first-ever
+   player (nothing stored) still gets the co-pilot prompt and makes
+   the explicit first pick, exactly as before. */
 function refreshMapStart(){
   const ready = !!destination && !!route && charPicked && mapFlipped && !nav;
-  const b = $('mapStartBtn'); if (b) b.style.display = ready ? 'block' : 'none';
+  /* Waiting state: once setup is complete and the view has flipped,
+     START TRIP already lives on the map while the route is still
+     being fetched -- dimmed, and tappable (startJourney waits out /
+     retries the fetch). The button's home is the map; it never
+     hides back into the panel (Joshua, 2026-12-04). */
+  const waiting = !!destination && !route && charPicked && mapFlipped && !nav;
+  const b = $('mapStartBtn');
+  if (b){
+    b.style.display = (ready || waiting) ? 'block' : 'none';
+    b.classList.toggle('waiting', waiting);
+    b.textContent = waiting ? '⏳ START TRIP' : '🚗 START TRIP';
+  }
+  probeDestLine();
   const p = $('planBtn'); if (p) p.style.display = ready ? 'block' : 'none';
   const tm = $('tripMeta');
   if (tm){ if (ready){ tm.textContent = '🕒 ' + fmtDur(route.duration) + ' · ' + fmtDist(route.distance) + ' · arrive ' + fmtClock(Date.now() + route.duration * 1000); tm.style.display = 'block'; } else tm.style.display = 'none'; }
@@ -2290,6 +2380,10 @@ function beginNav(mode){
   document.body.classList.add('navigating');
   renderPos(route.coords[0], null, false);
   map.setView(route.coords[0], 16);
+  /* A pick introduction still waiting in the queue yields to the
+     trip (T11): the destination line is this character's voice
+     now, and guidance must never queue behind a courtesy line. */
+  for (let i = speechQ.length - 1; i >= 0; i--) if (speechQ[i].kind === 'intro') speechQ.splice(i, 1);
   speakDestLine();  /* TRIP-START DESTINATION LINE leads: the picked character names the destination in their own recorded spec voice (cached file; silence + log if none) */
   speakOpener();  /* then the trip is announced — start and destination by name */
   if (FRAG_AUDIO[charKey]) Object.values(FRAG_AUDIO[charKey]).forEach(f => { const a = new Audio(); a.preload = 'auto'; a.src = FRAG_PREFIX + charKey + '/' + f; });
@@ -2776,6 +2870,8 @@ function restoreTrip(){
     const sum = $('routeSummary'); sum.style.display = 'block';
     sum.textContent = fmtDist(route.distance) + ' · ' + fmtDur(route.duration) + ' — saved trip, works offline.';
     $('startBtn').style.display = 'block';
+    if (destination && charPicked && !nav && !mapFlipped) flipToMap();
+    refreshMapStart();
     stopScan();
     window.__restoredTrip = true;
     return true;
@@ -3044,6 +3140,7 @@ async function setChar(k){
     if (wrap){ wrap.style.transform = lastHeading != null ? 'rotate(' + lastHeading + 'deg)' : ''; wrap.classList.toggle('stale', markerStale); } }
   try { localStorage.setItem('fm-char', k); } catch(e) {}
   if ('speechSynthesis' in window){ speechSynthesis.cancel(); speechQ.length = 0; speaking = false; speechToken++; stopLineAudio(); }
+  speakIntroOnPick(k);  /* the picked character introduces themselves (Joshua, 2026-12-04) */
   if (route && !nav){ await fetchRoute(); }  /* Steve changes the route itself */
 }
 $('funnyTog').onclick = () => { if (isRegular()) return;  /* nothing to toggle in plain mode */

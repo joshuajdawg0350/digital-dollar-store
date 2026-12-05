@@ -30,12 +30,19 @@
    spoken from pre-recorded fragments in each character's own picked voice
    (audio/frag/<char>/, 77 clips x 8 characters, transcription-verified);
    the fragment audio rides along on demand like the lines, not in the shell. */
-/* v10 (2026-12-04): trip-controls fix -- the on-map start button is
+/* v11 (2026-12-04): START TRIP reachability + character intros --
+   a returning player's restored co-pilot counts as picked, so the
+   view flips and START TRIP is on the map when the route lands
+   (waiting state while it fetches); every character introduces
+   themselves in their own recorded voice when picked, and at trip
+   start a known destination-line cache miss falls back to that
+   introduction instead of silence.
+   v10 (2026-12-04): trip-controls fix -- the on-map start button is
    named START TRIP (Joshua's words), an on-map trip HUD shows the
    arrival clock, time left and distance left, computed live from the
    route's own step data, and the picked character speaks a recorded
    destination line ("Let's go to ...") at trip start. */
-const SHELL_CACHE = 'funny-maps-shell-v10';
+const SHELL_CACHE = 'funny-maps-shell-v11';
 const SHELL = [
   './',
   './index.html',
