@@ -1535,6 +1535,7 @@ function showBust(){
 }
 function showCrown(){
   crowns += 1; saveCrowns();
+  if(window.HC_HS)HC_HS.offer('holdem',players[0].stack);
   render();
   $("crownText").textContent = "You beat Slick, Deuce, Pearl, Roxy, and Fats \u2014 then dethroned King Balsey himself. The table is yours.";
   $("crownStats").textContent = "Hands played: " + handNo + " \u00B7 Final stack: " + fmt(players[0].stack);
@@ -1641,5 +1642,6 @@ window.__HC_POKER = {
 </style>
 <a id="arcadeBackBtn" href="https://digitaldollarstore.org/arcade/" aria-label="Back to the Hustle City Arcade">&#8592; BACK TO ARCADE</a>
 <!-- /ARCADE-BACK-BTN -->
+<script src="https://digitaldollarstore.org/arcade/hs.js"></script>
 </body>
 </html>
