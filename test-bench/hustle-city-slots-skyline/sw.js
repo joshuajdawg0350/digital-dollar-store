@@ -1,5 +1,5 @@
 /* Hustle City Slots — Midnight Skyline service worker. (c) 2026 J-Dawgs Industries LLC. */
-const CACHE = 'hc-slots-skyline-v2-22';
+const CACHE = 'hc-slots-skyline-v2-23';
 const ASSETS = [
   './', './index.html', './style.css', './celeb-title.css', './game.js', './logic.js', './machines.js', './soundkit.js', './cabinet-life.js', './assets/celeb-show.mp4', './assets/celeb-title.png', './assets/fonts/bebas-neue.woff2',
   './assets/sfx/bell.mp3', './assets/sfx/win-small.mp3', './assets/sfx/win-med.mp3',
@@ -16,7 +16,8 @@ const ASSETS = [
   './assets/sym-mn.webp', './assets/sym-tx.webp', './assets/sym-lm.webp',
   './assets/sym-sl.webp', './assets/sym-wd.webp', './assets/sym-sc.webp',
   './assets/sym-x2.webp', './assets/sym-x3.webp', './assets/sym-dl.webp',
-  './assets/bridge-backdrop.webp', './assets/bridge-car-player.png', './assets/bridge-car-rival.png'
+  './assets/bridge-backdrop.webp', './assets/bridge-car-player.png', './assets/bridge-car-rival.png',
+  './assets/vault-skull.webp', './assets/vault-chips.webp', './assets/vault-door.webp', './assets/vault-wall.webp', './assets/vault-led.webp', './assets/vault-skullroom.webp', './assets/sym-cg.webp'
 ];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
