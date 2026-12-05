@@ -166,6 +166,11 @@
     background:linear-gradient(180deg,rgba(255,255,255,.28) 0%,rgba(255,255,255,.04) 30%,rgba(255,255,255,0) 55%),linear-gradient(180deg,#555b61 0%,#33373c 55%,#1d2023 100%);
     box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -3px 0 rgba(0,0,0,.3),0 5px 0 #26292d,0 9px 14px rgba(0,0,0,.3);cursor:not-allowed;text-shadow:none;
   }
+  /* Back-screen button (Joshua, 2026-12-05): one step back INSIDE the game.
+     Glossy black from the unified .btn system, in-flow at the top of each
+     sub-screen — visually and spatially distinct from the fixed black/blue
+     BACK TO ARCADE exit in the corner, which stays as the deliberate exit. */
+  .btn.backbtn{width:auto;min-height:48px;padding:10px 18px;font-size:15px;margin:2px 0 10px;align-self:flex-start;}
   /* (The old screen-scoped button overrides — dispensary-only professional finish,
      then a dispensary-only red/black pass — were removed 2026-12-04 when Joshua
      ordered ONE unified glossy red/black system on the global .btn above.
@@ -292,6 +297,7 @@
 
     <!-- SEED SHACK -->
     <section class="screen" id="screen-shop">
+      <button type="button" class="btn purple backbtn" data-backbtn>&#8592; BACK</button>
       <h2 class="screentitle">The Seed Shack 🌰</h2>
       <p class="screenhint">Buy seeds here, plant 'em on the farm. New strains unlock when your Good Vibes grow — happy customers spread the word, man.</p>
       <div id="shop-list"></div>
@@ -299,6 +305,7 @@
 
     <!-- HUSTLE CITY DISPENSARY -->
     <section class="screen" id="screen-stand">
+      <button type="button" class="btn purple backbtn" data-backbtn>&#8592; BACK</button>
       <div id="shopscene"></div>
       <h2 class="screentitle">Hustle City Dispensary 🏪</h2>
       <p class="screenhint">Your stash is on the shelf. When a friend wants what you've got, tap SERVE and watch the good vibes roll in.</p>
@@ -311,6 +318,7 @@
 
     <!-- UPGRADES -->
     <section class="screen" id="screen-upgrades">
+      <button type="button" class="btn purple backbtn" data-backbtn>&#8592; BACK</button>
       <h2 class="screentitle">Far-Out Upgrades 🔮</h2>
       <p class="screenhint">Spend your green on gear that makes the green grow greener — then machines, then whole new cities. Every upgrade is forever, man.</p>
       <div id="upgrade-list"></div>
@@ -318,6 +326,7 @@
 
     <!-- STEVE'S VAN -->
     <section class="screen" id="screen-van">
+      <button type="button" class="btn purple backbtn" data-backbtn>&#8592; BACK</button>
       <h2 class="screentitle">Steve's Van 🚐</h2>
       <p class="screenhint">Kick back. Here's how the farm works, your stats, and the settings.</p>
       <div class="panel">
@@ -1448,7 +1457,15 @@ function tick(){
 }
 
 /* Nav */
+let curScreen = "farm";
+const screenStack = [];
+let backNav = false;
 function showScreen(name){
+  if(name !== curScreen){
+    if(!backNav) screenStack.push(curScreen);
+    curScreen = name;
+  }
+  backNav = false;
   document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
   $("#screen-" + name).classList.add("active");
   document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("active", b.dataset.nav === name));
@@ -1460,6 +1477,18 @@ function showScreen(name){
 }
 document.querySelectorAll("#nav button").forEach(b =>
   b.addEventListener("click", () => { sfx.tap(); showScreen(b.dataset.nav); }));
+
+/* Back-screen buttons: one step back inside the game (previous screen,
+   or the farm). Never leaves the game — the arcade exit is its own button. */
+function goBackScreen(){
+  let target = screenStack.pop();
+  while(target && target === curScreen) target = screenStack.pop();
+  if(!target) target = "farm";
+  backNav = true;
+  showScreen(target);
+}
+document.querySelectorAll("[data-backbtn]").forEach(b =>
+  b.addEventListener("click", () => { sfx.tap(); goBackScreen(); }));
 
 /* Sheet close */
 $("#btn-sheet-close").addEventListener("click", () => { sfx.tap(); closeSheet(); });
