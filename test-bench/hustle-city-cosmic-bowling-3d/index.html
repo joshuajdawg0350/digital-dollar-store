@@ -89,6 +89,15 @@
   #banner .big { font-size: 40px; font-weight: 1000; letter-spacing: .04em; color: #fff;
     text-shadow: 0 0 18px var(--acc), 0 0 42px var(--accA53), 0 3px 0 var(--btn3); }
   #banner .sub { font-size: 13px; font-weight: 800; color: #cfe9ff; text-shadow: 0 1px 6px #000; margin-top: 2px; }
+  /* v19 celebrations: generated video clips over the lane. The
+     overlay never takes input — the game plays on underneath it. */
+  #celeb { position: absolute; z-index: 8; inset: 0; display: none; pointer-events: none; overflow: hidden; background: #000; }
+  #celeb.show { display: block; animation: celebIn .18s ease-out; }
+  #celeb video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; }
+  #celeb video.on { display: block; }
+  #celebCaption { position: absolute; left: 0; right: 0; bottom: 8%; text-align: center; font-size: 36px; font-weight: 1000; letter-spacing: .05em; color: #fff; text-shadow: 0 0 16px #35c5ff, 0 0 34px #b04dff, 0 2px 6px #000; }
+  #celebCaption .who { display: block; font-size: 14px; font-weight: 800; color: #cfe9ff; letter-spacing: .14em; margin-top: 3px; text-shadow: 0 1px 6px #000; }
+  @keyframes celebIn { from { opacity: 0; transform: scale(1.045); } to { opacity: 1; transform: scale(1); } }
   /* hint: a slim one-liner pinned to the TOP of the stage — never over
      the ball, the drag area or any control (v11 fix: it used to sit
      across the bottom, in front of the ball controls). Dismissible. */
@@ -151,6 +160,7 @@
   .charCard .port { flex: 0 0 auto; width: 54px; height: 54px; border-radius: 50%; overflow: hidden;
     border: 2px solid #39465c; background: #0a0e14; }
   .charCard .port svg { display: block; width: 100%; height: 100%; }
+  .charCard .port img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .charCard .cn { font-size: 13px; font-weight: 1000; letter-spacing: .03em; line-height: 1.1; }
   .charCard .ct { font-size: 9px; color: var(--soft); letter-spacing: .05em; margin-top: 2px; line-height: 1.25; }
   .charCard .who { position: absolute; top: 5px; right: 7px; font-size: 7.5px; font-weight: 900; letter-spacing: .08em;
@@ -376,6 +386,12 @@
     <div id="pinCard"><div class="lab">PINS</div><div id="pinDots"></div></div>
     <div id="mph">0 MPH</div>
     <div id="banner"><div class="big"></div><div class="sub"></div></div>
+    <div id="celeb" aria-hidden="true">
+      <video id="celebStrike" src="celeb-strike.mp4" muted playsinline preload="auto"></video>
+      <video id="celebSpare" src="celeb-spare.mp4" muted playsinline preload="auto"></video>
+      <video id="celebTurkey" src="celeb-turkey.mp4" muted playsinline preload="auto"></video>
+      <div id="celebCaption"></div>
+    </div>
     <div id="needleWrap"><div class="lab">HOOK</div><div id="needleTrack"><div id="needleMark"></div></div></div>
     <div id="angleStrip">◀ <span class="deg">0.0°</span> ▶</div>
     <div id="hint"><span class="txt"></span><button id="hintX" aria-label="Dismiss hint">✕</button></div>
@@ -444,7 +460,7 @@
   <p><b>Backing out:</b> the EXIT button in the top bar quits any game in progress and takes you back to the start. Nothing is recorded, nothing is lost.</p>
   <p><b>Better balls are earned:</b> most of the rack starts locked. Strikes and finished games earn ball cards — fill a ball's cards and it's yours. The higher balls hit harder, hook stronger and look wilder, all the way up to Galaxy Chrome.</p>
   <p><b>The career match:</b> 5 frames against a house pro (start those from the CAREER screen). The 5th frame plays like the 10th — strike or spare and you can throw up to three balls. 20 seconds a throw; dawdle and the throw is gone. Perfect game is 150.</p>
-  <p><b>Setup &amp; 2 players:</b> PLAY opens the title screen: pick 1 PLAYER or 2 PLAYERS, press START, then one step at a time — cosmic or regular, your alley, your ball, your character — then you bowl. 1 PLAYER is a solo game: five frames, just you and the pins. In a 2-player game each bowler picks their own ball and character. 2 PLAYER is a full ten-frame game for two bowlers on this phone: alternate frames, both names and scores on the card, pass the phone between frames.</p>
+  <p><b>Setup &amp; 2 players:</b> PLAY opens the title screen: pick 1 PLAYER or 2 PLAYERS, press START, then one step at a time — cosmic or regular, your alley, your ball, your character — then you bowl. 1 PLAYER is a solo game: a full ten frames, just you and the pins — the 10th plays by real rules (strike earns two extra balls, spare earns one). In a 2-player game each bowler picks their own ball and character. 2 PLAYER is a full ten-frame game for two bowlers on this phone: alternate frames, both names and scores on the card, pass the phone between frames.</p>
   <p><b>Balls:</b> switch any time between shots with the orbs below the lane. Power, Bounce and Precise balls genuinely bowl differently — there is no single best ball, only the right ball for the leave.</p>
   <div class="foot">© 2026 J-Dawgs Industries · Hustle City Cosmic Bowling™</div>
 </div></div>
@@ -533,7 +549,7 @@
     <button class="btn primary" id="setupNext" style="flex:2;">NEXT →</button>
     <button class="btn primary" id="setupStart" style="flex:2;display:none;">BOWL — START MATCH</button>
   </div>
-  <div class="foot">© 2026 J-Dawgs Industries · Hustle City Cosmic Bowling™ · BUILD v18-controls</div>
+  <div class="foot">© 2026 J-Dawgs Industries · Hustle City Cosmic Bowling™ · BUILD v20-roster</div>
 </div></div>
 
 <div class="screen" id="resultsScreen"><div class="box">
@@ -568,7 +584,7 @@
     <div class="vsRow"><div class="vsLab">THROWING</div><div class="vsReg">Just roll it straight</div><div class="vsCos">Flick to throw · curve your flick to hook · 20-second shot clock</div></div>
   </div>
   <button class="arcSkip" id="titleMenu">SKIP TO MENU ▸</button>
-  <div class="foot">© 2026 J-Dawgs Industries · Hustle City Cosmic Bowling™ · BUILD v18-controls</div>
+  <div class="foot">© 2026 J-Dawgs Industries · Hustle City Cosmic Bowling™ · BUILD v20-roster</div>
 </div></div>
 
 <div id="toast"></div>
