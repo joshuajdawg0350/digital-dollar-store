@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Digital Dollar Store — $1 Games &amp; Apps | Downloadable Games, One-Time Purchase, No Subscription</title>
-<meta name="description" content="The Digital Dollar Store — downloadable games and apps: every game and app on the shelf is $1, one-time purchase, no subscription, no account needed, yours forever (Scotty's Job Site Calculator is 99¢; the J-Dawgs Prompt Generator is $2.99 and Hustle City Drag Racing is $1.99). No ads. Ever. We never sell your information. Real apps with their own icons, installed straight from here. No accounts, no extra steps.">
+<meta name="description" content="The Digital Dollar Store — downloadable games and apps: every game and app on the shelf is $1, one-time purchase, no subscription, no account needed, yours forever (Scotty's Job Site Calculator is 99¢; the 10-Question Prompt Builder is $2.99 and Hustle City Drag Racing is $1.99). No ads. Ever. We never sell your information. Real apps with their own icons, installed straight from here. No accounts, no extra steps.">
 <link rel="canonical" href="https://digitaldollarstore.org/">
 <meta property="og:title" content="Digital Dollar Store — everything $1">
 <meta property="og:description" content="Every game and app on the shelf: $1, one-time, yours forever. No ads. Ever. We never sell your information.">
@@ -49,7 +49,7 @@ a{color:#0073cc}
 }
 
 /* ---------- hero ---------- */
-.hero{background:linear-gradient(180deg,#000000 0%,#0a1420 78%,#0d1a2b 100%);color:#fff;padding:28px 0 32px;text-align:center}
+.hero{background:#000000;color:#fff;padding:28px 0 32px;text-align:center}
 .hero img.logo{width:300px;max-width:64%;height:auto;border-radius:20px;box-shadow:0 14px 50px rgba(0,150,255,.35);display:block;margin:0 auto}
 @media(max-width:760px){.hero img.logo{width:240px}}
 .hero h1{font-size:clamp(1.7rem,5.4vw,2.6rem);font-weight:800;margin-top:20px;letter-spacing:-.01em;line-height:1.15}
@@ -74,7 +74,7 @@ a{color:#0073cc}
 .hg-main b{font-weight:800;color:#fff;font-size:1.05rem;line-height:1.1;text-transform:uppercase;letter-spacing:.01em}
 .hg-main span{font-size:.8rem;color:#a9c6e8}
 .hg-buy{background:#000000;color:#fff;text-decoration:none;font-weight:800;font-size:.9rem;border-radius:9px;padding:11px 18px;display:inline-block;margin-top:.15rem}
-.hg-buy:hover{background:#0073cc}
+.hg-buy:hover{background:#161616}
 .open-link{font-weight:700;font-size:.9rem;color:#6FC3FF;text-decoration:none}
 .open-link:hover{text-decoration:underline}
 .hero .open-link{font-size:.82rem}
@@ -110,10 +110,10 @@ p.secsub{color:#5a6b80;font-size:.93rem;margin-bottom:16px;max-width:62ch}
 .feat p{color:#42536a;line-height:1.55;font-size:.95rem}
 .price{font-size:1.5rem;font-weight:800;margin:14px 0 4px;color:#16202e}.price small{font-size:.75rem;color:#5a6b80;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
 .btn{display:inline-block;background:#000000;color:#fff;text-decoration:none;font-weight:800;border-radius:10px;padding:13px 22px;margin-top:10px}
-.btn:hover{background:#0073cc}
+.btn:hover{background:#161616}
 .btn.ghost{background:#fff;color:#0073cc;border:1px solid #bcd9f5}
 .feat.stack{grid-template-columns:1fr}
-.feat .art{background:linear-gradient(140deg,#000000,#0d2138);display:flex;align-items:center;justify-content:center;padding:22px}
+.feat .art{background:#000000;display:flex;align-items:center;justify-content:center;padding:22px}
 .feat .art img{width:150px;height:150px;border-radius:50%;box-shadow:0 8px 30px rgba(0,150,255,.4)}
 .feat .proof{display:block;margin-top:12px;font-size:.82rem}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
@@ -129,7 +129,7 @@ p.secsub{color:#5a6b80;font-size:.93rem;margin-bottom:16px;max-width:62ch}
 .buyrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:auto;padding-top:12px}
 .buyrow .p{font-weight:800;font-size:1.12rem;color:#16202e}.buyrow .p small{display:block;font-size:.66rem;color:#5a6b80;font-weight:600;text-transform:uppercase}
 .buyrow a.buy{background:#000000;color:#fff;text-decoration:none;font-weight:800;font-size:.88rem;border-radius:9px;padding:10px 16px;white-space:nowrap}
-.buyrow a.buy:hover{background:#0073cc}
+.buyrow a.buy:hover{background:#161616}
 .card .open-link,.feat .open-link,.door-card .open-link{color:#0073cc;font-size:.86rem}
 .sublinks{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:10px}
 .sublinks a{font-size:.82rem}
@@ -221,7 +221,7 @@ footer{box-shadow:inset 0 3px 0 rgba(255,30,60,.8)}
 .shelftabs .wrap{display:flex;gap:8px;overflow-x:auto;padding-top:8px;padding-bottom:8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .shelftabs .wrap::-webkit-scrollbar{display:none}
 .shelftab{flex:0 0 auto;border:1px solid rgba(255,255,255,.35);background:transparent;color:#cfe0f2;font:inherit;font-weight:700;font-size:.9rem;border-radius:999px;padding:9px 16px;cursor:pointer;min-height:44px;white-space:nowrap}
-.shelftab[aria-selected="true"]{background:#000000;border-color:#0096FF;color:#fff}
+.shelftab[aria-selected="true"]{background:#0096FF;border-color:#0096FF;color:#fff}
 .shelftab:hover{border-color:#0096FF;color:#fff}
 [data-shelf][hidden]{display:none!important}
 main section{scroll-margin-top:76px}
@@ -254,14 +254,6 @@ main section{scroll-margin-top:76px}
   </div>
 </header>
 
-<section style="background:#000000;border-top:2px solid #0096ff;border-bottom:2px solid #0096ff;color:#eef2f8;padding:18px 0;text-align:center">
-  <div class="wrap">
-    <p style="margin:0 0 6px;font-weight:800;letter-spacing:.08em;color:#39c2ff">LAUNCH DAY — FRIDAY DEC 4 ON PRODUCT HUNT</p>
-    <p style="margin:0 0 10px">Credential Compass: 166 of 173 checks passed, and the 7 misses are published word for word. $1, one time. <a href="https://www.producthunt.com/products/credential-compass" style="color:#39c2ff;font-weight:700">See it on Product Hunt</a> · <a href="https://jdawgsindustries.com/credential-compass-proof/" style="color:#39c2ff;font-weight:700">Read the proof page</a> · <a href="https://buy.stripe.com/4gM28r6Cd3w0gkB2CN3kt1k" style="color:#39c2ff;font-weight:700">Buy — $1</a></p>
-    <p style="margin:0">Launch trio: Prompt Generator $2.99 · Scotty's Job Site Calculator $0.99 · Hustle City Drag Racing $1.99 — every tool in this store carries the same rule: if we can't fix it, we will refund you. J-Dawgs Industries LLC — Big dreams for a small world.</p>
-  </div>
-</section>
-
 <section class="hero">
   <div class="wrap">
     <img class="logo" src="assets/digital-dollar-store-logo.webp" alt="Digital Dollar Store logo — a chrome price tag with a dollar sign" width="1920" height="1280">
@@ -285,6 +277,8 @@ main section{scroll-margin-top:76px}
         <img src="assets/create-with-j-dawg-cover.webp" alt="Create with J-Dawg — drawing studio app, $1 one-time" width="2736" height="912">
         <div class="hg-main"><b>Create with J-Dawg</b><span>The full drawing studio</span>
           <a class="hg-buy" id="buy-create-hero" href="https://buy.stripe.com/fZuaEXgcNeaE7O5elv3kt1y" aria-label="Buy Create with J-Dawg — $1">Buy — $1</a>
+<p class="jd-guarantee" style="margin:10px 0;padding:10px 14px;border:1px solid #2f6db3;border-left:4px solid #c8102e;background:#000;color:#e8eef5;border-radius:8px;font-size:.95em;line-height:1.45"><strong>Our guarantee:</strong> If something&#8217;s wrong, we get a chance to fix it first &#8212; and if we can&#8217;t fix it, you get your money back automatically. You won&#8217;t have to ask.</p>
+
           <a class="open-link" href="https://digitaldollarstore.org/apps/create-with-j-dawg/">▶ Open the app</a></div>
       </div>
       <div class="hg-row">
@@ -339,7 +333,7 @@ main section{scroll-margin-top:76px}
 <article class="card" data-search-item style="margin:4px 0 20px">
   <img class="cover" src="assets/hc-bundle-cover.webp" alt="Hustle City Arcade — both black muscle cars on a rainy neon street, every Hustle City game in one room" width="1920" height="1120" loading="lazy">
   <div class="body"><h3>Hustle City Arcade</h3>
-  <p>Every Hustle City game in one room — HC1, HC2, Drag Racing, Craps, Solitaire and all three slot machines. A $1 day pass plays them all for 24 hours, right in your browser. Nothing to download.</p>
+  <p>Every Hustle City game in one room — HC1, HC2, Drag Racing, Craps, Solitaire, all three slot machines, Cosmic Bowling, Farms, Spades and Hold'em. A $1 day pass plays them all for 24 hours, right in your browser. Nothing to download.</p>
   <div class="buyrow"><span class="p">$1.00<small>day pass</small></span><a class="buy" href="arcade/" aria-label="Enter the Hustle City Arcade — $1 day pass">Enter</a></div>
   <div class="sublinks"><a class="open-link" href="arcade/">🕹️ Walk into the Arcade</a></div>
   <p class="plays">One room, every game — play in the browser, keep the ones you love.</p></div>
@@ -653,7 +647,7 @@ main section{scroll-margin-top:76px}
 </div>
 
 <div class="door-card" data-search-item>
-  <h3>J-Dawgs Prompt Generator</h3>
+  <h3>10-Question Prompt Builder</h3>
   <div class="price">$2.99 <small>one-time</small></div>
   <p>Answer a few plain questions about what you want — a picture, a video, an ad, some writing, some code — and it writes a strong, detailed prompt you can paste into any AI tool.</p>
   <a class="btn" href="https://buy.stripe.com/cNi9AT8Kl0jO2tL5OZ3kt0N">Buy — $2.99</a>

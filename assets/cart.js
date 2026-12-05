@@ -37,7 +37,7 @@
     '8x2cN56CdaYs8S9cdn3kt1t': { name: 'Watch Faces Pack 1', cents: 100 },
     'eVq00j3q15E8b0h4KV3kt1u': { name: 'Top 25 Templates Pack', cents: 100 },
     'fZu14n1hT7Mgb0h91b3kt1i': { name: 'Classic Games Pack', cents: 100 },
-    'cNi9AT8Kl0jO2tL5OZ3kt0N': { name: 'J-Dawgs Prompt Generator', cents: 299 }
+    'cNi9AT8Kl0jO2tL5OZ3kt0N': { name: '10-Question Prompt Builder', cents: 299 }
   };
 
   function money(cents) { return '$' + (cents / 100).toFixed(2); }

@@ -303,12 +303,12 @@
   <section id="viewInfo" class="view">
     <div class="info">
       <h3>What this does</h3>
-      <p>You talk the way you naturally talk — rough, quick, half-finished. <b>The AI Translator</b> turns those words into a complete, polished prompt built with the <b>J-Dawgs Prompt Generator</b> method, ready to paste into any AI — Muse, ChatGPT, an image or video maker, any of them. The recording, your exact words, and the finished prompt stay together in your Library, so you can always see the before and the after.</p>
+      <p>You talk the way you naturally talk — rough, quick, half-finished. <b>The AI Translator</b> turns those words into a complete, polished prompt built with the <b>10-Question Prompt Builder</b> method, ready to paste into any AI — Muse, ChatGPT, an image or video maker, any of them. The recording, your exact words, and the finished prompt stay together in your Library, so you can always see the before and the after.</p>
       <h3>How to use it</h3>
       <ol>
         <li>On the <b>Record</b> tab, tap the <b>big round button</b> and just say what you want to make — “make a video of my buddy launching his boat,” “write an email to my landlord,” anything. The first time, your browser asks permission for the microphone — tap <b>Allow</b>.</li>
         <li>Your words appear in the <b>transcript box</b> as you talk. Tap <b>Stop &amp; Save</b> when you're done. No microphone, or the words didn't come out right? <b>Type or paste</b> your command in the same box — or tap <b>Upload Audio</b> to use a recording you already have — and type the words under it. The Translator works exactly the same.</li>
-        <li>Tap <b>Translate My Words</b>. On the <b>Fields</b> tab you'll see every field the Prompt Generator works with — all open, nothing hidden. What you actually said is filled in and marked <b>FROM YOUR WORDS</b>. Check it and fix anything that's wrong.</li>
+        <li>Tap <b>Translate My Words</b>. On the <b>Fields</b> tab you'll see every field the 10-Question Prompt Builder works with — all open, nothing hidden. What you actually said is filled in and marked <b>FROM YOUR WORDS</b>. Check it and fix anything that's wrong.</li>
         <li>Anything you <b>didn't</b> mention shows up as a <b>QUESTION</b>. Answer it by typing (or tap the mic on that question, where your browser offers one) — or tap <b>Skip</b>, and that field is left out of your prompt entirely. The Translator <b>never</b> fills a field with a guess.</li>
         <li>Tap <b>Make My Prompt</b>. Your finished prompt appears big and readable. Tap <b>Copy for Your AI</b> and paste it into your AI chat — or download it as a text file.</li>
       </ol>
@@ -324,7 +324,7 @@
       <ul>
         <li>Everything lives <b>only in this browser on this device</b>. If you clear your browser's site data, your library is erased — download anything important first.</li>
         <li><b>About live word-capture:</b> when your browser offers it, the words in the transcript box are captured by your <b>browser's own speech service</b> (in Chrome, that's Google's) — that's the browser's feature, not this app uploading anything. If you'd rather nothing leave the device at all, type or paste your words instead; the translation step itself runs entirely on your device.</li>
-        <li>The translation is built on-device from your words and the Prompt Generator's method — no account, no server, no waiting.</li>
+        <li>The translation is built on-device from your words and the 10-Question Prompt Builder's method — no account, no server, no waiting.</li>
         <li>Works on phones, tablets, and computers — any modern browser.</li>
       </ul>
     </div>
@@ -707,7 +707,7 @@ $("fileInput").addEventListener("change", async ev => {
 
 /* ================================================================
    THE PROMPT GENERATOR METHOD — dictionaries carried over verbatim
-   from the J-Dawgs Prompt Generator (jdawgsindustries.com/realism-generator)
+   from the 10-Question Prompt Builder (jdawgsindustries.com/realism-generator)
    ================================================================ */
 const SHOT = {
   closeup:  { phrase: "Extreme close-up", ar: "4:5",  move: "a slow push-in toward the face, settling into the eyes" },

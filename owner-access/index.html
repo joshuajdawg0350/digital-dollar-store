@@ -77,7 +77,6 @@
    site.css: bar/body = page bg #05080E, accent line = the page's electric
    blue --eb #39C2FF, hint = shared --muted #93A1B5, chevron = --eb-bright
    #6FC3FF (the same blue as the Get it buttons). */
-@media (max-width:899px){html,body{overscroll-behavior:none}}
 .dsheet{--dsBar:#000000;--dsBg:#000000;--dsLine:#39c2ff;--dsInk:#93a1b5;--dsChev:#6fc3ff}
 /* On phones the fixed sheet spans the full width, so its body carries the
    side inset .oa-wrap gives the rest of the page (JS + mobile only —
@@ -91,7 +90,7 @@
 <div class="oa-wrap">
 
   <header class="oa-head">
-    <p class="brandline"><img src="../assets/j-icon-192.png" alt="" width="30" height="30"> Digital Dollar Store</p>
+    <p class="brandline"><img src="../assets/paw-icon-192.png" alt="" width="30" height="30"> Digital Dollar Store</p>
     <h1>Owner Access</h1>
     <p class="sub">Everything in the store — free for Joshua, Pam, and Cheryl. This page is family-only.</p>
   </header>
@@ -104,12 +103,6 @@
   </section>
 
   <h2 class="oa-sec">Games</h2>
-
-  <div class="oa-row">
-    <h3>Hustle City Arcade — owners enter free</h3>
-    <p>Every Hustle City game in one room. The $1 day pass never applies to owners — this button walks you straight in, no clock, no charge.</p>
-    <a class="oa-btn" href="https://digitaldollarstore.org/arcade/?owner=1">Enter the Arcade — free for owners</a>
-  </div>
 
   <div class="oa-row">
     <h3>Hustle City</h3>
@@ -229,7 +222,7 @@
   <h2 class="oa-sec">Tools &amp; Downloads</h2>
 
   <div class="oa-row">
-    <h3>J-Dawgs Prompt Generator</h3>
+    <h3>10-Question Prompt Builder</h3>
     <p>Tell it what you want — a picture, a video, an ad, some writing — and it writes a strong, detailed prompt you can paste into any AI tool.</p>
     <a class="oa-btn" href="https://jdawgsindustries.com/realism-generator/">Get it — open the app</a>
   </div>
@@ -465,13 +458,6 @@
     snap: function () { return snap; }
   };
 })();
-</script>
-<script>/* ptr-guard (2026-11-21): pull-to-refresh must never steal a sheet drag */
-(function(){var b=document.getElementById('dsheetBody'),s=document.getElementById('dsheet'),y=0;
-document.addEventListener('touchstart',function(e){if(e.touches[0])y=e.touches[0].clientY;},{passive:true});
-document.addEventListener('touchmove',function(e){if(!e.touches[0])return;
-if(s&&s.classList.contains('dragging')){e.preventDefault();return;}
-if(b&&e.target&&b.contains&&b.contains(e.target)&&b.scrollTop<=0&&e.touches[0].clientY>y)e.preventDefault();},{passive:false});})();
 </script>
 </body>
 </html>
