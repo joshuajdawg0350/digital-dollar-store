@@ -1279,9 +1279,13 @@ function buyCity(id){
   S.cash -= def.cost;
   S.cities.push(makeCity(id));
   sfx.coin();
+  /* Buying a farm OPENS it: the van rolls her straight into the new farm,
+     on the farm screen, ready to play (Cheryl, 2026-12-05 — she bought
+     farms she couldn't get into). switchCity saves + renders + lands. */
+  switchCity(S.cities.length - 1);
   toast("🗺️ NEW LOCATION: " + def.name + " is ours!");
-  steveSay(def.name + " is OURS, man! A fresh farm and a fresh counter, same groovy van. The Route Map in the Van rolls you over there any time.");
-  save(); renderAll();
+  steveSay(def.name + " is OURS, man — and look, we're standing in it! Fresh plots, a fresh counter, same groovy van. The Route Map in the Van rolls you between all your farms any time.");
+  save();
 }
 function switchCity(idx){
   if(idx === S.cityIdx || !S.cities[idx]) return;
@@ -1296,6 +1300,10 @@ function switchCity(idx){
   toast("🚐 Rolled into " + activeDef().name + "!");
   steveSay("Welcome to " + activeDef().name + ", man! " + activeDef().blurb);
   save(); renderAll();
+  /* Travel LANDS on the farm: before this, the switch happened invisibly
+     while the player stayed on the Van screen and looked like nothing
+     had happened (Cheryl, 2026-12-05). */
+  showScreen("farm");
 }
 function renderRouteMap(){
   const el = $("#routemap"); if(!el) return;
@@ -1369,13 +1377,15 @@ function renderUpgrades(){
     const ownedIdx = S.cities.findIndex(c => c.id === def.id);
     const card = document.createElement("div"); card.className = "card";
     let btn;
-    if(ownedIdx >= 0) btn = '<button class="btn owned" disabled>✅ Open — travel from Steve\'s Van</button>';
+    if(ownedIdx >= 0 && ownedIdx === S.cityIdx) btn = '<button class="btn owned" disabled>📍 You are here — this farm is on your screen</button>';
+    else if(ownedIdx >= 0) btn = '<button class="btn" data-travel="' + ownedIdx + '">🚐 Go to this Farm</button>';
     else btn = '<button class="btn" data-buycity="' + def.id + '"' + (S.cash >= def.cost ? "" : " disabled") + ">Buy the Farm + Dispensary • " + money(def.cost) + (S.cash >= def.cost ? "" : " (need " + money(def.cost - S.cash) + " more)") + "</button>";
     card.innerHTML = '<div class="bigemoji">🏙️</div><div class="cbody"><h3>' + def.name + '</h3><div class="tag">' + def.perk + '</div><p>A whole second farm to plant and a second counter to run — its own plots, its own stock, its own friends. Cash, seeds, gear and Vibes travel with you in the van.</p>' + btn + "</div>";
     if(ownedIdx < 0 || def.id !== "springfield") wrap.appendChild(card);
   });
   wrap.querySelectorAll("[data-upg]").forEach(b => b.addEventListener("click", () => buyUpgrade(b.dataset.upg)));
   wrap.querySelectorAll("[data-buycity]").forEach(b => b.addEventListener("click", () => buyCity(b.dataset.buycity)));
+  wrap.querySelectorAll("[data-travel]").forEach(b => b.addEventListener("click", () => switchCity(+b.dataset.travel)));
 }
 function buyUpgrade(id){
   const u = UPGRADES.concat(EQUIPMENT).find(x => x.id === id);
