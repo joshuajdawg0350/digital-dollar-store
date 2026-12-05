@@ -1794,3 +1794,111 @@ body, button, input, select, textarea,
 .vault-end-line.dim { color: #aebdd0; font-size: 14.5px; }
 .vault-end-btn { margin-top: 8px; min-width: 180px; }
 .vault-end-btn:disabled { opacity: .45; }
+
+/* ---------- THE BIG SCORE (2026-12-05, Joshua's rulings) ----------
+   The 4+ dollar tier: a three-stage pick-and-climb on the vault's
+   overlay shell and ending-beat pattern, dressed in the machine's
+   electric blue (the vault owns the red). Items mirror the vault
+   doors: a face plate that swings open on the prize inside. */
+.bonus-card.score-card {
+  position: relative;
+  background:
+    radial-gradient(58% 44% at 50% 47%, rgba(46, 155, 255, .18) 0%, rgba(46, 155, 255, .05) 55%, transparent 78%),
+    radial-gradient(120% 60% at 50% 0%, rgba(46, 155, 255, .22) 0%, transparent 60%),
+    linear-gradient(170deg, #131c2c 0%, #070b13 55%, #000000 100%);
+  box-shadow: 0 0 0 2px #05070a, 0 0 44px rgba(46, 155, 255, .35), 0 24px 60px rgba(0, 0, 0, .9);
+}
+.score-title {
+  text-shadow: 0 2px 3px #000, 0 0 22px rgba(255, 255, 255, .35), 0 0 34px rgba(46, 155, 255, .55);
+}
+.score-stage {
+  margin-top: 12px;
+  font-family: 'Bebas Neue', 'Arial Narrow', Arial, sans-serif;
+  font-size: 21px;
+  letter-spacing: .16em;
+  color: #7fd0ff;
+  text-shadow: 0 0 14px rgba(46, 155, 255, .8), 0 1px 2px #000;
+}
+.score-stage[data-stage="trunks"] { color: #c77dff; text-shadow: 0 0 14px rgba(150, 80, 255, .8), 0 1px 2px #000; }
+.score-stage[data-stage="safes"] { color: #ff8a5c; text-shadow: 0 0 14px rgba(255, 80, 40, .85), 0 1px 2px #000; }
+.score-item {
+  position: relative;
+  aspect-ratio: 1.09;
+  border-radius: 9px;
+  border: 1px solid #4a545f;
+  background: #000000;
+  overflow: hidden;
+  padding: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.score-item:disabled { cursor: default; }
+.score-prize {
+  position: absolute; inset: 0; z-index: 1;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 1px;
+  background: radial-gradient(85% 85% at 50% 38%, #14202f 0%, #000000 78%);
+}
+.score-prize img { width: 66%; max-height: 62%; object-fit: contain; }
+.score-prize-val {
+  font-size: 21px;
+  color: #57b6ff;
+  letter-spacing: .06em;
+  text-shadow: 0 0 10px rgba(46, 155, 255, .85), 0 1px 2px #000;
+}
+.score-face {
+  position: absolute; inset: 0; z-index: 2;
+  display: flex; align-items: center; justify-content: center;
+  background:
+    radial-gradient(circle 3px at 11px 11px, #c3cedb 42%, #10131a 62%, transparent 72%),
+    radial-gradient(circle 3px at calc(100% - 11px) 11px, #c3cedb 42%, #10131a 62%, transparent 72%),
+    radial-gradient(circle 3px at 11px calc(100% - 11px), #c3cedb 42%, #10131a 62%, transparent 72%),
+    radial-gradient(circle 3px at calc(100% - 11px) calc(100% - 11px), #c3cedb 42%, #10131a 62%, transparent 72%),
+    linear-gradient(155deg, #3d454f 0%, #232830 46%, #14171d 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), inset 0 -8px 14px rgba(0, 0, 0, .55), inset 0 0 0 3px rgba(5, 7, 10, .55);
+  transition: transform .5s cubic-bezier(.3, .7, .3, 1), opacity .5s;
+  transform-origin: left center;
+}
+.score-item:not(.open):active .score-face { filter: brightness(1.18); }
+.score-item.open .score-face {
+  transform: perspective(520px) rotateY(-82deg);
+  opacity: .9;
+}
+.score-plate {
+  font-family: 'Bebas Neue', 'Arial Narrow', Arial, sans-serif;
+  font-size: 17px;
+  letter-spacing: .12em;
+  color: #dfe9f5;
+  text-shadow: 0 1px 2px #000;
+  border: 1px solid rgba(195, 206, 219, .5);
+  border-radius: 6px;
+  padding: 3px 8px 1px;
+  background: rgba(5, 7, 10, .45);
+}
+.score-plate b { color: #7fd0ff; }
+.score-grid[data-stage="safes"] .score-item { border-color: #7a4a3a; }
+
+/* ---------- BONUS WHEEL ELECTRIC REBUILD (2026-12-05) ----------
+   Research pattern: huge readable numerals, a lit rim, the wheel
+   presented big. Wedge colors + chrome J hub live in index.html /
+   game.js; this is the size, type and glow layer. */
+.wheel-wrap { width: min(86vw, 344px); }
+.wheel-svg {
+  filter: drop-shadow(0 0 16px rgba(46, 155, 255, .50)) drop-shadow(0 10px 18px rgba(0, 0, 0, .55));
+}
+.wheel-svg .wlabel {
+  font-size: 19px; font-weight: 900; letter-spacing: .02em;
+  fill: #0a0f18; text-anchor: middle;
+  paint-order: stroke; stroke: rgba(255, 255, 255, .38); stroke-width: 1.2px;
+}
+.wheel-svg .wlabel.tier { font-size: 14px; letter-spacing: .08em; }
+.wheel-svg .wlabel.tierval { font-size: 17px; }
+.wheel-svg .wlabel.wtier {
+  fill: #ffffff;
+  paint-order: stroke; stroke: rgba(0, 0, 0, .55); stroke-width: 2.6px;
+}
+.wheel-svg .wlabel.wgrand {
+  fill: #ffffff;
+  paint-order: stroke; stroke: rgba(0, 0, 0, .55); stroke-width: 2.6px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .6);
+}
