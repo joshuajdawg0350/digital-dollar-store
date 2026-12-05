@@ -2035,16 +2035,27 @@ function banner(big, sub, ms) {
    popping" — NOT CSS banners. The three clips ride in the page as
    preloaded <video> elements (and in the service-worker precache),
    play muted inline over the lane for ~3 s, and hand control
-   straight back. The overlay is pointer-events:none and the throw
-   flow never waits on it: finalizeThrow keeps advancing frames,
-   turns and 10th-frame extra balls underneath. If a clip is missing
+   straight back. The overlay is pointer-events:none; scoring,
+   frames and turns keep advancing underneath, but (v23) the next
+   THROW waits for the clip's true end — a celebration is never cut
+   short by the flow. If a clip is missing
    or fails on a device, play() returns false and the caller falls
    back to the plain banner — a broken clip never wedges the game. */
 const Celeb = {
-  kind: null, timer: null, failed: {},
+  kind: null, timer: null, failed: {}, endsAt: 0, waiters: [],
   plays: { strike: 0, spare: 0, turkey: 0 }, // lifetime firings (rig counter — back-to-back same-kind celebrations restart the clip without the overlay ever closing, so show/hide polling cannot count them)
   el(kind) { return kind === 'strike' ? $('#celebStrike') : kind === 'spare' ? $('#celebSpare') : $('#celebTurkey'); },
   ready(kind) { const v = this.el(kind); return !!v && !this.failed[kind] && v.readyState >= 2; },
+  /* v23: a celebration owns the screen until the clip has played
+     in FULL. active() is true from play() until the video's own
+     'ended' (or the safety timer) — doThrow waits on onEnd instead
+     of killing the clip. Joshua (2026-12-05): "It cuts the strike
+     celebration off short" — the old flow hid the clip the moment
+     the next throw started, and in a career game the rival's throw
+     is auto-scheduled 0.75 game-seconds after your ball is scored,
+     so your strike clip died ~half a second in. */
+  active() { return this.kind !== null && performance.now() < this.endsAt; },
+  onEnd(fn) { if (!this.active()) { fn(); return; } this.waiters.push(fn); },
   play(kind, big, who) {
     const v = this.el(kind);
     if (!v || this.failed[kind]) return false;
@@ -2057,21 +2068,30 @@ const Celeb = {
     try { v.currentTime = 0; } catch (e) { /* not seekable yet — plays from the top anyway */ }
     const p = v.play();
     // An AbortError here is benign — it means our own hide()/pause()
-    // (the next throw starting, a newer celebration) interrupted a
-    // still-pending play(). Latching 'failed' on it would silence
-    // every later celebration of this kind for the whole session —
-    // the bug the v19 coverage rig caught (plays froze mid-game).
-    // Only a genuine playback failure marks the clip failed.
+    // (a newer celebration, an exit) interrupted a still-pending
+    // play(). Latching 'failed' on it would silence every later
+    // celebration of this kind for the whole session — the bug the
+    // v19 coverage rig caught (plays froze mid-game). Only a
+    // genuine playback failure marks the clip failed.
     if (p && p.catch) p.catch(err => { if (!err || err.name !== 'AbortError') { this.failed[kind] = true; this.hide(); } });
-    this.timer = setTimeout(() => this.hide(), 3300);
+    // The clip's own duration is the contract: 'ended' hides it the
+    // moment it truly finishes; this timer is only a safety net for
+    // a stalled element, and the 'playing' listener below re-arms
+    // both from the video's own clock once playback really starts
+    // (a cold seek can eat the first fraction of a second).
+    const dur = isFinite(v.duration) && v.duration > 0 ? v.duration : 3.0;
+    this.endsAt = performance.now() + dur * 1000 + 250;
+    this.timer = setTimeout(() => this.hide(), dur * 1000 + 1500);
     return true;
   },
   hide() {
-    clearTimeout(this.timer); this.timer = null; this.kind = null;
+    clearTimeout(this.timer); this.timer = null; this.kind = null; this.endsAt = 0;
     const c = $('#celeb'); if (c) c.classList.remove('show');
     for (const id of ['#celebStrike', '#celebSpare', '#celebTurkey']) {
       const v = $(id); if (v) { v.classList.remove('on'); try { v.pause(); } catch (e) { /* noop */ } }
     }
+    const w = this.waiters; this.waiters = [];
+    for (const fn of w) { try { fn(); } catch (e) { /* a waiter never wedges the hide */ } }
   },
 };
 for (const [cid, ckind] of [['#celebStrike', 'strike'], ['#celebSpare', 'spare'], ['#celebTurkey', 'turkey']]) {
@@ -2079,6 +2099,15 @@ for (const [cid, ckind] of [['#celebStrike', 'strike'], ['#celebSpare', 'spare']
   if (!v) { Celeb.failed[ckind] = true; continue; }
   v.addEventListener('error', () => { Celeb.failed[ckind] = true; if (Celeb.kind === ckind) Celeb.hide(); }, true);
   v.addEventListener('ended', () => { if (Celeb.kind === ckind) Celeb.hide(); });
+  // v23: once playback really starts, re-arm the end window from
+  // the video's own clock, so a slow cold start cannot eat the tail.
+  v.addEventListener('playing', () => {
+    if (Celeb.kind !== ckind || !isFinite(v.duration) || v.duration <= 0) return;
+    const rem = Math.max(0, v.duration - v.currentTime) * 1000;
+    Celeb.endsAt = performance.now() + rem + 250;
+    clearTimeout(Celeb.timer);
+    Celeb.timer = setTimeout(() => Celeb.hide(), rem + 1500);
+  });
   try { v.load(); } catch (e) { /* preload attribute already asks */ }
 }
 
@@ -2729,8 +2758,20 @@ canvas.addEventListener('touchcancel', e => {
 });
 
 /* ================= throwing & flow ================= */
+/* v23: a throw that comes due while a celebration clip is still
+   playing waits for the clip's true end instead of cutting it —
+   the params are complete and self-contained, so holding them is
+   safe. Cleared whenever the match context changes (exit, forfeit,
+   new match) so a stale throw can never fire into the wrong game. */
+let pendingThrow = null;
+function flushPendingThrow() {
+  const p = pendingThrow; pendingThrow = null;
+  if (!p) return;
+  if (phase !== 'aim' && phase !== 'aithrow') return; // the match moved on without it
+  doThrow(p);
+}
 function doThrow(params) {
-  Celeb.hide(); // a new throw always clears any celebration still up
+  if (Celeb.active()) { pendingThrow = params; Celeb.onEnd(flushPendingThrow); return; }
   deckCrossX = null;
   if (humanTurn()) {
     // measurement record (v20): the parse this throw came from,
@@ -2968,6 +3009,7 @@ function aiStep() {
   doThrow(params);
 }
 function forfeitThrow() {
+  pendingThrow = null; // v23: a held throw dies with the forfeited one
   gesture = null;
   $('#needleWrap').style.visibility = 'hidden';
   banner('TOO SLOW', 'The shot clock ate that throw', 1200);
@@ -2987,6 +3029,7 @@ function startMatch(idx, practice) {
   turn = 'you';
   matchStats = { strikes: 0, spares: 0, pins: 0, run: 0 };
   aiQueue = [];
+  pendingThrow = null;
   resetLive();
   buildScoreboard(5);
   resetPinViews([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
@@ -3008,6 +3051,7 @@ function startLocal2() {
   turn = 'you';
   matchStats = { strikes: 0, spares: 0, pins: 0, run: 0 };
   aiQueue = [];
+  pendingThrow = null;
   resetLive();
   buildScoreboard(10);
   resetPinViews([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
@@ -3037,6 +3081,7 @@ function startSolo() {
   turn = 'you';
   matchStats = { strikes: 0, spares: 0, pins: 0, run: 0 };
   aiQueue = [];
+  pendingThrow = null;
   resetLive();
   buildScoreboard(10);
   const aiRow = document.querySelector('#scoreTable tr.ai');
@@ -3204,17 +3249,17 @@ const CHARACTERS = [
 const CHAR_BY_ID = {};
 for (const c of CHARACTERS) CHAR_BY_ID[c.id] = c;
 
-/* ================= match setup (v12, flow v17) =================
-   PLAY opens this BEFORE the first ball, as a step-by-step wizard in
-   Joshua's order (v17, 2026-12-04): STEP 1 players (1 or 2), STEP 2
-   cosmic or regular, STEP 3 pick your alley, STEP 4 pick your ball,
-   STEP 5 pick your character — then PLAY. In a 2-player game both
-   bowlers pick a ball and a character (player 1, then player 2)
-   before the game starts. BACK and the step pills let you revisit
-   any pick before the first ball. Picks ride the same proven paths
-   as the LOOKS/BALLS screens — pickSkin, selectBall, pickDesign —
-   so what you pick is what the match wears, and the picks persist
-   with the career. */
+/* ================= match setup (v12, flow v23) =================
+   PLAY opens this BEFORE the first ball, as a step-by-step wizard.
+   v23 flow (Joshua, 2026-12-05): every pick gets its own screen —
+   players, mode (cosmic or regular), lane, ball, ball design,
+   character — then BOWL; in a 2-player game player 2's ball and
+   character get their own screens too (see STEP_DEFS below). The
+   BACK SCREEN button and the step pills let you revisit any pick
+   before the first ball, and no pick is ever reset by moving
+   around. Picks ride the same proven paths as the LOOKS/BALLS
+   screens — pickSkin, selectBall, pickDesign — so what you pick
+   is what the match wears, and the picks persist with the career. */
 let setupStep = 1;
 /* v17: STEP 2 is the world pick — COSMIC or REGULAR — its own
    screen, per Joshua's order. The world is the lane-skin family.
@@ -3241,28 +3286,82 @@ if (p2CharId === p1CharId) p2CharId = p1CharId === 'duchess' ? 'ace' : 'duchess'
 if (!CHAR_BY_ID[save.p1Char] || !CHAR_BY_ID[save.p2Char]) {
   save.p1Char = p1CharId; save.p2Char = p2CharId; syncCharNames(); persist();
 }
-const STEP_LABELS = { 1: 'Step 1 of 5 — Players', 2: 'Step 2 of 5 — Cosmic or Regular', 3: 'Step 3 of 5 — Pick Your Lane', 4: 'Step 4 of 5 — Pick Your Ball', 5: 'Step 5 of 5 — Pick Your Character' };
+/* v23 (Joshua, 2026-12-05, "for the last time"): the start flow
+   is SEPARATE SCREENS, one pick per screen — start → players →
+   mode → lane → ball → ball design → character → bowl. The step
+   list is built from the player count, so a 2-player game gives
+   each bowler their OWN ball screen and their OWN character
+   screen; no screen ever carries two picks. (Through v22 the
+   players pick sat on the title screen and the wizard opened on
+   step 2, player 2's ball and character shared player 1's screens,
+   and the ball-design grid shared the ball screen.) */
+const STEP_DEFS = [
+  { key: 'players', panel: '#stepPlayers', pill: 'PLAYERS', label: () => 'Players' },
+  { key: 'mode', panel: '#stepMode', pill: 'MODE', label: () => 'Cosmic or Regular' },
+  { key: 'lane', panel: '#stepAlley', pill: 'LANES', label: () => 'Pick Your Lane' },
+  { key: 'ball', panel: '#stepBall', pill: 'BALL', label: () => setupPlayers === 2 ? 'Player 1 — Pick Your Ball' : 'Pick Your Ball' },
+  { key: 'ball2', panel: '#stepBall2', pill: 'BALL · P2', label: () => 'Player 2 — Pick Your Ball', two: true },
+  { key: 'design', panel: '#stepDesign', pill: 'DESIGN', label: () => 'Ball Design' },
+  { key: 'char', panel: '#stepChar', pill: 'CHARACTER', label: () => setupPlayers === 2 ? 'Player 1 — Pick Your Character' : 'Pick Your Character' },
+  { key: 'char2', panel: '#stepChar2', pill: 'CHARACTER · P2', label: () => 'Player 2 — Pick Your Character', two: true },
+];
+function stepList() { return STEP_DEFS.filter(d => !d.two || setupPlayers === 2); }
+function stepKey() { const l = stepList(); return l[Math.max(0, Math.min(l.length - 1, setupStep - 1))].key; }
+function stepIndexOf(key) { return stepList().findIndex(d => d.key === key) + 1; }
 function openSetup(players) {
   setupPlayers = players === 2 ? 2 : 1;
   setupMode = skinFamily(curSkin.id);
   setupLaneByMode[setupMode] = curSkin.id;
   renderSetup();
   $('#setupScreen').classList.add('open');
-  showStep(2);
+  showStep(1);
+}
+function renderPills() {
+  const box = $('#stepPills'); if (!box) return;
+  box.innerHTML = '';
+  stepList().forEach((d, i) => {
+    const b = document.createElement('button');
+    b.className = 'btn mini stepPill' + (i + 1 === setupStep ? ' primary' : '');
+    b.dataset.step = i + 1;
+    b.textContent = `${i + 1} · ${d.pill}`;
+    box.appendChild(b);
+  });
 }
 function showStep(n) {
-  setupStep = Math.max(1, Math.min(5, n));
-  const ids = { 1: '#stepPlayers', 2: '#stepMode', 3: '#stepAlley', 4: '#stepBall', 5: '#stepChar' };
-  for (const k of [1, 2, 3, 4, 5]) $(ids[k]).style.display = k === setupStep ? '' : 'none';
-  document.querySelectorAll('.stepPill').forEach(b => b.classList.toggle('primary', +b.dataset.step === setupStep));
-  $('#setupStepLabel').textContent = STEP_LABELS[setupStep];
-  $('#setupBack').style.display = setupStep > 1 ? '' : 'none';
-  $('#setupNext').style.display = setupStep < 5 ? '' : 'none';
-  $('#setupStart').style.display = setupStep === 5 ? '' : 'none';
-  if (setupStep === 2) renderSetupMode();
-  if (setupStep === 3) renderSetupLanes();
-  if (setupStep === 5) { renderSetupChars(); renderSetupSummary(); }
+  const list = stepList();
+  setupStep = Math.max(1, Math.min(list.length, n));
+  const cur = list[setupStep - 1];
+  for (const d of STEP_DEFS) { const el = $(d.panel); if (el) el.style.display = d === cur ? '' : 'none'; }
+  renderPills();
+  $('#setupStepLabel').textContent = `Step ${setupStep} of ${list.length} — ${cur.label()}`;
+  $('#setupBack').style.display = '';
+  const bt = $('#setupBackTop'); if (bt) bt.style.display = '';
+  $('#setupNext').style.display = setupStep < list.length ? '' : 'none';
+  $('#setupStart').style.display = setupStep === list.length ? '' : 'none';
+  if (cur.key === 'mode') renderSetupMode();
+  if (cur.key === 'lane') renderSetupLanes();
+  if (cur.key === 'ball' || cur.key === 'ball2') renderSetupBalls();
+  if (cur.key === 'design') renderSetupDesigns();
+  if (cur.key === 'char' || cur.key === 'char2') { renderSetupChars(); renderSetupSummary(); }
   $('#setupScreen').scrollTop = 0;
+}
+/* v23 BACK SCREEN (Joshua, 2026-12-05): one press, one screen
+   back — never out of the game. His landings: character → ball,
+   ball → lane, lane → start; mode backs to players, and the
+   players screen backs out to the start screen. Every pick
+   already made is kept — picks live in state, not on screens.
+   This is NOT the BACK TO ARCADE control: that stays where it
+   always was, the deliberate exit to the arcade room. */
+function exitSetupToTitle() {
+  $('#setupScreen').classList.remove('open');
+  showTitle();
+}
+function goBack() {
+  const key = stepKey();
+  if (key === 'players' || key === 'lane') { exitSetupToTitle(); return; }
+  const back = { mode: 'players', ball: 'lane', ball2: 'ball',
+    design: setupPlayers === 2 ? 'ball2' : 'ball', char: 'ball', char2: 'char' };
+  showStep(stepIndexOf(back[key]));
 }
 function renderSetupMode() {
   const c = $('#modeCosmic'), r = $('#modeRegular');
@@ -3306,6 +3405,12 @@ function pickChar(who, id) {
   save.p1Char = p1CharId; save.p2Char = p2CharId; persist();
   renderSetupChars(); renderSetupSummary();
 }
+/* v23: charPortrait was called by charCard but defined nowhere in
+   the shipped v22 bytes — opening the wizard threw and the setup
+   screen never opened on a fresh load. The roster comment above
+   CHARACTERS settles the intent: the face-<id>.jpg files shown as
+   round crops on the pick cards (.charCard .port img CSS exists). */
+function charPortrait(ch) { return `<img src="${ch.img}" alt="${ch.name}" loading="lazy">`; }
 function charCard(ch, selected, otherTag, onPick) {
   const wrap = document.createElement('div');
   wrap.className = 'charCard' + (selected ? ' sel' : '');
@@ -3323,8 +3428,6 @@ function renderSetupChars() {
   for (const ch of CHARACTERS) {
     a.appendChild(charCard(ch, ch.id === p1CharId, setupPlayers === 2 && ch.id === p2CharId ? 'PLAYER 2' : null, id => pickChar(1, id)));
   }
-  const w2 = $('#setupChar2Wrap');
-  w2.style.display = setupPlayers === 2 ? '' : 'none';
   if (setupPlayers === 2) {
     const c = $('#setupChars2'); c.innerHTML = '';
     for (const ch of CHARACTERS) {
@@ -3375,8 +3478,6 @@ function renderSetupBalls() {
   const a = $('#setupBalls'); if (!a) return;
   a.innerHTML = '';
   for (const b of L.BALLS) a.appendChild(ballChip(b, b.id === curBallId, id => { selectBall(id); }));
-  const wrap2 = $('#setupBall2Wrap');
-  wrap2.style.display = setupPlayers === 2 ? '' : 'none';
   if (setupPlayers === 2) {
     const c = $('#setupBalls2'); c.innerHTML = '';
     for (const b of L.BALLS) c.appendChild(ballChip(b, b.id === p2BallId, id => { p2BallId = id; renderSetupBalls(); }));
@@ -3401,12 +3502,18 @@ function renderSetupDesigns() {
   for (const d of BALL_DESIGNS) mk(d);
   $('#setupDesignName').textContent = save.ballDesign ? BALL_DESIGN_BY_ID[save.ballDesign].name : 'Roster Look';
 }
-$('#sp1').addEventListener('click', () => { setupPlayers = 1; renderSetup(); AudioX.ui(); });
-$('#sp2').addEventListener('click', () => { setupPlayers = 2; renderSetup(); AudioX.ui(); });
+$('#sp1').addEventListener('click', () => { setupPlayers = 1; renderSetup(); showStep(setupStep); AudioX.ui(); });
+$('#sp2').addEventListener('click', () => { setupPlayers = 2; renderSetup(); showStep(setupStep); AudioX.ui(); });
 $('#modeCosmic').addEventListener('click', () => { pickMode('cosmic'); AudioX.ui(); });
 $('#modeRegular').addEventListener('click', () => { pickMode('regular'); AudioX.ui(); });
-document.querySelectorAll('.stepPill').forEach(b => b.addEventListener('click', () => { showStep(+b.dataset.step); AudioX.ui(); }));
-$('#setupBack').addEventListener('click', () => { showStep(setupStep - 1); AudioX.ui(); });
+/* v23: the step pills are rendered by showStep (the list depends
+   on the player count), so clicks delegate from the container. */
+$('#stepPills').addEventListener('click', e => {
+  const b = e.target.closest('[data-step]');
+  if (b) { showStep(+b.dataset.step); AudioX.ui(); }
+});
+$('#setupBack').addEventListener('click', () => { goBack(); AudioX.ui(); });
+$('#setupBackTop').addEventListener('click', () => { goBack(); AudioX.ui(); });
 $('#setupNext').addEventListener('click', () => { showStep(setupStep + 1); AudioX.ui(); });
 $('#setupStart').addEventListener('click', () => {
   AudioX.ui();
@@ -3419,31 +3526,28 @@ $('#setupStart').addEventListener('click', () => {
   }
 });
 
-/* ================= arcade title screen (v13) =================
+/* ================= arcade title screen (v13, flow v23) =======
    The game opens like a regular old-school video game: a title
-   screen with a blinking PRESS START and an arcade menu — 1 PLAYER
-   or 2 PLAYERS, picked right there on the title screen. PRESS
-   START hands that player count to the setup wizard and lands on
-   the world pick (cosmic or regular); then the alley, the ball,
-   the character, then BOWL. The wizard's own step 1 still holds
-   the same player choice for BACK / step-pill navigation. SKIP TO MENU drops to the deck
-   (career, practice, balls, looks) without starting a match. */
-let titlePlayers = 1;
-function renderTitleMenu() {
-  $('#tp1').classList.toggle('sel', titlePlayers === 1);
-  $('#tp2').classList.toggle('sel', titlePlayers === 2);
-}
+   screen with a blinking PRESS START — and nothing else to pick.
+   (Through v22 the 1/2 PLAYER pick sat on this screen and the
+   wizard opened past its own first step; Joshua's v23 order
+   gives every pick its own screen, so PRESS START now opens the
+   wizard on screen 1 — PLAYERS — and the flow runs players →
+   mode → lane → ball → design → character → BOWL, one pick per
+   screen. The wizard remembers the last player count, so backing
+   out to here and starting again keeps it.) SKIP TO MENU drops
+   to the deck (career, practice, balls, looks) without starting
+   a match. */
+let titlePlayers = 1; // legacy mirror of the wizard's player count (rig hooks)
 function showTitle() {
-  renderTitleMenu();
+  titlePlayers = setupPlayers;
   $('#titleScreen').classList.add('open');
   $('#titleScreen').scrollTop = 0;
 }
-$('#tp1').addEventListener('click', () => { titlePlayers = 1; renderTitleMenu(); AudioX.ui(); });
-$('#tp2').addEventListener('click', () => { titlePlayers = 2; renderTitleMenu(); AudioX.ui(); });
 $('#titleStart').addEventListener('click', () => {
   AudioX.ui();
   $('#titleScreen').classList.remove('open');
-  openSetup(titlePlayers);
+  openSetup(setupPlayers);
 });
 $('#titleMenu').addEventListener('click', () => {
   $('#titleScreen').classList.remove('open');
@@ -3451,7 +3555,6 @@ $('#titleMenu').addEventListener('click', () => {
 });
 document.addEventListener('keydown', e => {
   if (!$('#titleScreen').classList.contains('open')) return;
-  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { titlePlayers = titlePlayers === 1 ? 2 : 1; renderTitleMenu(); AudioX.ui(); }
   if (e.key === 'Enter') $('#titleStart').click();
 });
 
@@ -3600,6 +3703,7 @@ function exitMatch() {
   aiQueue = [];
   pendingAfterSettle = null;
   if (wobble) { const v = pinViews[wobble.n]; if (v && (v.mode === 'wobble' || v.mode === 'wobbleback')) { v.mode = 'stand'; v.pivot.rotation.set(0, 0, 0); } wobble = null; }
+  pendingThrow = null; // v23: dropped BEFORE the hide, so the hide's waiter flush cannot launch it into a dead match
   Celeb.hide();
   throwState = null;
   clockOn = false;
@@ -3745,7 +3849,7 @@ requestAnimationFrame(tick);
 /* debug / test hooks (used by the drift + match harnesses) */
 window.CB3D = {
   L, save: () => save,
-  version: 'v22-calibration',
+  version: 'v23-flow-celeb',
   calib: () => ({ slot: calibSlot, shots: calibShots ? calibShots.length : -1, p1: calibProfile(1), p2: calibProfile(2) }),
   lastThrowRec: () => lastThrowRec,
   startCalib: (slot) => startCalib(slot),
@@ -3777,10 +3881,10 @@ window.CB3D = {
   startPractice: () => startMatch(0, true),
   startSolo: () => { startSolo(); return true; },
   billboard: () => ({ status: liveState.status, event: liveState.event, score: liveState.score, draws: liveDraws }),
-  openSetup: () => { openSetup(); return true; },
+  openSetup: () => { openSetup(setupPlayers); return true; },
   titleOpen: () => $('#titleScreen').classList.contains('open'),
   titlePlayers: () => titlePlayers,
-  setTitlePlayers: n => { titlePlayers = n === 2 ? 2 : 1; renderTitleMenu(); return titlePlayers; },
+  setTitlePlayers: n => { setupPlayers = n === 2 ? 2 : 1; titlePlayers = setupPlayers; return titlePlayers; },
   pressStart: () => { $('#titleStart').click(); return true; },
   showTitle: () => { showTitle(); return true; },
   setupStep: () => setupStep,
