@@ -1430,6 +1430,7 @@ function buyUpgrade(id){
 
 function renderStats(){
   const g = $("#statgrid");
+  if(window.HC_HS&&!document.getElementById("hs-farm-btn")){ var hb=document.createElement("button"); hb.id="hs-farm-btn"; hb.className="btn purple"; hb.style.cssText="width:100%;margin-top:10px"; hb.textContent="\uD83C\uDFC6 PUT MY FARM ON THE ARCADE BOARD"; hb.addEventListener("click",function(){ HC_HS.offer('farms',Math.round(S.stats.earned)); }); if(g.parentNode)g.parentNode.appendChild(hb); }
   const items = [
     [S.day, "Day on the farm"], [money(S.stats.earned), "Cash earned"],
     [S.stats.harvested, "Buds harvested"], [S.stats.served, "Friends served"],
@@ -1568,5 +1569,6 @@ $("#btn-reset").addEventListener("click", () => {
 </style>
 <a id="arcadeBackBtn" href="https://digitaldollarstore.org/arcade/" aria-label="Back to the Hustle City Arcade">&#8592; BACK TO ARCADE</a>
 <!-- /ARCADE-BACK-BTN -->
+<script src="https://digitaldollarstore.org/arcade/hs.js"></script>
 </body>
 </html>
