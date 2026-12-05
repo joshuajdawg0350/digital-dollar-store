@@ -1898,3 +1898,73 @@ body, button, input, select, textarea,
   cursor: pointer;
 }
 .wheel-spin-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #04101f, 0 4px 10px rgba(0, 0, 0, .45); }
+
+/* ---------- BLACKOUT bonus game (bonus pool, 2026-12-04) ----------
+   Joshua's pick #3 from the Skyline bonus concepts: the memory game.
+   A skyscraper facade of 20 windows (5 x 4). Windows idle at a faint
+   midnight glow; the sequence lights them warm amber one at a time;
+   player taps flash electric blue, a correct full sequence sweeps the
+   tower lit, and a wrong window kills the whole building to black —
+   the BLACKOUT — before the prize is lost. Dressed in the machine's
+   midnight-noir: deep blue facade, chrome mullions, NO gold. */
+.bo-hud { margin-top: 12px; display: flex; gap: 8px; }
+.bo-stat {
+  flex: 1; text-align: center; padding: 7px 4px 9px; border-radius: 10px;
+  background: linear-gradient(180deg, #0a1424 0%, #04070f 100%);
+  border: 1px solid #2b3a4f;
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, .9), inset 0 0 18px rgba(11, 95, 215, .15);
+}
+.bo-stat label { display: block; font-size: 9.5px; font-weight: 800; letter-spacing: .22em; color: #8fa8c4; margin-bottom: 3px; }
+.bo-stat .led { font-size: 21px; }
+.bo-stat .led.prize { color: #00e664; text-shadow: 0 0 9px rgba(0, 230, 100, .5); }
+.bo-ladder { margin-top: 10px; display: flex; gap: 5px; flex-wrap: wrap; }
+.bo-rung {
+  flex: 1 1 auto; text-align: center; font-size: 10.5px; font-weight: 800; letter-spacing: .06em;
+  color: #8fa8c4; padding: 5px 2px; border-radius: 7px;
+  background: rgba(10, 20, 38, .8); border: 1px solid #22334d;
+}
+.bo-rung b { display: block; font-size: 13px; color: #cfe5ff; }
+.bo-rung.done { border-color: #2e9bff; color: #6fc2ff; }
+.bo-rung.done b { color: #fff; }
+.bo-rung.current { border-color: #ffd76a; box-shadow: 0 0 10px rgba(255, 190, 60, .35); }
+.bo-rung.current b { color: #ffd76a; }
+.bo-building {
+  margin-top: 12px; padding: 12px 12px 14px; border-radius: 14px;
+  background:
+    radial-gradient(90% 40% at 50% 0%, rgba(46, 155, 255, .14) 0%, transparent 60%),
+    linear-gradient(180deg, #0b1526 0%, #060b18 55%, #03060f 100%);
+  border: 1px solid #2b3a4f;
+  box-shadow: inset 0 2px 14px rgba(0, 0, 0, .85), inset 0 0 30px rgba(11, 95, 215, .10);
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px;
+  transition: filter .45s ease, background .45s ease;
+}
+.bo-win {
+  appearance: none; -webkit-appearance: none; border: 0; cursor: pointer;
+  aspect-ratio: 4 / 5; border-radius: 4px; padding: 0;
+  background: linear-gradient(160deg, #16233c 0%, #0a1322 70%, #060b16 100%);
+  box-shadow: inset 0 0 0 1.5px rgba(125, 155, 195, .35), inset 0 0 9px rgba(0, 0, 0, .8);
+  transition: background .18s ease, box-shadow .18s ease;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.bo-win:disabled { cursor: default; }
+.bo-win.lit {
+  background: linear-gradient(160deg, #ffe9a8 0%, #ffc93c 55%, #ff9a3c 100%);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 240, 190, .9), 0 0 16px rgba(255, 180, 60, .85), 0 0 34px rgba(255, 150, 40, .4);
+}
+.bo-win.tap {
+  background: linear-gradient(160deg, #bfe4ff 0%, #4db2ff 55%, #1f6fd0 100%);
+  box-shadow: inset 0 0 0 1.5px rgba(220, 245, 255, .9), 0 0 14px rgba(64, 170, 255, .8);
+}
+.bo-win.good {
+  background: linear-gradient(160deg, #d8ffe9 0%, #3ce882 55%, #12a24b 100%);
+  box-shadow: inset 0 0 0 1.5px rgba(230, 255, 240, .9), 0 0 14px rgba(46, 255, 122, .7);
+}
+.bo-win.wrong {
+  background: linear-gradient(160deg, #ffb3ba 0%, #ff2a3c 60%, #a1121f 100%);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 220, 225, .9), 0 0 16px rgba(255, 42, 60, .8);
+}
+.bo-building.dark { filter: brightness(.32) saturate(.4); }
+.bo-building.dark .bo-win { background: #04060b; box-shadow: inset 0 0 0 1.5px rgba(60, 75, 100, .25); }
+.bo-controls .btn { display: none; flex: 1; }
+#blackoutGame[data-phase="intro"] .bo-start { display: block; }
+#blackoutGame[data-phase="choice"] .bo-bank, #blackoutGame[data-phase="choice"] .bo-go { display: block; }
