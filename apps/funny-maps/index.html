@@ -1791,7 +1791,13 @@ async function fetchRoute(){
     }
     if (!j){
       if (anyAnswer){ setStatus('No route found there. Try another spot.'); }
-      else { if (nav) setOffline(true); setStatus('The road is not answering (no connection?). Try again.'); }
+      /* FAKE-REROUTE FIX (Dec 5): a routing server not answering is
+         NOT proof the phone is offline. This branch used to flip the
+         whole trip into offline rejoin mode — compass-banner guidance
+         under an "Offline" label — while the phone was online. The
+         offline state now comes only from the browser's own
+         online/offline signals. */
+      else { if (nav && !navigator.onLine) setOffline(true); setStatus('The road is not answering. Try again.'); }
       return null;
     }
 
@@ -2546,7 +2552,7 @@ function beginNav(mode){
   if (isDislexa() && route.fwd && route.rev) applyRouteVariant(mode === 'demo' ? 'rev' : 'fwd');
   saidLandmarks.clear();   /* a NEW trip may announce each landmark once, again (D6) */
   tripStops.forEach(s => { s.at = routeVariant === 'rev' ? Math.max(0, route.distance - s.atFwd) : s.atFwd; s.said = false; });
-  nav = { mode: mode, traveled: 0, announced: new Set(), raf: 0, offSince: 0, recalcing: false, demo: null, noRoute: 0, speed: null, lastAlong: null, lastPosAt: 0, stopSince: 0, stopHeld: null, fillerLogged: false, fillerInt: 0, missedCall: false };
+  nav = { mode: mode, traveled: 0, announced: new Set(), raf: 0, offSince: 0, recalcing: false, demo: null, noRoute: 0, speed: null, lastAlong: null, lastPosAt: 0, stopSince: 0, stopHeld: null, fillerLogged: false, fillerInt: 0, missedCall: false, keepGoingSpoken: false, lastAcc: null };
   wakeLockWanted = true; acquireWakeLock();   /* the screen stays on for the whole trip (D3) */
   /* FIX 10: hold a media session for the whole trip, so this page is
      a real media player to the system — its announcements are the
@@ -2839,45 +2845,135 @@ function projectOntoRoute(latlng){
   }
   return best;
 }
+/* ---------- FAKE-REROUTE FIX (Joshua, Dec 5 live drive) ----------
+   "The reroute wasn't a real reroute." Pinned in the rig
+   (qa_probe_fake.js): the recalc announced ANY route the router
+   returned — it never checked that the route starts at the car or
+   that it differs from the route already being driven, and the
+   off-route trigger trusted raw GPS fixes without ever reading
+   their accuracy radius. A noisy fix in the hills could therefore
+   fire a "reroute" anchored to wherever the snap landed, announced
+   as a brand-new route with its first instruction spoken as gospel.
+   Now a fetched route earns the announcement only through both
+   gates below; anything else keeps the old route guiding and
+   speaks honest keep-going guidance instead — never recalc lines. */
+function distToCoords(latlng, coords){
+  let best = 1e12;
+  for (let i = 1; i < coords.length; i++){
+    const a = coords[i-1], b = coords[i];
+    const abx = b[1]-a[1], aby = b[0]-a[0];
+    const t = Math.max(0, Math.min(1, ((latlng.lng-a[1])*abx + (latlng.lat-a[0])*aby) / ((abx*abx + aby*aby) || 1e-12)));
+    const d = hav([latlng.lat, latlng.lng], [a[0] + aby*t, a[1] + abx*t]);
+    if (d < best) best = d;
+  }
+  return best;
+}
+function nextEvSig(routeObj, traveled){
+  for (const ev of routeObj.events){
+    if (ev.at > traveled + 30){
+      return ev.step.maneuver.type + '|' + (ev.step.maneuver.modifier || '') + '|' + (ev.step.name || '') + '|' + Math.round((ev.at - traveled) / 150);
+    }
+  }
+  return 'arrive||0';
+}
+function routeAheadMatches(oldR, latlng){
+  /* Sample the NEW route (the global, just fetched) from the car's
+     projection ~900 m forward; the share of samples lying on the OLD
+     route's road says whether the road ahead actually changed. */
+  const proj = projectOntoRoute(latlng);
+  let n = 0, on = 0;
+  for (let d = proj.traveled + 40; d <= Math.min(route.distance, proj.traveled + 900); d += 60){
+    const p = pointAt(d);
+    n++;
+    if (distToCoords({ lat: p[0], lng: p[1] }, oldR.coords) <= 45) on++;
+  }
+  return n > 0 && (on / n) >= 0.85;
+}
+function speakKeepGoing(){
+  /* The honest holding line when no validated new route exists:
+     keep going on the road you are on; the current route is still
+     guiding. Once per off-route episode. Characters speak it from
+     their recorded 'continue' fragment — silence + log if a bank
+     ever lacks it (voice law). */
+  if (!nav || nav.keepGoingSpoken) return;
+  nav.keepGoingSpoken = true;
+  setStatus('No new route yet — keep going, still guiding you on your route.');
+  if (isRegular()){ speak('Keep going — still guiding you on your route.', 'instruction'); return; }
+  const e = fragEntry(charKey, 'continue');
+  if (e) enqueueSpeech('Continue straight.', 'instruction', null, charKey, e.audio);
+  else logMissingAudio(charKey, 'Continue straight.', null);
+}
 async function recalcFrom(latlng){
+  const oldRoute = route, oldVariant = routeVariant, oldSteps = window.__routeSteps, oldForced = window.__uturnForced;
   origin = { lat: latlng.lat, lng: latlng.lng, label: 'Your location' };
   const ok = await fetchRoute();
-  if (ok && nav && nav.mode === 'live' && isDislexa()) applyRouteVariant('fwd');  /* live stays on the true route after a reroute too (audit #2) */
-  if (ok && nav){
-    nav.traveled = 0; nav.announced = new Set();
-    const ev0 = route.events[0];
-    speakRecalc(ev0 ? instrWithDist(ev0, Math.max(80, ev0.at)) : 'Continue on the new route.',
-                ev0 ? ev0.step : null, ev0 ? Math.max(80, ev0.at) : null);
-    /* FIX 11: the instruction just spoken is the new route's advance
-       notice for its first maneuver — latch its warning so the same
-       turn is not announced a second time, and if that maneuver is
-       already inside turn-call range, latch the call too (the recalc
-       spoke it). Everything after follows the normal rules: one
-       warning + one call per maneuver. */
-    if (ev0){ nav.announced.add('0:warn'); if (ev0.at <= 150) nav.announced.add('0:call'); }
-    window.__rerouted = true;
-    updateBanner();
-    return true;
+  if (!ok || !nav) return false;
+  if (nav.mode === 'live' && isDislexa()) applyRouteVariant('fwd');  /* live stays on the true route after a reroute too (audit #2) */
+  const restoreOld = () => {
+    route = oldRoute; routeVariant = oldVariant; window.__routeSteps = oldSteps; window.__uturnForced = oldForced;
+    drawRouteLines(); stopScan(); updateBanner(); preloadTrip();  /* saved trip + stops must match the route actually guiding */
+  };
+  /* GATE A — anchored: the new route must start at the car. A start
+     hundreds of meters away is the router answering for somewhere
+     the car is not; its directions must never be spoken. */
+  const startGap = hav([latlng.lat, latlng.lng], route.coords[0]);
+  if (startGap > 150){
+    restoreOld();
+    window.__recalcRejected = 'anchor:' + Math.round(startGap);
+    return 'rejected';
   }
-  return false;
+  /* GATE B — different: the road ahead must actually change. If the
+     fetched route runs on the old route's road to the same next
+     maneuver, nothing was rerouted — keep the old route, reset
+     nothing, say nothing. */
+  const proj = projectOntoRoute(latlng);
+  if (routeAheadMatches(oldRoute, latlng) && nextEvSig(oldRoute, nav.traveled) === nextEvSig(route, proj.traveled)){
+    restoreOld();
+    window.__recalcRejected = 'same-route';
+    return 'same';
+  }
+  nav.traveled = 0; nav.announced = new Set();
+  const ev0 = route.events[0];
+  speakRecalc(ev0 ? instrWithDist(ev0, Math.max(80, ev0.at)) : 'Continue on the new route.',
+              ev0 ? ev0.step : null, ev0 ? Math.max(80, ev0.at) : null);
+  /* FIX 11: the instruction just spoken is the new route's advance
+     notice for its first maneuver — latch its warning so the same
+     turn is not announced a second time, and if that maneuver is
+     already inside turn-call range, latch the call too (the recalc
+     spoke it). Everything after follows the normal rules: one
+     warning + one call per maneuver. */
+  if (ev0){ nav.announced.add('0:warn'); if (ev0.at <= 150) nav.announced.add('0:call'); }
+  window.__rerouted = true;
+  updateBanner();
+  return 'new';
 }
 async function doRecalc(latlng){
   if (!nav || nav.recalcing) return;
   if (offlineMode){ enterRejoinMode(latlng); return; }  /* offline: guide back to the line instead */
   nav.recalcing = true; nav.offSince = 0;
   const wasDemo = nav.mode === 'demo';
-  const ok = await recalcFrom(latlng);
+  const res = await recalcFrom(latlng);
   if (nav){
     nav.recalcing = false;
-    if (ok){ nav.noRoute = 0; }
-    else {
-      /* The servers answered but there is no route (audit #6): count it,
-         and after 3 straight no-route answers stop re-asking and divert
-         to rejoin guidance — no unbounded fetch loop, no battery drain. */
+    if (res === 'new'){
+      nav.noRoute = 0; nav.keepGoingSpoken = false;
+      if (wasDemo && nav.demo){ const d = nav.demo; d.rerouted = true; d.t0 = performance.now(); d.dur = Math.max(9000, d.durTotal - (d.t0 - d.t0Orig)); }
+    } else if (res === 'same'){
+      /* The router handed back the road already being driven: the
+         car is effectively on its route. No announcement, no reset —
+         guidance simply continues (audit #6 counting does not apply:
+         the servers answered fine). */
+      nav.noRoute = 0;
+      setStatus('Still on your route — guidance continues.');
+    } else {
+      /* 'rejected' (a route not anchored at the car) or a failed
+         fetch (audit #6): count it toward the rejoin divert, and
+         tell the driver the truth in the meantime — keep going, the
+         current route is still guiding. Never recalc language. */
+      speakKeepGoing();
       nav.noRoute = (nav.noRoute || 0) + 1;
       if (nav.noRoute >= 3 && !nav.rejoining) enterRejoinMode(latlng);
     }
-    if (ok && wasDemo && nav.demo){ const d = nav.demo; d.rerouted = true; d.t0 = performance.now(); d.dur = Math.max(9000, d.durTotal - (d.t0 - d.t0Orig)); }
   }
 }
 function updateStopState(){
@@ -2919,12 +3015,18 @@ function updateStopState(){
   }
 }
 /* One position pipeline for the real GPS feed and the demo car alike. */
-function processPosition(latlng){
+function processPosition(latlng, acc){
   if (!nav || !route) return;
   nav.lastPos = latlng;
+  if (acc != null && !isNaN(acc)) nav.lastAcc = acc;
   const proj = projectOntoRoute(latlng);
   nav.lastProj = proj;
-  if (proj.dist > 55){
+  /* FAKE-REROUTE FIX: a fix may only call the car off-route by more
+     than its own error radius. A fix with 200 m accuracy sitting
+     130 m off the line has not proven the car left the road — in
+     the hills that is just a Tuesday. (Before this, the accuracy
+     radius was never read anywhere in the nav pipeline.) */
+  if (proj.dist > Math.max(55, nav.lastAcc || 0)){
     if (nav.rejoining){ updateRejoinBanner(latlng, proj); return; }
     if (!nav.offSince) nav.offSince = performance.now();
     /* Backoff (audit #6): each consecutive no-route answer stretches the
@@ -2933,7 +3035,7 @@ function processPosition(latlng){
     return;
   }
   if (nav.rejoining){ exitRejoinMode(); }
-  nav.offSince = 0; nav.noRoute = 0;
+  nav.offSince = 0; nav.noRoute = 0; nav.keepGoingSpoken = false;
   /* FIX 5: speed from the car's own movement along the route. */
   const nowMs = Date.now();
   if (nav.lastPosAt && nav.lastAlong != null){
@@ -3019,7 +3121,7 @@ function ingestPosition(pos){
      the whole map belongs to whoever is holding the phone. */
   if (firstFix && follow && !destination && !nav) map.setView([ll.lat, ll.lng], 15);
   setPill('live', follow ? 'Live GPS — following you' : 'Live GPS — tap to re-center');
-  if (nav && nav.mode === 'live') processPosition(ll);
+  if (nav && nav.mode === 'live') processPosition(ll, (c.accuracy != null && !isNaN(c.accuracy)) ? c.accuracy : null);
 }
 function handleGeoError(err){
   if (err && err.code === 1){
@@ -3088,7 +3190,7 @@ function setOffline(on){
   }
   if (!on && was){
     setStatus('Service is back. Full rerouting is live again.');
-    if (nav && nav.lastPos && nav.lastProj && nav.lastProj.dist > 55) doRecalc(nav.lastPos);
+    if (nav && nav.lastPos && nav.lastProj && nav.lastProj.dist > Math.max(55, nav.lastAcc || 0)) doRecalc(nav.lastPos);
   }
 }
 window.addEventListener('offline', () => setOffline(true));
@@ -3112,8 +3214,9 @@ function updateRejoinBanner(latlng, proj){
   $('arrowCircle').textContent = '🧭';
   $('bannerDist').textContent = fmtDistShort(proj.dist);
   $('bannerStreet').textContent = 'Back to the route: ' + compass(bearingTo(latlng, proj.point));
-  $('bannerInstr').textContent = "Offline — head toward the route line and I'll pick you back up.";
-  $('etaLine').textContent = 'Offline mode — trip saved on this phone';
+  $('bannerInstr').textContent = offlineMode ? "Offline — head toward the route line and I'll pick you back up."
+                                             : "No new route found — head toward the route line and I'll pick you back up.";
+  $('etaLine').textContent = offlineMode ? 'Offline mode — trip saved on this phone' : 'Rerouting unavailable — guiding you back to the route';
 }
 function exitRejoinMode(){
   if (!nav) return;
