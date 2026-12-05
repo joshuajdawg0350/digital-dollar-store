@@ -52,7 +52,7 @@
    audio before the new voice starts; (D6) landmark announcements
    are recorded-only and latched once per trip; (D7) fresh open
    every time -- no restored co-pilot, no restored trip. */
-const SHELL_CACHE = 'funny-maps-shell-v15';
+const SHELL_CACHE = 'funny-maps-shell-v16';
 const SHELL = [
   './',
   './index.html',

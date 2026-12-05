@@ -2436,6 +2436,7 @@ function beginNav(mode){
   $('sheet').classList.add('hidden'); $('banner').classList.add('show');
   refreshMapStart();  /* nav is running — the map START button steps aside */
   document.body.classList.add('navigating');
+  follow = true; lastDragAt = 0;  /* FIX 3: every trip starts in follow mode, whatever state the map was left in */
   renderPos(route.coords[0], null, false);
   map.setView(route.coords[0], 16);
   /* A pick introduction still waiting in the queue yields to the
@@ -2723,6 +2724,7 @@ function processPosition(latlng){
 
 /* ---------- LIVE LOCATION — requirement #1: always on, from first open ---------- */
 let follow = true, lastFixAt = 0, lastHeading = null, markerStale = false;
+let lastDragAt = 0, lastSpeechAt = 0;  /* FIX 3: last manual map drag; FIX 8: last time anything was queued to speak */
 let geoDenied = false;   /* a denial is remembered — never re-asked in a loop */
 const STALE_MS = Number(QA.get('staleMs')) || 10000;
 function renderPos(latlng, heading, forceFollow){
@@ -2733,7 +2735,24 @@ function renderPos(latlng, heading, forceFollow){
   if (el){ const wrap = el.querySelector('.posWrap');
     if (wrap){ wrap.style.transform = lastHeading != null ? 'rotate(' + lastHeading + 'deg)' : '';
       wrap.classList.toggle('stale', markerStale); } }
+  /* FIX 3 (Joshua, Dec 5 live drive): "the map doesn't keep up — it
+     gets to the end of the map on the side." While navigating, the car
+     must stay framed. Two failure modes closed: (1) a stray drag used
+     to switch follow off for the WHOLE drive — nothing restored it;
+     follow now auto-resumes 5 s after the last drag during a trip.
+     (2) If the car ever leaves the central working box of the
+     viewport (a panTo that lost a race), the view snaps to the car —
+     it can never ride off the edge mid-route again. */
+  if (nav && !follow && !forceFollow && lastDragAt && Date.now() - lastDragAt > 5000){ follow = true; setPill('live', 'Live GPS — following you'); }
   if (follow || forceFollow) map.panTo(ll, { animate: true });
+  if (nav && map){
+    try {
+      const pt = map.latLngToContainerPoint(ll), sz = map.getSize();
+      if (pt.x < sz.x * 0.22 || pt.x > sz.x * 0.78 || pt.y < sz.y * 0.30 || pt.y > sz.y * 0.78){
+        map.stop(); map.setView(ll, map.getZoom(), { animate: false }); follow = true;
+      }
+    } catch (e) {}
+  }
 }
 function setPill(state, txt){
   const p = $('locPill'); p.classList.remove('stale', 'off'); if (state !== 'live') p.classList.add(state);
@@ -2813,7 +2832,7 @@ $('locPill').onclick = () => {
   follow = true; map.panTo(posMarker.getLatLng());
   if (lastFixAt) setPill(markerStale ? 'stale' : 'live', markerStale ? 'GPS signal weak — last fix shown' : 'Live GPS — following you');
 };
-map.on('dragstart', () => { if (follow){ follow = false; if (lastFixAt && !markerStale) setPill('live', 'Live GPS — tap to re-center'); } });
+map.on('dragstart', () => { lastDragAt = Date.now(); if (follow){ follow = false; if (lastFixAt && !markerStale) setPill('live', 'Live GPS — tap to re-center'); } });
 if (navigator.geolocation){
   watchId = navigator.geolocation.watchPosition(p => ingestPosition(p), handleGeoError, { enableHighAccuracy: true, maximumAge: 2000 });
 } else {
