@@ -1233,7 +1233,7 @@ function enqueueSpeech(text, kind, meta, charK, audio){
 let lineAudioEl = null;
 function stopLineAudio(){
   if (!lineAudioEl) return;
-  try { lineAudioEl.onended = null; lineAudioEl.onerror = null; lineAudioEl.pause(); lineAudioEl.removeAttribute('src'); lineAudioEl.load(); } catch(e){}
+  try { lineAudioEl.onended = null; lineAudioEl.onerror = null; lineAudioEl.onpause = null; lineAudioEl.pause(); lineAudioEl.removeAttribute('src'); lineAudioEl.load(); } catch(e){}
 }
 function playLineAudio(item, tok, done){
   try {
@@ -1242,7 +1242,18 @@ function playLineAudio(item, tok, done){
     el.onended = done;
     el.onerror = () => {
       if (tok !== speechToken) return;
-      el.onended = null; el.onerror = null;
+      el.onended = null; el.onerror = null; el.onpause = null;
+      /* FIX 10 (Joshua, Dec 5 live drive): an interruption is NOT a
+         missing recording. If the page is hidden (the driver is over
+         in another app — his music) and the file itself did not fail
+         to load, the line goes back to the head of the queue (a few
+         times at most) so it is spoken when the app returns, instead
+         of dying silently — that silent death is how a turn got
+         missed. A real file failure while visible still logs below. */
+      if (document.visibilityState === 'hidden' && !el.error && (item.requeues || 0) < 3){
+        speechQ.unshift({ text: item.text, charK: item.charK, audio: item.audio, kind: item.kind, requeues: (item.requeues || 0) + 1 });
+        done(); return;
+      }
       /* A failed recording is logged silence for EVERY kind now
          (LIVE-DRIVE FIX D2): the old instruction->synth fallback
          was the robot voice Joshua heard cutting in mid-trip --
@@ -1261,6 +1272,16 @@ function playLineAudio(item, tok, done){
       done();
     };
     el.src = item.audio;
+    /* FIX 10: if the system pauses this element mid-line (another
+       app's audio focus — the music case), press play again shortly
+       after. With the trip's media session held (see beginNav), this
+       is what lets the announcement come through over the music
+       instead of vanishing. Cancel paths bump speechToken, which
+       disarms this hook. */
+    el.onpause = () => {
+      if (tok !== speechToken || el.ended || !el.src) return;
+      setTimeout(() => { if (tok === speechToken && el.paused && !el.ended && el.src){ const p2 = el.play(); if (p2 && p2.catch) p2.catch(() => {}); } }, 350);
+    };
     const pr = el.play();
     if (pr && pr.catch) pr.catch(() => { if (el.onerror) el.onerror(); });
     setTimeout(done, isQA ? 150 : 25000);  /* safety: the queue can never wedge */
@@ -2351,15 +2372,39 @@ function releaseWakeLock(){
   wakeLockWanted = false;
   if (wakeLock){ try { wakeLock.release(); } catch(e){} wakeLock = null; }
 }
+function resumeSpeechAudio(){
+  /* FIX 10: if the announcement element was paused by the system
+     (another app's audio focus) while a line was mid-flight, press
+     play again the moment we're back — the line finishes instead of
+     dying silently. */
+  try {
+    if (speaking && lineAudioEl && lineAudioEl.src && lineAudioEl.paused && !lineAudioEl.ended)
+      lineAudioEl.play().catch(() => {});
+    if ('speechSynthesis' in window) speechSynthesis.resume();
+  } catch(e){}
+}
 function reconcileTrip(){
   if (!nav || !route) return;
   if (nav.lastPos) processPosition(nav.lastPos);   /* state from GPS, never from stale timers */
+  /* FIX 10 catch-up: a maneuver that was passed while the app could
+     not speak is said out loud on return — the missed-turn line set
+     (recorded) plus the current direction — never silently dropped. */
+  if (nav.missedCall){
+    nav.missedCall = false;
+    const ev = nextEvent();
+    if (ev && ev.step.maneuver.type !== 'arrive'){
+      const dNext = Math.max(0, ev.at - nav.traveled);
+      speakGuidanceV(cap(actionPhrase(ev.step)) + '.', 'recalc', { stage: 'catchup' }, ev.step, dNext, 'advance');
+    }
+  }
   updateTripHud();
 }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
-  if (nav){ acquireWakeLock(); reconcileTrip(); }
+  if (nav){ acquireWakeLock(); resumeSpeechAudio(); reconcileTrip(); pumpSpeech(); }
 });
+window.addEventListener('focus', () => { if (nav) resumeSpeechAudio(); });
+window.addEventListener('pageshow', () => { if (nav) resumeSpeechAudio(); });
 function beginNav(mode){
   if (!route) return;
   /* DISLEXA LIVE FIX (audit #2): the backwards route is a DEMO gag — the
@@ -2372,8 +2417,20 @@ function beginNav(mode){
   if (isDislexa() && route.fwd && route.rev) applyRouteVariant(mode === 'demo' ? 'rev' : 'fwd');
   saidLandmarks.clear();   /* a NEW trip may announce each landmark once, again (D6) */
   tripStops.forEach(s => { s.at = routeVariant === 'rev' ? Math.max(0, route.distance - s.atFwd) : s.atFwd; s.said = false; });
-  nav = { mode: mode, traveled: 0, announced: new Set(), raf: 0, offSince: 0, recalcing: false, demo: null, noRoute: 0 };
+  nav = { mode: mode, traveled: 0, announced: new Set(), raf: 0, offSince: 0, recalcing: false, demo: null, noRoute: 0, missedCall: false };
   wakeLockWanted = true; acquireWakeLock();   /* the screen stays on for the whole trip (D3) */
+  /* FIX 10: hold a media session for the whole trip, so this page is
+     a real media player to the system — its announcements are the
+     class of audio that ducks other playback instead of being
+     paused into silence by it, and the trip shows on the media
+     notification while it runs. */
+  try {
+    if ('mediaSession' in navigator){
+      navigator.mediaSession.metadata = new MediaMetadata({ title: 'Funny Maps — trip in progress', artist: (CHARS[charKey] && CHARS[charKey].name) || 'Funny Maps', album: 'J-Dawgs Industries LLC' });
+      navigator.mediaSession.setActionHandler('play', () => { resumeSpeechAudio(); });
+      navigator.mediaSession.setActionHandler('pause', () => {});
+    }
+  } catch(e){}
   window.__progress = () => (nav && route) ? nav.traveled / route.distance : 0;
   nav.hudInt = setInterval(updateTripHud, 20000);  /* arrival clock stays honest while stationary */
   $('sheet').classList.add('hidden'); $('banner').classList.add('show');
@@ -2402,6 +2459,7 @@ function endNav(){
   if (nav && nav.demoInt) clearInterval(nav.demoInt);
   if (nav && nav.hudInt) clearInterval(nav.hudInt);
   releaseWakeLock();   /* trip over: the phone may sleep again (D3) */
+  try { if ('mediaSession' in navigator) navigator.mediaSession.metadata = null; } catch(e){}  /* FIX 10: media session ends with the trip */
   { const hud = $('tripHud'); if (hud) hud.classList.remove('show'); }
   nav = null;
   saidLandmarks.clear();   /* the landmark latch dies with the trip (D6) */
@@ -2501,6 +2559,7 @@ function checkEvents(){
         /* Coarse GPS jump carried us past the corner between fixes
            (audit #8): a "turn now" here would land AFTER the turn, so
            the stage is marked announced and skipped — never spoken late. */
+        nav.missedCall = true;  /* FIX 10: passed while the app could not speak — said out loud on return (reconcileTrip) */
       } else if (isArr){
         /* Arrival outranks garnish (2026-12-05 practice-trip find):
            landmark jokes still WAITING in the speech queue are dropped
