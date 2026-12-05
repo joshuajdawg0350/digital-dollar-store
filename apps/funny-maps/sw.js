@@ -30,7 +30,12 @@
    spoken from pre-recorded fragments in each character's own picked voice
    (audio/frag/<char>/, 77 clips x 8 characters, transcription-verified);
    the fragment audio rides along on demand like the lines, not in the shell. */
-const SHELL_CACHE = 'funny-maps-shell-v9';
+/* v10 (2026-12-04): trip-controls fix -- the on-map start button is
+   named START TRIP (Joshua's words), an on-map trip HUD shows the
+   arrival clock, time left and distance left, computed live from the
+   route's own step data, and the picked character speaks a recorded
+   destination line ("Let's go to ...") at trip start. */
+const SHELL_CACHE = 'funny-maps-shell-v10';
 const SHELL = [
   './',
   './index.html',
