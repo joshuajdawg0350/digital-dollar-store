@@ -110,10 +110,17 @@
   #btn-swing span { position:relative; z-index:2; }
   /* power / needle meter */
   #meterwrap { margin:0 2px 9px; background:rgba(4,18,36,.8); border:1.5px solid rgba(120,210,255,.5); border-radius:12px; padding:7px 10px 9px; }
-  #meterlabel { display:flex; justify-content:space-between; font-size:11px; font-weight:800; letter-spacing:1px; color:#bfe9ff; margin-bottom:5px; }
-  #meterlabel #power-pct { color:#fff; font-size:13px; }
+  #meterlabel { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:5px; }
+  #meter-dist { color:#ffd76a; font-size:20px; font-weight:900; letter-spacing:.5px; text-shadow:0 2px 6px rgba(0,0,0,.6); }
+  #meter-dist small { font-size:10px; color:#bfe9ff; letter-spacing:1px; margin-left:4px; }
+  #meterlabel #power-pct { color:#fff; font-size:16px; font-weight:900; text-shadow:0 2px 6px rgba(0,0,0,.6); }
+  #meter-mode { font-size:10px; font-weight:700; letter-spacing:1px; color:#9fc6e8; margin-top:4px; }
   #meter { position:relative; height:22px; border-radius:8px; overflow:hidden;
     background:linear-gradient(90deg,#1d7a3a 0%, #57c84f 38%, #ffd76a 72%, #ff9a3c 88%, #ff4444 100%); box-shadow:inset 0 2px 6px rgba(0,0,0,.55); }
+  #meter-fill { position:absolute; left:0; top:0; bottom:0; width:0%; background:linear-gradient(90deg, rgba(30,120,255,.40), rgba(120,220,255,.45)); box-shadow:inset -2px 0 0 rgba(255,255,255,.75); }
+  #meter-ticks { position:relative; height:15px; margin-top:2px; }
+  .mtick { position:absolute; bottom:0; transform:translateX(-50%); font-size:9px; font-weight:800; color:#dfeeff; white-space:nowrap; }
+  .mtick i { display:block; width:1.5px; height:4px; background:#dfeeff; margin:0 auto 1px; }
   #meter-needle { position:absolute; top:-2px; bottom:-2px; width:5px; margin-left:-2.5px; background:#fff; border-radius:3px;
     box-shadow:0 0 8px #fff, 0 0 2px #000; left:0%; }
   #meter-sweet { position:absolute; top:0; bottom:0; background:rgba(255,255,255,.4); border-left:2px solid #fff; border-right:2px solid #fff; }
@@ -183,8 +190,10 @@
   <div id="toast"></div>
   <div id="deck">
     <div id="meterwrap">
-      <div id="meterlabel"><span id="meter-mode">HOLD SWING — RELEASE ON THE NEEDLE</span><span id="power-pct"></span></div>
-      <div id="meter"><div id="meter-sweet"></div><div id="meter-target"></div><div id="meter-needle"></div></div>
+      <div id="meterlabel"><span id="meter-dist">— <small>TO PIN</small></span><span id="power-pct"></span></div>
+      <div id="meter"><div id="meter-fill"></div><div id="meter-sweet"></div><div id="meter-target"></div><div id="meter-needle"></div></div>
+      <div id="meter-ticks"></div>
+      <div id="meter-mode">HOLD SWING — RELEASE ON THE NEEDLE</div>
     </div>
     <div id="clubs"></div>
     <div id="aimrow">
@@ -211,7 +220,7 @@
   <div class="tag">Drag to aim · hold SWING to charge · let go when the needle crosses the middle</div>
   <div class="btn btn-pink" id="btn-play">▶ &nbsp;Play</div>
   <div class="brand"><b>J-DAWGS INDUSTRIES LLC</b> · HUSTLE CITY GOLF</div>
-  <div class="ver">v1.2</div>
+  <div class="ver">v1.3</div>
 </div>
 
 <!-- character select -->
@@ -221,7 +230,7 @@
   <div class="cards" id="char-cards"></div>
   <div class="btn btn-pink disabled" id="btn-teeoff">⛳ &nbsp;Tee Off</div>
   <div class="brand"><b>J-DAWGS INDUSTRIES LLC</b></div>
-  <div class="ver">v1.2</div>
+  <div class="ver">v1.3</div>
 </div>
 
 <!-- hole picker: any hole, any order -->
@@ -230,7 +239,7 @@
   <div class="hint">Nine holes under the neon — play them in ANY order. Your card keeps every score.</div>
   <div class="hgrid" id="hole-grid"></div>
   <div class="brand"><b>J-DAWGS INDUSTRIES LLC</b></div>
-  <div class="ver">v1.2</div>
+  <div class="ver">v1.3</div>
 </div>
 
 <!-- scorecard / final -->
@@ -262,7 +271,7 @@
 </script>
 <script>
 'use strict';
-/* ================= HUSTLE CITY GOLF v1.2 =================
+/* ================= HUSTLE CITY GOLF v1.3 =================
    J-Dawgs Industries LLC. 9 holes, par 31. Four clubs, real distances.
    Controls (researched category standard — Golf Clash pull/hold + release
    timing, Mario Golf needle sweet-spot): drag to aim, hold SWING to charge
@@ -414,7 +423,7 @@ const AU = { ctx:null, muted:false,
 /* ================= 3D WORLD ================= */
 const W2 = (x,y)=>new THREE.Vector3(x, 0, -y); // layout yards -> world
 let renderer, scene, camera, clock;
-let holeGroup=null, ballMesh, ballTrail, flagGroup, golfer=null, golferRig=null, aimGroup, targetRing, puttLine, waterMats=[], fountainPts=null;
+let holeGroup=null, ballMesh, ballTrail, flagGroup, flagStick=null, markerGroup=null, yardSprite=null, yardCanvas=null, yardCtx=null, yardTex=null, flagPull=0, lastYardShown=null, golfer=null, golferRig=null, aimGroup, targetRing, puttLine, waterMats=[], fountainPts=null;
 const TRAIL_MAX=90; let trailPts=[];
 
 function mulberry(seed){ return function(){ seed|=0; seed=seed+0x6D2B79F5|0; let t=Math.imul(seed^seed>>>15,1|seed); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
@@ -426,23 +435,23 @@ function initGL(){
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0x9fc8e8, 260, 1500);
+  scene.fog = new THREE.Fog(0xcfe0ee, 300, 1600);
   camera = new THREE.PerspectiveCamera(58, window.innerWidth/window.innerHeight, 0.1, 4000);
   clock = new THREE.Clock();
-  // sky dome — sunset gradient
+  // sky dome — clear daytime gradient
   const sc = document.createElement('canvas'); sc.width=64; sc.height=512; const g=sc.getContext('2d');
   const gr=g.createLinearGradient(0,0,0,512);
-  gr.addColorStop(0,'#2a4d8f'); gr.addColorStop(0.42,'#5f8fce'); gr.addColorStop(0.68,'#c9a0c0'); gr.addColorStop(0.85,'#ffb37a'); gr.addColorStop(1,'#ff9a5c');
+  gr.addColorStop(0,'#3a6ea8'); gr.addColorStop(0.45,'#74a8dc'); gr.addColorStop(0.75,'#bcd8ef'); gr.addColorStop(1,'#e9f0e4');
   g.fillStyle=gr; g.fillRect(0,0,64,512);
   const skyTex = new THREE.CanvasTexture(sc);
   const sky = new THREE.Mesh(new THREE.SphereGeometry(2600, 24, 14), new THREE.MeshBasicMaterial({ map:skyTex, side:THREE.BackSide, fog:false }));
   scene.add(sky);
-  const sun = new THREE.DirectionalLight(0xffe3b3, 1.25);
+  const sun = new THREE.DirectionalLight(0xfff3e0, 1.18);
   sun.position.set(-160, 260, 140); sun.castShadow = true;
   sun.shadow.mapSize.set(2048,2048); sun.shadow.camera.left=-160; sun.shadow.camera.right=160;
   sun.shadow.camera.top=160; sun.shadow.camera.bottom=-160; sun.shadow.camera.far=900; sun.shadow.bias=-0.0006;
   scene.add(sun); scene.userData.sun = sun;
-  scene.add(new THREE.HemisphereLight(0xbfe0ff, 0x2e5d33, 0.75));
+  scene.add(new THREE.HemisphereLight(0xcfe5ff, 0x55703f, 0.8));
   buildBackdrop();
   window.addEventListener('resize', ()=>{ camera.aspect=window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
 }
@@ -451,16 +460,21 @@ function buildBackdrop(){
   // distant Hustle City skyline with lit windows + neon sign, ringed far behind every hole
   const grp = new THREE.Group();
   const wc = document.createElement('canvas'); wc.width=128; wc.height=256; const wg=wc.getContext('2d');
-  wg.fillStyle='#101826'; wg.fillRect(0,0,128,256);
-  for(let y=8;y<248;y+=11) for(let x=7;x<118;x+=13){ if(Math.random()<0.55){ wg.fillStyle=['#ffd76a','#9be7ff','#fff2c8','#ff9ad5'][Math.floor(Math.random()*4)]; wg.fillRect(x,y,7,6);} }
+  wg.fillStyle='#2b3138'; wg.fillRect(0,0,128,256);
+  for(let y=8;y<248;y+=11) for(let x=7;x<118;x+=13){ const r=Math.random();
+    wg.fillStyle = r<0.30? '#aebfd2' : (r<0.42? '#e8ddba' : '#454e58'); wg.fillRect(x,y,7,6); }
   const winTex = new THREE.CanvasTexture(wc);
-  const mat = new THREE.MeshLambertMaterial({ map:winTex, emissive:0x8899bb, emissiveMap:winTex, emissiveIntensity:0.55, fog:false });
+  const matGlass = new THREE.MeshLambertMaterial({ map:winTex, emissive:0x8899bb, emissiveMap:winTex, emissiveIntensity:0.14, fog:false });
+  const matConc  = new THREE.MeshLambertMaterial({ map:winTex, color:0xb9b2a4, emissive:0x8899bb, emissiveMap:winTex, emissiveIntensity:0.10, fog:false });
+  const matBrick = new THREE.MeshLambertMaterial({ map:winTex, color:0xb08a76, emissive:0x8899bb, emissiveMap:winTex, emissiveIntensity:0.10, fog:false });
+  const mat = matGlass;
   const rnd = mulberry(777);
+  const mats=[matGlass, matGlass, matConc, matBrick];
   for(let i=0;i<70;i++){
     const ang = (i/70)*Math.PI*2 + rnd()*0.06;
     const R = 1050 + rnd()*350;
     const w = 60+rnd()*90, h = 140+rnd()*330, d = 60+rnd()*60;
-    const b = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat);
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mats[Math.floor(rnd()*mats.length)]);
     b.position.set(Math.cos(ang)*R, h/2-4, Math.sin(ang)*R);
     b.lookAt(0,0,0); grp.add(b);
   }
@@ -475,8 +489,8 @@ function buildBackdrop(){
   ng.fillText('· G O L F ·', 256, 102);
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(300,75), new THREE.MeshBasicMaterial({ map:new THREE.CanvasTexture(nc), transparent:true, fog:false }));
   sign.position.set(330, 400, -1134); grp.add(sign);
-  // mountain silhouettes on the horizon
-  const mMat = new THREE.MeshLambertMaterial({ color:0x51628c, fog:false });
+  // hazy distant hills on the horizon
+  const mMat = new THREE.MeshLambertMaterial({ color:0x93a9c0, fog:false });
   for(let i=0;i<9;i++){ const m = new THREE.Mesh(new THREE.ConeGeometry(260+((i*53)%160), 200+((i*97)%150), 5), mMat);
     const ang = Math.PI*(0.65+ i*0.09); m.position.set(Math.cos(ang)*1750, 40, Math.sin(ang)*1750); grp.add(m); }
   // puffy clouds
@@ -484,7 +498,7 @@ function buildBackdrop(){
   const rg=cg.createRadialGradient(64,64,6,64,64,62); rg.addColorStop(0,'rgba(255,255,255,.95)'); rg.addColorStop(0.7,'rgba(255,255,255,.55)'); rg.addColorStop(1,'rgba(255,255,255,0)');
   cg.fillStyle=rg; cg.fillRect(0,0,128,128);
   const cloudTex = new THREE.CanvasTexture(cc);
-  for(let i=0;i<14;i++){ const s = new THREE.Sprite(new THREE.SpriteMaterial({ map:cloudTex, transparent:true, opacity:0.75, fog:false }));
+  for(let i=0;i<14;i++){ const s = new THREE.Sprite(new THREE.SpriteMaterial({ map:cloudTex, transparent:true, opacity:0.5, fog:false }));
     const a=rnd()*Math.PI*2, R=800+rnd()*900; s.position.set(Math.cos(a)*R, 260+rnd()*180, Math.sin(a)*R);
     const sc2=180+rnd()*220; s.scale.set(sc2, sc2*0.42, 1); grp.add(s); }
   scene.add(grp);
@@ -510,39 +524,56 @@ function surfaceAt(h, x, y){
 function groundTexture(h){
   const dist = h.pin[1];
   const X0=-78, X1=78, Y0=-34, Y1=dist+64;
-  const cw=624, ch=Math.round(cw*(Y1-Y0)/(X1-X0));
+  const cw=936, ch=Math.round(cw*(Y1-Y0)/(X1-X0));
   const cv=document.createElement('canvas'); cv.width=cw; cv.height=ch; const g=cv.getContext('2d');
   const px = x => (x-X0)/(X1-X0)*cw, py = y => (y-Y0)/(Y1-Y0)*ch;
   const sx = cw/(X1-X0), sy = ch/(Y1-Y0);
-  // rough base with mow noise
-  g.fillStyle='#3d7a35'; g.fillRect(0,0,cw,ch);
+  // rough base — natural mixed green with fine grain and dry patches
+  g.fillStyle='#4a7a38'; g.fillRect(0,0,cw,ch);
   const rnd = mulberry(1000 + dist);
-  for(let i=0;i<2600;i++){ g.fillStyle = rnd()<0.5? 'rgba(255,255,255,0.045)':'rgba(0,60,0,0.07)';
-    g.fillRect(rnd()*cw, rnd()*ch, 3+rnd()*9, 2+rnd()*5); }
-  // darker rough patches (depth)
-  for(let i=0;i<26;i++){ g.fillStyle='rgba(20,70,22,0.18)'; g.beginPath();
+  for(let i=0;i<5200;i++){ const r=rnd();
+    g.fillStyle = r<0.45? 'rgba(255,255,235,0.05)' : (r<0.85? 'rgba(8,48,10,0.08)' : 'rgba(150,150,70,0.09)');
+    g.fillRect(rnd()*cw, rnd()*ch, 1+rnd()*4, 1+rnd()*3); }
+  // darker rough patches (depth) + worn dry patches
+  for(let i=0;i<26;i++){ g.fillStyle='rgba(24,62,24,0.15)'; g.beginPath();
     g.ellipse(rnd()*cw, rnd()*ch, 20+rnd()*46, 14+rnd()*30, rnd()*3, 0, 7); g.fill(); }
-  // fairway with mow stripes
+  for(let i=0;i<12;i++){ g.fillStyle='rgba(152,142,80,0.10)'; g.beginPath();
+    g.ellipse(rnd()*cw, rnd()*ch, 14+rnd()*30, 10+rnd()*20, rnd()*3, 0, 7); g.fill(); }
+  // fairway with subtle mow stripes
   g.lineCap='round'; g.lineJoin='round';
   for(let pass=0; pass<2; pass++){
-    g.strokeStyle = pass? '#57a047' : '#4c9040'; g.lineWidth = h.fww*sx*(pass?0.62:1);
+    g.strokeStyle = pass? '#55964a' : '#4b8a41'; g.lineWidth = h.fww*sx*(pass?0.62:1);
     g.beginPath(); h.fw.forEach((p,i)=> i? g.lineTo(px(p[0]),py(p[1])) : g.moveTo(px(p[0]),py(p[1]))); g.stroke();
   }
   g.save(); g.beginPath(); g.strokeStyle='rgba(255,255,255,0.10)'; g.lineWidth=h.fww*sx;
   h.fw.forEach((p,i)=> i? g.lineTo(px(p[0]),py(p[1])) : g.moveTo(px(p[0]),py(p[1]))); g.stroke(); g.clip();
-  for(let y=0;y<ch;y+=26){ if((y/26)%2===0){ g.fillStyle='rgba(255,255,255,0.07)'; g.fillRect(0,y,cw,13);} }
+  for(let y=0;y<ch;y+=18){ if((y/18)%2===0){ g.fillStyle='rgba(255,255,255,0.05)'; g.fillRect(0,y,cw,9);} }
+  for(let i=0;i<1500;i++){ g.fillStyle = rnd()<0.5? 'rgba(255,255,235,0.05)':'rgba(8,48,10,0.07)';
+    g.fillRect(rnd()*cw, rnd()*ch, 1+rnd()*3, 1+rnd()*2); }
   g.restore();
   // tee box
-  g.fillStyle='#63b457'; g.beginPath(); g.ellipse(px(0),py(0),6*sx,5*sy,0,0,7); g.fill();
+  g.fillStyle='#5da653'; g.beginPath(); g.ellipse(px(0),py(0),6*sx,5*sy,0,0,7); g.fill();
   // sandy shoreline then water bed (under the 3D water mesh)
-  for(const w of h.water){ g.fillStyle='#c9b078'; g.beginPath(); g.ellipse(px(w.x),py(w.y),(w.rx+2.2)*sx,(w.ry+2.2)*sy,0,0,7); g.fill(); }
-  for(const w of h.water){ g.fillStyle='#155a7d'; g.beginPath(); g.ellipse(px(w.x),py(w.y),w.rx*sx,w.ry*sy,0,0,7); g.fill(); }
-  // bunkers
-  for(const b of h.bunkers){ g.fillStyle='#e3cb8f'; g.beginPath(); g.ellipse(px(b.x),py(b.y),b.r*sx,b.r*sy,0,0,7); g.fill();
-    g.fillStyle='rgba(160,130,70,0.5)'; g.beginPath(); g.ellipse(px(b.x),py(b.y),b.r*0.6*sx,b.r*0.6*sy,0,0,7); g.fill(); }
-  // green — brightest, with a subtle ring
-  g.fillStyle='#6fc45e'; g.beginPath(); g.ellipse(px(h.pin[0]),py(h.pin[1]),h.greenR*sx,h.greenR*sy,0,0,7); g.fill();
-  g.strokeStyle='rgba(255,255,255,0.35)'; g.lineWidth=2; g.beginPath(); g.ellipse(px(h.pin[0]),py(h.pin[1]),h.greenR*sx,h.greenR*sy,0,0,7); g.stroke();
+  for(const w of h.water){ g.fillStyle='#c2ab74'; g.beginPath(); g.ellipse(px(w.x),py(w.y),(w.rx+2.2)*sx,(w.ry+2.2)*sy,0,0,7); g.fill(); }
+  for(const w of h.water){ g.fillStyle='#0f4a63'; g.beginPath(); g.ellipse(px(w.x),py(w.y),w.rx*sx,w.ry*sy,0,0,7); g.fill(); }
+  // bunkers — raked, speckled sand
+  for(const b of h.bunkers){ g.fillStyle='#d9c08a'; g.beginPath(); g.ellipse(px(b.x),py(b.y),b.r*sx,b.r*sy,0,0,7); g.fill();
+    g.fillStyle='rgba(160,130,70,0.4)'; g.beginPath(); g.ellipse(px(b.x),py(b.y),b.r*0.6*sx,b.r*0.6*sy,0,0,7); g.fill();
+    g.save(); g.beginPath(); g.ellipse(px(b.x),py(b.y),b.r*sx,b.r*sy,0,0,7); g.clip();
+    for(let i=0;i<260;i++){ g.fillStyle = rnd()<0.5? 'rgba(120,95,50,0.25)':'rgba(255,250,230,0.30)';
+      g.fillRect(px(b.x)+(rnd()-0.5)*2*b.r*sx, py(b.y)+(rnd()-0.5)*2*b.r*sy, 1.6, 1.6); }
+    g.strokeStyle='rgba(150,125,75,0.30)'; g.lineWidth=1.2;
+    for(let k=1;k<=3;k++){ g.beginPath(); g.ellipse(px(b.x),py(b.y),b.r*0.3*k*sx,b.r*0.3*k*sy,0,0,7); g.stroke(); }
+    g.restore(); }
+  // green — fine grain with mowing rings
+  g.fillStyle='#69b45c'; g.beginPath(); g.ellipse(px(h.pin[0]),py(h.pin[1]),h.greenR*sx,h.greenR*sy,0,0,7); g.fill();
+  g.save(); g.beginPath(); g.ellipse(px(h.pin[0]),py(h.pin[1]),h.greenR*sx,h.greenR*sy,0,0,7); g.clip();
+  for(let k=6;k>=1;k--){ if(k%2===0){ g.fillStyle='rgba(255,255,255,0.05)'; g.beginPath();
+    g.ellipse(px(h.pin[0]),py(h.pin[1]),h.greenR*k/6*sx,h.greenR*k/6*sy,0,0,7); g.fill(); } }
+  for(let i=0;i<700;i++){ g.fillStyle = rnd()<0.5? 'rgba(255,255,235,0.06)':'rgba(8,48,10,0.06)';
+    g.fillRect(px(h.pin[0])+(rnd()-0.5)*2*h.greenR*sx, py(h.pin[1])+(rnd()-0.5)*2*h.greenR*sy, 1.5, 1.5); }
+  g.restore();
+  g.strokeStyle='rgba(0,60,0,0.25)'; g.lineWidth=2; g.beginPath(); g.ellipse(px(h.pin[0]),py(h.pin[1]),h.greenR*sx,h.greenR*sy,0,0,7); g.stroke();
   const tex = new THREE.CanvasTexture(cv); tex.anisotropy=4;
   return { tex, X0,X1,Y0,Y1 };
 }
@@ -559,18 +590,26 @@ function buildHole(idx){
   ground.rotation.x = -Math.PI/2;
   ground.position.set((gt.X0+gt.X1)/2, 0, -((gt.Y0+gt.Y1)/2));
   ground.receiveShadow = true; holeGroup.add(ground);
-  // apron plane far below edges so the world doesn't end visibly
-  const apron = new THREE.Mesh(new THREE.CircleGeometry(1500, 40), new THREE.MeshLambertMaterial({ color:0x39682f }));
+  // apron plane far below edges so the world doesn't end visibly — city park green,
+  // ringed by a sidewalk and city streets (this course sits in Hustle City)
+  const apron = new THREE.Mesh(new THREE.CircleGeometry(1500, 40), new THREE.MeshLambertMaterial({ color:0x446f36 }));
   apron.rotation.x = -Math.PI/2; apron.position.y = -0.25; holeGroup.add(apron);
-  // water — animated shimmering ellipses
+  const gcz = -((gt.Y0+gt.Y1)/2);
+  const walk = new THREE.Mesh(new THREE.PlaneGeometry(gw+26, gd+26), new THREE.MeshLambertMaterial({ color:0x8f9599 }));
+  walk.rotation.x = -Math.PI/2; walk.position.set(0, -0.20, gcz); holeGroup.add(walk);
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(gw+76, gd+76), new THREE.MeshLambertMaterial({ color:0x3a3f45 }));
+  road.rotation.x = -Math.PI/2; road.position.set(0, -0.24, gcz); holeGroup.add(road);
+  // water — deep, reflective ellipses with soft light streaks
   const wc = document.createElement('canvas'); wc.width=wc.height=128; const wg=wc.getContext('2d');
-  wg.fillStyle='#1b7fb8'; wg.fillRect(0,0,128,128);
-  wg.strokeStyle='rgba(255,255,255,0.35)'; wg.lineWidth=2;
+  wg.fillStyle='#14607f'; wg.fillRect(0,0,128,128);
+  wg.strokeStyle='rgba(255,255,255,0.16)'; wg.lineWidth=2;
   for(let i=0;i<7;i++){ wg.beginPath(); wg.arc(20+i*16, 20+((i*37)%88), 9, 0.3, 2.4); wg.stroke(); }
+  wg.strokeStyle='rgba(190,225,255,0.10)';
+  for(let i=0;i<5;i++){ wg.beginPath(); wg.arc(14+i*26, 14+((i*53)%100), 13, 0.3, 2.4); wg.stroke(); }
   const wtex = new THREE.CanvasTexture(wc); wtex.wrapS=wtex.wrapT=THREE.RepeatWrapping;
   for(const w of h.water){
     const wm = new THREE.Mesh(new THREE.CircleGeometry(1, 36),
-      new THREE.MeshPhongMaterial({ map:wtex.clone(), color:0x9fd8ff, transparent:true, opacity:0.88, shininess:140, specular:0xbfeaff }));
+      new THREE.MeshPhongMaterial({ map:wtex.clone(), color:0xbfd9e8, transparent:true, opacity:0.94, shininess:220, specular:0xd8f2ff }));
     wm.material.map.repeat.set(3,3); wm.material.map.needsUpdate=true; wm.rotation.x=-Math.PI/2; wm.scale.set(w.rx, w.ry, 1);
     const wp = W2(w.x, w.y); wm.position.set(wp.x, 0.07, wp.z); wm.receiveShadow=true;
     waterMats.push(wm.material); holeGroup.add(wm);
@@ -586,21 +625,41 @@ function buildHole(idx){
     const basin = new THREE.Mesh(new THREE.CylinderGeometry(3.2,3.8,1.1,18), new THREE.MeshLambertMaterial({ color:0xd8d3c8 }));
     basin.position.set(c.x, 0.55, c.z); holeGroup.add(basin);
   }
-  // flag + cup
+  // flag + cup — the flag is BIG and cartoonish on purpose (Joshua): the one playful
+  // element on the realistic course, with an arrow + yardage marker so the pin
+  // can be found from anywhere on the hole.
   flagGroup = new THREE.Group();
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,4.8,8), new THREE.MeshLambertMaterial({ color:0xf2f2f2 }));
-  pole.position.y=2.4; pole.castShadow=true; flagGroup.add(pole);
-  const flagShape = new THREE.Shape(); flagShape.moveTo(0,0); flagShape.lineTo(2.6,-0.75); flagShape.lineTo(0,-1.5); flagShape.lineTo(0,0);
-  const flag = new THREE.Mesh(new THREE.ShapeGeometry(flagShape), new THREE.MeshBasicMaterial({ color:0xff4fd8, side:THREE.DoubleSide }));
-  flag.position.set(0.05, 4.7, 0); flagGroup.add(flag); flagGroup.userData.flag = flag;
+  flagStick = new THREE.Group(); flagGroup.add(flagStick);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,7,8), new THREE.MeshLambertMaterial({ color:0xf2f2f2 }));
+  pole.position.y=3.5; pole.castShadow=true; flagStick.add(pole);
+  const flagShape = new THREE.Shape(); flagShape.moveTo(0,0); flagShape.lineTo(4.6,-1.15); flagShape.lineTo(0,-2.3); flagShape.lineTo(0,0);
+  const flagBack = new THREE.Mesh(new THREE.ShapeGeometry(flagShape), new THREE.MeshBasicMaterial({ color:0xd81b74, side:THREE.DoubleSide }));
+  flagBack.scale.set(1.14,1.14,1); flagBack.position.set(-0.06, 6.92, -0.03); flagStick.add(flagBack);
+  const flag = new THREE.Mesh(new THREE.ShapeGeometry(flagShape), new THREE.MeshBasicMaterial({ color:0xff2f92, side:THREE.DoubleSide }));
+  flag.position.set(0.05, 6.85, 0); flagStick.add(flag); flagGroup.userData.flag = flag;
   const cup = new THREE.Mesh(new THREE.CircleGeometry(0.24, 20), new THREE.MeshBasicMaterial({ color:0x061206 }));
   cup.rotation.x=-Math.PI/2; cup.position.y=0.03; flagGroup.add(cup);
   const pp = W2(h.pin[0], h.pin[1]); flagGroup.position.set(pp.x, 0, pp.z); holeGroup.add(flagGroup);
+  // arrow + yardage marker (floats over the pin, readable from anywhere)
+  markerGroup = new THREE.Group(); markerGroup.position.copy(flagGroup.position); holeGroup.add(markerGroup);
+  const arrowMat = new THREE.MeshBasicMaterial({ color:0xffd21f });
+  const mShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.42,2.2,10), arrowMat); mShaft.position.y=1.6; markerGroup.add(mShaft);
+  const mHead = new THREE.Mesh(new THREE.ConeGeometry(1.15,2.4,12), arrowMat); mHead.rotation.x=Math.PI; mHead.position.y=-0.6; markerGroup.add(mHead);
+  markerGroup.position.y = 11.5;
+  yardCanvas = document.createElement('canvas'); yardCanvas.width=512; yardCanvas.height=144;
+  yardCtx = yardCanvas.getContext('2d');
+  yardTex = new THREE.CanvasTexture(yardCanvas);
+  yardSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map:yardTex, sizeAttenuation:false, depthTest:false, transparent:true }));
+  yardSprite.scale.set(0.36, 0.101, 1); yardSprite.position.set(pp.x, 15.5, pp.z); yardSprite.renderOrder=999; holeGroup.add(yardSprite);
+  flagPull=0; lastYardShown=null;
   // trees + flowers + mounds
   const rnd = mulberry(5000 + idx*131);
-  const trunkG = new THREE.CylinderGeometry(0.35,0.5,3.4,6), trunkM = new THREE.MeshLambertMaterial({ color:0x6b4a2b });
-  const leafG = new THREE.ConeGeometry(2.6,6.5,8), leafM = new THREE.MeshLambertMaterial({ color:0x2e6b2a });
-  const leaf2G = new THREE.SphereGeometry(2.5,8,7), leaf2M = new THREE.MeshLambertMaterial({ color:0x3f8438 });
+  const trunkG = new THREE.CylinderGeometry(0.32,0.55,4.4,7), trunkM = new THREE.MeshLambertMaterial({ color:0x5d4630 });
+  const canopyMats = [0x3a7031,0x47793a,0x2f6129].map(c=>new THREE.MeshLambertMaterial({ color:c }));
+  const canopyGeos = [];
+  for(let v=0; v<3; v++){ const cg2 = new THREE.SphereGeometry(2.4, 7, 6); const pa = cg2.attributes.position; const jr = mulberry(3100+v*77);
+    for(let vi=0; vi<pa.count; vi++){ const j=0.82+jr()*0.36; pa.setXYZ(vi, pa.getX(vi)*j, pa.getY(vi)*(0.78+jr()*0.3), pa.getZ(vi)*j); }
+    cg2.computeVertexNormals(); canopyGeos.push(cg2); }
   const trees = new THREE.Group(); let placed=0, guard=0;
   while(placed<64 && guard++<700){
     const x=(rnd()*2-1)*95, y=-16+rnd()*(dist+90);
@@ -608,18 +667,20 @@ function buildHole(idx){
     if (Math.hypot(x-h.pin[0], y-h.pin[1]) < h.greenR+9) continue;
     let bad=false; for(const w of h.water) if(inEllipse(x,y,{x:w.x,y:w.y,rx:w.rx+3,ry:w.ry+3})) { bad=true; break; }
     if (bad) continue;
-    const t = new THREE.Group(); const tr = new THREE.Mesh(trunkG, trunkM); tr.position.y=1.7; tr.castShadow=true; t.add(tr);
-    const lf = new THREE.Mesh(rnd()<0.55? leafG:leaf2G, rnd()<0.5? leafM:leaf2M); lf.position.y= rnd()<0.55? 6.2:5.2; lf.castShadow=true; t.add(lf);
+    const t = new THREE.Group(); const tr = new THREE.Mesh(trunkG, trunkM); tr.position.y=2.2; tr.castShadow=true; t.add(tr);
+    const blobs = 2+Math.floor(rnd()*2);
+    for(let b=0;b<blobs;b++){ const lf = new THREE.Mesh(canopyGeos[Math.floor(rnd()*3)], canopyMats[Math.floor(rnd()*3)]);
+      lf.position.set((rnd()-0.5)*2.2, 5.1+b*1.15+rnd()*0.5, (rnd()-0.5)*2.2); lf.castShadow=true; t.add(lf); }
     const s = 0.8+rnd()*0.9; t.scale.set(s,s*(0.9+rnd()*0.4),s);
     const wp2 = W2(x,y); t.position.set(wp2.x, 0, wp2.z); t.rotation.y=rnd()*6.28; trees.add(t); placed++;
   }
   holeGroup.add(trees);
-  // flower pops near green + tee
-  const fCols=[0xff5da2,0xffd76a,0xff7b4f,0xc79bff,0xffffff];
-  const fGeo = new THREE.SphereGeometry(0.13,6,5);
+  // muted park planting near green + tee
+  const fCols=[0xf2e6a2,0xffffff,0xe8b4c8,0xd9d9d9,0xe6d7ff];
+  const fGeo = new THREE.SphereGeometry(0.09,6,5);
   const flowers = new THREE.InstancedMesh(fGeo, new THREE.MeshLambertMaterial({ color:0xffffff }), 240);
   const m4=new THREE.Matrix4(), col=new THREE.Color(); let fi=0;
-  for(let i=0;i<240;i++){
+  for(let i=0;i<150;i++){
     const nearPin = i<150; const cx = nearPin? h.pin[0]:0, cy = nearPin? h.pin[1]:0;
     const a=rnd()*6.28, r=(h.greenR+1.5)+rnd()*7;
     const x=cx+Math.cos(a)*r*(nearPin?1:0.4), y=cy+Math.sin(a)*r*(nearPin?1:0.4)+(nearPin?0:(rnd()*14-4));
@@ -629,7 +690,7 @@ function buildHole(idx){
   }
   flowers.count=fi; holeGroup.add(flowers);
   // gentle mounds in the rough for depth
-  const moundM = new THREE.MeshLambertMaterial({ color:0x35702c });
+  const moundM = new THREE.MeshLambertMaterial({ color:0x406f31 });
   for(let i=0;i<10;i++){ const x=(rnd()*2-1)*120, y=rnd()*(dist+60)-10;
     if (distToFairway(h,x,y) < h.fww/2+12) continue;
     const md = new THREE.Mesh(new THREE.SphereGeometry(9+rnd()*13, 10, 7), moundM);
@@ -643,10 +704,10 @@ function buildHole(idx){
   ballTrail.visible=false; holeGroup.add(ballTrail);
   // aim arrow + target ring
   aimGroup = new THREE.Group();
-  const aLine = new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,9,6), new THREE.MeshBasicMaterial({ color:0xffd76a }));
-  aLine.rotation.x=Math.PI/2; aLine.position.z=-4.5; aimGroup.add(aLine);
-  const aHead = new THREE.Mesh(new THREE.ConeGeometry(0.55,1.7,10), new THREE.MeshBasicMaterial({ color:0xffd76a }));
-  aHead.rotation.x=-Math.PI/2; aHead.position.z=-9.6; aimGroup.add(aHead);
+  const aLine = new THREE.Mesh(new THREE.PlaneGeometry(0.5,9), new THREE.MeshBasicMaterial({ color:0xffd76a, transparent:true, opacity:0.5, depthWrite:false, side:THREE.DoubleSide }));
+  aLine.rotation.x=-Math.PI/2; aLine.position.z=-4.5; aimGroup.add(aLine);
+  const aimHead = new THREE.Mesh(new THREE.RingGeometry(0.42,0.66,20), new THREE.MeshBasicMaterial({ color:0xffd76a, transparent:true, opacity:0.95, side:THREE.DoubleSide }));
+  aimHead.rotation.x=-Math.PI/2; aimHead.position.z=-9.6; aimGroup.add(aimHead);
   aimGroup.position.y=0.32; holeGroup.add(aimGroup);
   targetRing = new THREE.Mesh(new THREE.RingGeometry(1.5,1.95,28), new THREE.MeshBasicMaterial({ color:0xffd76a, transparent:true, opacity:0.9, side:THREE.DoubleSide }));
   targetRing.rotation.x=-Math.PI/2; targetRing.position.y=0.09; holeGroup.add(targetRing);
@@ -659,7 +720,7 @@ function buildHole(idx){
   scene.add(holeGroup);
 }
 
-/* ---------- AVATAR GOLFERS (v1.2) ----------
+/* ---------- AVATAR GOLFERS (v1.3) ----------
    Stylized 3D avatars in the Pixar/Mario direction: big rounded heads, soft
    toy-sheen bodies, faces with eyes/brows/nose/smile, per-character hats and
    builds. Rig: body > torsoG (twist/tilt) > headG + swingG (both arms + club
@@ -682,74 +743,73 @@ function ball3(r, mat, sx,sy,sz){ const m=new THREE.Mesh(new THREE.SphereGeometr
 function buildGolfer(char){
   if (golfer){ holeGroup.remove(golfer); }
   const b = char.build;
-  const M = c => new THREE.MeshPhongMaterial({ color:c, shininess:20 });
-  const skin=M(b.skin), shirt=M(b.torso), pants=M(b.legs), hatM=M(b.hat),
+  const M = c => new THREE.MeshPhongMaterial({ color:c, shininess:7 });
+  const skin=new THREE.MeshPhongMaterial({ color:b.skin, shininess:14 }), shirt=M(b.torso), pants=M(b.legs), hatM=M(b.hat),
         dark=M(0x1c1c22), gold=new THREE.MeshPhongMaterial({ color:0xffc93c, shininess:70 });
   const grp = new THREE.Group();
   const body = new THREE.Group(); grp.add(body);
   // legs (hip-pivot groups so the trail leg can lift in the follow-through)
   function leg(side){
     const g = new THREE.Group(); g.position.set(0.40*side, 2.5, 0);
-    g.add(bone(0,0,0, 0.03*side,-2.18,0.02, 0.27, pants));
-    const shoe = ball3(0.30, dark, 0.95,0.5,1.5); shoe.position.set(0.04*side,-2.32,0.10); g.add(shoe);
+    g.add(bone(0,0,0, 0.03*side,-2.18,0.02, 0.19, pants));
+    const shoe = ball3(0.24, dark, 0.85,0.42,1.55); shoe.position.set(0.04*side,-2.32,0.10); g.add(shoe);
     body.add(g); return g;
   }
   const legL = leg(-1), legR = leg(1);
   // pelvis + torso
-  const pelvis = ball3(0.80, pants, 1.02*b.wide, 0.62, 0.78); pelvis.position.y=2.62; body.add(pelvis);
+  const pelvis = ball3(0.72, pants, 1.0*b.wide, 0.55, 0.72); pelvis.position.y=2.62; body.add(pelvis);
   const torsoG = new THREE.Group(); torsoG.position.set(0, 2.75, 0); body.add(torsoG);
-  const torso = ball3(0.95, shirt, 1.0*b.wide, 1.12, 0.76); torso.position.y=0.95; torsoG.add(torso);
-  if (b.chain){ const chain = new THREE.Mesh(new THREE.TorusGeometry(0.36,0.05,8,20), gold);
-    chain.position.set(0,1.55,0.55); chain.rotation.x=1.15; torsoG.add(chain); }
+  const torso = ball3(0.88, shirt, 0.94*b.wide, 1.18, 0.62); torso.position.y=0.95; torsoG.add(torso);
+  if (b.chain){ const chain = new THREE.Mesh(new THREE.TorusGeometry(0.30,0.04,8,20), gold);
+    chain.position.set(0,1.55,0.42); chain.rotation.x=1.15; torsoG.add(chain); }
   // head + face
   const headG = new THREE.Group(); headG.position.set(0, 2.18, 0); torsoG.add(headG);
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.20,0.24,0.34,10), skin); neck.position.y=-0.08; headG.add(neck);
-  const head = ball3(0.66, skin); head.position.y=0.34; headG.add(head);
-  const nose = ball3(0.10, skin); nose.position.set(0,0.30,0.64); headG.add(nose);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.18,0.34,10), skin); neck.position.y=-0.08; headG.add(neck);
+  const head = ball3(0.46, skin); head.position.y=0.30; headG.add(head);
+  const nose = ball3(0.065, skin); nose.position.set(0,0.26,0.44); headG.add(nose);
   for (const s of [-1,1]){
-    const white = ball3(0.115, M(0xffffff)); white.position.set(0.23*s,0.44,0.56); headG.add(white);
-    const pupil = ball3(0.07, dark); pupil.position.set(0.23*s,0.44,0.635); headG.add(pupil);
-    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.24,0.055,0.05), M(0x2a2018));
-    brow.position.set(0.24*s,0.63,0.585); brow.rotation.z=-0.14*s; headG.add(brow);
-    const ear = ball3(0.12, skin); ear.position.set(0.65*s,0.32,0); headG.add(ear);
+    const pupil = ball3(0.05, dark); pupil.position.set(0.17*s,0.38,0.415); headG.add(pupil);
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.17,0.04,0.04), M(0x2a2018));
+    brow.position.set(0.175*s,0.50,0.42); brow.rotation.z=-0.12*s; headG.add(brow);
+    const ear = ball3(0.075, skin); ear.position.set(0.45*s,0.28,0); headG.add(ear);
   }
-  const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.15,0.032,6,14,Math.PI*0.8), M(0x7a3b2e));
-  mouth.position.set(0,0.16,0.585); mouth.rotation.z=Math.PI*1.1; headG.add(mouth);
-  if (b.head==='beard'){ const beard = ball3(0.60, M(b.beard), 0.98,0.78,0.62); beard.position.set(0,-0.04,0.27); headG.add(beard); }
-  if (b.head==='stubble'){ const stub = ball3(0.58, M(b.beard), 0.95,0.5,0.55); stub.position.set(0,-0.10,0.30); headG.add(stub); }
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.17,0.025,0.02), M(0x6b4034));
+  mouth.position.set(0,0.08,0.435); headG.add(mouth);
+  if (b.head==='beard'){ const beard = ball3(0.44, M(b.beard), 0.95,0.72,0.55); beard.position.set(0,-0.05,0.20); headG.add(beard); }
+  if (b.head==='stubble'){ const stub = ball3(0.43, M(b.beard), 0.95,0.45,0.5); stub.position.set(0,-0.09,0.21); headG.add(stub); }
   if (b.crown){
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.47,0.50,0.30,14), gold); band.position.y=0.86; band.castShadow=true; headG.add(band);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.37,0.24,14), gold); band.position.y=0.66; band.castShadow=true; headG.add(band);
     for (let i=0;i<5;i++){ const a=i/5*Math.PI*2;
-      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.095,0.26,8), gold);
-      spike.position.set(Math.cos(a)*0.44, 1.10, Math.sin(a)*0.44); spike.castShadow=true; headG.add(spike); }
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.07,0.20,8), gold);
+      spike.position.set(Math.cos(a)*0.33, 0.84, Math.sin(a)*0.33); spike.castShadow=true; headG.add(spike); }
   } else if (b.bucket){
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.54,0.60,0.44,14), hatM); top.position.y=0.80; top.castShadow=true; headG.add(top);
-    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.88,0.88,0.06,16), hatM); brim.position.y=0.60; headG.add(brim);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.40,0.45,0.34,14), hatM); top.position.y=0.62; top.castShadow=true; headG.add(top);
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.64,0.64,0.05,16), hatM); brim.position.y=0.48; headG.add(brim);
   } else {
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.70,14,8,0,Math.PI*2,0,Math.PI/2), hatM);
-    cap.position.y=0.42; cap.castShadow=true; headG.add(cap);
-    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.36,0.40,0.06,12), hatM);
-    brim.scale.set(1,1,1.7); brim.position.set(0,0.44,0.52); headG.add(brim);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.50,14,8,0,Math.PI*2,0,Math.PI/2), hatM);
+    cap.position.y=0.33; cap.castShadow=true; headG.add(cap);
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.27,0.30,0.05,12), hatM);
+    brim.scale.set(1,1,1.7); brim.position.set(0,0.35,0.38); headG.add(brim);
   }
   // arms + club: one swing assembly pivoted at the chest, both arms posed to the grip
   const swingG = new THREE.Group(); swingG.position.set(0, 1.62, 0.10); torsoG.add(swingG);
-  const shL=[-0.80*b.wide, 0.22, -0.02], shR=[0.80*b.wide, 0.22, -0.02];
-  const elL=[-0.98*b.wide, -0.72, 0.18], elR=[0.52, -0.78, 0.22];
+  const shL=[-0.66*b.wide, 0.22, -0.02], shR=[0.66*b.wide, 0.22, -0.02];
+  const elL=[-0.82*b.wide, -0.78, 0.16], elR=[0.46, -0.84, 0.20];
   // the ball sits 0.62 world units to the golfer's -x side (placeGolfer);
   // in local units that reach depends on this character's scale
   const reach = 0.62/(b.scale*0.34);
   const grip=[-reach*0.30, -1.68, 0.14];
-  swingG.add(bone(shL[0],shL[1],shL[2], elL[0],elL[1],elL[2], 0.21, shirt));
-  swingG.add(bone(elL[0],elL[1],elL[2], grip[0],grip[1],grip[2], 0.155, skin));
-  swingG.add(bone(shR[0],shR[1],shR[2], elR[0],elR[1],elR[2], 0.21, shirt));
-  swingG.add(bone(elR[0],elR[1],elR[2], grip[0]+0.10,grip[1]+0.16,grip[2]+0.02, 0.155, skin));
-  const hand1 = ball3(0.19, skin); hand1.position.set(grip[0],grip[1],grip[2]); swingG.add(hand1);
-  const hand2 = ball3(0.19, skin); hand2.position.set(grip[0]+0.10,grip[1]+0.16,grip[2]+0.02); swingG.add(hand2);
-  const elbowL = ball3(0.19, shirt); elbowL.position.set(elL[0],elL[1],elL[2]); swingG.add(elbowL);
-  const elbowR = ball3(0.19, shirt); elbowR.position.set(elR[0],elR[1],elR[2]); swingG.add(elbowR);
+  swingG.add(bone(shL[0],shL[1],shL[2], elL[0],elL[1],elL[2], 0.155, shirt));
+  swingG.add(bone(elL[0],elL[1],elL[2], grip[0],grip[1],grip[2], 0.115, skin));
+  swingG.add(bone(shR[0],shR[1],shR[2], elR[0],elR[1],elR[2], 0.155, shirt));
+  swingG.add(bone(elR[0],elR[1],elR[2], grip[0]+0.10,grip[1]+0.16,grip[2]+0.02, 0.115, skin));
+  const hand1 = ball3(0.13, skin); hand1.position.set(grip[0],grip[1],grip[2]); swingG.add(hand1);
+  const hand2 = ball3(0.13, skin); hand2.position.set(grip[0]+0.10,grip[1]+0.16,grip[2]+0.02); swingG.add(hand2);
+  const elbowL = ball3(0.14, shirt); elbowL.position.set(elL[0],elL[1],elL[2]); swingG.add(elbowL);
+  const elbowR = ball3(0.14, shirt); elbowR.position.set(elR[0],elR[1],elR[2]); swingG.add(elbowR);
   // club: grip -> head resting by the ball (local -x, ground)
   swingG.add(bone(grip[0],grip[1],grip[2], -reach,-4.16,-0.02, 0.045, M(0xd8d8e0)));
-  const chead = ball3(0.20, M(0x9aa2ae), 1.5,0.75,0.9); chead.position.set(-reach-0.03,-4.22,0.0); swingG.add(chead);
+  const chead = ball3(0.16, M(0x9aa2ae), 1.5,0.7,0.9); chead.position.set(-reach-0.03,-4.22,0.0); swingG.add(chead);
   grp.scale.setScalar(b.scale*0.34);
   golferRig = { body, torsoG, headG, swingG, legL, legR };
   golfer = grp; holeGroup.add(grp);
@@ -766,26 +826,26 @@ function poseGolfer(now, dt){
   const amp = S.puttMode? 0.45 : 1;
   if (S.phase==='charge'){
     const w = clamp(S.power, 0, 1), e = 1-Math.pow(1-w, 2);
-    swingX = 1.85*amp*e; torsoY = 0.55*e; torsoX = 0.14+0.10*e; headX = 0.30-0.16*e; bodyY -= 0.10*e;
+    swingX = 1.6*amp*e; torsoY = 0.45*e; torsoX = 0.14+0.10*e; headX = 0.30-0.16*e; bodyY -= 0.10*e;
   } else if (S.swingT!==undefined && S.swingT<1){
     if (!S.swingHold) S.swingT += dt/(S.puttMode? 0.5 : 0.7);
     const st = clamp(S.swingT, 0, 1), w = S.swingWind||0, we = 1-Math.pow(1-w, 2);
-    const start = 1.85*amp*we;
+    const start = 1.6*amp*we;
     if (st<0.28){ const u = st/0.28;
-      swingX = start*(1-u*u); torsoY = 0.55*we*(1-u); torsoX = 0.14+0.08*we*(1-u); headX = 0.27;
+      swingX = start*(1-u*u); torsoY = 0.45*we*(1-u); torsoX = 0.14+0.08*we*(1-u); headX = 0.27;
     } else { const u = (st-0.28)/0.72, e = 1-Math.pow(1-u, 3);
-      swingX = -2.05*amp*(0.3+0.7*w)*e; torsoY = -0.55*e; torsoX = 0.14-0.16*e; headX = 0.30-0.34*e;
+      swingX = -1.8*amp*(0.3+0.7*w)*e; torsoY = -0.45*e; torsoX = 0.14-0.16*e; headX = 0.30-0.34*e;
       bodyY += 0.05*e; legRX = -0.38*e;
     }
   } else if (S.phase==='celebrate' && S.reactKind){
     if (!S.reactHold) S.reactT = (S.reactT||0) + dt;
     const rt = S.reactT||0;
     if (S.reactKind==='great'){
-      bodyY = rt<1.7? Math.abs(Math.sin(rt*7))*0.42 : 0;
-      swingX = -2.65; torsoY = Math.sin(rt*7)*0.07; torsoX = -0.06; headX = -0.12;
+      bodyY = rt<1.7? Math.abs(Math.sin(rt*7))*0.30 : 0;
+      swingX = -2.3; torsoY = Math.sin(rt*7)*0.07; torsoX = -0.06; headX = -0.12;
     } else if (S.reactKind==='good'){
       bodyY = rt<0.55? Math.sin(rt/0.55*Math.PI)*0.16 : 0;
-      const up = rt<1.1; swingX = up? -1.95 : 0.06; torsoX = up? 0.02 : 0.14; headX = up? 0.05 : 0.30;
+      const up = rt<1.1; swingX = up? -1.7 : 0.06; torsoX = up? 0.02 : 0.14; headX = up? 0.05 : 0.30;
     } else { // bad — the roast slump
       torsoX = 0.40; headX = 0.52; swingX = 0.30; bodyY = -0.05+Math.sin(t*1.3)*0.012; torsoY = Math.sin(t*0.9)*0.03;
     }
@@ -938,6 +998,35 @@ function toast(msg, ms){ const t=$('toast'); t.textContent=msg; t.classList.add(
 function fmtDiff(d){ return d===0?'E':(d>0?'+'+d:''+d); }
 function totalDiff(){ let t=0; S.scores.forEach((s,i)=>{ if(s!=null) t+=s-HOLES[i].par; }); return t; }
 
+// How far the shot travels at a given power with a perfect needle (game's own math).
+function predictDist(p){
+  if (S.puttMode || S.club==='putter') return PUTT_MAX_FT * clamp(p,0.02,1.15); // feet
+  const sb={x:S.ball.x,y:S.ball.y}, sl=S.lie, si=S.instant; S.instant=true; S.preview=true;
+  const r=computeShot(clamp(p,0.02,1.15), 0);
+  S.ball=sb; S.lie=sl; S.instant=si; S.preview=false;
+  return Math.hypot(r.end.x-sb.x, r.end.y-sb.y); // yards
+}
+function distUnit(){ return (S.puttMode || S.club==='putter' || S.lie==='green') ? 'FT' : 'YD'; }
+function drawYard(txt){
+  const c=yardCtx; if(!c) return;
+  c.clearRect(0,0,512,144);
+  c.font='900 84px Archivo, Arial, sans-serif'; c.textAlign='center'; c.textBaseline='middle';
+  c.lineWidth=16; c.strokeStyle='rgba(10,10,10,0.92)'; c.strokeText(txt,256,74);
+  c.fillStyle='#ffd76a'; c.fillText(txt,256,74);
+  if (yardTex) yardTex.needsUpdate=true;
+}
+function updateMeterScale(){
+  const tk=$('meter-ticks'); if(!tk) return;
+  if (S.phase!=='aim' && S.phase!=='charge') return;
+  const unit=distUnit();
+  tk.innerHTML='';
+  [0,0.25,0.5,0.75,1].forEach(f=>{
+    const s=document.createElement('span'); s.className='mtick';
+    s.style.left=(f*100)+'%';
+    s.innerHTML='<i></i>'+(f===0?'0':Math.round(predictDist(f*1.15)))+(f===1?' '+unit:'');
+    tk.appendChild(s);
+  });
+}
 function updateHUD(){
   const h=HOLES[S.hole];
   $('pill-hole').textContent = 'HOLE '+(S.hole+1)+' · PAR '+h.par;
@@ -945,6 +1034,9 @@ function updateHUD(){
   const d=holeDist();
   if (S.lie==='green') $('pill-dist').innerHTML = Math.round(d*3)+'<small>FEET TO PIN</small>';
   else $('pill-dist').innerHTML = Math.round(d)+'<small>YDS TO PIN</small>';
+  if (S.lie==='green') $('meter-dist').innerHTML = Math.round(d*3)+' FT<small>TO PIN</small>';
+  else $('meter-dist').innerHTML = Math.round(d)+' YD<small>TO PIN</small>';
+  updateMeterScale();
   $('chip-stroke').textContent = 'Stroke '+(S.strokes+1)+' · '+ (S.lie||'').toUpperCase();
   $('wind-arr').style.transform = 'rotate('+(S.wind.dir*180/Math.PI - 90 + S.aim)+'deg)';
   $('wind-val').textContent = S.wind.mph;
@@ -962,7 +1054,7 @@ function buildClubBar(){
 }
 function selectClub(id){
   if (id==='putter' && S.lie!=='green' && holeDist()>17){ toast('Putter\u2019s for the green — get it close first'); return; }
-  S.club=id; S.puttMode = (id==='putter'); AU.click(); buildClubBar(); updateAimVisuals();
+  S.club=id; S.puttMode = (id==='putter'); AU.click(); buildClubBar(); updateAimVisuals(); updateMeterScale();
 }
 function aimAtPin(){ const h=HOLES[S.hole]; S.aim = Math.atan2(h.pin[0]-S.ball.x, h.pin[1]-S.ball.y)/D2R; }
 
@@ -990,6 +1082,7 @@ function placeGolfer(){
 }
 function enterAim(){
   S.phase='aim'; aimAtPin(); S.club=suggestClub(); S.puttMode=(S.club==='putter');
+  $('power-pct').textContent=''; $('meter-fill').style.width='0%';
   placeGolfer(); placeBall(); buildClubBar(); updateHUD(); updateAimVisuals();
 }
 function updateAimVisuals(){
@@ -1034,6 +1127,7 @@ function doSwing(power, needle){
   if (S.puttMode){ res=computePutt(power, needle); res.isPutt=true; }
   else res=computeShot(power, needle);
   S.lastResult=res;
+  $('power-pct').textContent='STOPPED · '+Math.round(predictDist(power))+' '+distUnit();
   if (S.instant){ applyResult(res); return res; }
   S.phase='flight';
   const pts=res.path; let total=0;
@@ -1296,6 +1390,33 @@ function loop(){
   // water shimmer + flag + fountain
   for(const m of waterMats){ if(m.map){ m.map.offset.x += dt*0.02; m.map.offset.y += dt*0.013; } }
   if (flagGroup) flagGroup.userData.flag.rotation.y = Math.sin(now*0.003)*0.35;
+  // flag pull: on the green, putting pulls the stick out and lays it aside
+  if (flagStick){
+    const wantPull = (S.puttMode && (S.phase==='aim'||S.phase==='charge'||S.phase==='flight')) ? 1 : 0;
+    flagPull += (wantPull-flagPull)*Math.min(1, dt*3.2);
+    if (Math.abs(wantPull-flagPull)<0.003) flagPull=wantPull;
+    flagStick.rotation.z = flagPull*1.45;
+    flagStick.position.y = Math.sin(flagPull*Math.PI)*1.5 + flagPull*0.12;
+    flagStick.position.x = flagPull*0.3;
+  }
+  // pin marker: big arrow + live yardage, gives way at close range / when putting
+  if (markerGroup){
+    let bx=S.ball.x, by=S.ball.y;
+    if (S.phase==='flight' && ballMesh){ bx=ballMesh.position.x; by=-ballMesh.position.z; }
+    const dPin=Math.hypot(HOLES[S.hole].pin[0]-bx, HOLES[S.hole].pin[1]-by);
+    const showMarker = !S.puttMode && S.phase!=='celebrate' && dPin>14;
+    markerGroup.visible=showMarker; if (yardSprite) yardSprite.visible=showMarker;
+    if (showMarker){
+      const camD=camera.position.distanceTo(markerGroup.position);
+      const ms=clamp(camD*0.028, 1.1, 4.6);
+      markerGroup.scale.set(ms,ms,ms);
+      markerGroup.position.y = 11.5 + Math.sin(now*0.0022)*0.7;
+      markerGroup.rotation.y = now*0.0012;
+      if (yardSprite) yardSprite.position.y = markerGroup.position.y + 3.2*ms + 1.2;
+      const ydTxt = S.lie==='green' ? Math.round(dPin*3)+' FT' : Math.round(dPin)+' YD';
+      if (ydTxt!==lastYardShown){ lastYardShown=ydTxt; drawYard(ydTxt); }
+    }
+  }
   if (fountainPts){ const u=fountainPts.userData, pos=fountainPts.geometry.attributes.position;
     for(let i=0;i<u.n;i++){ const sd=u.seed[i]; const ph=((now*0.0006)+sd)%1;
       const ang=sd*6.28, r=0.4+ph*2.6;
@@ -1317,7 +1438,8 @@ function loop(){
   if (S.phase==='charge'){ S.power=clamp((now-S.chargeStart)/1150*1.15, 0, 1.15);
     const sw=$('btn-swing'); sw.querySelector('.fill').style.width=(S.power/1.15*100)+'%';
     sw.classList.toggle('over', S.power>1);
-    $('power-pct').textContent='POWER '+Math.round(S.power*100)+'%'; }
+    $('meter-fill').style.width=(S.power/1.15*100)+'%';
+    if (!S._ydT || now-S._ydT>80){ S._ydT=now; $('power-pct').textContent='≈ '+Math.round(predictDist(S.power))+' '+distUnit(); } }
   if (now-lastNeedleUpd>16){ lastNeedleUpd=now;
     const ne=needleErrNow(now);
     $('meter-needle').style.left=((ne/2+0.5)*100)+'%';
@@ -1376,10 +1498,15 @@ window.__golf = {
   endFeedbackNow(){ endFeedback(); },
   needlePeriodMs(){ return needlePeriod(); },
   needleErrAt(t){ return needleErrNow(t); },
+  flagState(){ return { puttMode:S.puttMode, phase:S.phase, pull:Math.round(flagPull*100)/100 }; },
+  enterAim(){ enterAim(); },
+  markerState(){ return { visible:!!(markerGroup&&markerGroup.visible), yard:lastYardShown }; },
+  meterState(){ const t=[...document.querySelectorAll('.mtick')].map(e=>e.textContent.trim());
+    return { ticks:t, dist:document.getElementById('meter-dist').textContent.trim(), pct:document.getElementById('power-pct').textContent.trim() }; },
   swingPose(t, wind){ if (wind!==undefined) S.swingWind=wind; S.swingT=t; S.swingHold=true; },
   swingGo(){ S.swingHold=false; },
   reactPose(kind, t){ S.reactKind=kind; S.reactT=t||0; S.reactHold=true; if (golfer) golfer.visible=true; },
-  version:'hcg-v1.2',
+  version:'hcg-v1.3',
 };
 </script>
 </body>
