@@ -6,7 +6,7 @@
    (see ../compare/best-parts.md); all code, names and art are original
    J-Dawgs work. Throw integrity (parseThrow deadzone + dip averaging,
    needle centre snap) carried over verbatim from the proven v3 build.
-   (c) 2026 J-Dawgs Industries LLC. */
+   (c) 2026 J-Dawgs Industries. */
 'use strict';
 
 /* ================= lane & physics constants (metres) ================= */
@@ -53,7 +53,12 @@ const BALLS = [
   { id: 'void-walker',    name: 'Void Walker',     type: 'Power',   rarity: 'Epic',   stats: { power: 18, spin: 8,  accuracy: 7,  control: 6  }, skin: { base: '#05060a', glow: '#9d6bff', swirl: '#4b1d96' }, blurb: 'A black hole in ball form. Bends late and hits like a truck.' },
   { id: 'pulsar',         name: 'Pulsar',          type: 'Bounce',  rarity: 'Epic',   stats: { power: 12, spin: 7,  accuracy: 8,  control: 8  }, skin: { base: '#062a33', glow: '#3ff7e0', swirl: '#0e7f8c' }, blurb: 'A spinning neutron star. Pins leave the deck at escape velocity.' },
   { id: 'quasar-queen',   name: 'Quasar Queen',    type: 'Precise', rarity: 'Epic',   stats: { power: 12, spin: 6,  accuracy: 15, control: 10 }, skin: { base: '#2a0a3a', glow: '#e07bff', swirl: '#a03fd9' }, blurb: 'The brightest object in the alley. Control like a laser.' },
+  { id: 'galaxy-chrome',  name: 'Galaxy Chrome',   type: 'Power',   rarity: 'Legendary', unlockCards: 12, stats: { power: 19, spin: 9,  accuracy: 13, control: 10 }, skin: { base: '#0b0d14', glow: '#e8f4ff', swirl: '#7a5cff', pattern: 'galaxy' }, blurb: 'Black chrome shot through with the whole colour mix — red, blue, green, purple, silver. The best ball in the building, and it looks like it.' },
 ];
+/* Cards needed to unlock a ball (v18 progression): the roster
+   standard is UNLOCK_CARDS; a ball may carry its own price
+   (Galaxy Chrome, the top of the rack, costs more). */
+function unlockCost(ball) { return (ball && ball.unlockCards) || UNLOCK_CARDS; }
 const BALL_BY_ID = Object.fromEntries(BALLS.map(b => [b.id, b]));
 const MAX_LEVEL = 10;
 const UNLOCK_CARDS = 5;
@@ -168,6 +173,90 @@ function endFrame(side, ev) {
   resetRack(side);
 }
 
+/* ================= generalized N-frame game (v11) =================
+   The local 2-player game plays a FULL ten frames. These are the
+   5-frame functions above generalized: frames 1..N-1 standard, frame
+   N plays 10th-frame rules (strike -> fresh rack and keep going, max
+   3 balls; spare on balls 1+2 earns a fill ball at a fresh rack).
+   Standard bowling scoring throughout. The 5-frame originals above
+   are untouched and still drive career/practice. */
+function scoreGameN(rolls, N) {
+  let total = 0, ri = 0;
+  const frames = [];
+  for (let f = 0; f < N; f++) {
+    const start = ri;
+    if (f < N - 1) {
+      if (rolls[ri] === 10) { total += 10 + (rolls[ri + 1] || 0) + (rolls[ri + 2] || 0); ri += 1; }
+      else if ((rolls[ri] || 0) + (rolls[ri + 1] || 0) === 10) { total += 10 + (rolls[ri + 2] || 0); ri += 2; }
+      else { total += (rolls[ri] || 0) + (rolls[ri + 1] || 0); ri += 2; }
+    } else {
+      const mine = rolls.slice(ri);
+      total += mine.reduce((a, b) => a + b, 0);
+      ri += mine.length;
+    }
+    frames.push({ rolls: rolls.slice(start, ri), cum: total });
+  }
+  return { total, frames };
+}
+function scoreSoFarN(rolls, N) {
+  let total = 0, ri = 0;
+  const frames = [];
+  for (let f = 0; f < N; f++) {
+    const start = ri;
+    let cum = null;
+    if (f < N - 1) {
+      if (rolls[ri] === undefined) { frames.push({ rolls: [], cum: null }); break; }
+      if (rolls[ri] === 10) {
+        if (rolls[ri + 1] !== undefined && rolls[ri + 2] !== undefined) { total += 10 + rolls[ri + 1] + rolls[ri + 2]; cum = total; }
+        ri += 1;
+      } else if (rolls[ri + 1] === undefined) { frames.push({ rolls: rolls.slice(start), cum: null }); ri += 1; break; }
+      else if (rolls[ri] + rolls[ri + 1] === 10) {
+        if (rolls[ri + 2] !== undefined) { total += 10 + rolls[ri + 2]; cum = total; }
+        ri += 2;
+      } else { total += rolls[ri] + rolls[ri + 1]; cum = total; ri += 2; }
+    } else {
+      const mine = rolls.slice(ri);
+      if (mine.length) { total += mine.reduce((a, b) => a + b, 0); cum = total; }
+      ri += mine.length;
+    }
+    frames.push({ rolls: rolls.slice(start, ri), cum });
+  }
+  return { total, frames };
+}
+function newSideN(N) {
+  const s = newSide();
+  s.frames = N;
+  return s;
+}
+function feedRollN(side, pinsDownNums) {
+  const N = side.frames || 5, last = N - 1;
+  const down = pinsDownNums.slice();
+  side.rolls.push(down.length);
+  side.frameRolls.push(down.length);
+  side.standing = side.standing.filter(n => !down.includes(n));
+  const ev = { frameEnded: false, matchEnded: false, newRack: false, pins: down.length };
+  const f = side.frame, fr = side.frameRolls;
+  if (f < last) {
+    if (side.ball === 0 && down.length === 10) { endFrame(side, ev); }
+    else if (side.ball === 1) { endFrame(side, ev); }
+    else { side.ball = 1; }
+  } else {
+    if (side.ball === 0) {
+      if (down.length === 10) { resetRack(side); ev.newRack = true; }
+      side.ball = 1;
+    } else if (side.ball === 1) {
+      const first = fr[0];
+      if (first === 10) {
+        if (down.length === 10) { resetRack(side); ev.newRack = true; }
+        side.ball = 2;
+      } else if (first + down.length === 10) { resetRack(side); ev.newRack = true; side.ball = 2; }
+      else { endFrame(side, ev); }
+    } else { endFrame(side, ev); }
+  }
+  if (side.frame > last) { side.done = true; ev.matchEnded = true; }
+  return ev;
+}
+
 /* ================= physics — rigid-body pins on the lane plane ========
    Ball and pins are rigid bodies in the lane plane (x across, z down
    the lane): impulse collisions with restitution, pin-on-pin chains,
@@ -176,6 +265,50 @@ function endFrame(side, ev) {
    The 3D layer renders height/topple from these states. */
 function ballMass(stats) { return 3.4 + stats.power * 0.32; }
 function pinExitBoost(ballDef) { return ballDef.type === 'Bounce' ? 1.30 : 1.10; }
+
+/* Hard throws run straight (v15, Joshua 2026-12-04: "when you throw
+   the ball hard it's easy to throw it straight"). Hook is a grip
+   effect: past a hard-throw speed the ball outruns its grip and the
+   lateral hook force fades to a whisper. The fade keys on the throw's
+   power (initial ball speed is a fixed function of it in createThrow
+   below): full hook at or below 0.86 power — every tuned line, the
+   AI's line search and the needle game live at or under that — then a
+   smoothstep fade to 3% at max power. Measured in sim3d: a max-power
+   throw with full spin deviates ~0.07 m at the pins instead of ~2 m;
+   a soft throw with the same spin keeps its full curve. */
+function hookSpeedFactor(power) {
+  const P0 = 0.86, FLOOR = 0.03;
+  if (power <= P0) return 1;
+  const t = Math.min(1, (power - P0) / (1 - P0));
+  const s = t * t * (3 - 2 * t);
+  return 1 - (1 - FLOOR) * s;
+}
+
+/* Down the middle = straight, forgivingly (v16, Joshua 2026-12-04:
+   "make it easy when you throw it hard down the middle to throw it
+   straight with a case on your phone... everybody has a screen
+   protector"; v18: the forgiveness now works at EVERY power, not
+   just max — a medium flick through a case carries the same slop).
+   A real flick is never pixel-straight: a few degrees of lateral
+   slop is in every human flick, and each degree is ~0.3 m at the
+   pins. So when a HUMAN throw was aimed at the middle (|aimDeg|
+   <= 2 — a deliberate angle set on the lane is never second-
+   guessed) AND the total launch angle is small (full correction
+   inside 3 deg, fading out by 5 deg), the residual angle is scaled
+   toward zero: 45% at a soft throw, ramping to 96% at max power
+   (a 2 deg slop at full power launches at 0.08 deg). Deliberate
+   angles of 5 deg or more pass through untouched at any power.
+   Applied by the human gesture path only (gestureEnd); the AI
+   never routes through here. */
+function launchStraighten(angleDeg, power, aimDeg) {
+  if (Math.abs(aimDeg) > 2 || Math.abs(angleDeg) >= 5) return angleDeg;
+  const s = Math.max(0, Math.min(1, (power - 0.3) / 0.7));
+  const ss = s * s * (3 - 2 * s);
+  const strength = 0.45 + 0.51 * ss;
+  const a = Math.abs(angleDeg);
+  const w = a <= 3 ? 1 : 1 - (a - 3) / 2;
+  return angleDeg * (1 - strength * w);
+}
 
 /* params: { startX, angleDeg, power 0..1, hook -1..1, loft 0..1 }
    hookFactor: lane oil (1.0 neutral default). */
@@ -192,7 +325,7 @@ function createThrow(ballDef, stats, params, pins, hookFactor) {
     },
     pins: pins.map(p => ({ ...p })),
     t: 0, events: [], hook: params.hook,
-    maxHookAccel: (stats.spin / 10) * 2.7 * (hookFactor || 1),
+    maxHookAccel: (stats.spin / 10) * 2.7 * (hookFactor || 1) * hookSpeedFactor(params.power),
   };
 }
 
@@ -294,23 +427,43 @@ function pinsDown(st) { return st.pins.filter(p => p.down).map(p => p.n); }
 function standingPins(st) { return st.pins.filter(p => !p.down && !p.gone); }
 
 /* ================= gesture parsing (pure) =================
-   Carried over from the proven v3 build. parseThrow reads the WHOLE
-   gesture from its shape: find the bottom of the backswing (the
-   deepest sample), then measure how far and how fast the finger rose
-   out of it. Direction is read robustly: both ends of the flick are
-   averaged over neighbouring samples (lift-off spikes and dip jitter
-   wash out) and the raw angle passes a +/-4.5 deg deadzone — inside it
-   the throw snaps to dead straight; a deliberate sideways flick keeps
-   the excess at 0.55 gain (full +/-9 deg still reachable).
+   parseThrow reads the WHOLE gesture from its shape: find the bottom
+   of the backswing (the deepest sample), then measure how far and how
+   fast the finger rose out of it. Power still comes from the peak
+   rise speed (bestVy), as in the v3 build.
+   Direction was REBUILT 2026-12-03 (touch-fidelity audit, Joshua's
+   order: "it needs to be correct to your finger on the pad"). The v3
+   read took the chord from the dip to the release point and passed it
+   through a +/-4.5 deg deadzone at 0.55 gain — measured on real touch
+   streams, a 10 deg finger flick launched at 3.0 deg and a 20 deg
+   flick at 8.5 deg, and the chord made an early-curve flick and a
+   late-curve flick parse identically. The new read fits the finger's
+   direction over the decisive back half of the flick (least squares
+   of x on y for samples between 40% and 92% of the rise, the peel-off
+   sample excluded): an early curve that straightens before release
+   now reads straight, a curve through the release reads its angle,
+   and tremor averages out across the fit instead of being hidden by
+   a deadzone. (v18: the deadzone is now +/-2.5 deg at 0.85 gain —
+   see the grace note at the read itself; the fit is unchanged.)
    samples: [{x, y, t}] CSS px, y down, t in ms (event timeStamps).
-   Returns { power, errDeg, loft, from } or null (not a throw). */
+   Returns { power, errDeg, loft, from, dipT } or null (not a throw).
+   `from` (the peak-velocity sample) still drives power only; the
+   hook needle is timed from dipT, the bottom of the backswing — the
+   moment the player commits the flick — never from `from`, whose
+   position inside the flick depends on the flick's speed profile. */
 function parseThrow(samples) {
   if (!samples || samples.length < 3) return null;
   let di = 0;
   for (let i = 1; i < samples.length; i++) if (samples[i].y >= samples[di].y) di = i;
   const deep = samples[di], last = samples[samples.length - 1];
   const rise = deep.y - last.y;
-  if (rise < 26) return null;
+  /* v18 thresholds: a throw used to need a 26 px rise at 170 px/s
+     before the game would even admit it happened — a short, honest
+     flick (the kind a casual player makes on a small phone) read
+     as "not a throw" and the ball just sat there. 20 px / 130 px/s
+     now registers, and the power curve below gives that flick a
+     soft but real roll instead of nothing. */
+  if (rise < 20) return null;
   let bestVy = 0, from = deep;
   for (let i = di; i < samples.length; i++) {
     const s = samples[i];
@@ -323,27 +476,70 @@ function parseThrow(samples) {
     const vyJump = rise / 0.28;
     if (vyJump > bestVy) { bestVy = vyJump; from = deep; }
   }
-  if (bestVy < 170) return null;
-  const power = Math.min(1, Math.max(0.10, (bestVy - 120) / 2100));
-  const nearX = (idx, ms) => {
-    const tC = samples[idx].t;
-    let sx = 0, n = 0;
-    for (let i = Math.max(0, idx - 2); i <= Math.min(samples.length - 1, idx + 2); i++) {
-      if (Math.abs(samples[i].t - tC) <= ms) { sx += samples[i].x; n++; }
+  if (bestVy < 130) return null;
+  /* v18 power curve: (vy-100)/1650 — a medium phone flick
+     (~900 px/s) now rolls at ~0.48 instead of ~0.37, and a strong
+     flick reaches full power without needing a full-arm swipe. */
+  const power = Math.min(1, Math.max(0.08, (bestVy - 100) / 1650));
+  /* Direction: least-squares fit of x on y over the back half of the
+     flick (rise fraction 0.40..0.92, final peel-off sample excluded).
+     Falls back to the dip->release chord when the flick is too short
+     or too sparse for a fit. */
+  let rawDeg = null;
+  let curveDeg = null;
+  {
+    const fit = (f0, f1, minPts, minDen) => {
+      const pts = [];
+      for (let i = di; i < samples.length - 1; i++) {
+        const f = (deep.y - samples[i].y) / rise;
+        if (f >= f0 && f <= f1) pts.push(samples[i]);
+      }
+      if (pts.length < minPts) return null;
+      let mx = 0, my = 0;
+      for (const s of pts) { mx += s.x; my += s.y; }
+      mx /= pts.length; my /= pts.length;
+      let num = 0, den = 0;
+      for (const s of pts) { num += (s.x - mx) * (s.y - my); den += (s.y - my) * (s.y - my); }
+      if (den <= minDen) return null;
+      const slope = -num / den; // dx per px of rise
+      // Trust the fit only when the finger actually travelled a line
+      // in the window. A path that oscillates inside the window (a
+      // wiggle, not a throw direction) leaves large residuals; for
+      // those the honest read is the whole-flick chord below.
+      let res = 0;
+      for (const s of pts) res += Math.pow(s.x - (mx + slope * (my - s.y)), 2);
+      if (Math.sqrt(res / pts.length) > 6) return null;
+      return Math.atan2(slope, 1) * 180 / Math.PI;
+    };
+    // Preferred: >=3 samples across the back half. Sparse streams
+    // (slow digitizers) degrade to a 2-sample fit over a wider span
+    // before giving up on the fit entirely.
+    rawDeg = fit(0.40, 0.92, 3, 900);
+    if (rawDeg === null) rawDeg = fit(0.35, 0.95, 2, 2400);
+    if (rawDeg === null) {
+      rawDeg = Math.atan2(last.x - deep.x, Math.max(40, rise)) * 180 / Math.PI;
     }
-    return n ? sx / n : samples[idx].x;
-  };
-  const fromX = nearX(di, 60);
-  let relX = last.x, rn = 1;
-  for (let i = samples.length - 2; i >= 0 && last.t - samples[i].t <= 40; i--) { relX += samples[i].x; rn++; }
-  relX /= rn;
-  const dx = relX - fromX;
-  const rawDeg = Math.atan2(dx, Math.max(40, rise)) * 180 / Math.PI;
-  const DEAD_DEG = 4.5;
+    // v18: the flick's CURVE — how much the finger's direction
+    // changed between the first part of the rise and the release
+    // half. This is the new hook source (it replaces the pull-back
+    // needle): bend your flick and the ball bends with it; flick
+    // straight and the curve reads ~0 no matter how the gesture
+    // was timed. Positive = bending toward screen-right.
+    const earlyDeg = fit(0.05, 0.45, 3, 900);
+    curveDeg = (earlyDeg === null || rawDeg === null) ? null : rawDeg - earlyDeg;
+  }
+  /* v18 grace: the tremor deadzone widens to +/-2.5 deg and the
+     angle past it is read at 0.85 gain — a fifth of a casual
+     flick's lateral error is forgiven before it ever reaches the
+     lane, while a deliberate diagonal (9 deg+) still reads big. */
+  const DEAD_DEG = 2.5;
   const errDeg = Math.abs(rawDeg) <= DEAD_DEG ? 0
-    : Math.max(-9, Math.min(9, Math.sign(rawDeg) * (Math.abs(rawDeg) - DEAD_DEG) * 0.55));
-  const loft = Math.max(0, Math.min(1, (power - 0.78) / 0.22)) * 0.9;
-  return { power, errDeg, loft, from: deep };
+    : Math.max(-9, Math.min(9, Math.sign(rawDeg) * (Math.abs(rawDeg) - DEAD_DEG) * 0.85));
+  /* v18: loft only on a genuinely hard throw (power > 0.85) — a
+     medium flick used to start ballooning at 0.78, floating over
+     the oil and landing who-knows-where. */
+  const loft = Math.max(0, Math.min(1, (power - 0.85) / 0.15)) * 0.9;
+  return { power, errDeg, loft, curveDeg, from: deep, dipT: deep.t };
 }
 /* Hook needle: sweeps while the player holds the pull-back. Slower
    sweep = higher Control. Value -1..1; 0 = dead centre = straight. */
@@ -479,9 +675,12 @@ function openCase(rand) {
 }
 
 /* ================= save ================= */
+/* v18: a new player starts with a few basic balls open (the three
+   Commons below); the rest of the rack is earned. */
+const STARTER_BALLS = ['house-rock', 'chrome-comet', 'starlight'];
 function defaultSave() {
   const balls = {};
-  for (const b of BALLS) balls[b.id] = { owned: b.id === 'house-rock', level: 1, cards: 0 };
+  for (const b of BALLS) balls[b.id] = { owned: STARTER_BALLS.includes(b.id), level: 1, cards: 0 };
   return {
     v: 1, chips: 150, trophies: 0,
     ladder: 0,               // next rival index to beat
@@ -496,9 +695,10 @@ function defaultSave() {
 
 const api = {
   LANE, rackPositions, makeRack,
-  BALLS, BALL_BY_ID, MAX_LEVEL, UNLOCK_CARDS, ballStatsAt, upgradeCost,
+  BALLS, BALL_BY_ID, MAX_LEVEL, UNLOCK_CARDS, unlockCost, STARTER_BALLS, ballStatsAt, upgradeCost,
   scoreGame5, scoreSoFar5, newSide, feedRoll,
-  ballMass, createThrow, stepThrow, runThrow, pinsDown, standingPins,
+  scoreGameN, scoreSoFarN, newSideN, feedRollN,
+  ballMass, hookSpeedFactor, launchStraighten, createThrow, stepThrow, runThrow, pinsDown, standingPins,
   parseThrow, needleValue, effectiveHook,
   RIVALS, LEAGUE_TIERS, leagueTier, trophyDelta, rng, rivalBall, aiChooseParams,
   ACHIEVEMENTS, MISSIONS, openCase, defaultSave,
