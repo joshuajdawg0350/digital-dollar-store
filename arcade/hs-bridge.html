@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hustle City Arcade — high-score bridge</title>
+<meta name="robots" content="noindex">
+</head>
+<body>
+<script>
+/* Hustle City Arcade — high-score bridge.
+   This page lives on the arcade's origin (digitaldollarstore.org). Three of
+   the arcade's games are hosted on jdawgsindustries.com, and browsers will
+   not let those pages touch this origin's localStorage directly. A game
+   embeds this page in a hidden frame and posts its score here; this page
+   checks the sender is really one of our game pages, files the score on
+   the arcade board (same key/format as arcade/hs.js), and answers back. */
+(function () {
+  "use strict";
+  var ALLOWED_ORIGINS = ["https://jdawgsindustries.com"];
+  var KEY = "hcArcadeScoresV1";
+  var KEEP = 50;
+  var LOWER = { golf: true };
+  var GAMES = ["dragRacing","hc1","hc2","craps","solitaire","slotsClassics",
+    "slotsSkyline","slotsLuxe","playMidas","holdem","cosmicBowling","farms",
+    "spades","golf"];
+
+  function today() {
+    var d = new Date(), p = function (n) { return (n < 10 ? "0" : "") + n; };
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+  }
+  function cleanName(s) {
+    s = String(s == null ? "" : s).replace(/[<>&"']/g, "").replace(/\s+/g, " ").trim();
+    return s.slice(0, 12) || "PLAYER";
+  }
+  window.addEventListener("message", function (e) {
+    if (ALLOWED_ORIGINS.indexOf(e.origin) < 0) return;
+    var d = e.data;
+    if (!d || d.type !== "hc-hs-save") return;
+    if (GAMES.indexOf(d.game) < 0) return;
+    var score = Math.round(Number(d.score) || 0);
+    if (!(score > 0)) return;
+    try {
+      var raw = localStorage.getItem(KEY);
+      var board = raw ? JSON.parse(raw) : {};
+      if (!board || typeof board !== "object") board = {};
+      var arr = Array.isArray(board[d.game]) ? board[d.game] : [];
+      arr.push({ n: cleanName(d.name), s: score, d: today() });
+      var lower = !!LOWER[d.game];
+      arr.sort(function (a, b) {
+        return lower ? (a.s - b.s) || (a.d < b.d ? -1 : 1)
+                     : (b.s - a.s) || (a.d < b.d ? -1 : 1);
+      });
+      board[d.game] = arr.slice(0, KEEP);
+      localStorage.setItem(KEY, JSON.stringify(board));
+    } catch (err) { /* storage unavailable — no ack, the game falls back */ return; }
+    if (e.source) e.source.postMessage({ type: "hc-hs-saved", game: d.game }, e.origin);
+  });
+})();
+</script>
+</body>
+</html>
