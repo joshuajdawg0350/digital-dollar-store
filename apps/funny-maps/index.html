@@ -1113,12 +1113,42 @@ function reverseRoute(rt){
 /* ---------- speech: instruction first, garnish after ---------- */
 const speechQ = []; let speaking = false, speechToken = 0;
 const lastLineIdx = {};
+/* FIX 2 (Joshua, Dec 5 live drive): Jermaine — "slow down talking
+   about the cops so much — every joke doesn't need to be about the
+   cops." Cop-themed line indices in Jermaine's recorded book,
+   hand-audited line by line against his script. The gate: a cop line
+   is eligible only once at least 7 non-cop Jermaine joke picks have
+   played (at most ~1 in 8 joke slots, never back-to-back — a cop
+   pick resets the count to zero). Selection only: no lines added,
+   none synthesized; when a pool holds only cop lines and the gate
+   is closed, the pick is silence (-1) and the caller logs it like
+   any missing line. Landmark callouts feed the same counter (see
+   speakLandmark). */
+const JERMAINE_COP_LINES = {
+  opener: [], depart: [0, 1, 2], left: [1], right: [1], slightLeft: [0, 1],
+  slightRight: [0], sharpLeft: [], sharpRight: [], uturn: [], roundabout: [1],
+  merge: [], straight: [0], recalc: [1, 4], traffic: [2], arrive: [0, 2],
+  landmark: [0, 2, 4, 5, 7]
+};
+let jermaineSinceCop = 7;  /* a trip may open with one; never two in a row */
 function pickLineIdx(charK, key){
   const lines = CHARS[charK].lines[key]; if (!lines || !lines.length) return -1;
-  let i = Math.floor(Math.random() * lines.length);
   const lk = charK + ':' + key;
-  if (lines.length > 1 && lastLineIdx[lk] === i) i = (i + 1) % lines.length;
-  lastLineIdx[lk] = i; return i;
+  let pool = lines.map((t, i) => i);
+  if (charK === 'jermaine'){
+    const cops = JERMAINE_COP_LINES[key] || [];
+    if (cops.length && jermaineSinceCop < 7){
+      pool = pool.filter(i => !cops.includes(i));
+      if (!pool.length) return -1;  /* only cop lines in this slot and the gate is closed: silence (voice law) */
+    }
+  }
+  let i = pool[Math.floor(Math.random() * pool.length)];
+  if (pool.length > 1 && lastLineIdx[lk] === i) i = pool[(pool.indexOf(i) + 1) % pool.length];
+  lastLineIdx[lk] = i;
+  if (charK === 'jermaine'){
+    if ((JERMAINE_COP_LINES[key] || []).includes(i)) jermaineSinceCop = 0; else jermaineSinceCop++;
+  }
+  return i;
 }
 function pickLine(charK, key){
   const i = pickLineIdx(charK, key);
@@ -1213,6 +1243,7 @@ function speakAs(charK, text, kind){
   enqueueSpeech(text, kind, null, charK);
 }
 function enqueueSpeech(text, kind, meta, charK, audio){
+  lastSpeechAt = Date.now();  /* FIX 8: the silence clock restarts whenever anything is spoken */
   const entry = { char: charK, kind: kind, text: text };
   if (audio) entry.audio = audio;
   if (meta) Object.assign(entry, meta);
@@ -1519,7 +1550,14 @@ function speakRecalc(firstInstr, step, distM){
     speak('Recalculating. New route found.', 'instruction');
     speak(flavorInstruction(firstInstr, step, distM), 'instruction');
   }
-  if (funny && !isRegular()){ const e = pickLineEntry(charKey, 'recalc', step, distM); if (e){ if (e.audio) speakLine(charKey, e, 'garnish'); else logMissingAudio(charKey, renderTokens(e.text, step, distM), null); } }
+  /* FIX 11 (Joshua, Dec 5 live drive): "once you recalculate the route
+     don't keep talking a whole bunch." The recalc garnish — the
+     characters' missed-turn scolding lines — is GONE from this path.
+     What remains is the whole recalc announcement: the one short
+     recorded acknowledgment above ("Recalculating. New route found.",
+     a fragment every character has; silence + log where one doesn't)
+     plus the new route's next direction, once. The 'recalc' line pool
+     stays in the books but no longer fires anywhere. */
 }
 
 /* ---------- JOURNEY OPENER (2026-12-03, Joshua's order) ----------
@@ -1715,11 +1753,18 @@ async function fetchJsonTimeout(url, ms){
 /* Walk the servers; returns { j, anyAnswer } — anyAnswer=true when at
    least one server answered definitively (even "no route"), which is a
    different fact from every server being unreachable. */
-async function osrmRoute(exclude, alternatives){
+function stepsHaveUturn(steps){
+  return (steps || []).some(st => st.maneuver && st.maneuver.modifier === 'uturn');
+}
+async function osrmRoute(exclude, alternatives, via){
   let anyAnswer = false;
   for (const base of OSRM_SERVERS){
-    let url = base + origin.lng + ',' + origin.lat + ';' + destination.lng + ',' + destination.lat +
-      '?overview=full&geometries=geojson&steps=true';
+    let url = base + origin.lng + ',' + origin.lat + (via ? ';' + via.lng + ',' + via.lat : '') + ';' + destination.lng + ',' + destination.lat +
+      '?overview=full&geometries=geojson&steps=true&continue_straight=true';
+    /* FIX 12 (Joshua, Dec 5 live drive): "don't force U-turns."
+       continue_straight=true is on EVERY routing request: at the
+       start point the router must carry the car forward around the
+       block instead of turning it back on itself. */
     if (alternatives) url += '&alternatives=' + alternatives;
     if (exclude) url += '&exclude=' + exclude;
     const j = await fetchJsonTimeout(url, 10000);
@@ -1767,6 +1812,32 @@ async function fetchRoute(){
     }
   }
   window.__steveNote = steveNote;
+  /* FIX 12 guard: if the chosen route still contains a U-turn
+     maneuver (the router ignored continue_straight), re-ask ONCE
+     with a via-point ~150 m ahead of the car on its current road —
+     the router then has to build the route forward from beyond the
+     U-turn point, around the block. If even that comes back with a
+     U-turn (a dead-end street is the honest case: there is no
+     forward way out), the route stands and the fact is flagged on
+     window.__uturnForced instead of being hidden. */
+  window.__uturnForced = false;
+  if (stepsHaveUturn(chosen.legs[0].steps)){
+    let viaPt = null;
+    if (nav && route && route.coords && nav.traveled != null){
+      const p = pointAt(Math.min(route.distance, nav.traveled + 150));
+      viaPt = { lng: p[1], lat: p[0] };
+    } else if (lastHeading != null && !isNaN(lastHeading)){
+      const r = lastHeading * Math.PI / 180;
+      viaPt = { lng: origin.lng + 150 * Math.sin(r) / (111320 * Math.cos(origin.lat * Math.PI / 180)),
+                lat: origin.lat + 150 * Math.cos(r) / 110540 };
+    }
+    let replaced = false;
+    if (viaPt){
+      const rv = await osrmRoute(null, 0, viaPt);
+      if (rv.j && rv.j.routes && rv.j.routes.length && !stepsHaveUturn(rv.j.routes[0].legs[0].steps)){ chosen = rv.j.routes[0]; replaced = true; }
+    }
+    if (!replaced) window.__uturnForced = true;
+  }
   const rt = chosen, steps = rt.legs[0].steps;
   const built = buildEvents(steps);
   route = { coords: rt.geometry.coordinates.map(c => [c[1], c[0]]),
@@ -1944,8 +2015,24 @@ const LANDMARK_AUDIO = {
 function speakLandmark(s){
   const slug = (s.lm.n || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
   const file = (LANDMARK_AUDIO[charKey] || {})[slug] || null;
-  if (file){ enqueueSpeech(s.lm.joke, 'landmark', { stage: 'landmark' }, charKey, file); return; }
-  logMissingAudio(charKey, s.lm.joke, null);
+  if (!file){ logMissingAudio(charKey, s.lm.joke, null); return; }
+  /* FIX 7 speak-time truth check: the car must actually BE at the
+     place (within 500 m of it) when the line fires — position is the
+     live GPS/demo position. If the data cannot place the car near
+     the landmark, the line is not spoken; the skip is logged like
+     any unavailable line. */
+  if (nav && nav.lastPos){
+    const lp = Array.isArray(nav.lastPos) ? nav.lastPos : [nav.lastPos.lat, nav.lastPos.lng];
+    const dNow = hav(lp, [s.lm.lat, s.lm.lng]);
+    if (dNow > 500){ logMissingAudio(charKey, 'landmark not at location (car ' + Math.round(dNow) + ' m away): ' + s.lm.n, null); return; }
+  }
+  enqueueSpeech(s.lm.joke, 'landmark', { stage: 'landmark' }, charKey, file);
+  /* FIX 2: landmark callouts count in Jermaine's cop rotation too —
+     his cop-themed landmark recordings are files 1, 3, 5, 6 and 8. */
+  if (charKey === 'jermaine'){
+    const m = /landmark-(\d+)\.mp3/.exec(file);
+    if (m){ if ([1, 3, 5, 6, 8].includes(parseInt(m[1], 10))) jermaineSinceCop = 0; else jermaineSinceCop++; }
+  }
 }
 const lmIcon = L.divIcon({ className:'', html:'<div class="lmPin"><span class="lmCam">📸</span><span class="lmDot"></span></div>', iconSize:[36,36], iconAnchor:[18,18] });
 function drawRouteLines(){
@@ -1981,7 +2068,13 @@ function stopScan(){
       const d = hav([lm.lat, lm.lng], [a[0] + aby*t, a[1] + abx*t]);
       if (d < bestD){ bestD = d; bestAlong = ((cum[i-1] + (cum[i]-cum[i-1])*t) / gT) * route.distance; }
     }
-    if (bestD <= 12875) tripStops.push({ lm: lm, off: bestD, atFwd: bestAlong, at: bestAlong, said: saidLandmarks.has(lm.n + '|' + lm.c) });
+    /* FIX 7 (Joshua, Dec 5 live drive): trip talk must be TRUE. The
+       old gate admitted any landmark within 12,875 m (~8 MILES) of the
+       route, so the co-pilot announced places the driver was nowhere
+       near. A stop now counts only if the route genuinely passes it:
+       within 160 m of the road itself — and speakLandmark re-checks
+       the car's real distance before a word is said. */
+    if (bestD <= 160) tripStops.push({ lm: lm, off: bestD, atFwd: bestAlong, at: bestAlong, said: saidLandmarks.has(lm.n + '|' + lm.c) });
   });
   tripStops.sort((x, y) => x.atFwd - y.atFwd);
   drawLandmarks(); renderTripStops();
@@ -2397,7 +2490,7 @@ function reconcileTrip(){
     const ev = nextEvent();
     if (ev && ev.step.maneuver.type !== 'arrive'){
       const dNext = Math.max(0, ev.at - nav.traveled);
-      speakGuidanceV(cap(actionPhrase(ev.step)) + '.', 'recalc', { stage: 'catchup' }, ev.step, dNext, 'advance');
+      speakGuidanceV(cap(actionPhrase(ev.step)) + '.', garnishKey(ev.step), { stage: 'catchup' }, ev.step, dNext, 'advance');
     }
   }
   updateTripHud();
@@ -2408,6 +2501,39 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('focus', () => { if (nav) resumeSpeechAudio(); });
 window.addEventListener('pageshow', () => { if (nav) resumeSpeechAudio(); });
+function checkEtaFiller(){
+  /* FIX 8 (Joshua, Dec 5 live drive): "only have them give funny
+     directions... And maybe if it's silent for over a minute or two
+     have them talk about the ETA and how long it's taken and
+     something funny." There is no random chatter rotation in this app
+     and this adds none: mid-trip voices are directions (the
+     character's funny line rides the turn call), true landmark
+     callouts, recalc lines, and this filler — which may fire ONLY
+     after 100 s of continuous silence while rolling, and speaks the
+     remaining distance to the destination from the recorded distance
+     fragments ("In 2 miles, you will arrive at your destination.")
+     plus one of the character's own straight-ahead joke lines. An
+     ETA in minutes and an elapsed-time line have NO recorded
+     fragments in any character's bank, so under the voice law they
+     are never synthesized — the gap is logged once per trip and the
+     distance is what gets said. Anything spoken resets the silence
+     clock via enqueueSpeech. */
+  if (!nav || !route || !funny) return;
+  if (speaking || speechQ.length) return;
+  if (nav.stopHeld != null) return;
+  if (nav.speed != null && nav.speed < 1) return;
+  if (Date.now() - lastSpeechAt < 100000) return;
+  const remain = Math.max(0, route.distance - nav.traveled);
+  if (remain < 300) return;
+  if (isRegular()){ speak('About ' + fmtDist(remain) + ' to go.', 'instruction'); return; }
+  if (!nav.fillerLogged){ nav.fillerLogged = true; logMissingAudio(charKey, 'ETA minutes / elapsed-time filler line (no recorded fragment exists)', null); }
+  const dist = fragEntry(charKey, fragDistKey(remain));
+  const tail = fragEntry(charKey, 'arriveTail');
+  if (!dist || !tail){ logMissingAudio(charKey, 'ETA distance filler fragments', null); return; }
+  speakFrags([dist, tail], 'About ' + fmtDist(remain) + ' to go.', { stage: 'filler' });
+  const joke = pickLineEntry(charKey, 'straight', null, remain);
+  if (joke){ if (joke.audio) speakLine(charKey, joke, 'garnish', { stage: 'filler' }); else logMissingAudio(charKey, renderTokens(joke.text, null, remain), null); }
+}
 function beginNav(mode){
   if (!route) return;
   /* DISLEXA LIVE FIX (audit #2): the backwards route is a DEMO gag — the
@@ -2436,6 +2562,7 @@ function beginNav(mode){
   } catch(e){}
   window.__progress = () => (nav && route) ? nav.traveled / route.distance : 0;
   nav.hudInt = setInterval(updateTripHud, 20000);  /* arrival clock stays honest while stationary */
+  nav.fillerInt = setInterval(checkEtaFiller, 5000);  /* FIX 8: the silence-gated ETA filler */
   $('sheet').classList.add('hidden'); $('banner').classList.add('show');
   refreshMapStart();  /* nav is running — the map START button steps aside */
   document.body.classList.add('navigating');
@@ -2479,6 +2606,7 @@ function endNav(){
   if (nav && nav.raf) cancelAnimationFrame(nav.raf);
   if (nav && nav.demoInt) clearInterval(nav.demoInt);
   if (nav && nav.hudInt) clearInterval(nav.hudInt);
+  if (nav && nav.fillerInt) clearInterval(nav.fillerInt);
   releaseWakeLock();   /* trip over: the phone may sleep again (D3) */
   try { if ('mediaSession' in navigator) navigator.mediaSession.metadata = null; } catch(e){}  /* FIX 10: media session ends with the trip */
   { const hud = $('tripHud'); if (hud) hud.classList.remove('show'); }
@@ -2618,7 +2746,15 @@ function checkEvents(){
          updateStopState when the car rolls again. */
       const held = nav && nav.stopHeld === idx;
       if (!held && d <= WARN_D && d > -25 && !st.has(idx + ':warn')){
-        st.add(idx + ':warn'); speakInstrV(ev.step, 'advance', WARN_D, meta('advance'));
+        st.add(idx + ':warn');
+        /* THE COMEDY MODEL (Joshua, Dec 5): "Just make jokes. On all
+           the directions." The advance warning is a direction, so it
+           is delivered funny too — the character's own line for this
+           maneuver rides the warning exactly as it rides the turn
+           call. Still ONE warning and ONE call per maneuver; each one
+           is the funny version. (The arrival warning stays plain: the
+           arrival line itself carries the joke at the destination.) */
+        speakGuidanceV(instrWithDist(ev, WARN_D), garnishKey(ev.step), meta('advance'), ev.step, WARN_D, 'advance');
       }
       if (!held && d <= CALL_D && d > -25 && !st.has(idx + ':call')){
         st.add(idx + ':call'); speakGuidanceV(cap(actionPhrase(ev.step)) + '.', garnishKey(ev.step), meta('advance'), ev.step, CALL_D, 'advance');
@@ -2712,6 +2848,13 @@ async function recalcFrom(latlng){
     const ev0 = route.events[0];
     speakRecalc(ev0 ? instrWithDist(ev0, Math.max(80, ev0.at)) : 'Continue on the new route.',
                 ev0 ? ev0.step : null, ev0 ? Math.max(80, ev0.at) : null);
+    /* FIX 11: the instruction just spoken is the new route's advance
+       notice for its first maneuver — latch its warning so the same
+       turn is not announced a second time, and if that maneuver is
+       already inside turn-call range, latch the call too (the recalc
+       spoke it). Everything after follows the normal rules: one
+       warning + one call per maneuver. */
+    if (ev0){ nav.announced.add('0:warn'); if (ev0.at <= 150) nav.announced.add('0:call'); }
     window.__rerouted = true;
     updateBanner();
     return true;
