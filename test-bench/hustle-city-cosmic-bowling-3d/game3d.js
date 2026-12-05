@@ -485,6 +485,7 @@ let approachMat = null, floorMat = null, cushionMat = null, signMat = null,
   cosmosMat = null, sideWallMat = null, benchMat = null, retMat = null;
 /* billboard (v14): the 3D above-pin sign assembly + live display */
 let maskingMat = null, maskingFarMat = null, liveMat = null, liveTex = null,
+  reliefMat = null, reliefCtx = null, reliefTex = null, deckNeonMat = null,
   liveCtx = null, signFrameMat = null, bulbOnMat = null, bulbOffMat = null;
 const bulbGroups = [[], [], []];
 const liveState = { status: 'HUSTLE CITY', event: 'COSMIC BOWLING', score: '' };
@@ -520,7 +521,57 @@ const AudioX = {
     g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
     o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + dur);
   },
-  pinHit(count) { this.noise(0.16, 1800 + count * 120, Math.min(0.5, 0.14 + count * 0.05)); this.tone(2100, 0.07, 0.05); },
+  pinHit(count) { this.noise(0.16, 1800 + count * 120, Math.min(0.5, 0.14 + count * 0.05)); this.tone(2100, 0.07, 0.05); this.gatherBust(); },
+  /* Pin-break BASS (Joshua, 2026-12-04 23:20 CT): "The pins need a
+     lot deeper bass noise than it has. When they break." The clatter
+     above is only the crack — measured pre-fix, 99.6% of a 10-pin
+     bust's energy sat above 2 kHz and ~0% below 250 Hz (harness:
+     hidden_files/audio_bass_measure.js). So the bust now ALSO earns
+     ONE deep crash, gathered exactly like the Buzz rumble below:
+     the first pin contact schedules it 0.22 s out, every further
+     contact inside the window raises its peak to match the size of
+     the bust, and a 1.6 s latch keeps it to ONE per throw — a deep
+     sub thump (58→30 Hz) carrying the body, a low-mid layer
+     (120→62 Hz) so the depth survives a phone speaker, and a
+     lowpassed rumble under the clatter. */
+  bustN: 0, bustAt: -9, bustGain: null,
+  gatherBust() {
+    const ctx = this.ensure(); if (!ctx) return;
+    const now = ctx.currentTime;
+    if (this.bustGain && now - this.bustAt < 1.6) {
+      this.bustN++;
+      const peak = Math.min(0.95, 0.18 + this.bustN * 0.085);
+      try { this.bustGain.gain.setValueAtTime(peak, this.bustAt); } catch (e) {}
+      return;
+    }
+    this.bustN = 1;
+    this.bustAt = now + 0.22;
+    const t = this.bustAt;
+    const cg = ctx.createGain();
+    cg.gain.setValueAtTime(0.18 + 0.085, t);
+    cg.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
+    cg.connect(ctx.destination);
+    this.bustGain = cg;
+    const layer = (type, f0, f1, slideT, g0, dur) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(f0, t);
+      o.frequency.exponentialRampToValueAtTime(f1, t + slideT);
+      g.gain.value = g0;
+      o.connect(g); g.connect(cg);
+      o.start(t); o.stop(t + dur);
+    };
+    layer('sine', 58, 30, 0.55, 0.55, 0.95);      // sub thump — the body
+    layer('triangle', 120, 62, 0.40, 0.22, 0.60); // low-mid weight (phone speakers)
+    const n = Math.floor(ctx.sampleRate * 0.55);
+    const buf = ctx.createBuffer(1, n, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+    const src = ctx.createBufferSource(); src.buffer = buf;
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 240; f.Q.value = 0.4;
+    const ng = ctx.createGain(); ng.gain.value = 0.26;
+    src.connect(f); f.connect(ng); ng.connect(cg); src.start(t);
+  },
   gutter() { this.tone(160, 0.25, 0.22, 60); },
   land() { this.noise(0.06, 500, 0.10, 'lowpass'); },
   strike() { this.tone(660, 0.12, 0.12); setTimeout(() => this.tone(880, 0.16, 0.12), 90); },
@@ -541,26 +592,29 @@ const AudioX = {
    silent no-op, and pinHit() is only ever called out of the rolling
    physics drain, so menus and buttons never buzz. This build has no
    sound/settings toggle, so haptics ride always-on with the sound. */
+/* Haptics (v19 rewrite — Joshua, 2026-12-04 22:39 CT): "Instead of
+   a whole bunch of rumbles on the pin bust, make one big hard
+   rumble — one big long one." The bust earns exactly ONE sustained
+   vibration — a single 520 ms duration, never a pulse pattern — at
+   the moment the rack breaks. Grazes and lone-pin knocks are not a
+   bust and get nothing; nothing else in the game vibrates.
+   Platform truth: the Vibration API is Android/Chrome — iOS Safari
+   does not implement it, so iPhones feel nothing; that is a
+   platform limit, not a bug. */
 const Buzz = {
-  pending: false, fired: false, at: 0, pins: 0, speed: 0,
-  reset() { this.pending = false; this.fired = false; this.pins = 0; this.speed = 0; },
+  fired: false, at: 0, pins: 0,
+  reset() { this.fired = false; this.pins = 0; this.at = 0; },
   pinHit(speed) {
     if (phase !== 'rolling' || this.fired) return;
     this.pins++;
-    if (speed > this.speed) this.speed = speed;
-    if (!this.pending) { this.pending = true; this.at = gameTime + 0.25; }
+    if (!this.at) this.at = gameTime + 0.22; // let the bust gather, then ONE rumble
   },
   poll() {
-    if (!this.pending || gameTime < this.at) return;
-    this.pending = false;
+    if (this.fired || !this.at || gameTime < this.at) return;
     this.fired = true;
+    if (this.pins < 3) return; // not a bust — no rumble
     if (!('vibrate' in navigator)) return;
-    let pat;
-    if (this.pins >= 7) pat = [120, 50, 120, 50, 220]; // crash — long hard pulse train
-    else if (this.pins >= 4) pat = [100, 40, 160];      // solid pocket hit — heavy thump
-    else if (this.pins >= 2) pat = 80;                  // firm contact — clearly felt
-    else pat = this.speed >= 2.2 ? 60 : 45;             // lone pin: hard knock or graze, still felt
-    try { navigator.vibrate(pat); } catch (e) {}
+    try { navigator.vibrate(520); } catch (e) {}
   },
 };
 
@@ -936,7 +990,7 @@ function refreshLive() {
 }
 function setLiveEvent(txt) { liveState.event = txt; liveEventAt = gameTime; drawLiveDisplay(); }
 function setLiveFinal(status, event) { liveState.status = status; liveState.score = ''; liveState.event = event; drawLiveDisplay(); }
-function resetLive() { liveState.event = ''; liveState.score = '0'; liveEventAt = -99; }
+function resetLive() { liveState.event = ''; liveState.score = '0'; liveEventAt = -99; streaks = { you: 0, ai: 0 }; }
 
 function buildBillboard() {
   const housingMat = new THREE.MeshStandardMaterial({ color: 0x11151d, roughness: 0.45, metalness: 0.7 });
@@ -1002,6 +1056,84 @@ function buildBillboard() {
   spot.position.set(0, 3.12, 17.2);
   spot.target.position.set(0, 0, 19.8);
   scene.add(spot); scene.add(spot.target);
+
+  /* v19 FAR-END DETAIL PASS (Joshua, 2026-12-04 22:38 CT): "When
+     the ball gets all close down there to the end, put a lot more
+     detail in our billboards and signage and stuff — 3D, shadows,
+     lighting, all the nice effects." Everything concentrates at
+     the deck end, where the close camera arrives:
+     - the deck spot now CASTS shadows — the arriving ball and the
+       busting pins throw long shadows across the deck
+     - a raised RELIEF name strip under the live panel: an embossed
+       HUSTLE CITY · J-DAWGS plate on an offset shadow plate, real
+       parallax depth, re-drawn per skin like the masking art
+     - two extruded chrome STAR medallions flanking the strip
+     - neon kickback glow strips along the deck edges + a glow line
+       under the hanger beam, tinted per skin, gently pulsing
+     - a glossy sheen sheet over the deck so the spot and neon
+       streak across it at the money moment
+     The signage is geometry + light, present in BOTH lane modes —
+     same room; the skins only re-light it. One extra shadow light
+     with a tight frustum; nothing taxes the rest of the lane. */
+  spot.castShadow = true;
+  spot.shadow.mapSize.set(1024, 1024);
+  spot.shadow.camera.near = 1; spot.shadow.camera.far = 10;
+  const rc = document.createElement('canvas'); rc.width = 1024; rc.height = 96;
+  reliefCtx = rc.getContext('2d');
+  reliefTex = new THREE.CanvasTexture(rc); reliefTex.colorSpace = THREE.SRGBColorSpace;
+  reliefMat = new THREE.MeshStandardMaterial({ map: reliefTex, roughness: 0.35, metalness: 0.35, emissive: 0xffffff, emissiveMap: reliefTex, emissiveIntensity: 0.55 });
+  const reliefShadowPlate = new THREE.Mesh(new THREE.BoxGeometry(2.62, 0.30, 0.05), housingMat);
+  reliefShadowPlate.position.set(0.04, 0.80, 20.27); scene.add(reliefShadowPlate);
+  const reliefMats = [housingMat, housingMat, housingMat, housingMat, housingMat, reliefMat];
+  const relief = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.28, 0.07), reliefMats);
+  relief.position.set(0, 0.84, 20.21); scene.add(relief);
+  const starShape = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 ? 0.075 : 0.17, a = i * Math.PI / 5 - Math.PI / 2;
+    const px = Math.cos(a) * r, py = Math.sin(a) * r;
+    if (i) starShape.lineTo(px, py); else starShape.moveTo(px, py);
+  }
+  starShape.closePath();
+  const starGeo = new THREE.ExtrudeGeometry(starShape, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 1 });
+  for (const s of [-1, 1]) {
+    const star = new THREE.Mesh(starGeo, signFrameMat);
+    star.position.set(s * 1.58, 0.84, 20.19); scene.add(star);
+  }
+  deckNeonMat = new THREE.MeshStandardMaterial({ color: 0x0a0a12, emissive: 0x38b6ff, emissiveIntensity: 1.6, roughness: 0.4 });
+  const stripGeo = new THREE.BoxGeometry(0.035, 0.035, 2.6);
+  for (const s of [-1, 1]) {
+    const strip = new THREE.Mesh(stripGeo, deckNeonMat);
+    strip.position.set(s * 0.575, 0.055, 18.6); scene.add(strip);
+  }
+  const beamGlow = new THREE.Mesh(new THREE.BoxGeometry(6.9, 0.045, 0.045), deckNeonMat);
+  beamGlow.position.set(0, 2.755, 20.06); scene.add(beamGlow);
+  const sheen = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.7),
+    new THREE.MeshPhysicalMaterial({ color: 0x0a0c14, roughness: 0.12, metalness: 0.1, clearcoat: 0.8, transparent: true, opacity: 0.45 }));
+  sheen.rotation.x = -Math.PI / 2;
+  sheen.position.set(0, 0.006, 18.75);
+  sheen.receiveShadow = true;
+  scene.add(sheen);
+  drawRelief();
+}
+
+/* The relief strip's art: embossed lettering — a dark offset pass
+   under a bright face pass reads as raised metal type. Re-drawn per
+   skin (applySkin), same discipline as the sign and masking art. */
+function drawRelief() {
+  if (!reliefCtx) return;
+  const g = reliefCtx, sk = curSkin;
+  g.fillStyle = '#0b0e14'; g.fillRect(0, 0, 1024, 96);
+  const accent = (sk && sk.rail && sk.rail.emissive) || '#38b6ff';
+  g.fillStyle = accent; g.globalAlpha = 0.85;
+  g.fillRect(0, 4, 1024, 3); g.fillRect(0, 89, 1024, 3);
+  g.globalAlpha = 1;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '900 54px system-ui, sans-serif';
+  g.fillStyle = 'rgba(0,0,0,0.9)';
+  g.fillText('HUSTLE CITY ★ J-DAWGS', 514, 52);
+  g.fillStyle = '#f4f8ff';
+  g.fillText('HUSTLE CITY ★ J-DAWGS', 512, 48);
+  if (reliefTex) reliefTex.needsUpdate = true;
 }
 
 /* ================= ad wall (v15) =================
@@ -1086,6 +1218,8 @@ function buildAdWall() {
 function animateSign(t) {
   if (signMat) signMat.emissiveIntensity = 0.52 + 0.07 * Math.sin(t * 2.2) + 0.03 * Math.sin(t * 5.7);
   if (liveMat) liveMat.emissiveIntensity = 0.88 + 0.1 * Math.sin(t * 2.2 + 1.3);
+  if (deckNeonMat) deckNeonMat.emissiveIntensity = 1.55 + 0.35 * Math.sin(t * 3.1); // v19 deck neon breathing
+  if (reliefMat) reliefMat.emissiveIntensity = 0.52 + 0.08 * Math.sin(t * 2.2 + 0.6);
   const step = Math.floor(t / 0.14) % 3;
   if (step !== chaseStep && bulbOnMat) {
     chaseStep = step;
@@ -1167,6 +1301,41 @@ function ballTexture(skin) {
     for (let i = 0; i < n; i++) { const [x, y, rx, ry] = spots[i % spots.length]; g.beginPath(); g.ellipse(x, y, rx, ry, x % 3, 0, 7); g.fill(); }
     g.globalAlpha = 1;
   };
+  /* v19 MARBLE (Joshua, 2026-12-04 22:42 CT): every ball gets a
+     real marbled-stone underlay — broad soft colour clouds plus
+     fine flowing veins in the ball's own colours — beneath its
+     pattern art, so the close-up roll shot reads as polished
+     stone, not flat paint. The clear-coat material on ballMesh
+     supplies the gloss; each ball keeps its own colour identity. */
+  const marbleClouds = (col, alpha) => {
+    g.fillStyle = col;
+    for (const [x, y, rx, ry] of [[30, 20, 90, 26], [150, 60, 110, 30], [80, 105, 100, 24], [215, 15, 70, 20], [205, 112, 80, 22]]) {
+      g.globalAlpha = alpha * (0.6 + rnd() * 0.4);
+      g.beginPath(); g.ellipse(x, y, rx, ry, (rnd() - 0.5) * 0.6, 0, 7); g.fill();
+    }
+    g.globalAlpha = 1;
+  };
+  const marbleVeins = (col, n, alpha) => {
+    g.strokeStyle = col; g.lineCap = 'round';
+    for (let i = 0; i < n; i++) {
+      const y0 = rnd() * 128, amp = 4 + rnd() * 10, per = 90 + rnd() * 120, ph = rnd() * 7;
+      for (const [w, a] of [[3.2, alpha * 0.35], [1.4, alpha * 0.7], [0.6, alpha]]) {
+        g.lineWidth = w; g.globalAlpha = a;
+        g.beginPath();
+        for (let x = -8; x <= 264; x += 12) {
+          const y = y0 + Math.sin(x / per * 6.28 + ph) * amp + Math.sin(x * 0.11 + ph * 2) * 1.5;
+          if (x === -8) g.moveTo(x, y); else g.lineTo(x, y);
+        }
+        g.stroke();
+      }
+    }
+    g.globalAlpha = 1;
+  };
+  marbleClouds(skin.swirl, 0.20);
+  marbleClouds(skin.glow, 0.10);
+  marbleVeins(skin.swirl, 7, 0.5);
+  marbleVeins('#ffffff', 3, 0.28);
+  marbleVeins(skin.glow, 3, 0.35);
   if (pat === 'pearl') {
     // smaller swirls + sparkle — the same ellipse/dot draws, finer
     g.fillStyle = skin.swirl; g.globalAlpha = 0.8;
@@ -1277,6 +1446,12 @@ function ballTexture(skin) {
   g.fillStyle = 'rgba(0,0,0,0.85)';
   for (const [hx, hy, hr] of [[108, 88, 9], [136, 84, 9], [122, 104, 10]]) {
     g.beginPath(); g.arc(hx, hy, hr, 0, 7); g.fill();
+  }
+  // v19: a lit rim on each finger hole so the grip reads as drilled
+  // holes in the close-up shot, not three flat black dots
+  g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 1.6;
+  for (const [hx, hy, hr] of [[108, 88, 9], [136, 84, 9], [122, 104, 10]]) {
+    g.beginPath(); g.arc(hx, hy, hr - 0.8, Math.PI * 1.05, Math.PI * 1.75); g.stroke();
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -1605,7 +1780,9 @@ function monitorTexture(sk, variant) {
 /* ball */
 const ballGrp = new THREE.Group();
 const ballMesh = new THREE.Mesh(new THREE.SphereGeometry(L.LANE.ballR, 36, 24),
-  new THREE.MeshStandardMaterial({ roughness: 0.18, metalness: 0.08 }));
+  // v19 marble finish: a real clear-coat over the marbled texture —
+  // deep gloss and a hard specular edge in the close-up roll shot
+  new THREE.MeshPhysicalMaterial({ roughness: 0.16, metalness: 0.08, clearcoat: 1.0, clearcoatRoughness: 0.08 }));
 ballMesh.castShadow = true;
 ballGrp.add(ballMesh);
 ballGrp.position.set(0, L.LANE.ballR, -0.4);
@@ -1669,6 +1846,8 @@ function applySkin(id) {
     maskingFarMat.map = mt; maskingFarMat.emissiveMap = mt; maskingFarMat.needsUpdate = true;
   }
   drawLiveDisplay();
+  drawRelief(); // v19: the deck-end relief strip re-lights with the room
+  if (deckNeonMat) deckNeonMat.emissive.set(sk.rail && sk.rail.emissive ? sk.rail.emissive : '#38b6ff');
   const ct = cosmosTexture(sk);
   if (cosmosMat.map) cosmosMat.map.dispose();
   cosmosMat.map = ct; cosmosMat.needsUpdate = true;
@@ -1803,9 +1982,15 @@ function humanTurn() { return turn === 'you' || mode === 'local2'; }
 function activeBallId() { return (mode === 'local2' && turn === 'ai') ? p2BallId : curBallId; }
 let aim = { startX: -0.10, angleDeg: 0 }; // near-centre default stance, like the top games — a casual diagonal flick from the default stance must curve, not gutter
 let throwState = null;
+let lastThrowInfo = null; // pocket-rule readout of the last settled throw (rig)
 let settleT = 0, pendingAfterSettle = null;
 let clockLeft = 20, clockOn = false;
 let timeScale = 1;
+/* v19 roll presentation: the human's ball travels at this fraction
+   of real time — longer to watch it track and curve. Physics is
+   fixed-step (1/240), so the identical step sequence runs and the
+   outcome is unchanged; only the pacing moves. */
+const ROLL_TIMESCALE = 0.6;
 let aiQueue = [];              // timed callbacks {at, fn} in game-seconds
 let gameTime = 0;
 let leaveBefore = null;        // standing pins before a 2nd/3rd ball (spare/split checks)
@@ -1836,6 +2021,52 @@ function banner(big, sub, ms) {
   b.querySelector('.sub').textContent = sub || '';
   b.classList.add('show');
   clearTimeout(b._h); b._h = setTimeout(() => b.classList.remove('show'), ms || 1500);
+}
+/* ================= celebrations (v19) =================
+   Joshua (2026-12-04 22:20 CT): strike / spare / turkey moments are
+   short generated VIDEO clips — "really fun, exciting, bright,
+   popping" — NOT CSS banners. The three clips ride in the page as
+   preloaded <video> elements (and in the service-worker precache),
+   play muted inline over the lane for ~3 s, and hand control
+   straight back. The overlay is pointer-events:none and the throw
+   flow never waits on it: finalizeThrow keeps advancing frames,
+   turns and 10th-frame extra balls underneath. If a clip is missing
+   or fails on a device, play() returns false and the caller falls
+   back to the plain banner — a broken clip never wedges the game. */
+const Celeb = {
+  kind: null, timer: null, failed: {},
+  plays: { strike: 0, spare: 0, turkey: 0 }, // lifetime firings (rig counter — back-to-back same-kind celebrations restart the clip without the overlay ever closing, so show/hide polling cannot count them)
+  el(kind) { return kind === 'strike' ? $('#celebStrike') : kind === 'spare' ? $('#celebSpare') : $('#celebTurkey'); },
+  ready(kind) { const v = this.el(kind); return !!v && !this.failed[kind] && v.readyState >= 2; },
+  play(kind, big, who) {
+    const v = this.el(kind);
+    if (!v || this.failed[kind]) return false;
+    this.plays[kind]++;
+    this.hide();
+    this.kind = kind;
+    $('#celebCaption').innerHTML = `${big}${who ? `<span class="who">${who}</span>` : ''}`;
+    v.classList.add('on');
+    $('#celeb').classList.add('show');
+    try { v.currentTime = 0; } catch (e) { /* not seekable yet — plays from the top anyway */ }
+    const p = v.play();
+    if (p && p.catch) p.catch(() => { this.failed[kind] = true; this.hide(); });
+    this.timer = setTimeout(() => this.hide(), 3300);
+    return true;
+  },
+  hide() {
+    clearTimeout(this.timer); this.timer = null; this.kind = null;
+    const c = $('#celeb'); if (c) c.classList.remove('show');
+    for (const id of ['#celebStrike', '#celebSpare', '#celebTurkey']) {
+      const v = $(id); if (v) { v.classList.remove('on'); try { v.pause(); } catch (e) { /* noop */ } }
+    }
+  },
+};
+for (const [cid, ckind] of [['#celebStrike', 'strike'], ['#celebSpare', 'spare'], ['#celebTurkey', 'turkey']]) {
+  const v = $(cid);
+  if (!v) { Celeb.failed[ckind] = true; continue; }
+  v.addEventListener('error', () => { Celeb.failed[ckind] = true; if (Celeb.kind === ckind) Celeb.hide(); }, true);
+  v.addEventListener('ended', () => { if (Celeb.kind === ckind) Celeb.hide(); });
+  try { v.load(); } catch (e) { /* preload attribute already asks */ }
 }
 function soFarOf(side) { return side.frames ? L.scoreSoFarN(side.rolls, side.frames) : L.scoreSoFar5(side.rolls); }
 function gameOf(side) { return side.frames ? L.scoreGameN(side.rolls, side.frames) : L.scoreGame5(side.rolls); }
@@ -2006,6 +2237,19 @@ function tickPins(dt) {
         }
       }
       if (k >= 1) v.mode = 'down';
+    } else if (v.mode === 'wobble') {
+      // the near-strike teeter: two rocking axes at incommensurate
+      // rates, amplitude swelling then settling — a pin that can't
+      // decide. Envelope peaks mid-beat at ~11 degrees.
+      v.wobT += dt;
+      const k = Math.min(1, v.wobT / WOBBLE_SECONDS);
+      const amp = 0.04 + 0.15 * Math.sin(k * Math.PI);
+      v.pivot.rotation.x = Math.sin(v.wobT * 11.0) * amp;
+      v.pivot.rotation.z = Math.cos(v.wobT * 8.35) * amp * 0.85;
+    } else if (v.mode === 'wobbleback') {
+      const d = Math.max(0, 1 - dt * 9);
+      v.pivot.rotation.x *= d; v.pivot.rotation.z *= d;
+      if (Math.abs(v.pivot.rotation.x) < 0.002 && Math.abs(v.pivot.rotation.z) < 0.002) { v.pivot.rotation.set(0, 0, 0); v.mode = 'stand'; }
     } else if (v.mode === 'sweep') {
       v.grp.position.z += dt * 3.2;
       v.grp.position.y -= dt * 0.55;
@@ -2043,9 +2287,26 @@ function tickCamera(dt) {
     // travel with the ball from release into the pin action — the
     // camera rides behind the ball the whole way, easing to a stop
     // just short of the deck while the ball crashes the rack. No cuts.
-    const camZ = Math.min(b.z - 2.7, 16.1);
-    desired.set(b.x * 0.8, 1.34, camZ);
-    look.set(b.x * 0.55, 0.2, Math.min(b.z + 3.9, 19.3));
+    // v19 CLOSE ROLL (Joshua, 2026-12-04 22:31 CT — "a closer up
+    // shot of the ball rolling... a little more dramatic"): down
+    // the lane the chase rides TIGHT — low (0.72) and close (1.65 m
+    // back), the lane rushing past — then over the last stretch it
+    // eases up and back to the classic framing (1.34 high, 2.7 m
+    // back) so the pin action, and the wobble beat after it, play
+    // in the open. Still one continuous travel, no cuts.
+    const deckK = Math.min(1, Math.max(0, (b.z - 13.0) / 5.5));
+    const ez = deckK * deckK * (3 - 2 * deckK);
+    const back = 1.65 + 1.05 * ez;
+    const camZ = Math.min(b.z - back, 16.1);
+    desired.set(b.x * 0.92, 0.72 + 0.62 * ez, camZ);
+    look.set(b.x * 0.7, 0.16 + 0.04 * ez, Math.min(b.z + 2.6 + 1.3 * ez, 19.3));
+  } else if (camMode === 'wobble' && wobbleCamTarget) {
+    // THE WOBBLE SCENE (Joshua, 2026-12-04 22:41 CT): the near-
+    // strike gets its own dramatic moment — the camera drops to
+    // deck level and pushes in tight on the lone pin while it
+    // teeters; the resolve (fall or steady) plays inside the scene.
+    desired.set(wobbleCamTarget.x * 0.45, 0.34, wobbleCamTarget.z - 1.45);
+    look.set(wobbleCamTarget.x, 0.17, wobbleCamTarget.z);
   } else if (camMode === 'scatter') {
     desired.set(1.05, 0.85, 16.1);
     look.set(-0.1, 0.22, 18.9);
@@ -2053,8 +2314,8 @@ function tickCamera(dt) {
     desired.set(0, 1.52, -2.5);
     look.set(0, 0.25, 12);
   }
-  const kp = 1 - Math.exp(-dt * (camMode === 'chase' ? 7.5 : 3.2));
-  const kl = 1 - Math.exp(-dt * (camMode === 'chase' ? 9 : 3.6));
+  const kp = 1 - Math.exp(-dt * (camMode === 'chase' ? 7.5 : camMode === 'wobble' ? 5.5 : 3.2));
+  const kl = 1 - Math.exp(-dt * (camMode === 'chase' ? 9 : camMode === 'wobble' ? 6.5 : 3.6));
   camPos.lerp(desired, kp); camLook.lerp(look, kl);
   camera.position.copy(camPos);
   camera.lookAt(camLook);
@@ -2256,10 +2517,12 @@ canvas.addEventListener('touchcancel', e => {
 
 /* ================= throwing & flow ================= */
 function doThrow(params) {
+  Celeb.hide(); // a new throw always clears any celebration still up
   const side = curSide();
   leaveBefore = side.standing.slice();
   const pins = L.makeRack(side.standing);
   throwState = L.createThrow(curBallDef(), curStats(), params, pins, 1.0);
+  throwState.rng = rand; // the pocket rule rolls on the game's own stream
   Buzz.reset();
   phase = 'rolling';
   clockOn = false;
@@ -2296,6 +2559,75 @@ function isSplitLeave(standing) {
   return false;
 }
 
+/* ================= the wobble pin (v19) =================
+   Joshua (2026-12-04 22:29 CT): "When you almost get a strike, have
+   that last pin wobble dramatically at the end. And sometimes
+   actually fall." On a first ball at a full rack that leaves exactly
+   ONE pin standing (the near-strike — never a split or a multi-pin
+   leave), the survivor teeters on its base for ~1.3 s of suspense
+   after the pins settle. The game's own luck decides the outcome
+   (rand, the same source the AI bowls with — never player input):
+   WOBBLE_FALL_CHANCE of wobbles end with the pin toppling, and then
+   it COUNTS — finalizeThrow simply receives it as a tenth down pin,
+   so it scores as a strike and the strike celebration fires exactly
+   as for a clean strike. If it holds, the spare attempt proceeds
+   normally. The beat never holds the flow longer than itself. */
+const WOBBLE_SECONDS = 1.3;
+const WOBBLE_FALL_CHANCE = 0.2; // non-pocket leaves: 1 in 5 wobbles ends with the pin falling
+const POCKET_WOBBLE_FALL_CHANCE = 0.5; // pocket leaves: Joshua's 50% (2026-12-04 22:34 CT)
+let wobble = null;              // { n, t, willFall, st, pocket }
+let wobbleCount = 0;            // lifetime wobble scenes (rig counter — phase polling at 6x speed can miss the window)
+let wobbleForce = null;         // rig hook: 'fall' | 'hold' | null
+let wobbleCamTarget = null;     // deck position the wobble scene frames
+function atFreshRack(side, wasBall) {
+  if (wasBall === 0) return true;
+  if (side.frame < (side.frames || 5) - 1) return false;
+  // last-frame racks reset after a strike ball or a completed spare
+  const fr = side.frameRolls;
+  if (fr.length && fr[fr.length - 1] === 10) return true;
+  if (fr.length >= 2 && fr[fr.length - 2] < 10 && fr[fr.length - 2] + fr[fr.length - 1] === 10) return true;
+  return false;
+}
+function maybeWobble(st) {
+  const down = L.pinsDown(st);
+  const side = curSide();
+  if (down.length === 9 && leaveBefore.length === 10 && atFreshRack(side, side.ball)) {
+    const p = st.pins.find(q => !q.down && !q.gone);
+    const v = p ? pinViews[p.n] : null;
+    if (p && v && v.mode === 'stand') {
+      phase = 'wobble';
+      wobbleCount++;
+      camMode = 'wobble'; // the dramatic close-up scene (tickCamera)
+      // pocket leaves (the physics layer's 15% branch) wobble at
+      // Joshua's 50% fall rate; other one-pin leaves at the base rate
+      const rate = st.pocketBranch === 'spare' ? POCKET_WOBBLE_FALL_CHANCE : WOBBLE_FALL_CHANCE;
+      wobble = { n: p.n, t: 0, st, pocket: st.pocketBranch === 'spare', willFall: wobbleForce ? wobbleForce === 'fall' : rand() < rate };
+      wobbleCamTarget = { x: p.x, z: p.z };
+      v.mode = 'wobble'; v.wobT = 0;
+      return;
+    }
+  }
+  finalizeThrow(down);
+}
+function resolveWobble() {
+  const w = wobble; wobble = null;
+  const v = pinViews[w.n];
+  const p = w.st.pins.find(q => q.n === w.n);
+  if (w.willFall && p) {
+    p.down = true; // it counts — the roll feeds as a strike
+    if (v) { // tip over out of the lean it died with
+      v.grp.rotation.y = Math.atan2(v.pivot.rotation.z, v.pivot.rotation.x) || 0.6;
+      v.mode = 'falling'; v.fallT = 0.12; v.spinV = 1.4;
+    }
+    phase = 'settle'; settleT = 0.38; // let the fall read before the sweep
+    pendingAfterSettle = () => finalizeThrow(L.pinsDown(w.st));
+  } else {
+    if (v) v.mode = 'wobbleback';
+    phase = 'settle'; settleT = 0.22;
+    pendingAfterSettle = () => finalizeThrow(L.pinsDown(w.st));
+  }
+}
+
 function finalizeThrow(downNums) {
   const side = curSide();
   const throwerName = mode === 'local2' ? (turn === 'you' ? p1Name : p2Name)
@@ -2315,8 +2647,25 @@ function finalizeThrow(downNums) {
     if (splitPickup) { save.stats.splitPickups++; toast('SPLIT PICKUP! 🎳'); }
     matchStats.pins += downCount;
   }
-  if (strike) { banner('STRIKE!', mode === 'local2' ? (turn === 'you' ? p1Name : p2Name) : (turn === 'you' ? '' : `${L.RIVALS[rivalIdx].name} strikes`), 1300); AudioX.strike(); }
-  else if (spare) { banner('SPARE!', '', 1100); AudioX.spare(); }
+  // v19 celebrations: per-player consecutive-strike streaks. Only
+  // the throwing side's streak moves — any non-strike ball of theirs
+  // resets it, and the other player's balls never touch it (in 2P,
+  // P1's strikes and P2's strikes run on separate streaks). A streak
+  // of exactly 3 is a TURKEY and gets the big clip; the clip replaces
+  // the text banner for the moment.
+  if (strike) streaks[turn]++; else streaks[turn] = 0;
+  const isTurkey = strike && streaks[turn] === 3;
+  // Joshua (2026-12-04 22:45 CT): celebrations on EVERY event, no
+  // exceptions — every strike, turkey and spare, every frame
+  // including the 10th, for BOTH players (the career rival's events
+  // celebrate too; the caption names whoever threw it). No
+  // sampling, no first-time-only, no cooldowns.
+  let clipped = false;
+  if (isTurkey) clipped = Celeb.play('turkey', 'TURKEY!', throwerName);
+  else if (strike) clipped = Celeb.play('strike', 'STRIKE!', throwerName);
+  else if (spare) clipped = Celeb.play('spare', 'SPARE!', throwerName);
+  if (strike) { if (!clipped) banner('STRIKE!', mode === 'local2' ? (turn === 'you' ? p1Name : p2Name) : (turn === 'you' ? '' : `${L.RIVALS[rivalIdx].name} strikes`), 1300); AudioX.strike(); }
+  else if (spare) { if (!clipped) banner('SPARE!', '', 1100); AudioX.spare(); }
   else if (downCount === 0) banner('MISS', '', 800);
   // the billboard over the pins calls it too — same moment, real state
   if (strike) setLiveEvent(`${throwerName} — STRIKE!`);
@@ -2404,6 +2753,9 @@ function forfeitThrow() {
 }
 
 let matchStats = { strikes: 0, spares: 0, pins: 0, run: 0 };
+/* v19: consecutive-strike streak per side ('you' / 'ai' — in local
+   2P, 'ai' is player 2). Reset at every match start via resetLive. */
+let streaks = { you: 0, ai: 0 };
 function startMatch(idx, practice) {
   mode = practice ? 'practice' : 'career';
   rivalIdx = practice ? 0 : Math.max(0, Math.min(L.RIVALS.length - 1, idx));
@@ -2447,22 +2799,28 @@ function startLocal2() {
    played as two bowlers (Joshua's live-test catch, 2026-12-04).
    Solo honors the pick literally: one side, one row on the card,
    every frame yours, results yours alone. Career ladder fights
-   still start from the CAREER screen via startMatch. */
+   still start from the CAREER screen via startMatch.
+   v19 (Joshua, 2026-12-04 22:39 CT: "allow it to play all 10
+   frames"): solo is now a FULL ten-frame game on the N-frame
+   machine — the 10th plays by real rules (strike = two extra
+   balls, spare = one, fresh racks where the rules call for them),
+   exactly like the 2-player game. Career ladder matches and
+   practice keep the 5-frame match format they were built as. */
 function startSolo() {
   mode = 'solo';
   rivalIdx = 0;
-  sides = { you: L.newSide(), ai: L.newSide() };
+  sides = { you: L.newSideN(10), ai: L.newSide() };
   turn = 'you';
   matchStats = { strikes: 0, spares: 0, pins: 0, run: 0 };
   aiQueue = [];
   resetLive();
-  buildScoreboard(5);
+  buildScoreboard(10);
   const aiRow = document.querySelector('#scoreTable tr.ai');
   if (aiRow) aiRow.style.display = 'none';
   resetPinViews([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   refreshScore(); refreshTop();
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('open'));
-  banner(p1Name, 'Solo game — five frames, just you and the pins', 1500);
+  banner(p1Name, 'Solo game — ten frames, just you and the pins', 1500);
   beginAim();
   $('#playBtn').disabled = true; $('#practiceBtn').disabled = true;
 }
@@ -2523,8 +2881,8 @@ function endMatch() {
   clockOn = false;
   $('#clockWrap').style.visibility = 'hidden';
   if (mode === 'local2') { endLocal2(); return; }
-  const youTotal = L.scoreGame5(sides.you.rolls).total;
-  const aiTotal = (mode === 'practice' || mode === 'solo') ? null : L.scoreGame5(sides.ai.rolls).total;
+  const youTotal = gameOf(sides.you).total; // dispatches 5- vs 10-frame by the side (v19: solo is 10)
+  const aiTotal = (mode === 'practice' || mode === 'solo') ? null : gameOf(sides.ai).total;
   save.stats.matches++;
   save.stats.bestScore = Math.max(save.stats.bestScore, youTotal);
   const rows = [];
@@ -2601,71 +2959,26 @@ function bumpMission(id, by) {
   save.missions[id] = (save.missions[id] || 0) + by;
 }
 
-/* ================= characters (v12) =================
+/* ================= characters (v12; roster v20) =================
    The bowler cast. Picking a character is picking who you play as:
    the character's name rides the scorecard, the results and the turn
-   banner. Portraits are hand-drawn flat vector busts (charPortrait) —
-   every character has their own face, hair, shirt and accent colour. */
+   banner. v20 (Joshua, 2026-12-04): the roster is SIX bowlers — the
+   photoreal faces he picked from the options sheet (1-6), each in
+   their own clothes, no matching shirts. Portraits are the photo
+   files face-<id>.jpg shown as round crops on the pick cards.
+   GHOST and CHAMP are retired; an old save pointing at either id
+   falls back to ACE/DUCHESS at load (the CHAR_BY_ID checks at the
+   p1CharId/p2CharId init), so no save can land on a dropped bowler. */
 const CHARACTERS = [
-  { id: 'ace',     name: 'ACE',       title: 'The Closer',          skin: '#c68863', hair: 'flattop', hairC: '#17120e', shirt: '#8a6d1f', accent: '#ffd94d', extra: 'none' },
-  { id: 'duchess', name: 'DUCHESS',   title: 'Lane Royalty',        skin: '#8a5a3b', hair: 'bun',     hairC: '#1d1410', shirt: '#5e2a72', accent: '#c77dff', extra: 'earring' },
-  { id: 'rico',    name: 'BIG RICO',  title: 'The Powerhouse',      skin: '#a06a42', hair: 'bald',    hairC: '#241a12', shirt: '#8c2b23', accent: '#ff7a5e', extra: 'none' },
-  { id: 'velvet',  name: 'VELVET',    title: 'The Smooth Operator', skin: '#e8b48c', hair: 'waves',   hairC: '#3a2415', shirt: '#175e57', accent: '#4fe3c1', extra: 'shades' },
-  { id: 'sparky',  name: 'SPARKY',    title: 'The Wild Card',       skin: '#f0c8a0', hair: 'mohawk',  hairC: '#d43d8f', shirt: '#27449e', accent: '#6ea8ff', extra: 'none' },
-  { id: 'mama',    name: 'MAMA ROSE', title: 'The Veteran',         skin: '#b57a52', hair: 'curls',   hairC: '#ddd6cc', shirt: '#7c1d3a', accent: '#ff8fab', extra: 'glasses' },
-  { id: 'ghost',   name: 'GHOST',     title: 'The Silent Striker',  skin: '#6e4a2f', hair: 'crop',    hairC: '#101318', shirt: '#22262d', accent: '#9fb4c8', extra: 'none' },
-  { id: 'champ',   name: 'CHAMP',     title: 'The Comeback Kid',    skin: '#d99e6a', hair: 'cap',     hairC: '#1d4d21', shirt: '#274e13', accent: '#43a047', extra: 'none' },
+  { id: 'ace',     name: 'ACE',       title: 'The Closer',          accent: '#ffd94d', img: 'face-ace.jpg' },
+  { id: 'duchess', name: 'DUCHESS',   title: 'Lane Royalty',        accent: '#c77dff', img: 'face-duchess.jpg' },
+  { id: 'rico',    name: 'BIG RICO',  title: 'The Powerhouse',      accent: '#ff7a5e', img: 'face-rico.jpg' },
+  { id: 'velvet',  name: 'VELVET',    title: 'The Smooth Operator', accent: '#4fe3c1', img: 'face-velvet.jpg' },
+  { id: 'sparky',  name: 'SPARKY',    title: 'The Wild Card',       accent: '#6ea8ff', img: 'face-sparky.jpg' },
+  { id: 'mama',    name: 'MAMA ROSE', title: 'The Veteran',         accent: '#ff8fab', img: 'face-mama.jpg' },
 ];
 const CHAR_BY_ID = {};
 for (const c of CHARACTERS) CHAR_BY_ID[c.id] = c;
-function charPortrait(ch) {
-  const skin = ch.skin, hair = ch.hairC, acc = ch.accent;
-  const capHair = `<path d="M38 52 Q36 30 60 29 Q84 30 82 52 Q71 41 60 41 Q49 41 38 52 Z" fill="${hair}"/>`;
-  let hairSvg = '', beard = '';
-  switch (ch.hair) {
-    case 'flattop':
-      hairSvg = `<path d="M38 52 L38 35 Q38 27 46 27 L74 27 Q82 27 82 35 L82 52 Q71 40 60 40 Q49 40 38 52 Z" fill="${hair}"/>`; break;
-    case 'bun':
-      hairSvg = `<circle cx="60" cy="24" r="9" fill="${hair}"/>` + capHair; break;
-    case 'bald':
-      hairSvg = `<ellipse cx="51" cy="38" rx="7" ry="4" fill="#ffffff" opacity="0.28"/>`;
-      beard = `<path d="M39 55 Q40 84 60 85 Q80 84 81 55 Q79 73 60 74 Q41 73 39 55 Z" fill="${hair}"/>`; break;
-    case 'waves':
-      hairSvg = `<path d="M37 54 Q34 28 60 27 Q86 28 83 54 Q78 44 71 47 Q66 39 58 43 Q50 38 45 46 Q40 44 37 54 Z" fill="${hair}"/>`; break;
-    case 'mohawk':
-      hairSvg = `<path d="M54 50 L54 15 Q60 8 66 15 L66 50 Q60 42 54 50 Z" fill="${hair}"/><path d="M38 52 Q37 34 48 30 Q44 42 45 50 Q41 50 38 52 Z" fill="#241a12"/><path d="M82 52 Q83 34 72 30 Q76 42 75 50 Q79 50 82 52 Z" fill="#241a12"/>`; break;
-    case 'curls':
-      hairSvg = [[42, 42], [48, 33], [60, 29], [72, 33], [78, 42], [39, 52], [81, 52]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="8" fill="${hair}"/>`).join(''); break;
-    case 'cap':
-      hairSvg = `<path d="M37 48 Q37 25 60 25 Q83 25 83 48 L83 49 Q60 41 37 49 Z" fill="${acc}"/><rect x="31" y="46" width="58" height="6" rx="3" fill="${hair}"/>`; break;
-    default:
-      hairSvg = capHair;
-  }
-  let face = '';
-  if (ch.extra === 'shades') {
-    face = `<rect x="41" y="49" width="38" height="12" rx="6" fill="#10131a"/><rect x="45" y="52" width="12" height="3" rx="1.5" fill="#ffffff" opacity="0.35"/>`;
-  } else {
-    face = `<path d="M47 48 Q52 45.5 57 48 M63 48 Q68 45.5 73 48" stroke="${hair}" stroke-width="2" fill="none" stroke-linecap="round"/>`
-      + `<circle cx="52" cy="55" r="2.7" fill="#1c1512"/><circle cx="68" cy="55" r="2.7" fill="#1c1512"/>`;
-    if (ch.extra === 'glasses') {
-      face += `<g stroke="#dfe6ee" stroke-width="1.8" fill="#ffffff" fill-opacity="0.07"><circle cx="52" cy="55" r="8"/><circle cx="68" cy="55" r="8"/></g><path d="M44 53 L37 51 M76 53 L83 51" stroke="#dfe6ee" stroke-width="1.8"/>`;
-    }
-  }
-  const mouth = ch.hair === 'bald' ? '#e9b98d' : '#8a4632';
-  return `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${ch.name}">`
-    + `<rect width="120" height="120" fill="#131a26"/><circle cx="60" cy="58" r="47" fill="${acc}" opacity="0.15"/>`
-    + `<circle cx="60" cy="58" r="47" fill="none" stroke="${acc}" stroke-opacity="0.55" stroke-width="2"/>`
-    + `<path d="M14 120 C14 93 34 82 60 82 C86 82 106 93 106 120 Z" fill="${ch.shirt}"/>`
-    + `<rect x="53" y="66" width="14" height="17" rx="4" fill="${skin}"/>`
-    + `<path d="M49 83 L60 95 L71 83 L66 81 L60 88 L54 81 Z" fill="${acc}"/>`
-    + `<circle cx="38.5" cy="58" r="4" fill="${skin}"/><circle cx="81.5" cy="58" r="4" fill="${skin}"/>`
-    + `<ellipse cx="60" cy="56" rx="21" ry="24" fill="${skin}"/>`
-    + beard + hairSvg + face
-    + `<path d="M60 59 L58.4 64 Q60 65.6 61.6 64" stroke="rgba(0,0,0,0.22)" stroke-width="1.6" fill="none" stroke-linecap="round"/>`
-    + `<path d="M52 68 Q60 74.5 68 68" stroke="${mouth}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`
-    + (ch.extra === 'earring' ? `<circle cx="82" cy="67" r="2.6" fill="#ffd94d"/>` : '')
-    + `</svg>`;
-}
 
 /* ================= match setup (v12, flow v17) =================
    PLAY opens this BEFORE the first ball, as a step-by-step wizard in
@@ -2697,6 +3010,13 @@ function skinFamily(id) { const sk = SKINS[id]; return sk && sk.group === 'regul
 let p1CharId = CHAR_BY_ID[save.p1Char] ? save.p1Char : 'ace';
 let p2CharId = CHAR_BY_ID[save.p2Char] ? save.p2Char : 'duchess';
 if (p2CharId === p1CharId) p2CharId = p1CharId === 'duchess' ? 'ace' : 'duchess';
+/* v20 migration: a save left pointing at a retired bowler (GHOST /
+   CHAMP) lands on the fallback above — rewrite the stored ids and
+   resync the scorecard names now, so the dropped character's name
+   never rides a game it is no longer in. */
+if (!CHAR_BY_ID[save.p1Char] || !CHAR_BY_ID[save.p2Char]) {
+  save.p1Char = p1CharId; save.p2Char = p2CharId; syncCharNames(); persist();
+}
 const STEP_LABELS = { 1: 'Step 1 of 5 — Players', 2: 'Step 2 of 5 — Cosmic or Regular', 3: 'Step 3 of 5 — Pick Your Lane', 4: 'Step 4 of 5 — Pick Your Ball', 5: 'Step 5 of 5 — Pick Your Character' };
 function openSetup(players) {
   setupPlayers = players === 2 ? 2 : 1;
@@ -2767,7 +3087,7 @@ function charCard(ch, selected, otherTag, onPick) {
   wrap.className = 'charCard' + (selected ? ' sel' : '');
   wrap.dataset.char = ch.id;
   if (selected) { wrap.style.borderColor = ch.accent; wrap.style.boxShadow = `0 0 10px ${ch.accent}`; }
-  wrap.innerHTML = `<span class="port"${selected ? ` style="border-color:${ch.accent}"` : ''}>${charPortrait(ch)}</span>`
+  wrap.innerHTML = `<span class="port"${selected ? ` style="border-color:${ch.accent}"` : ''}><img src="${ch.img}" alt="${ch.name}" draggable="false"></span>`
     + `<span style="flex:1;min-width:0;"><span class="cn" style="display:block;">${ch.name}</span><span class="ct" style="display:block;">${ch.title.toUpperCase()}</span></span>`
     + (otherTag ? `<span class="who">${otherTag}</span>` : '');
   wrap.addEventListener('click', () => { onPick(ch.id); AudioX.ui(); });
@@ -2795,7 +3115,7 @@ function renderSetupSummary() {
     const b2 = L.BALL_BY_ID[p2BallId], c2 = CHAR_BY_ID[p2CharId];
     el.textContent = `${c1.name} (${b1.name}) vs ${c2.name} (${b2.name}) · ${curSkin.name} · 10 frames`;
   } else {
-    el.textContent = `${c1.name} with the ${b1.name} · ${curSkin.name} · solo · 5 frames`;
+    el.textContent = `${c1.name} with the ${b1.name} · ${curSkin.name} · solo · 10 frames`;
   }
 }
 function renderSetupLanes() {
@@ -3037,6 +3357,8 @@ function exitMatch() {
   gesture = null;
   aiQueue = [];
   pendingAfterSettle = null;
+  if (wobble) { const v = pinViews[wobble.n]; if (v && (v.mode === 'wobble' || v.mode === 'wobbleback')) { v.mode = 'stand'; v.pivot.rotation.set(0, 0, 0); } wobble = null; }
+  Celeb.hide();
   throwState = null;
   clockOn = false;
   mode = null;
@@ -3079,7 +3401,9 @@ function tick(now) {
   // advances in real time instead of slow-motion.
   let dt = Math.min(0.25, (now - lastT) / 1000);
   lastT = now;
-  timeScale = window.__fast ? 6 : (mode !== 'local2' && turn === 'ai' && (phase === 'rolling' || phase === 'aithrow') ? 1.6 : 1);
+  timeScale = window.__fast ? 6
+    : (phase === 'rolling' && (mode === 'local2' || turn === 'you')) ? ROLL_TIMESCALE
+    : (mode !== 'local2' && turn === 'ai' && (phase === 'rolling' || phase === 'aithrow') ? 1.6 : 1);
   const sdt = dt * timeScale;
   gameTime += sdt;
   // scheduled callbacks
@@ -3129,13 +3453,17 @@ function tick(now) {
     if (b.done) {
       phase = 'settle'; settleT = 0.85;
       camMode = L.pinsDown(throwState).length ? 'scatter' : 'aim';
+      lastThrowInfo = { pocketHit: !!throwState.pocketHit, pocketBranch: throwState.pocketBranch || null, sparedPin: throwState.sparedPin || null };
       const st2 = throwState;
-      pendingAfterSettle = () => finalizeThrow(L.pinsDown(st2));
+      pendingAfterSettle = () => maybeWobble(st2);
     }
   } else if (phase === 'settle') {
     Buzz.poll();
     settleT -= sdt;
     if (settleT <= 0 && pendingAfterSettle) { const f = pendingAfterSettle; pendingAfterSettle = null; f(); }
+  } else if (phase === 'wobble' && wobble) {
+    wobble.t += sdt;
+    if (wobble.t >= WOBBLE_SECONDS) resolveWobble();
   } else if (phase === 'aim' && humanTurn()) {
     // While the player is dragging the ball, the visible ball follows
     // the drag 1:1 — the eased follow (tau ~71 ms) left it trailing
@@ -3171,7 +3499,14 @@ requestAnimationFrame(tick);
 /* debug / test hooks (used by the drift + match harnesses) */
 window.CB3D = {
   L, save: () => save,
-  version: 'v18-controls',
+  version: 'v20-roster',
+  celeb: () => ({ kind: Celeb.kind, streaks: { ...streaks }, failed: { ...Celeb.failed },
+    ready: { strike: Celeb.ready('strike'), spare: Celeb.ready('spare'), turkey: Celeb.ready('turkey') },
+    plays: { ...Celeb.plays },
+    showing: $('#celeb').classList.contains('show') }),
+  wobble: () => wobble ? { pin: wobble.n, t: +wobble.t.toFixed(2), willFall: wobble.willFall, pocket: !!wobble.pocket } : null,
+  wobbleCount: () => wobbleCount,
+  setWobbleForce: m => { wobbleForce = (m === 'fall' || m === 'hold') ? m : null; return wobbleForce; },
   adWall: () => adPanelCount,
   phase: () => phase,
   state: () => ({
@@ -3185,6 +3520,7 @@ window.CB3D = {
     standing: sides ? curSide().standing.slice() : null,
     scores: sides ? { you: gameOf(sides.you).total, ai: gameOf(sides.ai).total } : null,
     rolls: sides ? { you: sides.you.rolls.slice(), ai: sides.ai.rolls.slice() } : null,
+    lastThrow: lastThrowInfo,
   }),
   project,
   startMatch: i => startMatch(i, false),
