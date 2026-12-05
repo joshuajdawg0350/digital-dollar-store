@@ -76,6 +76,22 @@ const SKYLINE = {
      Run was registered in the bonus pool at build time but the door
      never dealt it until this fix. */
   bridgeShare: 0.25,
+  /* BLACKOUT (Joshua's pick #3 from the Skyline bonus concepts,
+     2026-12-04): blackoutShare of door triggers play BLACKOUT, the
+     memory game. A skyscraper's windows light up in a sequence; the
+     player watches, memorizes, then taps the windows back in the same
+     order. Round r shows r+2 windows; completing it raises the standing
+     prize to blackoutLadder[r-1] x total bet. After every round the
+     player chooses: BANK IT and walk with the prize, or KEEP GOING.
+     One wrong window and the building goes dark — the unbanked prize
+     is lost (you keep only what you banked). Completing the top round
+     banks the top prize automatically. Door split is now Bridge 25% /
+     Blackout 25% / Wheel 25% / Dice 25% of door triggers; the door
+     frequency itself is unchanged (exact 4.944% = 1 in 20.2 paid
+     spins, sim/door-verify.js), so BLACKOUT fires on ~1 in 81 paid
+     spins. */
+  blackoutShare: 0.25,
+  blackoutLadder: [1, 2, 4, 7, 11, 16, 23, 32, 43, 60],
   paytable: {
     VT: { 3: 61, 4: 219, 5: 2500 },
     WD: { 3: 37, 4: 137, 5: 500 },
