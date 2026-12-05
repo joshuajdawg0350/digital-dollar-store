@@ -379,7 +379,7 @@ function applyMove(mv){ // mv: {from, to, count} — assumes legal
 }
 function checkWin(){
   const total=S.foundations.reduce((a,p)=>a+p.length,0);
-  if(total===52 && !S.won){ S.won=true; S.elapsed=Date.now()-S.startedAt; setTimeout(showWin, 350); }
+  if(total===52 && !S.won){ S.won=true; S.elapsed=Date.now()-S.startedAt; setTimeout(showWin, 350); if(window.HC_HS)HC_HS.offer('solitaire',Math.max(100,10000-S.moves*10-Math.floor(S.elapsed/1000))); }
 }
 function canAutoFinish(){
   if(S.won || S.stock.length) return false;
@@ -721,5 +721,6 @@ window.HCS = {
 </style>
 <a id="arcadeBackBtn" href="https://digitaldollarstore.org/arcade/" aria-label="Back to the Hustle City Arcade">&#8592; BACK TO ARCADE</a>
 <!-- /ARCADE-BACK-BTN -->
+<script src="https://digitaldollarstore.org/arcade/hs.js"></script>
 </body>
 </html>
