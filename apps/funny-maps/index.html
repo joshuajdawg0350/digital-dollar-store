@@ -2417,7 +2417,7 @@ function beginNav(mode){
   if (isDislexa() && route.fwd && route.rev) applyRouteVariant(mode === 'demo' ? 'rev' : 'fwd');
   saidLandmarks.clear();   /* a NEW trip may announce each landmark once, again (D6) */
   tripStops.forEach(s => { s.at = routeVariant === 'rev' ? Math.max(0, route.distance - s.atFwd) : s.atFwd; s.said = false; });
-  nav = { mode: mode, traveled: 0, announced: new Set(), raf: 0, offSince: 0, recalcing: false, demo: null, noRoute: 0, missedCall: false };
+  nav = { mode: mode, traveled: 0, announced: new Set(), raf: 0, offSince: 0, recalcing: false, demo: null, noRoute: 0, speed: null, lastAlong: null, lastPosAt: 0, stopSince: 0, stopHeld: null, fillerLogged: false, fillerInt: 0, missedCall: false };
   wakeLockWanted = true; acquireWakeLock();   /* the screen stays on for the whole trip (D3) */
   /* FIX 10: hold a media session for the whole trip, so this page is
      a real media player to the system — its announcements are the
@@ -2541,27 +2541,26 @@ function checkEvents(){
   const t = nav.traveled;
   route.events.forEach((ev, idx) => {
     const d = ev.at - t, st = nav.announced, isArr = ev.step.maneuver.type === 'arrive';
-    /* Prompt timing, brand-style: the advance warning scales with the speed
-       of the road you're on (OSRM step duration) — ~0.42 mi on fast roads,
-       ~500 ft in town — plus a prepare call on fast approaches, and the
-       final call lands BEFORE the corner (<=25 m out), never after it. */
-    const approach = route.steps[idx];
-    const spd = (approach && approach.duration > 0) ? approach.distance / approach.duration : 8; /* m/s */
-    const adv = spd > 14 ? 680 : 165;
-    const prep = adv > 300 ? 330 : 0;
+    /* FIX 4 + FIX 6 (Joshua, Dec 5 live drive): "he only needs to tell
+       you the directions once" + "warn you before your turns... within
+       a quarter mile or 500 feet or whatever Google Maps does." Per
+       maneuver the co-pilot now speaks EXACTLY twice in total: ONE
+       advance warning ~400 m out (~a quarter mile) and ONE turn call
+       ~150 m out (~500 feet), and the turn call carries the
+       character's funny line (FIX 8: the directions themselves are
+       the comedy). Nothing between them, nothing after — the old
+       speed-scaled three-stage prepare/advance/final ladder (up to
+       three announcements per turn) is gone. The arrival gets the
+       same warning plus its own arrival call below. */
+    const WARN_D = 400, CALL_D = 150;
     const meta = stage => ({ ev: idx, stage: stage, distTo: Math.max(0, Math.round(d)) });
     /* Smiri's fake early arrival announcement was CUT by the same
        2026-12-03 safety ruling: a spoken "you have arrived" before the
        destination is a false direction. Her arrival fires at the real
        destination, in the final stage below, like everyone else's. */
-    if (d <= 25 && !st.has(idx + ':fin')){
+    if (isArr && d <= 25 && !st.has(idx + ':fin')){
       st.add(idx + ':fin');
-      if (!isArr && d < -15){
-        /* Coarse GPS jump carried us past the corner between fixes
-           (audit #8): a "turn now" here would land AFTER the turn, so
-           the stage is marked announced and skipped — never spoken late. */
-        nav.missedCall = true;  /* FIX 10: passed while the app could not speak — said out loud on return (reconcileTrip) */
-      } else if (isArr){
+      if (isArr){
         /* Arrival outranks garnish (2026-12-05 practice-trip find):
            landmark jokes still WAITING in the speech queue are dropped
            here, so the arrival announcement -- the one line that must
@@ -2583,13 +2582,29 @@ function checkEvents(){
         const finishArrival = () => { if (!nav) return; endNav(); if (isQA) qaRecalc(); else setStatus('Arrived. ' + (destination ? destination.label : '') + ' — nice driving.'); };
         const waitDrain = waited => { if (!nav) return; if ((!speaking && speechQ.length === 0) || waited >= 20000) finishArrival(); else setTimeout(() => waitDrain(waited + 300), 300); };
         setTimeout(() => waitDrain(0), 600);
-      } else {
-        speakGuidanceV(cap(actionPhrase(ev.step)) + ' now.', garnishKey(ev.step), meta('final'), ev.step, null, 'final');
       }
-    } else if (prep && d <= prep && d > 25 && !st.has(idx + ':prep')){
-      st.add(idx + ':prep'); speakInstrV(ev.step, 'prepare', d, meta('prepare'));
-    } else if (d <= adv && d > (prep || 25) && !st.has(idx + ':adv')){
-      st.add(idx + ':adv'); if (!isArr) speakInstrV(ev.step, 'advance', d, meta('advance'));
+    }
+    if (!isArr){
+      /* Passed with no turn call ever spoken (the app was in the
+         background, or a coarse GPS jump): mark it — the return
+         catch-up (FIX 10) says so out loud instead of the miss
+         staying silent. A late "turn now" is still never spoken
+         (audit #8 stands). */
+      if (d < -25 && !st.has(idx + ':call') && !st.has(idx + ':go') && !st.has(idx + ':missed')){
+        st.add(idx + ':missed'); nav.missedCall = true;
+      }
+      /* FIX 5: while the car is held stopped at this corner, the turn
+         call is HELD, not repeated — the single go cue fires from
+         updateStopState when the car rolls again. */
+      const held = nav && nav.stopHeld === idx;
+      if (!held && d <= WARN_D && d > -25 && !st.has(idx + ':warn')){
+        st.add(idx + ':warn'); speakInstrV(ev.step, 'advance', WARN_D, meta('advance'));
+      }
+      if (!held && d <= CALL_D && d > -25 && !st.has(idx + ':call')){
+        st.add(idx + ':call'); speakGuidanceV(cap(actionPhrase(ev.step)) + '.', garnishKey(ev.step), meta('advance'), ev.step, CALL_D, 'advance');
+      }
+    } else if (d <= WARN_D && d > -25 && !st.has(idx + ':warn')){
+      st.add(idx + ':warn'); speakInstrV(ev.step, 'advance', WARN_D, meta('advance'));
     }
   });
   /* Landmark photo stops: the character calls each one out as the driver
@@ -2702,6 +2717,44 @@ async function doRecalc(latlng){
     if (ok && wasDemo && nav.demo){ const d = nav.demo; d.rerouted = true; d.t0 = performance.now(); d.dur = Math.max(9000, d.durTotal - (d.t0 - d.t0Orig)); }
   }
 }
+function updateStopState(){
+  /* FIX 5 (Joshua, Dec 5 live drive): "If you're at a stop sign don't
+     have them tell you to keep turning left. And tell you go." The
+     OSRM routing feed carries NO stop-sign layer, so the trigger is
+     the route's own maneuver/intersection points: the car stopped
+     (speed < 0.5 m/s for 2 s) with the next maneuver within 60 m and
+     its turn call not yet given = stopped at the corner. While held,
+     checkEvents stays silent about that turn. When the car rolls
+     again (speed > 1.5 m/s), exactly ONE go cue fires — the
+     character's recorded "…now" instruction for that maneuver — and
+     the maneuver is never announced again. Limit, stated plainly:
+     this also triggers at a long red light or a traffic standstill
+     near a corner, not only at literal stop signs, because no
+     stop-sign data exists in the routing source. */
+  if (!nav || !route) return;
+  const now = Date.now();
+  if (nav.speed != null && nav.speed < 0.5){ if (!nav.stopSince) nav.stopSince = now; }
+  else nav.stopSince = 0;
+  if (nav.stopHeld == null){
+    if (!(nav.stopSince && now - nav.stopSince >= 2000)) return;
+    for (let i = 0; i < route.events.length; i++){
+      const ev = route.events[i];
+      if (ev.step.maneuver.type === 'arrive') continue;
+      const d = ev.at - nav.traveled;
+      if (d > -10 && d <= 60 && !nav.announced.has(i + ':call')){ nav.stopHeld = i; return; }
+      if (d > 60) break;
+    }
+    return;
+  }
+  if (nav.speed != null && nav.speed > 1.5){
+    const i = nav.stopHeld, ev = route.events[i];
+    nav.stopHeld = null; nav.stopSince = 0;
+    if (ev && !nav.announced.has(i + ':go')){
+      nav.announced.add(i + ':go'); nav.announced.add(i + ':call');
+      speakGuidanceV(cap(actionPhrase(ev.step)) + ' now.', garnishKey(ev.step), { ev: i, stage: 'final' }, ev.step, null, 'final');
+    }
+  }
+}
 /* One position pipeline for the real GPS feed and the demo car alike. */
 function processPosition(latlng){
   if (!nav || !route) return;
@@ -2718,7 +2771,18 @@ function processPosition(latlng){
   }
   if (nav.rejoining){ exitRejoinMode(); }
   nav.offSince = 0; nav.noRoute = 0;
+  /* FIX 5: speed from the car's own movement along the route. */
+  const nowMs = Date.now();
+  if (nav.lastPosAt && nav.lastAlong != null){
+    const dt = (nowMs - nav.lastPosAt) / 1000;
+    if (dt > 0.2){
+      const inst = Math.max(0, (proj.traveled - nav.lastAlong)) / dt;
+      nav.speed = (nav.speed == null) ? inst : nav.speed * 0.6 + inst * 0.4;
+    }
+  }
+  nav.lastPosAt = nowMs; nav.lastAlong = proj.traveled;
   nav.traveled = Math.max(nav.traveled, proj.traveled);
+  updateStopState();
   checkEvents();
 }
 
