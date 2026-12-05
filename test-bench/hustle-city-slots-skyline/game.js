@@ -52,6 +52,11 @@
   const bonusTotalEl = $('bonusRollTotal'), bonusTriggerEl = $('bonusTriggerText');
   const dieEls = [$('die0'), $('die1')];
   const wheelOverlay = $('wheelOverlay'), wheelMsg = $('wheelMsg'), wheelRotor = $('wheelRotor'), wheelPointer = $('wheelPointer'), wheelPrize = $('wheelPrize');
+  const vaultOverlay = $('vaultOverlay'), vaultMsg = $('vaultMsg');
+  const vaultGrid = $('vaultGrid'), vaultLed = $('vaultLed'), vaultDoorsLed = $('vaultDoorsLed'),
+    vaultSkullsLed = $('vaultSkullsLed'), vaultBankBtn = $('vaultBankBtn');
+  const vaultEndEl = $('vaultEnd'), vaultEndImg = $('vaultEndImg'), vaultEndTitle = $('vaultEndTitle'),
+    vaultEndLine1 = $('vaultEndLine1'), vaultEndLine2 = $('vaultEndLine2'), vaultEndBtn = $('vaultEndBtn');
 
   /* Bet ladder (Joshua, 2026-11-21 13:02 CT): the bet is a TOTAL bet per
      spin in $25 steps — 25, 50, 75 … up to 2,500. A step unlocks the first
@@ -346,7 +351,7 @@
       `<div class="payrow"><div class="thumb"><img src="${ART.X2}" alt="WIN ×2"></div><div class="nm">WIN ×2</div><span class="pv wide">Anywhere on a winning line, this line's win is DOUBLED (×2)</span></div>` +
       `<div class="payrow"><div class="thumb"><img src="${ART.X3}" alt="WIN ×3"></div><div class="nm">WIN ×3</div><span class="pv wide">Anywhere on a winning line, this line's win is TRIPLED (×3). Two multipliers on the same line multiply together — ×2 and ×3 pay ×6</span></div>` +
       `<div class="payrow"><div class="thumb"><img src="${ART.SC}" alt="SCATTER"></div><div class="nm">SCATTER</div><span class="pv wide">3+ anywhere: pays 2× / 8× / 40× total bet + 7 / 10 / 15 FREE SPINS at 2× line wins. The third scatter slows the reels, they SLAM to a stop, and the scatters grow and POP before the free spins open.</span></div>` +
-      `<div class="payrow"><div class="thumb"><img src="${ART.DL}" alt="BONUS DOOR"></div><div class="nm">BONUS DOOR</div><span class="pv wide">3+ anywhere opens the BONUS DOOR — the ONLY way into the bonus games. Behind the door: the DICE ROLL (pot starts at 0 / ${fmt(Math.round(cfg.bonusStart[4] * lineBet()))} / ${fmt(Math.round(cfg.bonusStart[5] * lineBet()))} for 3 / 4 / 5 dollars; every roll adds its total × ${cfg.diceUnit} × line bet; roll a 7 and the pot BUSTS), the BONUS WHEEL (12 wedges, every wedge pays × your total bet — MINI 1× · MINOR 2× · MAJOR 3× · GRAND 4×), BRIDGE RUN and BLACKOUT in the bonus pool</span></div>` +
+      `<div class="payrow"><div class="thumb"><img src="${ART.DL}" alt="BONUS DOOR"></div><div class="nm">BONUS DOOR</div><span class="pv wide">3+ anywhere opens the BONUS DOOR — the ONLY way into the bonus games. Behind the door: the DICE ROLL (pot starts at 0 / ${fmt(Math.round(cfg.bonusStart[4] * lineBet()))} / ${fmt(Math.round(cfg.bonusStart[5] * lineBet()))} for 3 / 4 / 5 dollars; every roll adds its total × ${cfg.diceUnit} × line bet; roll a 7 and the pot BUSTS), the BONUS WHEEL (12 wedges, every wedge pays × your total bet — MINI 1× · MINOR 2× · MAJOR 3× · GRAND 4×), BRIDGE RUN, BLACKOUT and the SKULL VAULT in the bonus pool — the SKULL VAULT: 12 doors, 9 hide blue-chip prizes (${cfg.vault.prizes.slice().sort((a, b) => b - a).join('×, ')}× your total bet — ${Math.round(cfg.vault.prizes.reduce((a, b) => a + b, 0) * 100) / 100}× in all) and ${cfg.vault.skulls} hide SKULLS. Every door you open PAYS YOU ON THE SPOT — a SKULL ends the vault, and you keep everything you collected</span></div>` +
       `<div class="payrow"><div class="thumb"><img src="${ART.VT}" alt="BET"></div><div class="nm">BET</div><span class="pv wide">Bets run in $25 steps: $25, $50, $75 … all the way up to $2,500 a spin. A step unlocks the first time your balance reaches it — and stays unlocked even if your balance dips. Use the −25 / +25 buttons or MAX BET. NEW GAME resets you to a $25 bet. Your current max is on the machine under the buttons</span></div>`;
   }
 
@@ -1173,6 +1178,258 @@
   window.__blackoutBonus = { play: (opts, onDone) => openBlackout(opts, onDone) };
   window.__blackoutState = () => blackout ? { phase: blackout.phase, round: blackout.round, seq: blackout.seq.slice(), tapIdx: blackout.tapIdx, prizeX: blackout.prize, prize: Math.round(blackout.prize * blackout.bet) } : null;
 
+  /* ---------- SKULL VAULT — PORTED WHOLE FROM CASINO CLASSICS (2026-12-05) ----------
+     Joshua: "Add the skull vault to all our slot machines as one of
+     the bonus games. But keep them random." The same game as Classics
+     and Poker Luxe (Classics ported it from Luxe v17; this is that
+     code, carried across unchanged in play): 12 riveted steel doors —
+     the 9 prizes from cfg.vault.prizes (multiples of the TOTAL bet)
+     plus cfg.vault.skulls skulls, shuffled face-down. Every door PAYS
+     ON THE SPOT — the prize credits the balance the moment the door
+     opens and the WIN meter counts it up in plain sight. A skull ENDS
+     the vault; everything collected stays in the balance, and the
+     ending beat (vaultEndShow) holds the scene and spells out what
+     was collected and what the skull left locked inside. STOP ends
+     the vault early with the same summary. Only the prize scale is
+     Skyline's own (cfg.vault in machines.js). Cabinet integration
+     follows this machine's pool pattern: the overlay covers the
+     cabinet and machineBusy() counts the vault, so the lever, keys
+     and spin path stay shut while it is open — the vault freezes
+     nothing itself. */
+  let vaultOpen = false, vaultState = null, vaultRig = null;
+  const VAULT_BIG = Math.max.apply(null, cfg.vault.prizes);
+
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+  function vaultReadouts() {
+    if (!vaultState) return;
+    vaultLed.textContent = fmt(vaultState.collected);
+    vaultDoorsLed.textContent = String(vaultState.doorsLeft);
+    vaultSkullsLed.textContent = String(vaultState.skullsLeft);
+    vaultBankBtn.disabled = vaultState.over;
+    vaultBankBtn.textContent = vaultState.collected > 0
+      ? `STOP — KEEP ${fmt(vaultState.collected)}`
+      : 'STOP — END VAULT';
+  }
+  function buildVaultDoors() {
+    vaultGrid.innerHTML = '';
+    vaultState.layout.forEach((v, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'vault-door';
+      b.dataset.idx = String(i);
+      b.setAttribute('aria-label', `Vault door ${i + 1}`);
+      b.innerHTML =
+        `<span class="door-prize">${v === 0
+          ? '<img src="assets/vault-skull.webp" alt="SKULL" draggable="false">'
+          : `<img src="assets/sym-cg.webp" alt="Blue chips" draggable="false"><span class="door-prize-val">×${v}</span>`}</span>` +
+        '<span class="door-face"><span class="door-handle"></span></span>';
+      b.addEventListener('click', () => vaultPick(i));
+      vaultGrid.appendChild(b);
+    });
+  }
+  function runSkullVault(betAtTrigger) {
+    return new Promise(resolve => {
+      const layout = vaultRig
+        ? vaultRig.slice()
+        : shuffle(cfg.vault.prizes.concat(Array(cfg.vault.skulls).fill(0)));
+      vaultRig = null;
+      vaultState = {
+        layout, bet: betAtTrigger, unbanked: 0, collected: 0, pay: 0, over: false,
+        winShown: parseFloat(winEl.textContent.replace(/[^0-9.]/g, '')) || 0,
+        doorsLeft: layout.length,
+        skullsLeft: cfg.vault.skulls,
+        safeLeft: cfg.vault.prizes.length,
+        resolve
+      };
+      buildVaultDoors();
+      vaultEndEl.classList.remove('on');
+      vaultEndEl.setAttribute('aria-hidden', 'true');
+      vaultOverlay.classList.add('on');
+      vaultOverlay.setAttribute('aria-hidden', 'false');
+      vaultMsg.textContent = 'Pick a door — every door pays you on the spot!';
+      msgEl.textContent = 'SKULL VAULT! Every door pays on the spot — a skull ends the vault, you keep what you collected!';
+      vaultOpen = true;
+      vaultReadouts();
+    });
+  }
+  function vaultClose(delayMs) {
+    const st = vaultState;
+    setTimeout(() => {
+      vaultOverlay.classList.remove('on');
+      vaultOverlay.setAttribute('aria-hidden', 'true');
+      vaultOpen = false;
+      vaultState = null;
+      /* final re-assert (Classics fix, 2026-11-22): whatever happened
+         during the celebration, the closing balance is rendered and
+         saved as the vault hands control back to the main game. */
+      renderReadouts();
+      save();
+      lastBonusPaid = st.pay || 0;
+      st.resolve(st.pay || 0);
+    }, delayMs);
+  }
+  /* WIN-meter count-up that a newer call supersedes: rapid door taps must
+     never leave the meter short of the true credited total. */
+  let winAnimSeq = 0;
+  function winCountTo(from, to, dur) {
+    const seq = ++winAnimSeq;
+    if (to <= from) { winEl.textContent = fmt(to); return; }
+    const t0 = performance.now();
+    let lastTick = 0;
+    (function step(t) {
+      if (seq !== winAnimSeq) return; /* a newer count owns the meter now */
+      const p = Math.min(1, (t - t0) / dur);
+      winEl.textContent = fmt(Math.round(from + (to - from) * p));
+      if (t - lastTick >= 45) { lastTick = t; Kit.countTick(); }
+      if (p < 1) requestAnimationFrame(step); else winEl.textContent = fmt(to);
+    })(t0);
+  }
+
+  /* ---------- THE VAULT ENDING BEAT (Joshua, 2026-11-22 15:18 CT) ----------
+     "when you hit the head or whatever make it make the scene a little
+     longer so you know what happened." Every way the vault ends — skull,
+     STOP, full clear — lands on this panel: big art, the outcome in plain
+     words (what was collected, what stayed locked inside), and a hold
+     long enough to read it. CONTINUE arms after VAULT_END_HOLD_MS; the
+     panel auto-closes at VAULT_END_MAX_MS so nobody is ever trapped. */
+  const VAULT_END_HOLD_MS = 4000, VAULT_END_MAX_MS = 15000;
+  function vaultEndShow(kind) {
+    const st = vaultState;
+    if (!st) return;
+    st.pay = st.collected;
+    let leftMult = 0;
+    st.layout.forEach((v, idx) => {
+      const b = vaultGrid.children[idx];
+      if (v > 0 && b && !b.classList.contains('open')) leftMult += v;
+    });
+    const leftCredits = Math.round(leftMult * st.bet);
+    const doorsWord = st.doorsLeft === 1 ? 'door' : 'doors';
+    if (kind === 'skull') {
+      vaultEndImg.src = 'assets/vault-skull.webp';
+      vaultEndImg.alt = 'SKULL';
+      vaultEndTitle.textContent = 'THE SKULL ENDS THE VAULT';
+      vaultEndLine1.textContent = st.collected > 0
+        ? `You collected ${fmt(st.collected)} credits — already in your balance.`
+        : 'You collected nothing this time.';
+      vaultEndLine2.textContent = leftCredits > 0
+        ? `Still locked inside: ${fmt(leftCredits)} credits behind ${st.doorsLeft} unopened ${doorsWord}.`
+        : 'Nothing was left inside.';
+    } else if (kind === 'clear') {
+      vaultEndImg.src = 'assets/vault-chips.webp';
+      vaultEndImg.alt = 'Blue chips';
+      vaultEndTitle.textContent = 'FULL CLEAR — VAULT EMPTIED!';
+      vaultEndLine1.textContent = `You collected the whole vault: ${fmt(st.collected)} credits — already in your balance.`;
+      vaultEndLine2.textContent = 'Every chip door opened. Nothing left inside.';
+    } else {
+      vaultEndImg.src = 'assets/vault-chips.webp';
+      vaultEndImg.alt = 'Blue chips';
+      vaultEndTitle.textContent = 'YOU CLOSE THE VAULT';
+      vaultEndLine1.textContent = st.collected > 0
+        ? `You collected ${fmt(st.collected)} credits — already in your balance.`
+        : 'You collected nothing this time.';
+      vaultEndLine2.textContent = leftCredits > 0
+        ? `Left inside: ${fmt(leftCredits)} credits behind ${st.doorsLeft} unopened ${doorsWord}.`
+        : 'Nothing was left inside.';
+    }
+    vaultEndEl.classList.add('on');
+    vaultEndEl.setAttribute('aria-hidden', 'false');
+    vaultEndBtn.disabled = true;
+    vaultEndBtn.textContent = 'CONTINUE';
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      vaultEndEl.classList.remove('on');
+      vaultEndEl.setAttribute('aria-hidden', 'true');
+      vaultClose(350);
+    };
+    vaultEndBtn.onclick = () => { if (!vaultEndBtn.disabled) finish(); };
+    setTimeout(() => { vaultEndBtn.disabled = false; }, VAULT_END_HOLD_MS);
+    setTimeout(finish, VAULT_END_MAX_MS);
+  }
+  function vaultPick(i) {
+    const st = vaultState;
+    if (!vaultOpen || !st || st.over) return;
+    const btn = vaultGrid.children[i];
+    if (!btn || btn.classList.contains('open')) return;
+    btn.classList.add('open');
+    btn.disabled = true;
+    st.doorsLeft--;
+    const v = st.layout[i];
+    if (v === 0) {
+      /* SKULL — the vault ENDS. Everything already collected STAYS in the
+         balance (each door paid on the spot); the ending beat holds the
+         scene and spells out what was collected and what the skull left
+         locked inside, so nobody is left wondering what happened. */
+      st.over = true;
+      st.skullsLeft--;
+      btn.classList.add('skull');
+      Kit.bust(); /* the low bust sting — no synth buzz */
+      vaultMsg.textContent = 'SKULL! The vault ends — what you collected is yours.';
+      vaultReadouts();
+      vaultBankBtn.disabled = true;
+      vaultEndShow('skull');
+      return;
+    }
+    /* SAFE DOOR — IT PAYS RIGHT NOW (Classics/Luxe fix, 2026-11-22): the
+       prize credits the balance the moment the door opens — money first,
+       saved synchronously — and the WIN meter counts it up in plain sight. */
+    st.unbanked += v;
+    st.safeLeft--;
+    const payNow = Math.round(v * st.bet);
+    st.collected += payNow;
+    st.pay = st.collected;
+    credits += payNow;
+    if (credits > peak) peak = credits;
+    save();
+    Kit.prize(cfg.vault.prizes.length - st.safeLeft);
+    const winFrom = st.winShown;
+    st.winShown += payNow;
+    winCountTo(winFrom, st.winShown, Math.min(900, 300 + payNow * 2));
+    if (st.safeLeft === 0) {
+      /* FULL CLEAR — every chip door opened, every prize already paid */
+      st.over = true;
+      vaultMsg.textContent = `FULL CLEAR! Every chip door opened — ${fmt(st.collected)} credits collected!`;
+      Kit.jackpot(); /* full bell + coin celebration */
+      vaultReadouts();
+      vaultBankBtn.disabled = true;
+      vaultEndShow('clear');
+      return;
+    }
+    vaultMsg.textContent = v >= VAULT_BIG
+      ? `THE BIG DOOR! ×${v} — ${fmt(payNow)} credits PAID. ${fmt(st.collected)} collected.`
+      : `×${v} — ${fmt(payNow)} credits PAID. ${fmt(st.collected)} collected so far.`;
+    vaultReadouts();
+  }
+  vaultBankBtn.addEventListener('click', () => {
+    const st = vaultState;
+    if (!vaultOpen || !st || st.over) return;
+    st.over = true;
+    Kit.bankIt(st.unbanked);
+    vaultMsg.textContent = st.collected > 0
+      ? `You stop — ${fmt(st.collected)} credits collected, already yours.`
+      : 'You stop — nothing collected.';
+    vaultReadouts();
+    vaultBankBtn.disabled = true;
+    vaultEndShow('stop');
+  });
+  /* the bonus-pool registry — the vault SELF-PAYS on the spot (its doors
+     credit the balance as they open), so its pool adapter reports 0 to
+     the caller-credits contract and carries selfPays: true; the spin
+     dispatch below uses runSkullVault's own resolution and folds the
+     collected total into the spin's win accounting only — it never
+     credits it twice. */
+  window.__bonusPool = window.__bonusPool || { games: {}, register(id, def) { this.games[id] = def; } };
+  window.__bonusPool.register('skullVault', { title: 'SKULL VAULT', selfPays: true, play: (opts, onDone) => { runSkullVault(totalBet()).then(() => { if (onDone) onDone(0); }); } });
+  window.__vaultState = () => vaultState ? { unbanked: vaultState.unbanked, collected: vaultState.collected, bet: vaultState.bet, over: vaultState.over, doorsLeft: vaultState.doorsLeft, skullsLeft: vaultState.skullsLeft, safeLeft: vaultState.safeLeft, pay: vaultState.pay || 0 } : null;
+
   /* ---------- BONUS WHEEL (ported from Pearl's Paws, 2026-11-22) ----------
      Alongside the Dice Roll bonus, replaces nothing: when the dice bonus
      would open, cfg.wheelShare of triggers open this wheel instead (see
@@ -1497,6 +1754,32 @@
       await new Promise(res => setTimeout(res, 850));
     }
     if (ev.bonus) {
+      /* SKULL VAULT door split (2026-12-05, Joshua: "Add the skull vault
+         to all our slot machines as one of the bonus games. But keep
+         them random"): vaultShare of door triggers play the vault,
+         dealt FIRST, so the four older games keep their conditional
+         shares of the remaining triggers and the door now deals
+         Bridge / Blackout / Wheel / Dice / Vault at an even 20% each
+         overall. Door frequency is unchanged by construction. The
+         vault PAYS ON THE SPOT — its doors credit the balance as they
+         open (the wheel branch below works the same way) — so this
+         dispatch only folds the collected total into the spin's win
+         accounting, exactly like the wheel's, and never pays it twice. */
+      if (Math.random() < (cfg.vaultShare || 0)) {
+        msgEl.textContent = `${ev.bonusCount} big dollars — BONUS DOOR to the SKULL VAULT!`;
+        spinning = false;
+        await celebrate('bonus', 'BONUS DOOR!', `${ev.bonusCount} big dollars — every door pays on the spot, dodge the skulls!`, celebDur());
+        const vaultPay = await runSkullVault(totalBet());
+        if (vaultPay > 0) {
+          if (isFree) freeSpinTotal += vaultPay;
+          totalWin += vaultPay;
+          renderReadouts(totalWin);
+          save();
+        }
+        spinning = true;
+        finishSpin();
+        return;
+      }
       /* BRIDGE RUN door split (FIX 2026-11-22): Bridge Run registered
          itself in the bonus pool when it was built, but the door's
          trigger split only ever dealt the wheel or the dice — the pool
@@ -1609,7 +1892,7 @@
     leverArm.style.transition = animate ? 'transform .5s cubic-bezier(.25,1.35,.4,1)' : 'none';
     leverArm.style.transform = `translateY(${y}px)`;
   }
-  const machineBusy = () => spinning || !!bonus || wheelSpinning || !!bridgeRun || !!blackout;
+  const machineBusy = () => spinning || !!bonus || wheelSpinning || !!bridgeRun || !!blackout || vaultOpen;
   function leverFire() { if (!machineBusy()) spinBtn.click(); }
   function leverScriptedPull() {
     leverArm.style.transition = 'transform .16s ease-in';
@@ -1707,6 +1990,15 @@
       return 'ok';
     },
     blackoutState: () => window.__blackoutState(),
+    openVault: (layout) => {
+      if (machineBusy()) return 'busy';
+      if (Array.isArray(layout)) vaultRig = layout.slice();
+      runSkullVault(totalBet());
+      return 'ok';
+    },
+    vaultRig: layout => { vaultRig = Array.isArray(layout) ? layout.slice() : null; },
+    vaultState: () => window.__vaultState(),
+    vaultOpen: () => vaultOpen,
     getState: () => ({ credits, bet: betSel, betPerLine: lineBet(), maxBet: unlockedMax(), peak, spinning, bonus: !!bonus, wheelArmed: !!wheelArmed, wheelSpinning, lastBonusPaid, stops: stops.slice() })
   };
   soundStateEl.textContent = soundOn ? 'ON' : 'OFF';
