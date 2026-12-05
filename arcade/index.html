@@ -129,6 +129,27 @@
     background:linear-gradient(180deg,var(--chrome1) 20%,var(--chrome2) 50%,var(--chrome3) 58%,var(--chrome1) 95%);
     -webkit-background-clip:text;background-clip:text;color:transparent}
 
+  /* ---------- high-score board ---------- */
+  .hs-note{max-width:76rem;margin:.4rem auto 0;padding:0 1.1rem;color:var(--muted);line-height:1.55}
+  .hs-note b{color:#fff}
+  .hs-grid{max-width:76rem;margin:1.1rem auto 0;padding:0 1.1rem;display:grid;gap:16px;grid-template-columns:1fr}
+  @media (min-width:640px){ .hs-grid{grid-template-columns:1fr 1fr} }
+  @media (min-width:1024px){ .hs-grid{grid-template-columns:1fr 1fr 1fr} }
+  .hs-card{background:linear-gradient(180deg,#0C1B30,var(--panel));border:1px solid var(--line-strong);border-top:3px solid var(--eb);
+    border-radius:16px;padding:1rem 1.1rem 1.1rem;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+  .hs-card h3{font-family:var(--font-display);color:#fff;font-size:1.12rem;margin:0;line-height:1.25}
+  .hs-unit{color:var(--eb-bright);font-size:.78rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;margin:.25rem 0 .6rem}
+  .hs-none{color:var(--muted);line-height:1.55;margin:.2rem 0 0}
+  .hs-list{list-style:none;margin:0;padding:0}
+  .hs-row{display:flex;align-items:baseline;gap:.55rem;padding:.34rem 0;border-top:1px solid var(--line);color:var(--body);font-size:.98rem}
+  .hs-row:first-child{border-top:none}
+  .hs-rank{flex:0 0 1.5rem;text-align:right;font-weight:900;color:var(--chrome3);font-family:var(--font-display)}
+  .hs-top1 .hs-rank,.hs-top2 .hs-rank,.hs-top3 .hs-rank{color:var(--eb-bright);text-shadow:0 0 10px rgba(0,150,255,.55)}
+  .hs-name{flex:1;font-weight:800;color:#fff;letter-spacing:.06em;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hs-score{font-weight:900;color:#fff;font-variant-numeric:tabular-nums}
+  .hs-top1 .hs-score{color:var(--eb-bright)}
+  .hs-date{color:var(--muted);font-size:.82rem;flex:0 0 auto}
+
   /* ---------- proof strip + footer ---------- */
   .proofband{max-width:76rem;margin:2.8rem auto 0;padding:0 1.1rem}
   .proofband .inner{border:1px solid var(--line);border-top:3px solid var(--eb);border-radius:16px;background:var(--panel);padding:1.2rem 1.3rem}
@@ -153,6 +174,7 @@
       <ul>
         <li><a href="../index.html#games">Games</a></li>
         <li><a href="index.html" aria-current="page">Hustle City Arcade</a></li>
+        <li><a href="#leaderboard">High Scores</a></li>
         <li><a href="../play-midas/">Play Midas — Free</a></li>
         <li><a href="../index.html#apps">Apps</a></li>
         <li><a href="../index.html#tools">Tools</a></li>
@@ -343,6 +365,17 @@
       </div></div>
     </article>
   </div>
+
+  <!-- ================= HIGH SCORES ================= -->
+  <div class="sec-head" id="leaderboard">
+    <p class="eyebrow">The wall of fame</p>
+    <h2>High Scores</h2>
+    <p>Finish a game, beat the board, and the game asks for your name — the classic arcade move.
+      Your score posts right here for everybody in the room to chase.</p>
+  </div>
+  <p class="hs-note">One honest note: <b>the board lives on this device, in this browser</b> — the scores below are the ones set on this device.
+    Play on this phone or computer and your name goes up right here, across every cabinet in the room.</p>
+  <div class="hs-grid" id="hsBoard"></div>
 
   <!-- ================= PROOF ================= -->
   <div class="proofband">
@@ -577,6 +610,10 @@ const ARCADE_CONFIG = {
   render();
   setInterval(render, 30000);
 })();
+</script>
+<script src="hs.js"></script>
+<script>
+  if (window.HC_HS) HC_HS.renderBoard(document.getElementById("hsBoard"));
 </script>
 </body>
 </html>
