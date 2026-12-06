@@ -1303,7 +1303,7 @@ function renderStand(){
       const card = document.createElement("div"); card.className = "card";
       card.innerHTML = '<div class="bigemoji">' + strainIcon(st) + '</div><div class="cbody"><h3>' + st.name + " × " + S.stash[st.id] + "</h3>" +
         '<div class="nums"><span class="chip money">Worth ' + money(Math.round(st.sell * priceMult())) + ' each at the Dispensary</span><span class="chip">✌️ +' + st.vibe + " Vibes each</span></div>" +
-        "<p>Sell these by serving friends below — they pay full price plus a tip when the Vibes are high.</p></div>";
+        "<p>Sell these by serving friends above — they pay full price plus a tip when the Vibes are high.</p></div>";
       sw.appendChild(card);
     });
   }
