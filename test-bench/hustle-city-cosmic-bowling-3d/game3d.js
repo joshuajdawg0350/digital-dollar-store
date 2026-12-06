@@ -481,7 +481,15 @@ let liveEventAt = -99, liveDraws = 0, chaseStep = -1;
 let shownBallDef = null;
 
 
-/* ================= audio (synthesized placeholder) ================= */
+/* ================= audio (v25: ALL REAL RECORDINGS) =================
+   Joshua (2026-12-06): "ALL actual sounds." Every noise this game
+   makes is a real recording now (RealSfx below; sources + licenses
+   in sfx/SOURCES.md). The v24 synthesized placeholder engine —
+   oscillators, filtered noise, the synth pin-break bass — is GONE,
+   deleted, not muted. AudioX survives only as the shared-context
+   holder plus one-line delegates so the ~40 existing call sites
+   keep working; each delegate plays its real recording, and any
+   event whose recording is missing goes SILENT — never synth. */
 const AudioX = {
   ctx: null,
   ensure() {
@@ -489,82 +497,89 @@ const AudioX = {
     if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
     return this.ctx;
   },
-  noise(dur, freq, gain, type) {
-    const ctx = this.ensure(); if (!ctx) return;
-    const n = Math.floor(ctx.sampleRate * dur);
-    const buf = ctx.createBuffer(1, n, ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
-    const src = ctx.createBufferSource(); src.buffer = buf;
-    const f = ctx.createBiquadFilter(); f.type = type || 'bandpass'; f.frequency.value = freq; f.Q.value = 0.8;
-    const g = ctx.createGain(); g.gain.value = gain;
-    src.connect(f); f.connect(g); g.connect(ctx.destination); src.start();
-  },
-  tone(freq, dur, gain, slideTo) {
-    const ctx = this.ensure(); if (!ctx) return;
-    const o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = 'sine'; o.frequency.value = freq;
-    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, ctx.currentTime + dur);
-    g.gain.setValueAtTime(gain, ctx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
-    o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + dur);
-  },
-  pinHit(count) { this.noise(0.16, 1800 + count * 120, Math.min(0.5, 0.14 + count * 0.05)); this.tone(2100, 0.07, 0.05); this.gatherBust(); },
-  /* Pin-break BASS (Joshua, 2026-12-04 23:20 CT): "The pins need a
-     lot deeper bass noise than it has. When they break." The clatter
-     above is only the crack — measured pre-fix, 99.6% of a 10-pin
-     bust's energy sat above 2 kHz and ~0% below 250 Hz (harness:
-     hidden_files/audio_bass_measure.js). So the bust now ALSO earns
-     ONE deep crash, gathered exactly like the Buzz rumble below:
-     the first pin contact schedules it 0.22 s out, every further
-     contact inside the window raises its peak to match the size of
-     the bust, and a 1.6 s latch keeps it to ONE per throw — a deep
-     sub thump (58→30 Hz) carrying the body, a low-mid layer
-     (120→62 Hz) so the depth survives a phone speaker, and a
-     lowpassed rumble under the clatter. */
-  bustN: 0, bustAt: -9, bustGain: null,
-  gatherBust() {
-    const ctx = this.ensure(); if (!ctx) return;
-    const now = ctx.currentTime;
-    if (this.bustGain && now - this.bustAt < 1.6) {
-      this.bustN++;
-      const peak = Math.min(0.95, 0.18 + this.bustN * 0.085);
-      try { this.bustGain.gain.setValueAtTime(peak, this.bustAt); } catch (e) {}
-      return;
+  pinHit() { try { RealSfx.pinHit(); } catch (e) {} },
+  gutter() { try { RealSfx.gutter(); } catch (e) {} },
+  land() { try { RealSfx.land(); } catch (e) {} },
+  strike() { try { RealSfx.cheer(1.0); } catch (e) {} },
+  spare() { try { RealSfx.cheer(0.55); } catch (e) {} },
+  ui() { try { RealSfx.click(); } catch (e) {} },
+};
+
+/* ================= REAL BOWLING SOUNDS (v25, Joshua 2026-12-06) =====
+   Joshua: "it doesn't have the real bowling noises added." These
+   are REAL recordings (CC0 — sources + licenses in sfx/SOURCES.md),
+   decoded onto the shared AudioX context: roll = the ball rolling
+   down the lane (loops while the ball travels), hit = the ball
+   striking the pins, scatter = the pins clattering after impact,
+   ambience = alley room tone looping low under play. They REPLACE
+   the synthesized pin noise on the throw events; UI and strike
+   jingles stay as they were. If a file fails to load the game
+   plays without it — no synth substitute is snuck back in. */
+const RealSfx = {
+  bufs: {}, counts: { roll: 0, hit: 0, scatter: 0, amb: 0, gutter: 0, land: 0, cheer: 0, click: 0 },
+  rollSrc: null, rollGain: null, ambSrc: null, hitDone: false, loading: false,
+  FILES: { roll: 'sfx/roll.mp3', hit: 'sfx/hit.mp3', scatter: 'sfx/scatter.mp3', ambience: 'sfx/ambience.mp3', cheer: 'sfx/cheer.mp3', click: 'sfx/click.mp3' },
+  init() {
+    if (this.loading) return; this.loading = true;
+    const ctx = AudioX.ensure(); if (!ctx) return;
+    for (const [name, url] of Object.entries(this.FILES)) {
+      fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+        .then(ab => ctx.decodeAudioData(ab))
+        .then(buf => { this.bufs[name] = buf; })
+        .catch(() => {});
     }
-    this.bustN = 1;
-    this.bustAt = now + 0.22;
-    const t = this.bustAt;
-    const cg = ctx.createGain();
-    cg.gain.setValueAtTime(0.18 + 0.085, t);
-    cg.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
-    cg.connect(ctx.destination);
-    this.bustGain = cg;
-    const layer = (type, f0, f1, slideT, g0, dur) => {
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = type;
-      o.frequency.setValueAtTime(f0, t);
-      o.frequency.exponentialRampToValueAtTime(f1, t + slideT);
-      g.gain.value = g0;
-      o.connect(g); g.connect(cg);
-      o.start(t); o.stop(t + dur);
-    };
-    layer('sine', 58, 30, 0.55, 0.55, 0.95);      // sub thump — the body
-    layer('triangle', 120, 62, 0.40, 0.22, 0.60); // low-mid weight (phone speakers)
-    const n = Math.floor(ctx.sampleRate * 0.55);
-    const buf = ctx.createBuffer(1, n, ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
-    const src = ctx.createBufferSource(); src.buffer = buf;
-    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 240; f.Q.value = 0.4;
-    const ng = ctx.createGain(); ng.gain.value = 0.26;
-    src.connect(f); f.connect(ng); ng.connect(cg); src.start(t);
   },
-  gutter() { this.tone(160, 0.25, 0.22, 60); },
-  land() { this.noise(0.06, 500, 0.10, 'lowpass'); },
-  strike() { this.tone(660, 0.12, 0.12); setTimeout(() => this.tone(880, 0.16, 0.12), 90); },
-  spare() { this.tone(587, 0.12, 0.10); },
-  ui() { this.tone(1200, 0.04, 0.04); },
+  play(name, gain, delay) {
+    const ctx = AudioX.ensure(); if (!ctx || !this.bufs[name]) return false;
+    const src = ctx.createBufferSource(); src.buffer = this.bufs[name];
+    const g = ctx.createGain(); g.gain.value = gain;
+    src.connect(g); g.connect(ctx.destination);
+    src.start(ctx.currentTime + (delay || 0));
+    return true;
+  },
+  throwStart() {
+    this.init();
+    this.hitDone = false;
+    this.rollStop(true);
+    const ctx = AudioX.ensure(); if (!ctx || !this.bufs.roll) return;
+    const src = ctx.createBufferSource(); src.buffer = this.bufs.roll; src.loop = true;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.5, ctx.currentTime + 0.25);
+    src.connect(g); g.connect(ctx.destination); src.start();
+    this.rollSrc = src; this.rollGain = g; this.counts.roll++;
+  },
+  rollStop(now) {
+    if (!this.rollSrc) return;
+    const ctx = AudioX.ctx, src = this.rollSrc, g = this.rollGain;
+    this.rollSrc = null; this.rollGain = null;
+    if (!ctx) { try { src.stop(); } catch (e) {} return; }
+    try {
+      const t = ctx.currentTime;
+      g.gain.cancelScheduledValues(t);
+      g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + (now ? 0.05 : 0.3));
+      src.stop(t + (now ? 0.08 : 0.35));
+    } catch (e) {}
+  },
+  pinHit() {
+    if (this.hitDone) return; this.hitDone = true;
+    this.rollStop();
+    if (this.play('hit', 0.9, 0)) this.counts.hit++;
+    if (this.play('scatter', 0.75, 0.12)) this.counts.scatter++;
+  },
+  gutter() { this.counts.gutter++; }, // no clean gutter recording sourced — silent by the all-real rule
+  land() { this.counts.land++; },
+  cheer(g) { if (this.play('cheer', g || 0.8, 0)) this.counts.cheer++; },
+  click() { if (this.play('click', 0.5, 0)) this.counts.click++; },
+  ambStart() {
+    this.init();
+    if (this.ambSrc) return;
+    const ctx = AudioX.ensure(); if (!ctx || !this.bufs.ambience) return;
+    const src = ctx.createBufferSource(); src.buffer = this.bufs.ambience; src.loop = true;
+    const g = ctx.createGain(); g.gain.value = 0.12;
+    src.connect(g); g.connect(ctx.destination); src.start();
+    this.ambSrc = src; this.counts.amb++;
+  },
 };
 
 /* ================= haptics (v14) =================
@@ -1135,6 +1150,7 @@ function regularWallTextures(sk, side) {
    canvas from the same state refreshScore() uses (rollMarks +
    soFarOf + the same name logic), repainted on every refresh. */
 let hangCanvas = null, hangCtx = null, hangScoreTex = null, hangScreenMat = null, fluorGrp = null;
+let hangGrp = null, hangScreenMesh = null; // v25: refs for the size proof hook
 function scoreNames() {
   if (mode === 'local2') return [[p1Name, 'PLAYER 1'], [p2Name, 'PLAYER 2']];
   return [
@@ -1226,22 +1242,30 @@ function buildHangMonitor() {
   hangScoreTex.colorSpace = THREE.SRGBColorSpace;
   hangScreenMat = new THREE.MeshBasicMaterial({ map: hangScoreTex });
   const grp = new THREE.Group();
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(6.1, 2.75, 0.1),
+  // v25 MONITOR — LOCKED TO JOSHUA'S MOCKUP (2026-12-06 06:55 CT):
+  // the ORIGINAL v24 monitor (same unit, same black/white grid
+  // canvas 1180x510, undistorted), no second monitor, no CRT —
+  // moved off to the RIGHT of the picture and sized to the mockup's
+  // final step (~52% of the frame width, upper right, lane centre
+  // open, jumbotron wall visible). NOTE the sign: the player
+  // camera faces +z, so picture-right is world -x — the group sits
+  // at x -1.22 and renders on the right of the screen (verified in
+  // the v25 proof shots, not assumed).
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(2.95, 1.35, 0.09),
     new THREE.MeshStandardMaterial({ color: 0x0a0d12, roughness: 0.4, metalness: 0.3 }));
   grp.add(frame);
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(5.9, 2.55), hangScreenMat);
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(2.75, 1.19), hangScreenMat);
   screen.rotation.y = Math.PI;
-  screen.position.z = -0.06;
+  screen.position.z = -0.055;
   grp.add(screen);
+  hangGrp = grp; hangScreenMesh = screen;
   const rodMat = new THREE.MeshBasicMaterial({ color: 0x11151c });
-  for (const rx of [-1.9, 1.9]) {
+  for (const rx of [-0.95, 0.95]) {
     const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.3, 6), rodMat);
-    rod.position.set(rx, 2.0, 0);
+    rod.position.set(rx, 1.3, 0);
     grp.add(rod);
   }
-  // v24: the BIG unit (Joshua) — same monitor on both faces,
-  // hanging further down the lane so its size never blocks the pins
-  grp.position.set(0, 3.3, 6.5);
+  grp.position.set(-1.16, 3.9, 6.5);
   grp.rotation.x = 0.22;
   scene.add(grp);
   drawHangScore();
@@ -1310,6 +1334,10 @@ function captureEnv() {
     if ('clearcoat' in m) { m.clearcoat = 0.65; m.clearcoatRoughness = 0.28; }
     m.needsUpdate = true;
   }
+  // v25: the pins override the shared pass — full polished lacquer
+  // (roughness 0.08, clearcoat 1.0 @ 0.08, hotter env) so the deck
+  // close-up reads as real glossy pins, not matte plastic
+  for (const m of pinMats) { m.roughness = 0.08; m.clearcoat = 1.0; m.clearcoatRoughness = 0.08; m.envMapIntensity = 1.25; m.needsUpdate = true; }
 }
 
 /* v24 JUMBOTRON ADS (Joshua): while the regular face is up and no
@@ -2242,9 +2270,34 @@ const PIN_PROFILE = [
   [0.258, 0.0325], [0.272, 0.0308], [0.288, 0.0328], [0.305, 0.0352], [0.322, 0.0358], [0.338, 0.0335],
   [0.352, 0.0285], [0.364, 0.0215], [0.374, 0.0125], [0.381, 0.001]];
 function pinStripe(h) { return (h >= 0.243 && h < 0.261) || (h >= 0.269 && h < 0.287); }
+/* v25 PIN REALISM (Joshua 2026-12-06): "Once the ball gets closer
+   to the pins they need to be a lot more realistic — more rounded
+   and sharp and shiny."
+   ROUNDED: the 22-point profile is resampled onto a smooth
+   Catmull-Rom curve (~85 rows) and lathed at 72 radial segments —
+   no faceting anywhere in the chase-cam close-up.
+   SHARP: rows land EXACTLY on the stripe edges (0.243/0.261 and
+   0.269/0.287), so the neck bands keep razor edges at any zoom
+   instead of smearing across sparse vertex rows.
+   SHINY: see pinMatBase + the pin override in captureEnv —
+   full clearcoat, low clearcoat roughness, stronger env. */
+function pinRadiusAt(h) {
+  const P = PIN_PROFILE;
+  if (h <= P[0][0]) return P[0][1];
+  if (h >= P[P.length - 1][0]) return P[P.length - 1][1];
+  let i = 0; while (i < P.length - 2 && P[i + 1][0] < h) i++;
+  const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)];
+  const t = (h - p1[0]) / (p2[0] - p1[0]), t2 = t * t, t3 = t2 * t;
+  const r = 0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3);
+  return Math.max(0.001, Math.min(0.062, r));
+}
 const pinGeo = (() => {
-  const pts = PIN_PROFILE.map(([h, r]) => new THREE.Vector2(r, h));
-  const geo = new THREE.LatheGeometry(pts, 36); // v24: finer silhouette — crisp pins (addendum 13)
+  const hs = new Set(PIN_PROFILE.map(p => p[0]));
+  for (const e of [0.243, 0.261, 0.269, 0.287]) hs.add(e); // stripe edges, exact
+  for (let h = 0.004; h < 0.381; h += 0.0055) hs.add(+h.toFixed(4));
+  const rows = [...hs].sort((a, b) => a - b).filter((h, i, a) => i === 0 || h - a[i - 1] > 0.0012);
+  const pts = rows.map(h => new THREE.Vector2(pinRadiusAt(h), h));
+  const geo = new THREE.LatheGeometry(pts, 72);
   const colors = [];
   const posA = geo.attributes.position;
   // COSMIC pins (v8): electric ice-blue bodies, hot-magenta stripes —
@@ -2263,7 +2316,7 @@ const pinGeo = (() => {
    by the skin's own pin glow (near-zero white under the regular
    fluorescent light; coloured UV glow on the cosmic lanes) plus
    the captured room reflections. */
-const pinMatBase = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.12, metalness: 0.0, clearcoat: 0.65, clearcoatRoughness: 0.28, emissive: 0x8fd8ff, emissiveIntensity: 0.22 });
+const pinMatBase = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.0, clearcoat: 1.0, clearcoatRoughness: 0.08, emissive: 0x8fd8ff, emissiveIntensity: 0.22 });
 pinMats.push(pinMatBase);
 function paintPins(sk) {
   const posA = pinGeo.attributes.position;
@@ -2290,124 +2343,31 @@ const pinViews = {}; // n -> { grp, pivot, mode, fallT, spinV, fade }
     pinViews[n] = { grp, pivot, mesh, mode: 'stand', fallT: 0, spinV: 0 };
   }
 }
-/* ================= the PINSETTER (v24, Joshua addendum 11) =================
-   A real machine cycle at the deck, both modes — no fades or
-   instant resets. RESPOT (mid-frame): the table drops over the
-   standing pins, grips and lifts them clear; the sweep bar drops
-   in front of the rack and scoops the dead wood into the pit;
-   the table sets the standing pins back down. RERACK (frame end,
-   or a fresh rack in the final frame): the sweep clears the whole
-   deck, then the table comes down carrying a fresh ten and sets
-   them. finalizeThrow gates the next throw on the cycle. */
-const PinMachine = {
-  busy: false, kind: null, t: 0, standing: null, done: null, swept: false,
-  grp: null, sweepGrp: null, tableGrp: null,
-  SWEEP_HOME: { y: 0.98, z: 17.84 }, TABLE_HOME: 1.12,
-  build() {
-    const metal = new THREE.MeshStandardMaterial({ color: 0x1a2029, roughness: 0.45, metalness: 0.7 });
-    const dark = new THREE.MeshStandardMaterial({ color: 0x0c0f14, roughness: 0.6, metalness: 0.4 });
-    const grp = new THREE.Group();
-    const housing = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.52, 0.4), metal);
-    housing.position.set(0, 1.66, 20.55); grp.add(housing);
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.07, 0.02),
-      new THREE.MeshBasicMaterial({ color: 0x2bffc4 }));
-    strip.position.set(0, 1.47, 20.34); grp.add(strip);
-    for (const sx of [-0.78, 0.78]) {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 3.1), dark);
-      rail.position.set(sx, 1.04, 19.1); grp.add(rail);
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.5, 0.09), dark);
-      leg.position.set(sx, 0.75, 20.5); grp.add(leg);
-    }
-    // the sweep: a wide bar on two arms, riding the rails
-    const sweep = new THREE.Group();
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.3, 0.06), metal);
-    bar.position.y = -0.32; sweep.add(bar);
-    for (const sx of [-0.72, 0.72]) {
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.5, 0.05), dark);
-      arm.position.set(sx, -0.05, 0); sweep.add(arm);
-    }
-    sweep.position.set(0, this.SWEEP_HOME.y, this.SWEEP_HOME.z);
-    grp.add(sweep); this.sweepGrp = sweep;
-    // the table: a plate with ten gripper cups over the rack spots
-    const table = new THREE.Group();
-    const plate = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.05, 1.15), metal);
-    table.add(plate);
-    const pos = L.rackPositions();
-    for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
-      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.07, 0.09, 10), dark);
-      cup.position.set(pos[n][0], -0.06, pos[n][1] - 18.69);
-      table.add(cup);
-    }
-    table.position.set(0, this.TABLE_HOME, 18.69);
-    grp.add(table); this.tableGrp = table;
-    scene.add(grp);
-    this.grp = grp;
-  },
-  cycle(kind, standing, done) {
-    if (this.busy) { resetPinViews(standing); if (done) done(); return; }
-    this.busy = true; this.kind = kind; this.t = 0;
-    this.standing = standing; this.done = done; this.swept = false; this.dealt = false;
-  },
-  pose(sweepY, sweepZ, tableY) {
-    if (this.sweepGrp) this.sweepGrp.position.set(0, sweepY, sweepZ);
-    if (this.tableGrp) this.tableGrp.position.y = tableY;
-  },
-  finish() {
-    const standing = this.standing, done = this.done;
-    this.busy = false; this.kind = null; this.standing = null; this.done = null;
-    this.pose(this.SWEEP_HOME.y, this.SWEEP_HOME.z, this.TABLE_HOME);
-    resetPinViews(standing);
+/* ================= PIN SET (v25, Joshua 2026-12-06) =================
+   The pinsetter machine is GONE — Joshua: "Remove the pin scraping
+   machine and just have one set the pins after. It's in the way and
+   it doesn't look right." No machinery over the deck, no animated
+   cycle gating a throw. After a ball resolves: the fallen pins
+   clear with a quick fade-and-lift (the 'clear' pin mode in
+   tickPins); standing pins are never touched mid-frame, so ball 2
+   plays at the leave exactly as it stands; at a frame change the
+   cleared deck simply gets a fresh rack set in place. The whole
+   reset takes half a second of game time and play flows. */
+let pinSetBusy = false;
+function setPinsAfterThrow(targetStanding, needRack, done) {
+  if (pinSetBusy) { resetPinViews(targetStanding); if (done && mode !== null) done(); return; }
+  pinSetBusy = true;
+  for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
+    const v = pinViews[n];
+    if (!v.grp.visible) continue;
+    if (needRack || v.mode === 'falling' || v.mode === 'down') v.mode = 'clear';
+  }
+  schedule(0.5, () => {
+    pinSetBusy = false;
+    resetPinViews(targetStanding);
     if (done && mode !== null) done();
-  },
-  update(dt) {
-    if (!this.busy) return;
-    this.t += dt;
-    const t = this.t;
-    const seg = (a, b) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
-    if (this.kind === 'respot') {
-      const lift = 0.28 * (seg(0.55, 0.85) - seg(1.9, 2.25));
-      const tableY = 1.12 - 0.70 * seg(0, 0.55) + 0.70 * seg(2.25, 2.7) + lift;
-      const sweepY = 0.98 - 0.81 * seg(0.7, 1.0) + 0.81 * seg(1.9, 2.3);
-      const sweepZ = 17.84 + 2.71 * seg(1.0, 1.75) - 2.71 * seg(1.75, 2.3);
-      if (!this.swept && t >= 1.0) { this.swept = true; sweepDeadPins(); }
-      for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
-        const v = pinViews[n];
-        if (v.grp.visible && v.mode === 'stand') v.grp.position.y = lift;
-      }
-      this.pose(sweepY, sweepZ, tableY);
-      if (t >= 2.7) this.finish();
-    } else { // rerack
-      const sweepY = 0.98 - 0.81 * seg(0, 0.3) + 0.81 * seg(1.05, 1.55);
-      const sweepZ = 17.84 + 2.71 * seg(0.3, 1.05) - 2.71 * seg(1.05, 1.55);
-      if (!this.swept && t >= 0.3) {
-        this.swept = true;
-        for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
-          const v = pinViews[n];
-          if (v.grp.visible && v.mode !== 'gone') v.mode = 'sweep';
-        }
-      }
-      if (this.swept && !this.dealt && t >= 1.3) {
-        this.dealt = true;
-        resetPinViews(this.standing);
-        for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
-          const v = pinViews[n];
-          if (v.grp.visible) v.grp.position.y = 0.55;
-        }
-      }
-      if (this.dealt) {
-        const pinY = 0.55 * (1 - seg(1.3, 2.1));
-        for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
-          const v = pinViews[n];
-          if (v.grp.visible) v.grp.position.y = pinY;
-        }
-      }
-      const tableY = 1.12 - 0.55 * seg(1.3, 2.1) + 0.55 * seg(2.35, 2.85);
-      this.pose(sweepY, sweepZ, tableY);
-      if (t >= 3.2) { this.dealt = false; this.finish(); }
-    }
-  },
-};
-PinMachine.build();
+  });
+}
 
 /* ================= venue dressing — the WHOLE alley =================
    Joshua (2026-11-22): the judged picture is the entire 3D bowling
@@ -3360,14 +3320,7 @@ function pinFallStart(p) {
   v.hop = Math.min(0.5, sp * 0.10); v.hopT = 0;
   v.fallRate = 2.7 + Math.min(1.3, sp * 0.35);
 }
-function sweepDeadPins() {
-  for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
-    const v = pinViews[n];
-    if (v.mode === 'falling' || v.mode === 'down') v.mode = 'sweep';
-  }
-}
 function tickPins(dt) {
-  PinMachine.update(dt);
   for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
     const v = pinViews[n];
     if (!v.grp.visible) continue;
@@ -3418,16 +3371,12 @@ function tickPins(dt) {
       const d = Math.max(0, 1 - dt * 9);
       v.pivot.rotation.x *= d; v.pivot.rotation.z *= d;
       if (Math.abs(v.pivot.rotation.x) < 0.002 && Math.abs(v.pivot.rotation.z) < 0.002) { v.pivot.rotation.set(0, 0, 0); v.mode = 'stand'; }
-    } else if (v.mode === 'sweep') {
-      // the pinsetter's bar does the pushing now (addendum 11):
-      // pins ride with it into the pit and only fade once they're
-      // back in the pit shadow
-      v.grp.position.z += dt * 2.4;
-      if (v.grp.position.z > 20.15) {
-        v.grp.position.y -= dt * 0.55;
-        v.mesh.material.transparent = true;
-        v.mesh.material.opacity = Math.max(0, v.mesh.material.opacity - dt * 2.6);
-      }
+    } else if (v.mode === 'clear') {
+      // v25: no machine — dead wood just lifts a touch and fades
+      // out fast, gone in about a third of a second
+      v.grp.position.y += dt * 0.35;
+      v.mesh.material.transparent = true;
+      v.mesh.material.opacity = Math.max(0, v.mesh.material.opacity - dt * 3.0);
       if (v.mesh.material.opacity <= 0) { v.grp.visible = false; v.mode = 'gone'; }
     }
   }
@@ -3753,6 +3702,7 @@ function doThrow(params) {
   throwState = L.createThrow(curBallDef(), curStats(), params, pins, 1.0);
   throwState.rng = rand; // the pocket rule rolls on the game's own stream
   Buzz.reset();
+  RealSfx.throwStart();
   phase = 'rolling';
   clockOn = false;
   $('#clockWrap').style.visibility = 'hidden';
@@ -3848,7 +3798,7 @@ function resolveWobble() {
       v.grp.rotation.y = Math.atan2(v.pivot.rotation.z, v.pivot.rotation.x) || 0.6;
       v.mode = 'falling'; v.fallT = 0.12; v.spinV = 1.4;
     }
-    phase = 'settle'; settleT = 0.38; // let the fall read before the sweep
+    phase = 'settle'; settleT = 0.38; // let the fall read before the clear
     pendingAfterSettle = () => finalizeThrow(L.pinsDown(w.st));
   } else {
     if (v) v.mode = 'wobbleback';
@@ -3907,10 +3857,9 @@ function finalizeThrow(downNums) {
   throwState = null;
   $('#mph').style.visibility = 'hidden';
   refreshScore(); refreshPinDots(); persist();
-  // v24: the PINSETTER works the deck before the next throw —
-  // respot mid-frame, a full rerack at frame end (or when the
-  // final frame earns a fresh rack). The flow below is HELD
-  // until the machine finishes its cycle.
+  // v25: no machine — the fallen pins clear fast and the next
+  // rack is simply set (see setPinsAfterThrow). The flow below is
+  // held only for that half-second clear.
   const targetStanding = curSide().standing.slice();
   const proceed = () => {
     if (ev.matchEnded || side.done) {
@@ -3933,12 +3882,13 @@ function finalizeThrow(downNums) {
   const anyDown = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].some(n => { const v = pinViews[n]; return v.grp.visible && v.mode !== 'stand'; });
   const curStanding = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter(n => { const v = pinViews[n]; return v.grp.visible && v.mode === 'stand'; }).length;
   const needRack = ev.frameEnded || ev.matchEnded || (targetStanding.length === 10 && curStanding < 10);
-  if (needRack) { phase = 'settle'; PinMachine.cycle('rerack', targetStanding, proceed); }
-  else if (anyDown) { phase = 'settle'; PinMachine.cycle('respot', targetStanding, proceed); }
+  if (needRack) { phase = 'settle'; setPinsAfterThrow(targetStanding, true, proceed); }
+  else if (anyDown) { phase = 'settle'; setPinsAfterThrow(targetStanding, false, proceed); }
   else proceed();
 }
 
 function beginTurn() {
+  RealSfx.ambStart();
   refreshScore(); refreshLive();
   if (mode === 'local2') {
     setBallSkin(L.BALL_BY_ID[activeBallId()]);
@@ -4789,10 +4739,10 @@ function tick(now) {
       if (ballLog) ballLog.push({ x: throwState.ball.x, z: throwState.ball.z, vx: throwState.ball.vx, vz: throwState.ball.vz });
       const evs = throwState.events.splice(0);
       for (const ev of evs) {
-        if (ev.type === 'pinhit') { AudioX.pinHit(1); Buzz.pinHit(ev.speed || 0); }
+        if (ev.type === 'pinhit') { RealSfx.pinHit(); Buzz.pinHit(ev.speed || 0); }
         else if (ev.type === 'pinfall') { const p = throwState.pins.find(q => q.n === ev.pin); if (p) pinFallStart(p); }
-        else if (ev.type === 'gutter') AudioX.gutter();
-        else if (ev.type === 'land') AudioX.land();
+        else if (ev.type === 'gutter') RealSfx.gutter();
+        else if (ev.type === 'land') RealSfx.land();
       }
       if (throwState.ball.done) break;
     }
@@ -4811,6 +4761,7 @@ function tick(now) {
     $('#mph').textContent = `${Math.max(0, Math.round(b.vz * 2.237))} MPH`;
     refreshPinDots();
     if (b.done) {
+      RealSfx.rollStop();
       phase = 'settle'; settleT = 0.85;
       camMode = L.pinsDown(throwState).length ? 'scatter' : 'aim';
       lastThrowInfo = { pocketHit: !!throwState.pocketHit, pocketBranch: throwState.pocketBranch || null, sparedPin: throwState.sparedPin || null };
@@ -4863,7 +4814,7 @@ requestAnimationFrame(tick);
 /* debug / test hooks (used by the drift + match harnesses) */
 window.CB3D = {
   L, save: () => save,
-  version: 'v24-uv-murals',
+  version: 'v25-open-lane',
   calib: () => ({ slot: calibSlot, shots: calibShots ? calibShots.length : -1, p1: calibProfile(1), p2: calibProfile(2) }),
   lastThrowRec: () => lastThrowRec,
   startCalib: (slot) => startCalib(slot),
@@ -4882,11 +4833,29 @@ window.CB3D = {
   balls: () => ({ roster: L.BALLS.map(b => b.id), designs: BALL_DESIGNS.length, marble: BALL_DESIGNS.filter(d => d.skin.pattern === 'marble').map(d => d.id) }),
   ballMat: () => ({ transparent: ballMesh.material.transparent, opacity: ballMesh.material.opacity, skull: !!(skullGrp && skullGrp.visible) }),
   screen: () => ({ busy: screenBusy, celebKind: Celeb.kind, turkeyWall: !!(turkeyWallTex && sideWallMats[1] && sideWallMats[1].map === turkeyWallTex), turkeyMon: !!(turkeyMonTex && hangScreenMat && hangScreenMat.map === turkeyMonTex) }),
-  machine: () => ({ busy: PinMachine.busy, kind: PinMachine.kind }),
+  machine: () => ({ present: false, busy: pinSetBusy, kind: null }),
+  monitorBox: () => {
+    if (!hangScreenMesh) return null;
+    hangScreenMesh.updateWorldMatrix(true, false);
+    const r = canvas.getBoundingClientRect();
+    const geo = hangScreenMesh.geometry, pos = geo.attributes.position;
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (let i = 0; i < pos.count; i++) {
+      const v = new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(hangScreenMesh.matrixWorld).project(camera);
+      x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y);
+    }
+    return { wFrac: (x1 - x0) / 2, hFrac: (y1 - y0) / 2,
+             x0: x0 * 0.5 + 0.5, x1: x1 * 0.5 + 0.5, y0: -y1 * 0.5 + 0.5, y1: -y0 * 0.5 + 0.5,
+             cw: r.width, ch: r.height };
+  },
+  pinSet: () => ({ busy: pinSetBusy }),
+  pinView: () => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => ({ n, visible: pinViews[n].grp.visible, mode: pinViews[n].mode })),
+  sfx: () => ({ loaded: { roll: !!RealSfx.bufs.roll, hit: !!RealSfx.bufs.hit, scatter: !!RealSfx.bufs.scatter, ambience: !!RealSfx.bufs.ambience, cheer: !!RealSfx.bufs.cheer, click: !!RealSfx.bufs.click },
+                counts: { ...RealSfx.counts }, rollPlaying: !!RealSfx.rollSrc, ambPlaying: !!RealSfx.ambSrc }),
   chars: () => CHARACTERS.map(c => ({ id: c.id, name: c.name, hand: c.hand, style: c.style })),
   pickChar: (who, id) => { pickChar(who, id); return { p1: p1CharId, p2: p2CharId }; },
   ads: () => ({ idx: adIdx, count: HOUSE_ADS.length, active: WallAds.active(), audioEls: document.querySelectorAll('audio').length, onWall: !!(sideWallMats[1] && sideWallMats[1].map === WallAds.current()) }),
-  gloss: () => ({ env: !!envRT, laneRough: laneRefs[2] && laneRefs[2].surf ? laneRefs[2].surf.roughness : null, pinRough: pinMats[0] ? pinMats[0].roughness : null }),
+  gloss: () => ({ env: !!envRT, laneRough: laneRefs[2] && laneRefs[2].surf ? laneRefs[2].surf.roughness : null, pinRough: pinMats[0] ? pinMats[0].roughness : null, pinClearcoat: pinMats[0] ? pinMats[0].clearcoat : null, pinCC: pinMats[0] ? pinMats[0].clearcoatRoughness : null, pinEnv: pinMats[0] ? pinMats[0].envMapIntensity : null }),
   phase: () => phase,
   state: () => ({
     phase, mode, turn, skin: curSkin.id, ballDesign: save.ballDesign,
