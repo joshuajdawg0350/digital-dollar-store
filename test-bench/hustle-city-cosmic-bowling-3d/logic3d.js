@@ -54,6 +54,7 @@ const BALLS = [
   { id: 'pulsar',         name: 'Pulsar',          type: 'Bounce',  rarity: 'Epic',   stats: { power: 12, spin: 7,  accuracy: 8,  control: 8  }, skin: { base: '#062a33', glow: '#3ff7e0', swirl: '#0e7f8c' }, blurb: 'A spinning neutron star. Pins leave the deck at escape velocity.' },
   { id: 'quasar-queen',   name: 'Quasar Queen',    type: 'Precise', rarity: 'Epic',   stats: { power: 12, spin: 6,  accuracy: 15, control: 10 }, skin: { base: '#2a0a3a', glow: '#e07bff', swirl: '#a03fd9' }, blurb: 'The brightest object in the alley. Control like a laser.' },
   { id: 'galaxy-chrome',  name: 'Galaxy Chrome',   type: 'Power',   rarity: 'Legendary', unlockCards: 12, stats: { power: 19, spin: 9,  accuracy: 13, control: 10 }, skin: { base: '#0b0d14', glow: '#e8f4ff', swirl: '#7a5cff', pattern: 'galaxy' }, blurb: 'Black chrome shot through with the whole colour mix — red, blue, green, purple, silver. The best ball in the building, and it looks like it.' },
+  { id: 'skull-king',     name: 'Skull King',      type: 'Power',   rarity: 'Legendary', unlockCards: 20, stats: { power: 20, spin: 7,  accuracy: 8,  control: 5  }, skin: { base: '#e8eef2', glow: '#cfd8e2', swirl: '#8a97a5', pattern: 'clear', rough: 0.05 }, blurb: 'A full skull sealed inside solid clear resin. The biggest, heaviest ball in the building — the crown of the rack, priced like it.' },
 ];
 /* Cards needed to unlock a ball (v18 progression): the roster
    standard is UNLOCK_CARDS; a ball may carry its own price
@@ -62,7 +63,7 @@ function unlockCost(ball) { return (ball && ball.unlockCards) || UNLOCK_CARDS; }
 const BALL_BY_ID = Object.fromEntries(BALLS.map(b => [b.id, b]));
 const MAX_LEVEL = 10;
 const UNLOCK_CARDS = 5;
-const RARITY_MULT = { Common: 1, Rare: 1.6, Epic: 2.5 };
+const RARITY_MULT = { Common: 1, Rare: 1.6, Epic: 2.5, Legendary: 4 };
 
 function ballStatsAt(ball, level) {
   const s = ball.stats, lv = Math.max(1, Math.min(MAX_LEVEL, level || 1));
