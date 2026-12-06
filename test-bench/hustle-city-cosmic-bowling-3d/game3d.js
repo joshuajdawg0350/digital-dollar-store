@@ -403,78 +403,60 @@ let curSkin = SKINS[save.skin] || SKINS.v8;
    PLACEHOLDERS: the roster's own nine finishes. The researched set of
    50 replaces this data block (and DESIGN_GROUPS) when its spec lands
    — the picker, persistence and QA hooks read only this table. */
-/* Ball DESIGNS — the researched set of 50 (balls-50/SPECS.md +
-   balls.json): 25 REGULAR + 25 COSMIC, looks only, worn over the
-   roster's 9 stat lines (PWR/SPN/ACC/CTL stay the roster's).
-   pattern/rough ride inside the skin object; ballTexture() paints
-   the pattern branch. HOME_DESIGN maps each roster line to its own
-   original design, so every roster ball wears its corrected finish
-   by default — the Gas Giant's banned brown base is gone — with
-   logic3d.js untouched. Clear Rose / Clear Skull are the specced
-   clear-LOOK: glass-bright pale base, the object as an emblem; not
-   true transparency, and never claimed as such. */
+/* Ball DESIGNS — looks only, worn over the roster's stat lines
+   (PWR/SPN/ACC/CTL stay the roster's). pattern/rough ride inside
+   the skin object; ballTexture() paints the pattern branch.
+   HOME_DESIGN maps each roster line to its own original design, so
+   every roster ball wears its corrected finish by default.
+   v24 (Joshua, 2026-12-05): the researched set of 50 was cut in
+   half — 25 finishes stay, 9 of them converted to the classic
+   OLD-SCHOOL MARBLE swirl (pattern 'marble'), plus the Skull King
+   flagship's clear finish. A save still wearing a retired design
+   falls back to its ball's roster look (see effBallSkin + the boot
+   migration) — nothing crashes, nothing is lost. The old
+   clear-skull LOOK is retired: the Skull King ball is the real
+   thing — a transparent shell with a 3D skull sealed inside. */
 const BALL_DESIGNS = [
   { id: "house-rock", name: "House Rock", group: "REGULAR", line: "house-rock", desc: "House Rock line \u00b7 the original chrome house ball", skin: { base: "#c8ccd4", swirl: "#5b7fa6", glow: "#7fb2ff", pattern: "pearl", rough: 0.2 } },
-  { id: "chrome-comet", name: "Chrome Comet", group: "REGULAR", line: "chrome-comet", desc: "Chrome Comet line \u00b7 the original", skin: { base: "#dfe6ee", swirl: "#1c6fd9", glow: "#38b6ff", pattern: "swirl", rough: 0.2 } },
+  { id: "chrome-comet", name: "Chrome Comet", group: "REGULAR", line: "chrome-comet", desc: "Chrome Comet line \u00b7 the original", skin: { base: "#dfe6ee", swirl: "#1c6fd9", glow: "#38b6ff", pattern: "marble", rough: 0.2 } },
   { id: "moonshot", name: "Moonshot", group: "REGULAR", line: "moonshot", desc: "Moonshot line \u00b7 the original cratered moonstone", skin: { base: "#8f97a3", swirl: "#5c6470", glow: "#e8ecf2", pattern: "speckle", rough: 0.45 } },
-  { id: "indigo-swirl", name: "Indigo Swirl", group: "REGULAR", line: "house-rock", desc: "Regular 04 \u00b7 TZone Indigo Swirl family \u2014 the #1 real-world seller look", skin: { base: "#2b2a72", swirl: "#7a5cff", glow: "#b9a8ff", pattern: "pearl", rough: 0.28 } },
-  { id: "night-sky", name: "Night Sky", group: "REGULAR", line: "starlight", desc: "Regular 05 \u00b7 TZone Night Sky family \u2014 top-selling spare ball look", skin: { base: "#0d1230", swirl: "#3d5a99", glow: "#cfe2ff", pattern: "speckle", rough: 0.22 } },
-  { id: "caribbean-blue", name: "Caribbean Blue", group: "REGULAR", line: "nebula-bouncer", desc: "Regular 06 \u00b7 TZone Caribbean Blue family", skin: { base: "#0e6ea8", swirl: "#7fe3ff", glow: "#d8fbff", pattern: "pearl", rough: 0.28 } },
+  { id: "indigo-swirl", name: "Indigo Swirl", group: "REGULAR", line: "house-rock", desc: "Regular 04 \u00b7 TZone Indigo Swirl family \u2014 the #1 real-world seller look", skin: { base: "#2b2a72", swirl: "#7a5cff", glow: "#b9a8ff", pattern: "marble", rough: 0.28 } },
+  { id: "night-sky", name: "Night Sky", group: "REGULAR", line: "starlight", desc: "Regular 05 \u00b7 TZone Night Sky family \u2014 top-selling spare ball look", skin: { base: "#0d1230", swirl: "#3d5a99", glow: "#cfe2ff", pattern: "marble", rough: 0.22 } },
   { id: "frozen-bliss", name: "Frozen Bliss", group: "REGULAR", line: "moonshot", desc: "Regular 07 \u00b7 TZone Frozen Bliss family \u2014 white ice pearl", skin: { base: "#eef4fb", swirl: "#a9c8ee", glow: "#ffffff", pattern: "pearl", rough: 0.3 } },
-  { id: "scarlet-shadow", name: "Scarlet Shadow", group: "REGULAR", line: "chrome-comet", desc: "Regular 08 \u00b7 TZone Scarlet Shadow family", skin: { base: "#4a0510", swirl: "#c01625", glow: "#ff5a4d", pattern: "swirl", rough: 0.22 } },
-  { id: "wild-orchid", name: "Wild Orchid", group: "REGULAR", line: "quasar-queen", desc: "Regular 09 \u00b7 TZone Wild Orchid family", skin: { base: "#5b2a86", swirl: "#c77dff", glow: "#ffb3ec", pattern: "pearl", rough: 0.28 } },
-  { id: "berry-blast", name: "Berry Blast", group: "REGULAR", line: "nebula-bouncer", desc: "Regular 10 \u00b7 TZone Berry Blast family", skin: { base: "#7a1f4d", swirl: "#ff5d8f", glow: "#ffc2d9", pattern: "swirl", rough: 0.22 } },
+  { id: "scarlet-shadow", name: "Scarlet Shadow", group: "REGULAR", line: "chrome-comet", desc: "Regular 08 \u00b7 TZone Scarlet Shadow family", skin: { base: "#4a0510", swirl: "#c01625", glow: "#ff5a4d", pattern: "marble", rough: 0.22 } },
   { id: "spider-bite", name: "Spider Bite", group: "REGULAR", line: "chrome-comet", desc: "Regular 11 \u00b7 the Black Widow lesson \u2014 matte black, red web", skin: { base: "#0a0a0c", swirl: "#8f0f1d", glow: "#ff2438", pattern: "web", rough: 0.4 } },
-  { id: "rhino-charge", name: "Rhino Charge", group: "REGULAR", line: "gas-giant", desc: "Regular 12 \u00b7 Rhino Red/Black pearl family", skin: { base: "#7a0d18", swirl: "#1a1a22", glow: "#ff6a5e", pattern: "pearl", rough: 0.28 } },
-  { id: "silver-rhino", name: "Silver Rhino", group: "REGULAR", line: "house-rock", desc: "Regular 13 \u00b7 Rhino Blue/Grey/Silver pearl family", skin: { base: "#274b73", swirl: "#c8ccd4", glow: "#eef4ff", pattern: "pearl", rough: 0.28 } },
-  { id: "phase-shift", name: "Phase Shift", group: "REGULAR", line: "quasar-queen", desc: "Regular 14 \u00b7 Phaze II Pearl family", skin: { base: "#3a2a7a", swirl: "#7a5cff", glow: "#7df9ff", pattern: "pearl", rough: 0.26 } },
-  { id: "ice-breaker", name: "Ice Breaker", group: "REGULAR", line: "starlight", desc: "Regular 15 \u00b7 Ice Storm family", skin: { base: "#bfe6f2", swirl: "#3d9bc9", glow: "#ffffff", pattern: "speckle", rough: 0.2 } },
-  { id: "snakebite", name: "Snakebite", group: "REGULAR", line: "nebula-bouncer", desc: "Regular 16 \u00b7 the Venom lesson \u2014 snake green over black", skin: { base: "#123524", swirl: "#39d353", glow: "#d8ffb0", pattern: "speckle", rough: 0.24 } },
-  { id: "ghost-pearl", name: "Ghost Pearl", group: "REGULAR", line: "moonshot", desc: "Regular 17 \u00b7 the Primal Ghost lesson \u2014 white ghost pearl", skin: { base: "#e8e6df", swirl: "#b9b4a6", glow: "#ffffff", pattern: "pearl", rough: 0.3 } },
-  { id: "midnight-pearl", name: "Midnight Pearl", group: "REGULAR", line: "void-walker", desc: "Regular 18 \u00b7 Path Rising Black/Silver pearl family", skin: { base: "#101014", swirl: "#6a7080", glow: "#cfd6e4", pattern: "pearl", rough: 0.26 } },
-  { id: "liberty-pearl", name: "Liberty Pearl", group: "REGULAR", line: "house-rock", desc: "Regular 19 \u00b7 Path Rising Red/White/Blue pearl family", skin: { base: "#8f1d2c", swirl: "#eef2ff", glow: "#3d6fd9", pattern: "split", rough: 0.28 } },
-  { id: "pro-dot", name: "Pro Dot", group: "REGULAR", line: "starlight", desc: "Regular 20 \u00b7 the White Dot classic \u2014 blue/black/silver", skin: { base: "#123a6e", swirl: "#101418", glow: "#e8f4ff", pattern: "swirl", rough: 0.2 } },
-  { id: "tie-dye-trip", name: "Tie-Dye Trip", group: "REGULAR", line: "nebula-bouncer", desc: "Regular 21 \u00b7 Viz-A-Ball tie-dye family", skin: { base: "#7a2a9e", swirl: "#ff5da2", glow: "#b6ff00", pattern: "split", rough: 0.22 } },
-  { id: "flame-skull", name: "Flame Skull", group: "REGULAR", line: "gas-giant", desc: "Regular 22 \u00b7 Viz-A-Ball Flaming Skull family", skin: { base: "#17171c", swirl: "#ff6a00", glow: "#ff2438", pattern: "motif", rough: 0.22, motif: "flame-skull" } },
+  { id: "pro-dot", name: "Pro Dot", group: "REGULAR", line: "starlight", desc: "Regular 20 \u00b7 the White Dot classic \u2014 blue/black/silver", skin: { base: "#123a6e", swirl: "#101418", glow: "#e8f4ff", pattern: "marble", rough: 0.2 } },
   { id: "clear-rose", name: "Clear Rose", group: "REGULAR", line: "moonshot", desc: "Regular 23 \u00b7 the KR Clear Rose \u2014 a rose sealed in glass", skin: { base: "#dfe9ec", swirl: "#b03a4b", glow: "#ff8fa3", pattern: "motif", rough: 0.12, motif: "rose" } },
-  { id: "clear-skull", name: "Clear Skull", group: "REGULAR", line: "void-walker", desc: "Regular 24 \u00b7 the clear-skull spare ball, rated across shops", skin: { base: "#dde5ea", swirl: "#8a97a5", glow: "#eef6ff", pattern: "motif", rough: 0.12, motif: "skull" } },
   { id: "eight-ball", name: "Eight Ball", group: "REGULAR", line: "chrome-comet", desc: "Regular 25 \u00b7 billiard 8-ball novelty \u2014 the OTB novelty shelf", skin: { base: "#0b0b0d", swirl: "#f2f2f2", glow: "#ffffff", pattern: "motif", rough: 0.18, motif: "eight" } },
-  { id: "nebula-bouncer", name: "Nebula Bouncer", group: "COSMIC", line: "nebula-bouncer", desc: "Cosmic 01 \u00b7 the original magenta nebula", skin: { base: "#3a1150", swirl: "#8a2be2", glow: "#ff4fd8", pattern: "swirl", rough: 0.2 } },
+  { id: "nebula-bouncer", name: "Nebula Bouncer", group: "COSMIC", line: "nebula-bouncer", desc: "Cosmic 01 \u00b7 the original magenta nebula", skin: { base: "#3a1150", swirl: "#8a2be2", glow: "#ff4fd8", pattern: "marble", rough: 0.2 } },
   { id: "starlight-sniper", name: "Starlight Sniper", group: "COSMIC", line: "starlight", desc: "Cosmic 02 \u00b7 the original starfield sniper", skin: { base: "#101c3a", swirl: "#e8f4ff", glow: "#bfe0ff", pattern: "speckle", rough: 0.2 } },
   { id: "gas-giant", name: "Gas Giant", group: "COSMIC", line: "gas-giant", desc: "Cosmic 03 \u00b7 the original, RECOLORED \u2014 vivid ember bands, no brown", skin: { base: "#b3401e", swirl: "#ff8a3d", glow: "#ffb35c", pattern: "band", rough: 0.24 } },
-  { id: "void-walker", name: "Void Walker", group: "COSMIC", line: "void-walker", desc: "Cosmic 04 \u00b7 the original black-hole ball", skin: { base: "#05060a", swirl: "#4b1d96", glow: "#9d6bff", pattern: "swirl", rough: 0.2 } },
+  { id: "void-walker", name: "Void Walker", group: "COSMIC", line: "void-walker", desc: "Cosmic 04 \u00b7 the original black-hole ball", skin: { base: "#05060a", swirl: "#4b1d96", glow: "#9d6bff", pattern: "marble", rough: 0.2 } },
   { id: "pulsar", name: "Pulsar", group: "COSMIC", line: "pulsar", desc: "Cosmic 05 \u00b7 the original neutron star", skin: { base: "#062a33", swirl: "#0e7f8c", glow: "#3ff7e0", pattern: "swirl", rough: 0.2 } },
   { id: "quasar-queen", name: "Quasar Queen", group: "COSMIC", line: "quasar-queen", desc: "Cosmic 06 \u00b7 the original \u2014 brightest object in the alley", skin: { base: "#2a0a3a", swirl: "#a03fd9", glow: "#e07bff", pattern: "swirl", rough: 0.2 } },
-  { id: "ocean-reef", name: "Ocean Reef", group: "COSMIC", line: "pulsar", desc: "Cosmic 07 \u00b7 TZone Ocean Reef family under blacklight", skin: { base: "#0b5563", swirl: "#2ec4b6", glow: "#a7f3ea", pattern: "swirl", rough: 0.22 } },
   { id: "blacklight-tiger", name: "Blacklight Tiger", group: "COSMIC", line: "chrome-comet", desc: "Cosmic 08 \u00b7 Bowling Crew's Black Tiger, blacklight cut", skin: { base: "#e85d04", swirl: "#0d0d12", glow: "#ff2bd6", pattern: "stripes", rough: 0.22 } },
   { id: "inferno", name: "Inferno", group: "COSMIC", line: "gas-giant", desc: "Cosmic 09 \u00b7 Bowling Crew's Inferno \u2014 flames up the back", skin: { base: "#2a0505", swirl: "#ff6a00", glow: "#ff2438", pattern: "flame", rough: 0.22 } },
-  { id: "lightning-strike", name: "Lightning Strike", group: "COSMIC", line: "pulsar", desc: "Cosmic 10 \u00b7 PBA's Lightning Ball, our cut", skin: { base: "#0a1440", swirl: "#274b9f", glow: "#dff6ff", pattern: "bolt", rough: 0.2 } },
-  { id: "bomb-ball", name: "Bomb Ball", group: "COSMIC", line: "void-walker", desc: "Cosmic 11 \u00b7 PBA's Bomb Ball \u2014 matte black, red fuse band", skin: { base: "#101014", swirl: "#3a3f4a", glow: "#ff2438", pattern: "band", rough: 0.38 } },
   { id: "supernova", name: "Supernova", group: "COSMIC", line: "quasar-queen", desc: "Cosmic 12 \u00b7 a star going off \u2014 white-hot core burst", skin: { base: "#f7e8d8", swirl: "#ff7a1a", glow: "#ff4d6d", pattern: "speckle", rough: 0.26 } },
   { id: "aurora-veil", name: "Aurora Veil", group: "COSMIC", line: "moonshot", desc: "Cosmic 13 \u00b7 aurora bands \u2014 pairs with the Aurora Icehouse lanes", skin: { base: "#071318", swirl: "#3dff9c", glow: "#7df9ff", pattern: "band", rough: 0.22 } },
   { id: "event-horizon", name: "Event Horizon", group: "COSMIC", line: "void-walker", desc: "Cosmic 14 \u00b7 black hole with a burning accretion ring", skin: { base: "#030308", swirl: "#1b0b33", glow: "#ff6a00", pattern: "ring", rough: 0.18 } },
-  { id: "solar-flare", name: "Solar Flare", group: "COSMIC", line: "gas-giant", desc: "Cosmic 15 \u00b7 flame tongues over deep red", skin: { base: "#5c0a0a", swirl: "#ff4a1f", glow: "#ffb35c", pattern: "flame", rough: 0.22 } },
-  { id: "cryo-comet", name: "Cryo Comet", group: "COSMIC", line: "chrome-comet", desc: "Cosmic 16 \u00b7 frozen comet \u2014 ice crystals in deep blue", skin: { base: "#0a2a3a", swirl: "#7df9ff", glow: "#e8fbff", pattern: "speckle", rough: 0.18 } },
-  { id: "magenta-nebula", name: "Magenta Nebula", group: "COSMIC", line: "nebula-bouncer", desc: "Cosmic 17 \u00b7 pink nebula with cyan heart-light", skin: { base: "#2b0a2e", swirl: "#ff4fd8", glow: "#7df9ff", pattern: "swirl", rough: 0.2 } },
-  { id: "toxic-orbit", name: "Toxic Orbit", group: "COSMIC", line: "pulsar", desc: "Cosmic 18 \u00b7 pairs with the Toxic Orbit lanes", skin: { base: "#0a1f0a", swirl: "#b6ff00", glow: "#39ff6a", pattern: "swirl", rough: 0.2 } },
-  { id: "candy-nebula", name: "Candy Nebula", group: "COSMIC", line: "nebula-bouncer", desc: "Cosmic 19 \u00b7 pairs with the Candy Nebula lanes", skin: { base: "#2b1030", swirl: "#ff7ad9", glow: "#7dffc4", pattern: "swirl", rough: 0.2 } },
-  { id: "ghostlight", name: "Ghostlight", group: "COSMIC", line: "moonshot", desc: "Cosmic 20 \u00b7 moonlight mist \u2014 pairs with the Ghostlight lanes", skin: { base: "#1a222c", swirl: "#b8cce0", glow: "#dff2ff", pattern: "speckle", rough: 0.42 } },
-  { id: "ultraviolet", name: "Ultraviolet", group: "COSMIC", line: "quasar-queen", desc: "Cosmic 21 \u00b7 pure UV \u2014 pairs with Blacklight Violet lanes", skin: { base: "#1b0b33", swirl: "#8a2bff", glow: "#c44dff", pattern: "swirl", rough: 0.2 } },
-  { id: "plasma-storm", name: "Plasma Storm", group: "COSMIC", line: "chrome-comet", desc: "Cosmic 22 \u00b7 cyan plasma in a magenta storm", skin: { base: "#12082e", swirl: "#00e5ff", glow: "#ff2bd6", pattern: "swirl", rough: 0.2 } },
-  { id: "meteor-shower", name: "Meteor Shower", group: "COSMIC", line: "starlight", desc: "Cosmic 23 \u00b7 ember streaks through night blue", skin: { base: "#0d1020", swirl: "#8a93b8", glow: "#ffb35c", pattern: "speckle", rough: 0.2 } },
-  { id: "dark-matter", name: "Dark Matter", group: "COSMIC", line: "void-walker", desc: "Cosmic 24 \u00b7 near-invisible until the light catches it", skin: { base: "#08080d", swirl: "#23232e", glow: "#5a6bff", pattern: "swirl", rough: 0.35 } },
-  { id: "starforge", name: "Starforge", group: "COSMIC", line: "gas-giant", desc: "Cosmic 25 \u00b7 forge sparks in violet dark", skin: { base: "#1c1030", swirl: "#ff5e3a", glow: "#ff8a5c", pattern: "speckle", rough: 0.22 } },
+  { id: "ultraviolet", name: "Ultraviolet", group: "COSMIC", line: "quasar-queen", desc: "Cosmic 21 \u00b7 pure UV \u2014 pairs with Blacklight Violet lanes", skin: { base: "#1b0b33", swirl: "#8a2bff", glow: "#c44dff", pattern: "marble", rough: 0.2 } },
+  { id: "plasma-storm", name: "Plasma Storm", group: "COSMIC", line: "chrome-comet", desc: "Cosmic 22 \u00b7 cyan plasma in a magenta storm", skin: { base: "#12082e", swirl: "#00e5ff", glow: "#ff2bd6", pattern: "marble", rough: 0.2 } },
   { id: "galaxy-chrome", name: "Galaxy Chrome", group: "COSMIC", line: "galaxy-chrome", desc: "Cosmic 26 \u00b7 black chrome, the whole colour mix \u2014 the Galaxy Chrome ball's own finish", skin: { base: "#0b0d14", swirl: "#7a5cff", glow: "#e8f4ff", pattern: "galaxy", rough: 0.15 } },
-];
+
+  { id: "skull-king", name: "Skull King", group: "COSMIC", line: "skull-king", desc: "The flagship \u00b7 a full skull sealed in clear resin \u2014 the biggest ball in the building", skin: { base: "#e8eef2", swirl: "#8a97a5", glow: "#cfd8e2", pattern: "clear", rough: 0.05 } },];
 const DESIGN_GROUPS = ['REGULAR', 'COSMIC'];
 const BALL_DESIGN_BY_ID = {};
 for (const d of BALL_DESIGNS) BALL_DESIGN_BY_ID[d.id] = d;
-const HOME_DESIGN = { "house-rock": "house-rock", "chrome-comet": "chrome-comet", "moonshot": "moonshot", "nebula-bouncer": "nebula-bouncer", "gas-giant": "gas-giant", "void-walker": "void-walker", "pulsar": "pulsar", "quasar-queen": "quasar-queen", "starlight": "starlight-sniper", "galaxy-chrome": "galaxy-chrome" };
+const HOME_DESIGN = { "house-rock": "house-rock", "chrome-comet": "chrome-comet", "moonshot": "moonshot", "nebula-bouncer": "nebula-bouncer", "gas-giant": "gas-giant", "void-walker": "void-walker", "pulsar": "pulsar", "quasar-queen": "quasar-queen", "starlight": "starlight-sniper", "galaxy-chrome": "galaxy-chrome", "skull-king": "skull-king" };
 function displaySkin(ball) {
   const d = BALL_DESIGN_BY_ID[HOME_DESIGN[ball.id]];
   return d ? d.skin : ball.skin;
 }
 function effBallSkin(ball) {
+  // v24: the Skull King's clear shell IS the ball — a picked design
+  // never covers it, and a retired design id in an old save simply
+  // falls back to the roster look below.
+  if (ball.id === 'skull-king') return displaySkin(ball);
   const d = BALL_DESIGN_BY_ID[save.ballDesign];
   return d ? d.skin : displaySkin(ball);
 }
@@ -487,7 +469,8 @@ const posterMats = [];
 const returnBallMeshes = [];
 const pinMats = [];
 let approachMat = null, floorMat = null, cushionMat = null, signMat = null,
-  cosmosMat = null, sideWallMat = null, benchMat = null, retMat = null;
+  cosmosMat = null, benchMat = null, retMat = null;
+let sideWallMats = []; // v24: one material per side wall (UV murals)
 /* billboard (v14): the 3D above-pin sign assembly + live display */
 let maskingMat = null, maskingFarMat = null, liveMat = null, liveTex = null,
   reliefMat = null, reliefCtx = null, reliefTex = null, deckNeonMat = null,
@@ -721,7 +704,9 @@ function laneTexture(sk, laneIdx) {
   g.fillStyle = LT.foul; g.fillRect(0, yOf(0) - 2, 256, 4);
   if (LT.foulCore) { g.fillStyle = '#ffffff'; g.fillRect(0, yOf(0) - 0.75, 256, 1.5); }
   // range-finder arrows (boards 5,10,15,20,25,30,35 from the left edge of play)
-  g.fillStyle = LT.arrow;
+  // v24 (Joshua): BLACK arrows on the regular lanes, WHITE arrows
+  // on the cosmic lanes — every lane, both faces, like a real alley
+  g.fillStyle = sk.group === 'regular' ? 'rgba(18,14,10,0.88)' : 'rgba(255,255,255,0.92)';
   const arrows = [
     [0.10, 3.4, 4.6], [0.24, 4.1, 5.5], [0.38, 4.8, 6.4], [0.50, 5.4, 7.2],
     [0.62, 4.8, 6.4], [0.76, 4.1, 5.5], [0.90, 3.4, 4.6]];
@@ -869,6 +854,605 @@ function cosmosTexture(sk) {
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
+
+/* ================= side-wall UV murals (v24) =================
+   Joshua's pick #3 of the five wall-lighting options (2026-12-05):
+   the side walls of the cosmic rooms become wall-to-wall blacklight
+   murals — glowing ringed planets, nebulae, constellations and
+   starfields in UV violet / blue / pink / orange on a near-black
+   base, glowing through the material's own emissive like a real
+   blacklight room. Two different murals: the LEFT wall carries the
+   great violet ringed planet over an asteroid field; the RIGHT wall
+   carries the pink spiral nebula, the orange ringed planet and the
+   green constellations. Painted once on 2400x500 canvases (the wall
+   planes' own 24x5 aspect) and shared by every cosmic skin; the
+   regular lights-up rooms keep their plain walls. */
+const sideMuralTex = [null, null];
+function sideMuralTexture(side) {
+  const idx = side < 0 ? 0 : 1;
+  if (sideMuralTex[idx]) return sideMuralTex[idx];
+  const W = 2400, H = 500;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  let seed = side < 0 ? 1234567 : 7654321;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const base = g.createLinearGradient(0, 0, 0, H);
+  base.addColorStop(0, '#05030f'); base.addColorStop(0.55, '#0a0620'); base.addColorStop(1, '#030208');
+  g.fillStyle = base; g.fillRect(0, 0, W, H);
+  const neb = (x, y, r, col) => {
+    const rg = g.createRadialGradient(x, y, 0, x, y, r);
+    rg.addColorStop(0, col); rg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = rg; g.fillRect(x - r, y - r, r * 2, r * 2);
+  };
+  const clouds = (cx, cy, sx, sy, cols, n, rMin, rMax) => {
+    for (let i = 0; i < n; i++)
+      neb(cx + (rnd() - 0.5) * sx, cy + (rnd() - 0.5) * sy, rMin + rnd() * (rMax - rMin), cols[i % cols.length]);
+  };
+  const sparkle = (x, y, r, col) => {
+    g.strokeStyle = col; g.lineWidth = 2; g.globalAlpha = 0.9;
+    g.beginPath();
+    g.moveTo(x - r, y); g.lineTo(x + r, y); g.moveTo(x, y - r); g.lineTo(x, y + r);
+    g.stroke(); g.globalAlpha = 1;
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x, y, 2.2, 0, 7); g.fill();
+  };
+  const starfield = n => {
+    for (let i = 0; i < n; i++) {
+      const x = rnd() * W, y = rnd() * H, r = rnd() * 1.7 + 0.4, p = rnd();
+      g.fillStyle = p > 0.9 ? 'rgba(255,170,230,0.9)' : p > 0.78 ? 'rgba(160,220,255,0.9)' : `rgba(255,255,255,${0.3 + rnd() * 0.65})`;
+      g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    }
+    for (let i = 0; i < 26; i++) sparkle(rnd() * W, rnd() * H, 5 + rnd() * 7, 'rgba(190,230,255,0.9)');
+  };
+  const planet = (cx, cy, r, c1, c2) => {
+    const rg = g.createRadialGradient(cx - r * 0.4, cy - r * 0.42, r * 0.1, cx, cy, r * 1.05);
+    rg.addColorStop(0, c1); rg.addColorStop(1, c2);
+    g.fillStyle = rg; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
+  };
+  const ringedPlanet = (cx, cy, r, bands, ringA, ringB, tilt) => {
+    neb(cx, cy, r * 2.7, 'rgba(110,60,255,0.10)');
+    g.save(); g.translate(cx, cy); g.rotate(tilt);
+    const ring = front => {
+      const grd = g.createLinearGradient(-r * 2.1, 0, r * 2.1, 0);
+      grd.addColorStop(0, ringA); grd.addColorStop(0.5, ringB); grd.addColorStop(1, ringA);
+      g.strokeStyle = grd; g.lineWidth = r * 0.30;
+      g.beginPath(); g.ellipse(0, 0, r * 1.95, r * 0.56, 0, front ? 0.15 : Math.PI + 0.15, front ? Math.PI - 0.15 : Math.PI * 2 - 0.15); g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 2.5;
+      g.beginPath(); g.ellipse(0, 0, r * 2.12, r * 0.61, 0, front ? 0.15 : Math.PI + 0.15, front ? Math.PI - 0.15 : Math.PI * 2 - 0.15); g.stroke();
+    };
+    ring(false);
+    g.save();
+    g.beginPath(); g.arc(0, 0, r, 0, 7); g.clip();
+    let by = -r;
+    for (let i = 0; by < r; i++) {
+      const bh = r * (0.16 + (i % 3) * 0.05);
+      g.fillStyle = bands[i % bands.length];
+      g.fillRect(-r, by, r * 2, bh + 1);
+      by += bh;
+    }
+    const shade = g.createRadialGradient(-r * 0.38, -r * 0.42, r * 0.1, 0, 0, r * 1.25);
+    shade.addColorStop(0, 'rgba(255,255,255,0.30)'); shade.addColorStop(0.45, 'rgba(0,0,0,0)'); shade.addColorStop(1, 'rgba(2,0,12,0.62)');
+    g.fillStyle = shade; g.fillRect(-r, -r, r * 2, r * 2);
+    g.restore();
+    g.strokeStyle = 'rgba(190,220,255,0.25)'; g.lineWidth = 2;
+    g.beginPath(); g.arc(0, 0, r - 1, 0, 7); g.stroke();
+    ring(true);
+    g.restore();
+  };
+  const galaxy = (cx, cy, R, cols) => {
+    neb(cx, cy, R * 1.2, 'rgba(255,43,214,0.12)');
+    for (let i = 0; i < 950; i++) {
+      const t = Math.pow(rnd(), 0.6);
+      const ang = t * 4.6 + (i % 2) * Math.PI;
+      const rr = t * R * (0.92 + rnd() * 0.16);
+      const x = cx + Math.cos(ang) * rr + (rnd() - 0.5) * R * 0.10;
+      const y = cy + Math.sin(ang) * rr * 0.62 + (rnd() - 0.5) * R * 0.08;
+      g.fillStyle = cols[i % cols.length];
+      g.globalAlpha = 0.25 + rnd() * 0.6;
+      g.beginPath(); g.arc(x, y, (1 - t) * 2.6 + rnd() * 1.4, 0, 7); g.fill();
+    }
+    g.globalAlpha = 1;
+    const core = g.createRadialGradient(cx, cy, 0, cx, cy, R * 0.30);
+    core.addColorStop(0, 'rgba(255,240,250,0.95)'); core.addColorStop(0.35, 'rgba(255,120,220,0.50)'); core.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = core; g.fillRect(cx - R * 0.3, cy - R * 0.3, R * 0.6, R * 0.6);
+  };
+  const constellation = (x0, y0, w, h, col) => {
+    const pts = [];
+    let x = x0, y = y0 + rnd() * h * 0.5;
+    const n = 6 + Math.floor(rnd() * 3);
+    for (let i = 0; i < n; i++) { pts.push([x, y]); x += (w / (n - 1)) * (0.7 + rnd() * 0.6); y = y0 + rnd() * h; }
+    g.strokeStyle = col; g.lineWidth = 2;
+    g.beginPath();
+    pts.forEach(([px, py], i) => i ? g.lineTo(px, py) : g.moveTo(px, py));
+    g.stroke();
+    for (const [px, py] of pts) sparkle(px, py, 7 + rnd() * 6, '#dff6ff');
+  };
+  const rock = (x, y, r) => {
+    g.beginPath();
+    const n = 8;
+    for (let i = 0; i <= n; i++) {
+      const a = (i / n) * Math.PI * 2, rr = r * (0.7 + rnd() * 0.5);
+      const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr * 0.8;
+      i ? g.lineTo(px, py) : g.moveTo(px, py);
+    }
+    g.closePath();
+    g.fillStyle = '#0b0916'; g.fill();
+    g.strokeStyle = 'rgba(56,182,255,0.35)'; g.lineWidth = 2; g.stroke();
+  };
+  if (side < 0) {
+    // LEFT WALL — the great violet ringed planet over an asteroid field
+    clouds(650, 220, 900, 330, ['rgba(124,58,255,0.10)', 'rgba(56,120,255,0.09)', 'rgba(56,182,255,0.07)', 'rgba(90,40,220,0.10)'], 46, 90, 260);
+    clouds(1950, 240, 800, 340, ['rgba(255,43,214,0.07)', 'rgba(124,58,255,0.09)', 'rgba(255,90,180,0.05)'], 30, 80, 220);
+    clouds(300, 420, 500, 130, ['rgba(30,60,200,0.10)', 'rgba(20,20,80,0.12)'], 16, 60, 150);
+    ringedPlanet(690, 205, 118, ['#7a3aff', '#4d7dff', '#38b6ff', '#8a5cff', '#2b9fff', '#6a3df0'], 'rgba(124,58,255,0.85)', 'rgba(56,220,255,0.95)', -0.30);
+    planet(1480, 110, 34, '#bfefff', '#1c6fd9');
+    planet(1870, 310, 48, '#ffd7f4', '#8a2bff');
+    planet(2180, 130, 24, '#d8ffe8', '#0fb5a6');
+    planet(1130, 95, 17, '#ffffff', '#7a86a8');
+    for (let i = 0; i < 12; i++) rock(120 + rnd() * 520, 385 + rnd() * 80, 14 + rnd() * 26);
+    constellation(1250, 46, 460, 120, 'rgba(61,255,156,0.55)');
+    starfield(850);
+  } else {
+    // RIGHT WALL — pink spiral nebula, orange ringed planet, constellations
+    clouds(820, 235, 1000, 360, ['rgba(255,43,214,0.09)', 'rgba(255,90,180,0.08)', 'rgba(160,40,220,0.09)', 'rgba(255,60,120,0.06)'], 44, 90, 260);
+    clouds(150, 200, 320, 300, ['rgba(56,182,255,0.07)', 'rgba(41,243,226,0.06)'], 18, 70, 180);
+    galaxy(820, 232, 290, ['rgba(255,170,225,0.9)', 'rgba(255,90,200,0.85)', 'rgba(200,120,255,0.85)', 'rgba(255,255,255,0.9)']);
+    ringedPlanet(1760, 185, 86, ['#ff9a3c', '#ff6a00', '#ffc46b', '#ff7ad9', '#ff8a3c'], 'rgba(255,122,40,0.9)', 'rgba(255,210,120,0.95)', -0.26);
+    planet(300, 105, 22, '#f4ffd8', '#7ab648');
+    planet(1240, 385, 30, '#e3d4ff', '#5a2bd6');
+    planet(2160, 330, 36, '#c8fff4', '#0e7a8a');
+    planet(2060, 84, 15, '#ffe9c9', '#c96a1e');
+    constellation(1080, 40, 520, 130, 'rgba(61,255,156,0.55)');
+    constellation(1880, 250, 430, 150, 'rgba(80,220,255,0.5)');
+    starfield(850);
+  }
+  // ground the mural at floor level
+  const foot = g.createLinearGradient(0, H - 95, 0, H);
+  foot.addColorStop(0, 'rgba(2,1,6,0)'); foot.addColorStop(1, 'rgba(2,1,6,0.55)');
+  g.fillStyle = foot; g.fillRect(0, H - 95, W, 95);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  sideMuralTex[idx] = t;
+  return t;
+}
+
+/* v24: dress the two side walls for a skin — cosmic rooms wear the
+   UV murals (map + emissiveMap, so they glow under the black light);
+   regular rooms keep their plain painted wall colour. */
+/* v24 FINAL (Joshua, DESIGN-FINAL.md, 21:45 CT): "the only
+   things that change is the lanes." ONE alley for both modes —
+   the room (walls, ceiling, monitor, back wall, jumbotron, rack)
+   is IDENTICAL always, built from the regular reference room;
+   switching modes changes ONLY the lane package. The UV mural
+   walls are superseded by this rule. */
+const ROOM = () => SKINS['pro-tour'];
+function paintSideWalls(sk) {
+  if (!sideWallMats.length) return;
+  const room = ROOM();
+  sideWallMats.forEach((m, i) => {
+    const side = i === 0 ? -1 : 1;
+    let map = null, glow = null;
+    if (side < 0) { const r = regularWallTextures(room, side); map = r.map; glow = r.glow; }
+    else { map = WallAds.current(); glow = map; } // the jumbotron runs the ad rotation
+    if (m.map !== map) { m.map = map; m.emissiveMap = glow; }
+    m.emissive.set('#ffffff');
+    m.emissiveIntensity = 0.85;
+    m.color.set('#ffffff');
+    m.needsUpdate = true;
+  });
+}
+
+/* v24 REGULAR FACE (Joshua's FINAL approved spec, 2026-12-05):
+   plain warm walls — NO panels. LEFT wall: sparse neon emblems —
+   a big neon dollar sign, an HC monogram, and "J Dawgs" in cursive
+   electric-blue neon (no chrome J — that version was cut). RIGHT
+   wall: no neon at all — a quiet wall with warm running-light
+   strips along its top and bottom edges, because that wall is the
+   JUMBOTRON: strike/spare celebration clips play across the whole
+   wall (see StageScreen), then it settles back to the strips.
+   Painted per skin (the base warms toward the reference taupe) and
+   cached; the glow canvas carries only what emits light. Pieces
+   sit clear of the hanging posters (z 4.7..8.3, y 1.2..3.4). */
+const REG_PIECES_L = [
+  { kind: 'dollar', z: 1.5, y: 3.6, color: '#ffb52e' },
+  { kind: 'script', z: 3.2, y: 1.15, color: '#3b8bff' },
+  { kind: 'hc', z: 9.5, y: 3.1, color: '#39e75f' },
+];
+function neonText(g, txt, x, y, font, color, core) {
+  g.save();
+  g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.shadowColor = color; g.strokeStyle = color;
+  g.globalAlpha = 0.8; g.shadowBlur = 30; g.lineWidth = 10;
+  g.strokeText(txt, x, y); g.strokeText(txt, x, y);
+  g.globalAlpha = 0.95; g.shadowBlur = 14; g.lineWidth = 5;
+  g.strokeText(txt, x, y);
+  g.shadowBlur = 7; g.lineWidth = 2.2; g.strokeStyle = core;
+  g.strokeText(txt, x, y);
+  g.restore();
+}
+const regWallTex = new Map();
+function regularWallTextures(sk, side) {
+  const key = sk.id + '|' + side;
+  if (regWallTex.has(key)) return regWallTex.get(key);
+  const W = 2400, H = 500;
+  const base = mixHex(sk.wall, '#9a7f5e', 0.62);
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const bg = g.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, mixHex(base, '#ffffff', 0.10));
+  bg.addColorStop(0.75, base);
+  bg.addColorStop(1, mixHex(base, '#000000', 0.22));
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 2600; i++) {
+    g.fillStyle = `rgba(${Math.random() > 0.5 ? '255,246,230' : '20,14,8'},${(Math.random() * 0.05).toFixed(3)})`;
+    g.fillRect(Math.random() * W, Math.random() * H, 2.2, 2.2);
+  }
+  const gc = document.createElement('canvas'); gc.width = W; gc.height = H;
+  const gg = gc.getContext('2d');
+  gg.fillStyle = '#000'; gg.fillRect(0, 0, W, H);
+  if (side < 0) {
+    // LEFT: the sparse neon emblems
+    for (const p of REG_PIECES_L) {
+      const x = (21 - p.z) / 24 * W;
+      const y = (5 - p.y) / 5 * H;
+      const font = p.kind === 'dollar' ? '900 190px Georgia, "Times New Roman", serif'
+        : p.kind === 'hc' ? '900 118px Georgia, "Times New Roman", serif'
+        : 'italic 700 84px "Segoe Script", "Brush Script MT", "Comic Sans MS", cursive';
+      const txt = p.kind === 'dollar' ? '$' : p.kind === 'hc' ? 'HC' : 'J Dawgs';
+      const core = mixHex(p.color, '#ffffff', 0.72);
+      neonText(g, txt, x, y, font, p.color, core);
+      neonText(gg, txt, x, y, font, p.color, core);
+    }
+  } else {
+    // RIGHT: the quiet jumbotron wall — warm running-light strips
+    // along the top and bottom edges, full length, nothing else
+    for (const yy of [26, H - 30]) {
+      const lg = g.createLinearGradient(0, yy - 16, 0, yy + 16);
+      lg.addColorStop(0, 'rgba(255,190,110,0)');
+      lg.addColorStop(0.5, 'rgba(255,205,140,0.55)');
+      lg.addColorStop(1, 'rgba(255,190,110,0)');
+      g.fillStyle = lg; g.fillRect(0, yy - 16, W, 32);
+      g.fillStyle = 'rgba(255,230,190,0.95)'; g.fillRect(0, yy - 2, W, 4);
+      const gl2 = gg.createLinearGradient(0, yy - 14, 0, yy + 14);
+      gl2.addColorStop(0, 'rgba(255,180,100,0)');
+      gl2.addColorStop(0.5, 'rgba(255,200,130,0.9)');
+      gl2.addColorStop(1, 'rgba(255,180,100,0)');
+      gg.fillStyle = gl2; gg.fillRect(0, yy - 14, W, 28);
+      gg.fillStyle = '#ffdca8'; gg.fillRect(0, yy - 2, W, 4);
+    }
+  }
+  const map = new THREE.CanvasTexture(c);
+  const glow = new THREE.CanvasTexture(gc);
+  map.colorSpace = THREE.SRGBColorSpace; glow.colorSpace = THREE.SRGBColorSpace;
+  const out = { map, glow };
+  regWallTex.set(key, out);
+  return out;
+}
+
+/* v24 HANGING SCORE MONITOR (Joshua's final spec): the DOM score
+   strip is gone from the game screen — the live grid hangs INSIDE
+   the alley on a scorer suspended over the lanes, drawn on a
+   canvas from the same state refreshScore() uses (rollMarks +
+   soFarOf + the same name logic), repainted on every refresh. */
+let hangCanvas = null, hangCtx = null, hangScoreTex = null, hangScreenMat = null, fluorGrp = null;
+function scoreNames() {
+  if (mode === 'local2') return [[p1Name, 'PLAYER 1'], [p2Name, 'PLAYER 2']];
+  return [
+    [save.p1Char ? p1Name : 'YOU', L.leagueTier(save.trophies).toUpperCase()],
+    [(mode === 'practice' || mode === 'solo') ? '—' : L.RIVALS[rivalIdx].name.toUpperCase(),
+     mode === 'practice' ? 'PRACTICE' : mode === 'solo' ? 'SOLO' : L.RIVALS[rivalIdx].title.toUpperCase()],
+  ];
+}
+/* v24 (Joshua, addendum 7): match length follows the face —
+   the classic REGULAR alley plays five frames (its 5th plays
+   like the 10th); the COSMIC alleys bowl the full ten. */
+function matchFrames() { return curSkin.group === 'regular' ? 5 : 10; }
+
+function drawHangScore() {
+  if (!hangCtx) return;
+  const g = hangCtx, W = 1180, H = 510;
+  const mon = curSkin.monitor;
+  // v24 (addendum 8): the REGULAR monitor is a plain black screen
+  // with WHITE grid lines and WHITE writing — no colour at all.
+  // The cosmic monitor keeps its neon finish (Joshua's word on
+  // that is still to come — hold it as-is).
+  const bw = true; // DESIGN-FINAL: the one monitor is black/white in BOTH modes
+  const ink = bw ? '#ffffff' : mon.foot;
+  const head = bw ? '#ffffff' : mon.header;
+  const num = bw ? '#ffffff' : '#ffd94a';
+  const grid = bw ? '#ffffff' : mon.grid;
+  g.fillStyle = bw ? '#000000' : mixHex(mon.bg, '#05080e', 0.82); g.fillRect(0, 0, W, H);
+  // v24: the full ten frames, stacked five on five — frames 1-5 on
+  // the top band, 6-10 under it, the two players' blocks TIGHT
+  // together (no gap band; Joshua) so every box is as big as the
+  // monitor allows.
+  const nF = sides && sides.you ? (sides.you.frames || matchFrames()) : matchFrames();
+  const cols = Math.min(5, nF), bands = Math.ceil(nF / cols);
+  const nameW = 178, totalW = 104, fx = nameW, fw = (W - nameW - totalW) / cols;
+  const gridT = 8, gridB = H - 8;
+  // two names only, ever (Joshua): a real opponent (career /
+  // local 2P) gets the second block; practice and solo show the
+  // one player's block full-height — no PRACTICE row
+  const rows = (mode === 'career' || mode === 'local2') ? ['you', 'ai'] : ['you'];
+  const blockH = (gridB - gridT) / rows.length, bandH = blockH / bands;
+  const names = scoreNames();
+  rows.forEach((who, ri) => {
+    const side = sides ? sides[who] : null;
+    const y0 = gridT + ri * blockH;
+    const sc = side ? soFarOf(side) : null;
+    let total = '';
+    if (sc) for (const fr of sc.frames) if (fr.cum !== null && fr.cum !== undefined) total = fr.cum;
+    g.fillStyle = ink; g.textAlign = 'left'; g.textBaseline = 'middle';
+    g.font = '900 30px system-ui, sans-serif';
+    g.fillText(names[ri][0], 22, y0 + blockH / 2 - 20);
+    g.font = '800 19px system-ui, sans-serif'; g.globalAlpha = 0.75;
+    g.fillText(names[ri][1], 22, y0 + blockH / 2 + 16); g.globalAlpha = 1;
+    g.textAlign = 'center';
+    g.fillStyle = head; g.font = '800 15px system-ui, sans-serif';
+    g.fillText('TOTAL', W - totalW / 2, y0 + 26);
+    g.fillStyle = num; g.font = '900 52px system-ui, sans-serif';
+    g.fillText(String(total), W - totalW / 2, y0 + blockH / 2 + 18);
+    for (let f = 0; f < nF; f++) {
+      const band = Math.floor(f / cols), col = f % cols;
+      const cx = fx + fw * col, cy = y0 + band * bandH;
+      const cur = !!side && !side.done && side.frame === f && turn === who && phase !== 'over';
+      if (cur) { g.fillStyle = 'rgba(255,255,255,0.10)'; g.fillRect(cx + 2, cy + 2, fw - 4, bandH - 4); }
+      g.textAlign = 'left'; g.fillStyle = head; g.font = '800 16px system-ui, sans-serif';
+      g.fillText('FRAME ' + (f + 1), cx + 10, cy + 15);
+      g.textAlign = 'center';
+      g.fillStyle = '#ffffff'; g.font = '800 27px system-ui, sans-serif';
+      g.fillText(side ? rollMarks(null, f, side) : '', cx + fw / 2, cy + bandH / 2 + 2);
+      g.fillStyle = num; g.font = '900 44px system-ui, sans-serif';
+      const cum = sc && sc.frames[f] && sc.frames[f].cum !== null ? sc.frames[f].cum : '';
+      g.fillText(String(cum), cx + fw / 2, cy + bandH - 32);
+    }
+  });
+  g.strokeStyle = grid; g.lineWidth = 2;
+  g.strokeRect(6, gridT, W - 12, gridB - gridT);
+  for (let c = 0; c <= cols; c++) { const x = fx + fw * c; g.beginPath(); g.moveTo(x, gridT); g.lineTo(x, gridB); g.stroke(); }
+  g.beginPath(); g.moveTo(nameW, gridT); g.lineTo(nameW, gridB); g.stroke();
+  g.beginPath(); g.moveTo(W - totalW, gridT); g.lineTo(W - totalW, gridB); g.stroke();
+  if (rows.length === 2) { g.beginPath(); g.moveTo(6, gridT + blockH); g.lineTo(W - 6, gridT + blockH); g.stroke(); }
+  for (let ri = 0; ri < rows.length; ri++) for (let b = 1; b < bands; b++) {
+    const y = gridT + ri * blockH + b * bandH;
+    g.beginPath(); g.moveTo(nameW, y); g.lineTo(W - totalW, y); g.stroke();
+  }
+  hangScoreTex.needsUpdate = true;
+}
+function buildHangMonitor() {
+  hangCanvas = document.createElement('canvas'); hangCanvas.width = 1180; hangCanvas.height = 510;
+  hangCtx = hangCanvas.getContext('2d');
+  hangScoreTex = new THREE.CanvasTexture(hangCanvas);
+  hangScoreTex.colorSpace = THREE.SRGBColorSpace;
+  hangScreenMat = new THREE.MeshBasicMaterial({ map: hangScoreTex });
+  const grp = new THREE.Group();
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(6.1, 2.75, 0.1),
+    new THREE.MeshStandardMaterial({ color: 0x0a0d12, roughness: 0.4, metalness: 0.3 }));
+  grp.add(frame);
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(5.9, 2.55), hangScreenMat);
+  screen.rotation.y = Math.PI;
+  screen.position.z = -0.06;
+  grp.add(screen);
+  const rodMat = new THREE.MeshBasicMaterial({ color: 0x11151c });
+  for (const rx of [-1.9, 1.9]) {
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.3, 6), rodMat);
+    rod.position.set(rx, 2.0, 0);
+    grp.add(rod);
+  }
+  // v24: the BIG unit (Joshua) — same monitor on both faces,
+  // hanging further down the lane so its size never blocks the pins
+  grp.position.set(0, 3.3, 6.5);
+  grp.rotation.x = 0.22;
+  scene.add(grp);
+  drawHangScore();
+}
+/* v24: fluorescent shop-light housings for the regular face — the
+   glowing tubes are the ceiling strips (already white in the
+   regular skins); these are the metal fixtures they sit in. */
+function buildFluor() {
+  fluorGrp = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: 0xd4dbe2, roughness: 0.35, metalness: 0.55, emissive: 0xffffff, emissiveIntensity: 0.12 });
+  for (const z of [2, 8, 14, 19]) {
+    const box = new THREE.Mesh(new THREE.BoxGeometry(5.0, 0.07, 0.55), mat);
+    box.position.set(0, 3.47, z);
+    fluorGrp.add(box);
+  }
+  fluorGrp.visible = curSkin.group === 'regular';
+  scene.add(fluorGrp);
+}
+
+/* v24 STAGE SCREEN: where the celebration clips play now. The
+   <video> elements park offscreen in the DOM (still decoding); a
+   small canvas relays the playing clip onto the target surface —
+   REGULAR face: the right wall becomes the jumbotron; COSMIC
+   face: the hanging score monitor takes the clip and hands the
+   grid back when it ends. tick() pumps the relay while a clip is
+   up; Celeb's own v23 timing decides when it ends. */
+let celebCanvas = null, celebCtx = null, celebCanvasTex = null, celebVideoEl = null, screenBusy = null;
+function drawCover(g, v, W, H) {
+  const iw = v.videoWidth || 16, ih = v.videoHeight || 9;
+  const sa = iw / ih, ta = W / H;
+  let sw, sh, sx, sy;
+  if (sa > ta) { sh = ih; sw = ih * ta; sx = (iw - sw) / 2; sy = 0; }
+  else { sw = iw; sh = iw / ta; sx = 0; sy = (ih - sh) / 2; }
+  g.drawImage(v, sx, sy, sw, sh, 0, 0, W, H);
+}
+/* v24 REALISM (Joshua's standard — no default/flat materials):
+   polished gloss on the lanes, pins and balls, lit by the room
+   itself. A cube camera photographs the alley once per skin and
+   its render becomes the environment map the glossy surfaces
+   reflect — fluorescent streaks in the regular rooms, mural and
+   neon glow in the cosmic ones. Pins already cast soft shadows
+   (PCFSoft, key light); the gloss pass drops their emissive wash
+   so real shading and highlights carry them. */
+let envCam = null, envRT = null;
+function captureEnv() {
+  if (!renderer || !scene || !ballMesh) return;
+  if (!envCam) {
+    envRT = new THREE.WebGLCubeRenderTarget(128, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    envCam = new THREE.CubeCamera(0.1, 60, envRT);
+    envCam.position.set(0, 1.1, 7);
+    scene.add(envCam);
+  }
+  const wasBall = ballMesh.visible;
+  ballMesh.visible = false; // the player's own ball stays out of the reflections
+  envCam.update(renderer, scene);
+  ballMesh.visible = wasBall;
+  const targets = [];
+  for (const k in laneRefs) if (laneRefs[k] && laneRefs[k].surf) targets.push([laneRefs[k].surf, 0.13, 1.15]);
+  if (approachMat) targets.push([approachMat, 0.35, 0.5]);
+  for (const m of pinMats) targets.push([m, 0.12, 1.0]); // v24 addendum 13: crisper pin shine
+  targets.push([ballMesh.material, null, 1.0]); // the ball keeps its own per-skin roughness
+  for (const [m, rough, inten] of targets) {
+    if (rough !== null) m.roughness = rough;
+    m.envMap = envRT.texture;
+    m.envMapIntensity = inten;
+    if ('clearcoat' in m) { m.clearcoat = 0.65; m.clearcoatRoughness = 0.28; }
+    m.needsUpdate = true;
+  }
+}
+
+/* v24 JUMBOTRON ADS (Joshua): while the regular face is up and no
+   celebration is running, the right wall rotates SILENT house ads
+   — canvas paintings all the way down; no audio element exists in
+   this system, and game audio is never touched. Celebrations take
+   the wall over (StageScreen) and hand it back to the rotation
+   when they end. The running-light strips live on as the trim
+   framing every ad, top and bottom. */
+const HOUSE_ADS = [
+  { name: 'HUSTLE CITY FARMS', line: 'Run your own farm empire', price: '$1 DAY PASS', accent: '#39d353', art: 'ads/ad-farms.webp' },
+  { name: 'HUSTLE CITY DRAG RACING', line: 'Heads-up street racing', price: '$1 DAY PASS', accent: '#ff5a3c', art: 'ads/ad-drag-racing.webp' },
+  { name: "HUSTLE CITY HOLD'EM", line: 'AI vs AI poker nights', price: '$1 DAY PASS', accent: '#ffd94a', art: 'ads/ad-holdem.webp' },
+  { name: 'HUSTLE CITY SLOTS', line: 'Spin the city slots', price: '$1 DAY PASS', accent: '#ff4fd8', art: 'ads/ad-slots.webp' },
+  { name: 'THE HUSTLE CITY ARCADE', line: 'Every game, one pass', price: '$1 DAY PASS', accent: '#38b6ff', art: 'ads/ad-arcade.webp' },
+];
+let adTexList = null, adIdx = 0, adNextAt = 0;
+function houseAdTexture(ad) {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 214;
+  const g = c.getContext('2d');
+  g.fillStyle = '#05070c'; g.fillRect(0, 0, 1024, 214);
+  for (const yy of [7, 207]) {
+    const lg = g.createLinearGradient(0, yy - 12, 0, yy + 12);
+    lg.addColorStop(0, 'rgba(255,190,110,0)'); lg.addColorStop(0.5, 'rgba(255,205,140,0.5)'); lg.addColorStop(1, 'rgba(255,190,110,0)');
+    g.fillStyle = lg; g.fillRect(0, yy - 12, 1024, 24);
+    g.fillStyle = '#ffdca8'; g.fillRect(0, yy - 2, 1024, 4);
+  }
+  g.save(); g.translate(108, 107);
+  const grad = g.createLinearGradient(0, -62, 0, 62);
+  grad.addColorStop(0, '#f8fafc'); grad.addColorStop(0.32, '#aeb9c2'); grad.addColorStop(0.5, '#eef3f7');
+  grad.addColorStop(0.56, '#5d6871'); grad.addColorStop(0.78, '#c3ced7'); grad.addColorStop(1, '#79858f');
+  g.font = '900 124px "Arial Black", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = grad; g.fillText('J', 0, 4);
+  g.lineWidth = 3; g.strokeStyle = 'rgba(18,24,30,0.9)'; g.strokeText('J', 0, 4);
+  g.restore();
+  g.textAlign = 'left'; g.textBaseline = 'middle';
+  let fs = 54;
+  g.font = `900 ${fs}px system-ui, sans-serif`;
+  while (g.measureText(ad.name).width > 545 && fs > 28) { fs -= 4; g.font = `900 ${fs}px system-ui, sans-serif`; }
+  g.fillStyle = '#ffffff'; g.fillText(ad.name, 196, 80);
+  let ls = 30;
+  g.font = `700 ${ls}px system-ui, sans-serif`;
+  while (g.measureText(ad.line).width > 545 && ls > 20) { ls -= 2; g.font = `700 ${ls}px system-ui, sans-serif`; }
+  g.fillStyle = ad.accent; g.fillText(ad.line, 198, 136);
+  g.font = '900 29px system-ui, sans-serif';
+  const pw = g.measureText(ad.price).width + 42;
+  g.fillStyle = ad.accent;
+  g.beginPath();
+  if (g.roundRect) g.roundRect(1024 - pw - 26, 76, pw, 56, 28); else g.rect(1024 - pw - 26, 76, pw, 56);
+  g.fill();
+  g.fillStyle = '#05070c'; g.textAlign = 'center';
+  g.fillText(ad.price, 1024 - pw / 2 - 26, 105);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const WallAds = {
+  active() { return true; }, // DESIGN-FINAL: the jumbotron runs in the one room, both modes
+  ensure() {
+    if (adTexList) return;
+    // v24: the five approved ads are built from the REAL game
+    // covers (pre-composed strips in ads/); the canvas painting
+    // below stays as the fallback if a file ever fails to load.
+    adTexList = HOUSE_ADS.map(ad => {
+      const painted = houseAdTexture(ad);
+      new THREE.TextureLoader().load(ad.art, t => {
+        t.colorSpace = THREE.SRGBColorSpace;
+        ad.realTex = t;
+        if (this.active() && screenBusy !== 'wall') this.refresh();
+      }, undefined, () => {});
+      return painted;
+    });
+  },
+  current() { this.ensure(); const ad = HOUSE_ADS[adIdx % HOUSE_ADS.length]; return ad.realTex || adTexList[adIdx % adTexList.length]; },
+  refresh() {
+    if (!sideWallMats.length) return;
+    const m = sideWallMats[1], t = this.current();
+    if (m.map !== t) { m.map = t; m.emissiveMap = t; m.needsUpdate = true; }
+  },
+  tick(now) {
+    if (!this.active() || screenBusy === 'wall' || !sideWallMats.length) return;
+    if (!adNextAt) { adNextAt = now + 7000; return; }
+    if (now >= adNextAt) {
+      adIdx = (adIdx + 1) % HOUSE_ADS.length;
+      adNextAt = now + 7000;
+      this.refresh();
+    }
+  },
+};
+
+/* v24 turkey panels: the regular face's jumbotron runs Joshua's
+   picked GOBBLE GOBBLE art; the cosmic monitor runs the neon
+   turkey (his stated default while the cosmic pick is open). The
+   offscreen turkey clip still sets the celebration's timing. */
+let turkeyWallTex = null, turkeyMonTex = null;
+new THREE.TextureLoader().load('celeb-turkey-wall.webp', t => { t.colorSpace = THREE.SRGBColorSpace; turkeyWallTex = t; });
+new THREE.TextureLoader().load('celeb-turkey-monitor.webp', t => { t.colorSpace = THREE.SRGBColorSpace; turkeyMonTex = t; });
+
+const StageScreen = {
+  show(kind, v) {
+    this.hide();
+    if (!v) return;
+    if (kind === 'turkey' && curSkin.group === 'regular' && turkeyWallTex) {
+      const m = sideWallMats[1];
+      m.map = turkeyWallTex; m.emissiveMap = turkeyWallTex;
+      m.emissive.set('#ffffff'); m.emissiveIntensity = 1.0; m.color.set('#ffffff');
+      m.needsUpdate = true;
+      celebVideoEl = null;
+      screenBusy = 'wall';
+      return;
+    }
+    if (kind === 'turkey' && curSkin.group !== 'regular' && turkeyMonTex) {
+      if (hangScreenMat) { hangScreenMat.map = turkeyMonTex; hangScreenMat.needsUpdate = true; }
+      celebVideoEl = null;
+      screenBusy = 'monitor';
+      return;
+    }
+    if (!celebCanvas) {
+      celebCanvas = document.createElement('canvas');
+      celebCtx = celebCanvas.getContext('2d');
+      celebCanvasTex = new THREE.CanvasTexture(celebCanvas);
+      celebCanvasTex.colorSpace = THREE.SRGBColorSpace;
+    }
+    celebVideoEl = v;
+    if (curSkin.group === 'regular') {
+      celebCanvas.width = 960; celebCanvas.height = 200;
+      const m = sideWallMats[1];
+      m.map = celebCanvasTex; m.emissiveMap = celebCanvasTex;
+      m.emissive.set('#ffffff'); m.emissiveIntensity = 1.0; m.color.set('#ffffff');
+      m.needsUpdate = true;
+      screenBusy = 'wall';
+    } else {
+      celebCanvas.width = 920; celebCanvas.height = 398;
+      if (hangScreenMat) { hangScreenMat.map = celebCanvasTex; hangScreenMat.needsUpdate = true; }
+      screenBusy = 'monitor';
+    }
+    celebCanvasTex.needsUpdate = true;
+  },
+  hide() {
+    if (screenBusy === 'wall') paintSideWalls(curSkin);
+    else if (screenBusy === 'monitor' && hangScreenMat) { hangScreenMat.map = hangScoreTex; hangScreenMat.needsUpdate = true; drawHangScore(); }
+    screenBusy = null; celebVideoEl = null;
+  },
+};
 
 function signTexture(sk) {
   // THE SIGN SPEC (Joshua, 2026-12-03) — every version, no exceptions:
@@ -1217,10 +1801,107 @@ function buildAdWall() {
     0, 0.55, 20.78, frameMat, 640, 300);
 }
 
+/* v24 (Joshua, addendum 6): the REGULAR back wall keeps its
+   dressing above the pins — the HUSTLE CITY COSMIC BOWLING sign
+   centred on the masking units (maskingTexture, untouched) plus
+   two small scoreboards flanking the wall high on either side.
+   Static dressing like the ad wall; regular face only. */
+let backDressGrp = null, clockCtx = null, clockTex = null, clockLast = '';
+function drawWallClock() {
+  if (!clockCtx) return;
+  const d = new Date();
+  let h = d.getHours() % 12; if (h === 0) h = 12;
+  const s = h + ':' + String(d.getMinutes()).padStart(2, '0');
+  if (s === clockLast) return;
+  clockLast = s;
+  const g = clockCtx;
+  g.fillStyle = '#031007'; g.fillRect(0, 0, 512, 200);
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.shadowColor = '#39ff6a'; g.shadowBlur = 22;
+  g.fillStyle = '#39ff6a'; g.font = '900 128px "Courier New", monospace';
+  g.fillText(s, 256, 106);
+  clockTex.needsUpdate = true;
+}
+function buildBackDressing() {
+  /* v24 (Joshua, addendum 10 — the FINAL regular back wall): tidy,
+     not crowded. A lit HUSTLE CITY BOWLING plaque centred with the
+     chrome J at its left end, a live DIGITAL CLOCK on the wall,
+     one small scoreboard, and a few clean light strips/fixtures.
+     Regular face only. */
+  backDressGrp = new THREE.Group();
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x11151d, roughness: 0.45, metalness: 0.7 });
+  const panel = (w, h, face, x, y) => {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.07),
+      [frameMat, frameMat, frameMat, frameMat, frameMat, face]);
+    p.position.set(x, y, 21.12); backDressGrp.add(p);
+  };
+  // the lit sign plaque with the chrome J
+  const sc = document.createElement('canvas'); sc.width = 1400; sc.height = 260;
+  const sg = sc.getContext('2d');
+  sg.fillStyle = '#0b0e13'; sg.fillRect(0, 0, 1400, 260);
+  sg.strokeStyle = 'rgba(200,215,230,0.35)'; sg.lineWidth = 4; sg.strokeRect(10, 10, 1380, 240);
+  const chrome = sg.createLinearGradient(0, 30, 0, 230);
+  chrome.addColorStop(0, '#f8fafc'); chrome.addColorStop(0.35, '#9fb2c8');
+  chrome.addColorStop(0.5, '#eef3f8'); chrome.addColorStop(0.56, '#5b6b7d');
+  chrome.addColorStop(1, '#c7d3e0');
+  sg.textAlign = 'center'; sg.textBaseline = 'middle';
+  sg.font = '900 190px Georgia, "Times New Roman", serif';
+  sg.lineWidth = 5; sg.strokeStyle = 'rgba(10,14,20,0.85)';
+  sg.strokeText('J', 150, 138);
+  sg.fillStyle = chrome; sg.fillText('J', 150, 138);
+  sg.shadowColor = '#dfe9ff'; sg.shadowBlur = 26;
+  sg.fillStyle = '#f4f8ff'; sg.font = '900 96px system-ui, sans-serif';
+  sg.fillText('HUSTLE CITY', 790, 92);
+  sg.font = '900 62px system-ui, sans-serif';
+  sg.fillText('B O W L I N G', 790, 182);
+  const signTex3 = new THREE.CanvasTexture(sc); signTex3.colorSpace = THREE.SRGBColorSpace;
+  panel(2.6, 0.62, new THREE.MeshStandardMaterial({ map: signTex3, roughness: 0.5, emissive: 0xffffff, emissiveMap: signTex3, emissiveIntensity: 0.8 }), -0.3, 4.56);
+  // the digital clock — live local time, green LED
+  const cc = document.createElement('canvas'); cc.width = 512; cc.height = 200;
+  clockCtx = cc.getContext('2d');
+  clockTex = new THREE.CanvasTexture(cc); clockTex.colorSpace = THREE.SRGBColorSpace;
+  clockLast = ''; drawWallClock();
+  panel(1.0, 0.42, new THREE.MeshStandardMaterial({ map: clockTex, roughness: 0.5, emissive: 0xffffff, emissiveMap: clockTex, emissiveIntensity: 0.9 }), 2.85, 4.56);
+  // two small scoreboards (DESIGN-FINAL), flanking the sign row
+  const c = document.createElement('canvas'); c.width = 512; c.height = 300;
+  const g = c.getContext('2d');
+  g.fillStyle = '#0a1220'; g.fillRect(0, 0, 512, 300);
+  g.strokeStyle = '#38b6ff'; g.lineWidth = 5; g.strokeRect(8, 8, 496, 284);
+  g.fillStyle = '#7df9ff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '900 44px system-ui, sans-serif'; g.fillText('SCORE', 256, 42);
+  g.strokeStyle = 'rgba(125,249,255,0.55)'; g.lineWidth = 2;
+  const marks = [['X', '7/', '9', 'X', '8/'], ['6', 'X', '8', '9/', 'X']];
+  for (let r = 0; r < 2; r++) for (let col = 0; col < 5; col++) {
+    const x = 28 + col * 92, y = 78 + r * 104;
+    g.strokeRect(x, y, 88, 96);
+    g.fillStyle = '#ffd94a'; g.font = '900 40px system-ui, sans-serif';
+    g.fillText(marks[r][col], x + 44, y + 50);
+    g.fillStyle = '#7df9ff';
+  }
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  panel(0.95, 0.55, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.45 }), -2.85, 4.56);
+  panel(0.95, 0.55, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.45 }), 1.68, 4.56);
+  // clean light strips under the sign + fixture bars up top
+  const stripMatW = new THREE.MeshBasicMaterial({ color: 0xf2f6ff });
+  for (const [sx, sw] of [[-1.3, 1.1], [0.6, 1.1]]) {
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(sw, 0.035, 0.03), stripMatW);
+    strip.position.set(sx, 4.18, 21.1); backDressGrp.add(strip);
+  }
+  for (const fx of [-2.85, 2.85]) {
+    const fix = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.05, 0.06), frameMat);
+    fix.position.set(fx, 4.99, 21.12); backDressGrp.add(fix);
+    const glow = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.02, 0.03), stripMatW);
+    glow.position.set(fx, 4.96, 21.1); backDressGrp.add(glow);
+  }
+  backDressGrp.visible = true; // DESIGN-FINAL: the one room, both modes
+  scene.add(backDressGrp);
+}
+
 /* the sign's living light: a smooth neon breathing on the sign and
    live panel (no flicker) + the chase bulbs stepping every 140 ms.
    Cheap: two material intensities and an occasional material swap. */
 function animateSign(t) {
+  drawWallClock(); // v24: the regular back wall's live clock
   if (signMat) signMat.emissiveIntensity = 0.52 + 0.07 * Math.sin(t * 2.2) + 0.03 * Math.sin(t * 5.7);
   if (liveMat) liveMat.emissiveIntensity = 0.88 + 0.1 * Math.sin(t * 2.2 + 1.3);
   if (deckNeonMat) deckNeonMat.emissiveIntensity = 1.55 + 0.35 * Math.sin(t * 3.1); // v19 deck neon breathing
@@ -1424,6 +2105,21 @@ function ballTexture(skin) {
   } else if (pat === 'motif') {
     faintSwirls(4, 0.3);
     drawBallMotif(g, skin);
+  } else if (pat === 'marble') {
+    // v24 OLD-SCHOOL MARBLE (Joshua): the classic Brunswick/AMF
+    // swirled-marble finish — broad two-tone clouds and long flowing
+    // veins in the ball's own colours, no flat pattern art over it.
+    marbleClouds(skin.swirl, 0.55);
+    marbleClouds(mixHex(skin.base, '#000000', 0.30), 0.35);
+    marbleClouds(mixHex(skin.swirl, '#ffffff', 0.45), 0.30);
+    marbleVeins(skin.swirl, 9, 0.65);
+    marbleVeins(mixHex(skin.swirl, '#ffffff', 0.55), 5, 0.5);
+    marbleVeins('#ffffff', 4, 0.35);
+  } else if (pat === 'clear') {
+    // v24 flagship glass: faint wisps only — the skull sealed
+    // inside is the artwork (setBallSkin runs the shell transparent).
+    marbleClouds(skin.swirl, 0.10);
+    marbleVeins(skin.swirl, 3, 0.18);
   } else if (pat === 'galaxy') {
     // v18 — Galaxy Chrome: black-chrome base, the FULL colour mix
     // swirled through it (the approved cover direction: chrome,
@@ -1448,15 +2144,19 @@ function ballTexture(skin) {
   g.fillStyle = skin.glow; g.globalAlpha = 0.5;
   g.beginPath(); g.ellipse(70, 34, 42, 10, -0.5, 0, 7); g.fill();
   g.globalAlpha = 1;
-  g.fillStyle = 'rgba(0,0,0,0.85)';
-  for (const [hx, hy, hr] of [[108, 88, 9], [136, 84, 9], [122, 104, 10]]) {
-    g.beginPath(); g.arc(hx, hy, hr, 0, 7); g.fill();
-  }
-  // v19: a lit rim on each finger hole so the grip reads as drilled
-  // holes in the close-up shot, not three flat black dots
-  g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 1.6;
-  for (const [hx, hy, hr] of [[108, 88, 9], [136, 84, 9], [122, 104, 10]]) {
-    g.beginPath(); g.arc(hx, hy, hr - 0.8, Math.PI * 1.05, Math.PI * 1.75); g.stroke();
+  // v24: the clear flagship wears no painted grip — its shell is
+  // real transparency, and painted dots would float on the glass.
+  if (pat !== 'clear') {
+    g.fillStyle = 'rgba(0,0,0,0.85)';
+    for (const [hx, hy, hr] of [[108, 88, 9], [136, 84, 9], [122, 104, 10]]) {
+      g.beginPath(); g.arc(hx, hy, hr, 0, 7); g.fill();
+    }
+    // v19: a lit rim on each finger hole so the grip reads as drilled
+    // holes in the close-up shot, not three flat black dots
+    g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 1.6;
+    for (const [hx, hy, hr] of [[108, 88, 9], [136, 84, 9], [122, 104, 10]]) {
+      g.beginPath(); g.arc(hx, hy, hr - 0.8, Math.PI * 1.05, Math.PI * 1.75); g.stroke();
+    }
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -1512,6 +2212,7 @@ buildLane(0, 2); buildLane(-1.42, 1); buildLane(1.42, 3); buildLane(-2.84, 0); b
   signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.6, emissive: 0xffffff, emissiveMap: signTex, emissiveIntensity: 0.5 });
   buildBillboard();
   buildAdWall();
+  buildBackDressing();
   cosmosMat = new THREE.MeshStandardMaterial({ map: cosmosTexture(curSkin), roughness: 1 });
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(30, 7), cosmosMat);
   wall.position.set(0, 3.5, 21.4); scene.add(wall);
@@ -1522,13 +2223,16 @@ buildLane(0, 2); buildLane(-1.42, 1); buildLane(1.42, 3); buildLane(-2.84, 0); b
     strip.rotation.x = Math.PI / 2; strip.position.set(0, 3.4, z);
     scene.add(strip);
   });
-  // side walls
-  sideWallMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(curSkin.wall), roughness: 1 });
-  for (const s of [-1, 1]) {
-    const w = new THREE.Mesh(new THREE.PlaneGeometry(24, 5), sideWallMat);
+  // side walls — v24: one material per wall so each side wears its
+  // own UV mural in the cosmic rooms (paintSideWalls dresses them)
+  sideWallMats = [-1, 1].map(() => new THREE.MeshStandardMaterial({ roughness: 1 }));
+  [-1, 1].forEach((s, i) => {
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(24, 5), sideWallMats[i]);
     w.rotation.y = s * -Math.PI / 2; w.position.set(s * 3.4, 2.5, 9);
     scene.add(w);
-  }
+  });
+  paintSideWalls(curSkin);
+  buildFluor();
 }
 
 /* pins */
@@ -1540,7 +2244,7 @@ const PIN_PROFILE = [
 function pinStripe(h) { return (h >= 0.243 && h < 0.261) || (h >= 0.269 && h < 0.287); }
 const pinGeo = (() => {
   const pts = PIN_PROFILE.map(([h, r]) => new THREE.Vector2(r, h));
-  const geo = new THREE.LatheGeometry(pts, 22);
+  const geo = new THREE.LatheGeometry(pts, 36); // v24: finer silhouette — crisp pins (addendum 13)
   const colors = [];
   const posA = geo.attributes.position;
   // COSMIC pins (v8): electric ice-blue bodies, hot-magenta stripes —
@@ -1554,7 +2258,12 @@ const pinGeo = (() => {
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   return geo;
 })();
-const pinMatBase = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.02, emissive: 0x8fd8ff, emissiveIntensity: 0.5 });
+/* v24 (addendum 13): pins are clearcoat physical material — a
+   real lacquered-pin SHINE with glossy highlights, lit per mode
+   by the skin's own pin glow (near-zero white under the regular
+   fluorescent light; coloured UV glow on the cosmic lanes) plus
+   the captured room reflections. */
+const pinMatBase = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.12, metalness: 0.0, clearcoat: 0.65, clearcoatRoughness: 0.28, emissive: 0x8fd8ff, emissiveIntensity: 0.22 });
 pinMats.push(pinMatBase);
 function paintPins(sk) {
   const posA = pinGeo.attributes.position;
@@ -1581,6 +2290,125 @@ const pinViews = {}; // n -> { grp, pivot, mode, fallT, spinV, fade }
     pinViews[n] = { grp, pivot, mesh, mode: 'stand', fallT: 0, spinV: 0 };
   }
 }
+/* ================= the PINSETTER (v24, Joshua addendum 11) =================
+   A real machine cycle at the deck, both modes — no fades or
+   instant resets. RESPOT (mid-frame): the table drops over the
+   standing pins, grips and lifts them clear; the sweep bar drops
+   in front of the rack and scoops the dead wood into the pit;
+   the table sets the standing pins back down. RERACK (frame end,
+   or a fresh rack in the final frame): the sweep clears the whole
+   deck, then the table comes down carrying a fresh ten and sets
+   them. finalizeThrow gates the next throw on the cycle. */
+const PinMachine = {
+  busy: false, kind: null, t: 0, standing: null, done: null, swept: false,
+  grp: null, sweepGrp: null, tableGrp: null,
+  SWEEP_HOME: { y: 0.98, z: 17.84 }, TABLE_HOME: 1.12,
+  build() {
+    const metal = new THREE.MeshStandardMaterial({ color: 0x1a2029, roughness: 0.45, metalness: 0.7 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x0c0f14, roughness: 0.6, metalness: 0.4 });
+    const grp = new THREE.Group();
+    const housing = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.52, 0.4), metal);
+    housing.position.set(0, 1.66, 20.55); grp.add(housing);
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.07, 0.02),
+      new THREE.MeshBasicMaterial({ color: 0x2bffc4 }));
+    strip.position.set(0, 1.47, 20.34); grp.add(strip);
+    for (const sx of [-0.78, 0.78]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 3.1), dark);
+      rail.position.set(sx, 1.04, 19.1); grp.add(rail);
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.5, 0.09), dark);
+      leg.position.set(sx, 0.75, 20.5); grp.add(leg);
+    }
+    // the sweep: a wide bar on two arms, riding the rails
+    const sweep = new THREE.Group();
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.3, 0.06), metal);
+    bar.position.y = -0.32; sweep.add(bar);
+    for (const sx of [-0.72, 0.72]) {
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.5, 0.05), dark);
+      arm.position.set(sx, -0.05, 0); sweep.add(arm);
+    }
+    sweep.position.set(0, this.SWEEP_HOME.y, this.SWEEP_HOME.z);
+    grp.add(sweep); this.sweepGrp = sweep;
+    // the table: a plate with ten gripper cups over the rack spots
+    const table = new THREE.Group();
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.05, 1.15), metal);
+    table.add(plate);
+    const pos = L.rackPositions();
+    for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.07, 0.09, 10), dark);
+      cup.position.set(pos[n][0], -0.06, pos[n][1] - 18.69);
+      table.add(cup);
+    }
+    table.position.set(0, this.TABLE_HOME, 18.69);
+    grp.add(table); this.tableGrp = table;
+    scene.add(grp);
+    this.grp = grp;
+  },
+  cycle(kind, standing, done) {
+    if (this.busy) { resetPinViews(standing); if (done) done(); return; }
+    this.busy = true; this.kind = kind; this.t = 0;
+    this.standing = standing; this.done = done; this.swept = false; this.dealt = false;
+  },
+  pose(sweepY, sweepZ, tableY) {
+    if (this.sweepGrp) this.sweepGrp.position.set(0, sweepY, sweepZ);
+    if (this.tableGrp) this.tableGrp.position.y = tableY;
+  },
+  finish() {
+    const standing = this.standing, done = this.done;
+    this.busy = false; this.kind = null; this.standing = null; this.done = null;
+    this.pose(this.SWEEP_HOME.y, this.SWEEP_HOME.z, this.TABLE_HOME);
+    resetPinViews(standing);
+    if (done && mode !== null) done();
+  },
+  update(dt) {
+    if (!this.busy) return;
+    this.t += dt;
+    const t = this.t;
+    const seg = (a, b) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
+    if (this.kind === 'respot') {
+      const lift = 0.28 * (seg(0.55, 0.85) - seg(1.9, 2.25));
+      const tableY = 1.12 - 0.70 * seg(0, 0.55) + 0.70 * seg(2.25, 2.7) + lift;
+      const sweepY = 0.98 - 0.81 * seg(0.7, 1.0) + 0.81 * seg(1.9, 2.3);
+      const sweepZ = 17.84 + 2.71 * seg(1.0, 1.75) - 2.71 * seg(1.75, 2.3);
+      if (!this.swept && t >= 1.0) { this.swept = true; sweepDeadPins(); }
+      for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
+        const v = pinViews[n];
+        if (v.grp.visible && v.mode === 'stand') v.grp.position.y = lift;
+      }
+      this.pose(sweepY, sweepZ, tableY);
+      if (t >= 2.7) this.finish();
+    } else { // rerack
+      const sweepY = 0.98 - 0.81 * seg(0, 0.3) + 0.81 * seg(1.05, 1.55);
+      const sweepZ = 17.84 + 2.71 * seg(0.3, 1.05) - 2.71 * seg(1.05, 1.55);
+      if (!this.swept && t >= 0.3) {
+        this.swept = true;
+        for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
+          const v = pinViews[n];
+          if (v.grp.visible && v.mode !== 'gone') v.mode = 'sweep';
+        }
+      }
+      if (this.swept && !this.dealt && t >= 1.3) {
+        this.dealt = true;
+        resetPinViews(this.standing);
+        for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
+          const v = pinViews[n];
+          if (v.grp.visible) v.grp.position.y = 0.55;
+        }
+      }
+      if (this.dealt) {
+        const pinY = 0.55 * (1 - seg(1.3, 2.1));
+        for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
+          const v = pinViews[n];
+          if (v.grp.visible) v.grp.position.y = pinY;
+        }
+      }
+      const tableY = 1.12 - 0.55 * seg(1.3, 2.1) + 0.55 * seg(2.35, 2.85);
+      this.pose(sweepY, sweepZ, tableY);
+      if (t >= 3.2) { this.dealt = false; this.finish(); }
+    }
+  },
+};
+PinMachine.build();
+
 /* ================= venue dressing — the WHOLE alley =================
    Joshua (2026-11-22): the judged picture is the entire 3D bowling
    alley — Hustle City backgrounds and branding in the venue,
@@ -1792,16 +2620,62 @@ ballMesh.castShadow = true;
 ballGrp.add(ballMesh);
 ballGrp.position.set(0, L.LANE.ballR, -0.4);
 scene.add(ballGrp);
+/* v24 SKULL KING (Joshua): a real 3D skull sealed inside the clear
+   shell — built once from primitives, parented to ballMesh so it
+   tumbles with the roll, and shown only while the flagship is in
+   hand. Bone is lit standard material; the sockets/nose are flat
+   black so they read through the glass at phone size. */
+let skullGrp = null;
+function buildSkull() {
+  const R = L.LANE.ballR;
+  const grp = new THREE.Group();
+  const bone = new THREE.MeshStandardMaterial({ color: 0xe9e1cd, roughness: 0.55 });
+  const dark = new THREE.MeshBasicMaterial({ color: 0x060606 });
+  const cranium = new THREE.Mesh(new THREE.SphereGeometry(R * 0.54, 20, 16), bone);
+  cranium.scale.set(0.94, 1.02, 1.0);
+  cranium.position.y = R * 0.14;
+  grp.add(cranium);
+  const jaw = new THREE.Mesh(new THREE.BoxGeometry(R * 0.66, R * 0.40, R * 0.58), bone);
+  jaw.position.set(0, -R * 0.30, R * 0.05);
+  grp.add(jaw);
+  for (const s of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(R * 0.13, 10, 8), dark);
+    eye.position.set(s * R * 0.21, R * 0.10, R * 0.42);
+    grp.add(eye);
+  }
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(R * 0.09, R * 0.16, 4), dark);
+  nose.rotation.x = Math.PI;
+  nose.position.set(0, -R * 0.08, R * 0.47);
+  grp.add(nose);
+  for (const tx of [-0.18, 0, 0.18]) {
+    const tooth = new THREE.Mesh(new THREE.BoxGeometry(R * 0.035, R * 0.15, R * 0.02), dark);
+    tooth.position.set(tx * R, -R * 0.38, R * 0.345);
+    grp.add(tooth);
+  }
+  grp.visible = false;
+  return grp;
+}
+
 function setBallSkin(ball) {
   shownBallDef = ball;
   const skin = effBallSkin(ball);
-  ballMesh.material.map = ballTexture(skin);
-  ballMesh.material.roughness = skin.rough != null ? skin.rough : 0.2;
+  const m = ballMesh.material;
+  m.map = ballTexture(skin);
+  m.roughness = skin.rough != null ? skin.rough : 0.2;
   // the lane skin may re-tint the ball's glow (its spec's ball colour);
   // a picked ball DESIGN keeps its own glow unless the lane spec wins
-  ballMesh.material.emissive = new THREE.Color(curSkin.ballGlow.tint || skin.glow);
-  ballMesh.material.emissiveIntensity = curSkin.ballGlow.i;
-  ballMesh.material.needsUpdate = true;
+  m.emissive = new THREE.Color(curSkin.ballGlow.tint || skin.glow);
+  m.emissiveIntensity = curSkin.ballGlow.i;
+  // v24: the flagship's shell goes truly transparent with the skull
+  // visible inside; every other ball restores the opaque shell.
+  const clear = ball.id === 'skull-king';
+  if (!skullGrp) { skullGrp = buildSkull(); ballMesh.add(skullGrp); }
+  skullGrp.visible = clear;
+  m.transparent = clear;
+  m.opacity = clear ? 0.34 : 1;
+  m.depthWrite = !clear;
+  if (clear) { m.emissive = new THREE.Color('#2a3138'); m.emissiveIntensity = 0.25; }
+  m.needsUpdate = true;
 }
 
 /* ================= looks: apply + pickers ================= */
@@ -1841,11 +2715,12 @@ function applySkin(id) {
       rm.emissiveIntensity = sk.rail.emissiveI;
     });
   });
-  const st = signTexture(sk);
+  const room = ROOM(); // v24 FINAL: the room never changes — only the lanes do
+  const st = signTexture(room);
   if (signMat.map) signMat.map.dispose();
   signMat.map = st; signMat.emissiveMap = st; signMat.emissiveIntensity = 0.5; signMat.needsUpdate = true;
   if (maskingMat && maskingFarMat) {
-    const mt = maskingTexture(sk);
+    const mt = maskingTexture(room);
     if (maskingMat.map) maskingMat.map.dispose();
     maskingMat.map = mt; maskingMat.emissiveMap = mt; maskingMat.needsUpdate = true;
     maskingFarMat.map = mt; maskingFarMat.emissiveMap = mt; maskingFarMat.needsUpdate = true;
@@ -1853,48 +2728,52 @@ function applySkin(id) {
   drawLiveDisplay();
   drawRelief(); // v19: the deck-end relief strip re-lights with the room
   if (deckNeonMat) deckNeonMat.emissive.set(sk.rail && sk.rail.emissive ? sk.rail.emissive : '#38b6ff');
-  const ct = cosmosTexture(sk);
+  const ct = cosmosTexture(room);
   if (cosmosMat.map) cosmosMat.map.dispose();
   cosmosMat.map = ct; cosmosMat.needsUpdate = true;
-  stripMats.forEach((m, i) => m.color.set(sk.strips[i % sk.strips.length]));
-  sideWallMat.color.set(sk.wall);
+  stripMats.forEach((m, i) => m.color.set(room.strips[i % room.strips.length]));
+  if (fluorGrp) fluorGrp.visible = true;
+  if (backDressGrp) backDressGrp.visible = true;
+  drawHangScore();
+  paintSideWalls(sk);
   approachMat.color.set(sk.approach);
-  floorMat.color.set(sk.floor);
-  cushionMat.color.set(sk.cushion);
-  benchMat.color.set(sk.seating);
-  retMat.color.set(sk.ret);
+  floorMat.color.set(room.floor);
+  cushionMat.color.set(room.cushion);
+  benchMat.color.set(room.seating);
+  retMat.color.set(room.ret);
   posterMats.forEach((pm, idx) => {
     if (!pm) return;
-    const t = posterTexture('HUSTLE CITY', 'COSMIC BOWLING', sk, idx === 0 ? -1 : 1);
+    const t = posterTexture('HUSTLE CITY', 'COSMIC BOWLING', room, idx === 0 ? -1 : 1);
     if (pm.map) pm.map.dispose();
-    pm.map = t; pm.emissive.set(sk.poster.emissive); pm.emissiveIntensity = sk.poster.emissiveI; pm.needsUpdate = true;
+    pm.map = t; pm.emissive.set(room.poster.emissive); pm.emissiveIntensity = room.poster.emissiveI; pm.needsUpdate = true;
   });
   monMats.forEach((mm, i) => {
-    const t = monitorTexture(sk, i);
+    const t = monitorTexture(room, i);
     if (mm.map) mm.map.dispose();
-    mm.map = t; mm.emissive.set(sk.monitor.emissive); mm.emissiveIntensity = sk.monitor.emissiveI; mm.needsUpdate = true;
+    mm.map = t; mm.emissive.set(room.monitor.emissive); mm.emissiveIntensity = room.monitor.emissiveI; mm.needsUpdate = true;
   });
-  const rs = sk.returnSkins || [displaySkin(L.BALL_BY_ID['chrome-comet']), displaySkin(L.BALL_BY_ID['nebula-bouncer']), displaySkin(L.BALL_BY_ID['gas-giant'])];
+  const rs = room.returnSkins || [displaySkin(L.BALL_BY_ID['chrome-comet']), displaySkin(L.BALL_BY_ID['nebula-bouncer']), displaySkin(L.BALL_BY_ID['gas-giant'])];
   returnBallMeshes.forEach((m, i) => {
     const sd = rs[i % rs.length];
     const t = ballTexture(sd);
     if (m.material.map) m.material.map.dispose();
     m.material.map = t;
     m.material.emissive = new THREE.Color(sd.glow);
-    m.material.emissiveIntensity = sk.returnGlowI;
+    m.material.emissiveIntensity = room.returnGlowI;
     m.material.needsUpdate = true;
   });
   paintPins(sk);
   pinMats.forEach(m => { m.emissive.set(sk.pins.glow); m.emissiveIntensity = sk.pins.glowI; });
-  hemi.color.set(sk.lights.hemiSky); hemi.groundColor.set(sk.lights.hemiGround); hemi.intensity = sk.lights.hemiI;
-  key.color.set(sk.lights.key); key.intensity = sk.lights.keyI;
-  fill.color.set(sk.lights.fill); fill.intensity = sk.lights.fillI;
-  deckGlow.color.set(sk.lights.deck); deckGlow.intensity = sk.lights.deckI;
-  uvWash.color.set(sk.lights.uv); uvWash.intensity = sk.lights.uvI;
-  scene.background.set(sk.bg);
-  scene.fog.color.set(sk.fog);
+  hemi.color.set(room.lights.hemiSky); hemi.groundColor.set(room.lights.hemiGround); hemi.intensity = room.lights.hemiI;
+  key.color.set(room.lights.key); key.intensity = room.lights.keyI;
+  fill.color.set(room.lights.fill); fill.intensity = room.lights.fillI;
+  deckGlow.color.set(room.lights.deck); deckGlow.intensity = room.lights.deckI;
+  uvWash.color.set(room.lights.uv); uvWash.intensity = room.lights.uvI;
+  scene.background.set(room.bg);
+  scene.fog.color.set(room.fog);
   applyCssVars(sk);
   if (shownBallDef) setBallSkin(shownBallDef);
+  captureEnv(); // v24 realism: re-photograph the room so the gloss reflects THIS face
 }
 
 function renderLooks() {
@@ -2065,6 +2944,11 @@ const Celeb = {
     $('#celebCaption').innerHTML = `${big}${who ? `<span class="who">${who}</span>` : ''}`;
     v.classList.add('on');
     $('#celeb').classList.add('show');
+    // v24: the clip plays IN the alley now (jumbotron wall on the
+    // regular face, hanging monitor on the cosmic face); the DOM
+    // overlay is parked offscreen and only the caption rides along.
+    $('#celebCaption').classList.add('show');
+    StageScreen.show(kind, v);
     try { v.currentTime = 0; } catch (e) { /* not seekable yet — plays from the top anyway */ }
     const p = v.play();
     // An AbortError here is benign — it means our own hide()/pause()
@@ -2087,6 +2971,8 @@ const Celeb = {
   hide() {
     clearTimeout(this.timer); this.timer = null; this.kind = null; this.endsAt = 0;
     const c = $('#celeb'); if (c) c.classList.remove('show');
+    const cap = $('#celebCaption'); if (cap) cap.classList.remove('show');
+    StageScreen.hide();
     for (const id of ['#celebStrike', '#celebSpare', '#celebTurkey']) {
       const v = $(id); if (v) { v.classList.remove('on'); try { v.pause(); } catch (e) { /* noop */ } }
     }
@@ -2177,11 +3063,11 @@ function startCalib(slot) {
   calibShots = [];
   mode = 'calib';
   rivalIdx = 0;
-  sides = { you: L.newSide(), ai: L.newSide() };
+  sides = { you: L.newSideN(matchFrames()), ai: L.newSideN(matchFrames()) };
   turn = 'you';
   aiQueue = [];
   resetLive();
-  buildScoreboard(5);
+  buildScoreboard(matchFrames());
   const aiRow = document.querySelector('#scoreTable tr.ai');
   if (aiRow) aiRow.style.display = 'none';
   resetPinViews([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
@@ -2253,7 +3139,7 @@ function endCalibSession(toAdv) {
   $('#angleStrip').style.visibility = 'hidden';
   $('#mph').style.visibility = 'hidden';
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('open'));
-  buildScoreboard(5);
+  buildScoreboard(matchFrames());
   resetPinViews([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   $('#playBtn').disabled = false; $('#practiceBtn').disabled = false;
   $('#turnTag').textContent = 'COSMIC BOWLING';
@@ -2363,6 +3249,7 @@ function refreshScore() {
     $('#aiTitle').textContent = mode === 'practice' ? 'PRACTICE' : mode === 'solo' ? 'SOLO' : L.RIVALS[rivalIdx].title.toUpperCase();
     $('#myTier').textContent = L.leagueTier(save.trophies).toUpperCase();
   }
+  drawHangScore(); // v24: the hanging monitor mirrors every refresh
 }
 function refreshTop() {
   $('#chips').textContent = save.chips;
@@ -2385,8 +3272,34 @@ function refreshPinDots() {
     i.classList.toggle('off', !standing.has(+i.dataset.pin));
   });
 }
+let skullOrb = null;
+function skullOrbURL() {
+  // v24: the flagship's picker orb — a little glass ball with the
+  // skull showing through, painted once on a 96px canvas.
+  if (skullOrb) return skullOrb;
+  const c = document.createElement('canvas'); c.width = c.height = 96;
+  const g = c.getContext('2d');
+  const rg = g.createRadialGradient(34, 28, 4, 48, 48, 48);
+  rg.addColorStop(0, 'rgba(255,255,255,0.95)'); rg.addColorStop(0.35, 'rgba(190,205,218,0.55)');
+  rg.addColorStop(0.8, 'rgba(120,140,160,0.35)'); rg.addColorStop(1, 'rgba(70,85,100,0.5)');
+  g.fillStyle = rg; g.beginPath(); g.arc(48, 48, 46, 0, 7); g.fill();
+  g.fillStyle = '#ece3cb';
+  g.beginPath(); g.arc(48, 42, 17, 0, 7); g.fill();
+  g.fillRect(39, 52, 18, 11);
+  g.fillStyle = '#0a0a0a';
+  g.beginPath(); g.arc(41.5, 43, 4.4, 0, 7); g.fill();
+  g.beginPath(); g.arc(54.5, 43, 4.4, 0, 7); g.fill();
+  g.beginPath(); g.moveTo(48, 49); g.lineTo(45.5, 54); g.lineTo(50.5, 54); g.closePath(); g.fill();
+  g.fillRect(43, 58, 2, 5); g.fillRect(47, 58, 2, 5); g.fillRect(51, 58, 2, 5);
+  g.fillStyle = 'rgba(255,255,255,0.5)';
+  g.beginPath(); g.ellipse(34, 26, 13, 7, -0.6, 0, 7); g.fill();
+  skullOrb = c.toDataURL();
+  return skullOrb;
+}
 function orbStyle(ball) {
   const s = displaySkin(ball);
+  // v24: the Skull King orb shows the skull through the glass.
+  if (ball.id === 'skull-king') return `background: url(${skullOrbURL()}) center/cover no-repeat;`;
   // Galaxy Chrome wears the full colour mix even as a flat orb.
   if (ball.id === 'galaxy-chrome') return 'background: radial-gradient(circle at 32% 28%, #ffffffcc 0%, #38b6ff 16%, #9d6bff 36%, #ff4fd8 54%, #39d353 72%, #0b0d14 96%), #0b0d14;';
   return `background: radial-gradient(circle at 32% 28%, #ffffffcc 0%, ${s.glow} 12%, ${s.swirl} 42%, ${s.base} 78%, #00000088 100%), ${s.base};`;
@@ -2439,6 +3352,13 @@ function pinFallStart(p) {
   v.grp.rotation.y = dir;
   v.mode = 'falling'; v.fallT = 0;
   v.spinV = Math.max(-3, Math.min(3, p.peak * 0.8)) * (p.n % 2 ? 1 : -1);
+  // v24 impact (addendum 12): a struck pin keeps its launch —
+  // slide velocity, a hop for hard hits, and a fall rate that
+  // follows the blow, so pins scatter and bounce instead of
+  // tipping over stiff
+  v.svX = p.vx * 0.55; v.svZ = p.vz * 0.55;
+  v.hop = Math.min(0.5, sp * 0.10); v.hopT = 0;
+  v.fallRate = 2.7 + Math.min(1.3, sp * 0.35);
 }
 function sweepDeadPins() {
   for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
@@ -2447,15 +3367,22 @@ function sweepDeadPins() {
   }
 }
 function tickPins(dt) {
+  PinMachine.update(dt);
   for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
     const v = pinViews[n];
     if (!v.grp.visible) continue;
     if (v.mode === 'falling') {
-      v.fallT += dt * 3.4;
+      v.fallT += dt * (v.fallRate || 3.4);
       const k = Math.min(1, v.fallT);
       const ease = 1 - Math.pow(1 - k, 3);
-      v.pivot.rotation.x = ease * 1.92 - Math.sin(k * Math.PI) * 0.05;
+      let tilt = ease * 1.92 - Math.sin(k * Math.PI) * 0.05;
+      if (k > 0.72) tilt -= Math.sin((k - 0.72) / 0.28 * Math.PI) * 0.09; // the settle bounce
+      v.pivot.rotation.x = tilt;
       v.grp.rotation.y += v.spinV * dt * (1 - k * 0.6);
+      if (v.hop > 0) { // launched pins leave the deck for a beat
+        v.hopT += dt;
+        v.grp.position.y = Math.max(0, v.hop * v.hopT - 2.6 * v.hopT * v.hopT);
+      }
       if (throwState) {
         const p = throwState.pins.find(q => q.n === n);
         if (p) {
@@ -2464,8 +3391,20 @@ function tickPins(dt) {
           const wx = p.x, wz = p.z;
           v.grp.position.x = wx; v.grp.position.z = wz;
         }
+      } else if (v.svX || v.svZ) {
+        // the sim has let go — the pin still carries its launch:
+        // slide with friction, drop into the pit at the back
+        v.grp.position.x += v.svX * dt;
+        v.grp.position.z += v.svZ * dt;
+        const damp = Math.exp(-2.4 * dt);
+        v.svX *= damp; v.svZ *= damp;
+        if (Math.abs(v.svX) < 0.02) v.svX = 0;
+        if (Math.abs(v.svZ) < 0.02) v.svZ = 0;
+        v.grp.position.x = Math.max(-1.6, Math.min(1.6, v.grp.position.x));
+        v.grp.position.z = Math.min(20.55, v.grp.position.z);
+        if (v.grp.position.z > 20.3 && v.hopT > 0.6) v.grp.position.y = Math.max(-0.15, v.grp.position.y - dt * 0.3);
       }
-      if (k >= 1) v.mode = 'down';
+      if (k >= 1) { v.mode = 'down'; v.pivot.rotation.z = ((n * 37) % 9 - 4) * 0.014; }
     } else if (v.mode === 'wobble') {
       // the near-strike teeter: two rocking axes at incommensurate
       // rates, amplitude swelling then settling — a pin that can't
@@ -2480,10 +3419,15 @@ function tickPins(dt) {
       v.pivot.rotation.x *= d; v.pivot.rotation.z *= d;
       if (Math.abs(v.pivot.rotation.x) < 0.002 && Math.abs(v.pivot.rotation.z) < 0.002) { v.pivot.rotation.set(0, 0, 0); v.mode = 'stand'; }
     } else if (v.mode === 'sweep') {
-      v.grp.position.z += dt * 3.2;
-      v.grp.position.y -= dt * 0.55;
-      v.mesh.material.transparent = true;
-      v.mesh.material.opacity = Math.max(0, v.mesh.material.opacity - dt * 2.2);
+      // the pinsetter's bar does the pushing now (addendum 11):
+      // pins ride with it into the pit and only fade once they're
+      // back in the pit shadow
+      v.grp.position.z += dt * 2.4;
+      if (v.grp.position.z > 20.15) {
+        v.grp.position.y -= dt * 0.55;
+        v.mesh.material.transparent = true;
+        v.mesh.material.opacity = Math.max(0, v.mesh.material.opacity - dt * 2.6);
+      }
       if (v.mesh.material.opacity <= 0) { v.grp.visible = false; v.mode = 'gone'; }
     }
   }
@@ -2523,12 +3467,16 @@ function tickCamera(dt) {
     // eases up and back to the classic framing (1.34 high, 2.7 m
     // back) so the pin action, and the wobble beat after it, play
     // in the open. Still one continuous travel, no cuts.
+    // v24 (addendum 12): the follow stays CLOSE right behind the
+    // ball all the way into the pins — it no longer pulls back at
+    // the deck, so the impact (in its touch of slow motion) plays
+    // big and near
     const deckK = Math.min(1, Math.max(0, (b.z - 13.0) / 5.5));
     const ez = deckK * deckK * (3 - 2 * deckK);
-    const back = 1.65 + 1.05 * ez;
-    const camZ = Math.min(b.z - back, 16.1);
-    desired.set(b.x * 0.92, 0.72 + 0.62 * ez, camZ);
-    look.set(b.x * 0.7, 0.16 + 0.04 * ez, Math.min(b.z + 2.6 + 1.3 * ez, 19.3));
+    const back = 1.65 + 0.35 * ez;
+    const camZ = Math.min(b.z - back, 16.6);
+    desired.set(b.x * 0.92, 0.72 + 0.23 * ez, camZ);
+    look.set(b.x * 0.7, 0.16 + 0.04 * ez, Math.min(b.z + 2.6 + 1.3 * ez, 19.6));
   } else if (camMode === 'wobble' && wobbleCamTarget) {
     // THE WOBBLE SCENE (Joshua, 2026-12-04 22:41 CT): the near-
     // strike gets its own dramatic moment — the camera drops to
@@ -2764,6 +3712,13 @@ canvas.addEventListener('touchcancel', e => {
    safe. Cleared whenever the match context changes (exit, forfeit,
    new match) so a stale throw can never fire into the wrong game. */
 let pendingThrow = null;
+/* v24 characters in play: whose hand is on the ball this throw,
+   and the stance handedness currently in force. */
+function activeChar() {
+  const id = (mode === 'local2' && turn === 'ai') ? p2CharId : p1CharId;
+  return CHAR_BY_ID[id] || CHARACTERS[0];
+}
+let aimHand = 'R';
 function flushPendingThrow() {
   const p = pendingThrow; pendingThrow = null;
   if (!p) return;
@@ -2772,6 +3727,16 @@ function flushPendingThrow() {
 }
 function doThrow(params) {
   if (Celeb.active()) { pendingThrow = params; Celeb.onEnd(flushPendingThrow); return; }
+  // v24: the character's hand and style shape the shot itself —
+  // a STRAIGHT thrower's ball rolls flat whatever the needle
+  // said; a lefty SPIN thrower's hook breaks the other way.
+  // (Career rivals throw their own way via aiStep — humanTurn()
+  // is false for them — and calibration stays a pure measure.)
+  if (humanTurn() && mode !== 'calib') {
+    const ch = activeChar();
+    if (ch.style === 'straight') params = { ...params, hook: 0 };
+    else if (ch.hand === 'L') params = { ...params, hook: -params.hook };
+  }
   deckCrossX = null;
   if (humanTurn()) {
     // measurement record (v20): the parse this throw came from,
@@ -2939,28 +3904,38 @@ function finalizeThrow(downNums) {
   else if (downCount === 0) setLiveEvent(`${throwerName} — MISS`);
 
   const ev = side.frames ? L.feedRollN(side, downNums) : L.feedRoll(side, downNums);
-  sweepDeadPins();
   throwState = null;
   $('#mph').style.visibility = 'hidden';
   refreshScore(); refreshPinDots(); persist();
-  schedule(0.55, () => resetPinViews(curSide().standing));
-
-  if (ev.matchEnded || side.done) {
-    const other = turn === 'you' ? sides.ai : sides.you;
-    if (mode === 'practice' || mode === 'solo' || other.done) { schedule(0.9, endMatch); phase = 'settle'; return; }
-    turn = turn === 'you' ? 'ai' : 'you';
-    beginTurn();
-    return;
-  }
-  if (ev.frameEnded) {
-    if (mode === 'practice' || mode === 'solo') { beginTurn(); return; }
-    turn = turn === 'you' ? 'ai' : 'you';
-    beginTurn();
-    return;
-  }
-  // same side, next ball
-  if (humanTurn()) beginAim();
-  else { phase = 'aithrow'; schedule(0.65, aiStep); }
+  // v24: the PINSETTER works the deck before the next throw —
+  // respot mid-frame, a full rerack at frame end (or when the
+  // final frame earns a fresh rack). The flow below is HELD
+  // until the machine finishes its cycle.
+  const targetStanding = curSide().standing.slice();
+  const proceed = () => {
+    if (ev.matchEnded || side.done) {
+      const other = turn === 'you' ? sides.ai : sides.you;
+      if (mode === 'practice' || mode === 'solo' || other.done) { schedule(0.9, endMatch); phase = 'settle'; return; }
+      turn = turn === 'you' ? 'ai' : 'you';
+      beginTurn();
+      return;
+    }
+    if (ev.frameEnded) {
+      if (mode === 'practice' || mode === 'solo') { beginTurn(); return; }
+      turn = turn === 'you' ? 'ai' : 'you';
+      beginTurn();
+      return;
+    }
+    // same side, next ball
+    if (humanTurn()) beginAim();
+    else { phase = 'aithrow'; schedule(0.65, aiStep); }
+  };
+  const anyDown = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].some(n => { const v = pinViews[n]; return v.grp.visible && v.mode !== 'stand'; });
+  const curStanding = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter(n => { const v = pinViews[n]; return v.grp.visible && v.mode === 'stand'; }).length;
+  const needRack = ev.frameEnded || ev.matchEnded || (targetStanding.length === 10 && curStanding < 10);
+  if (needRack) { phase = 'settle'; PinMachine.cycle('rerack', targetStanding, proceed); }
+  else if (anyDown) { phase = 'settle'; PinMachine.cycle('respot', targetStanding, proceed); }
+  else proceed();
 }
 
 function beginTurn() {
@@ -2985,6 +3960,12 @@ function beginTurn() {
 function beginAim() {
   phase = 'aim';
   refreshExit();
+  // v24: a lefty's stance mirrors — when the throwing hand
+  // changes, the stance and aim line flip sides with it
+  if (mode !== 'calib') {
+    const ch = activeChar();
+    if (ch.hand !== aimHand) { aim.startX = -aim.startX; aim.angleDeg = -aim.angleDeg; aimHand = ch.hand; }
+  }
   camMode = 'aim';
   clockLeft = 20; clockOn = mode !== 'calib'; // calibration is a measurement, not a race — no shot clock
   $('#clockWrap').style.visibility = mode === 'calib' ? 'hidden' : 'visible';
@@ -3025,17 +4006,20 @@ let streaks = { you: 0, ai: 0 };
 function startMatch(idx, practice) {
   mode = practice ? 'practice' : 'career';
   rivalIdx = practice ? 0 : Math.max(0, Math.min(L.RIVALS.length - 1, idx));
-  sides = { you: L.newSide(), ai: L.newSide() };
+  // v24 (Joshua): every match is a FULL game now — ten frames,
+  // standard 10th-frame rules (the N-frame engine local 2P and
+  // solo already run on).
+  sides = { you: L.newSideN(matchFrames()), ai: L.newSideN(matchFrames()) };
   turn = 'you';
   matchStats = { strikes: 0, spares: 0, pins: 0, run: 0 };
   aiQueue = [];
   pendingThrow = null;
   resetLive();
-  buildScoreboard(5);
+  buildScoreboard(matchFrames());
   resetPinViews([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   refreshScore(); refreshTop();
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('open'));
-  if (practice) { banner('PRACTICE', 'Five frames, just you and the pins', 1300); $('#turnTag').textContent = 'PRACTICE'; }
+  if (practice) { banner('PRACTICE', matchFrames() + ' frames, just you and the pins', 1300); $('#turnTag').textContent = 'PRACTICE'; }
   else banner(`VS ${L.RIVALS[rivalIdx].name.toUpperCase()}`, L.RIVALS[rivalIdx].title, 1500);
   beginAim();
   $('#playBtn').disabled = true; $('#practiceBtn').disabled = true;
@@ -3047,13 +4031,13 @@ function startMatch(idx, practice) {
 function startLocal2() {
   mode = 'local2';
   rivalIdx = 0;
-  sides = { you: L.newSideN(10), ai: L.newSideN(10) };
+  sides = { you: L.newSideN(matchFrames()), ai: L.newSideN(matchFrames()) };
   turn = 'you';
   matchStats = { strikes: 0, spares: 0, pins: 0, run: 0 };
   aiQueue = [];
   pendingThrow = null;
   resetLive();
-  buildScoreboard(10);
+  buildScoreboard(matchFrames());
   resetPinViews([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   refreshScore(); refreshTop(); refreshDeck();
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('open'));
@@ -3072,24 +4056,25 @@ function startLocal2() {
    frames"): solo is now a FULL ten-frame game on the N-frame
    machine — the 10th plays by real rules (strike = two extra
    balls, spare = one, fresh racks where the rules call for them),
-   exactly like the 2-player game. Career ladder matches and
-   practice keep the 5-frame match format they were built as. */
+   exactly like the 2-player game. (v24, Joshua 2026-12-05:
+   career ladder matches and practice are full ten-frame games
+   too — every mode bowls the full game now.) */
 function startSolo() {
   mode = 'solo';
   rivalIdx = 0;
-  sides = { you: L.newSideN(10), ai: L.newSide() };
+  sides = { you: L.newSideN(matchFrames()), ai: L.newSideN(matchFrames()) };
   turn = 'you';
   matchStats = { strikes: 0, spares: 0, pins: 0, run: 0 };
   aiQueue = [];
   pendingThrow = null;
   resetLive();
-  buildScoreboard(10);
+  buildScoreboard(matchFrames());
   const aiRow = document.querySelector('#scoreTable tr.ai');
   if (aiRow) aiRow.style.display = 'none';
   resetPinViews([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   refreshScore(); refreshTop();
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('open'));
-  banner(p1Name, 'Solo game — ten frames, just you and the pins', 1500);
+  banner(p1Name, 'Solo game — ' + matchFrames() + ' frames, just you and the pins', 1500);
   beginAim();
   $('#playBtn').disabled = true; $('#practiceBtn').disabled = true;
 }
@@ -3231,20 +4216,28 @@ function bumpMission(id, by) {
 /* ================= characters (v12; roster v20) =================
    The bowler cast. Picking a character is picking who you play as:
    the character's name rides the scorecard, the results and the turn
-   banner. v20 (Joshua, 2026-12-04): the roster is SIX bowlers — the
-   photoreal faces he picked from the options sheet (1-6), each in
-   their own clothes, no matching shirts. Portraits are the photo
-   files face-<id>.jpg shown as round crops on the pick cards.
-   GHOST and CHAMP are retired; an old save pointing at either id
-   falls back to ACE/DUCHESS at load (the CHAR_BY_ID checks at the
-   p1CharId/p2CharId init), so no save can land on a dropped bowler. */
+   banner. v24 (Joshua, 2026-12-05, CHARACTERS.md): TEN bowlers —
+   five right-handed, five left-handed; per hand two SPIN
+   throwers and three STRAIGHT throwers. Hand and style are REAL
+   in play: a lefty's stance mirrors and their hook breaks the
+   other way; a straight thrower's ball rolls flat whatever the
+   hook needle says, a spin thrower curves with it. The v20 cast
+   (ACE..MAMA ROSE) is retired; an old save pointing at a dropped
+   id falls back at load (the CHAR_BY_ID checks at the
+   p1CharId/p2CharId init), so no save can land on a bowler who
+   is no longer here. Portraits are initial discs — this cast
+   has no photo files. */
 const CHARACTERS = [
-  { id: 'ace',     name: 'ACE',       title: 'The Closer',          accent: '#ffd94d', img: 'face-ace.jpg' },
-  { id: 'duchess', name: 'DUCHESS',   title: 'Lane Royalty',        accent: '#c77dff', img: 'face-duchess.jpg' },
-  { id: 'rico',    name: 'BIG RICO',  title: 'The Powerhouse',      accent: '#ff7a5e', img: 'face-rico.jpg' },
-  { id: 'velvet',  name: 'VELVET',    title: 'The Smooth Operator', accent: '#4fe3c1', img: 'face-velvet.jpg' },
-  { id: 'sparky',  name: 'SPARKY',    title: 'The Wild Card',       accent: '#6ea8ff', img: 'face-sparky.jpg' },
-  { id: 'mama',    name: 'MAMA ROSE', title: 'The Veteran',         accent: '#ff8fab', img: 'face-mama.jpg' },
+  { id: 'brad', name: 'Brad', hand: 'L', style: 'straight', accent: '#e05252', face: 'face-brad.webp', line: 'Straight power thrower, dead down the middle.' },
+  { id: 'rocky', name: 'Rocky', hand: 'L', style: 'straight', accent: '#d9a441', face: 'face-rocky.webp', line: 'Straight power thrower.' },
+  { id: 'luna', name: 'Luna', hand: 'L', style: 'spin', accent: '#ff7ac0', face: 'face-luna.webp', line: 'Spin specialist \u2014 big smooth curve.' },
+  { id: 'kingpin', name: 'Kingpin', hand: 'L', style: 'straight', accent: '#ff5545', face: 'face-kingpin.webp', line: 'Straight heavy hitter.' },
+  { id: 'rebel', name: 'Rebel', hand: 'L', style: 'spin', accent: '#ff3b30', face: 'face-rebel.webp', line: 'Spin \u2014 trick-shot curve.' },
+  { id: 'duke', name: 'Duke', hand: 'R', style: 'straight', accent: '#7aa2ff', face: 'face-duke.webp', line: 'Straight \u2014 steady down the boards.' },
+  { id: 'rosie', name: 'Rosie', hand: 'R', style: 'spin', accent: '#ff9ecb', face: 'face-rosie.webp', line: 'Spin \u2014 smooth curver.' },
+  { id: 'axel', name: 'Axel', hand: 'R', style: 'straight', accent: '#ff8c42', face: 'face-axel.webp', line: 'Straight heavy hitter \u2014 flame ball.' },
+  { id: 'vex', name: 'Vex', hand: 'R', style: 'straight', accent: '#c65bff', face: 'face-vex.webp', line: 'Straight \u2014 fast and flat.' },
+  { id: 'rip', name: 'Rip the Spike', hand: 'R', style: 'spin', accent: '#4fc3ff', face: 'face-rip.webp', line: 'Spin \u2014 big bending hook.' },
 ];
 const CHAR_BY_ID = {};
 for (const c of CHARACTERS) CHAR_BY_ID[c.id] = c;
@@ -3276,9 +4269,9 @@ const setupLaneByMode = {
   regular: setupMode === 'regular' ? curSkin.id : REGULAR_ORDER[0],
 };
 function skinFamily(id) { const sk = SKINS[id]; return sk && sk.group === 'regular' ? 'regular' : 'cosmic'; }
-let p1CharId = CHAR_BY_ID[save.p1Char] ? save.p1Char : 'ace';
-let p2CharId = CHAR_BY_ID[save.p2Char] ? save.p2Char : 'duchess';
-if (p2CharId === p1CharId) p2CharId = p1CharId === 'duchess' ? 'ace' : 'duchess';
+let p1CharId = CHAR_BY_ID[save.p1Char] ? save.p1Char : 'brad';
+let p2CharId = CHAR_BY_ID[save.p2Char] ? save.p2Char : 'duke';
+if (p2CharId === p1CharId) p2CharId = p1CharId === 'duke' ? 'brad' : 'duke';
 /* v20 migration: a save left pointing at a retired bowler (GHOST /
    CHAMP) lands on the fallback above — rewrite the stored ids and
    resync the scorecard names now, so the dropped character's name
@@ -3405,19 +4398,20 @@ function pickChar(who, id) {
   save.p1Char = p1CharId; save.p2Char = p2CharId; persist();
   renderSetupChars(); renderSetupSummary();
 }
-/* v23: charPortrait was called by charCard but defined nowhere in
-   the shipped v22 bytes — opening the wizard threw and the setup
-   screen never opened on a fresh load. The roster comment above
-   CHARACTERS settles the intent: the face-<id>.jpg files shown as
-   round crops on the pick cards (.charCard .port img CSS exists). */
-function charPortrait(ch) { return `<img src="${ch.img}" alt="${ch.name}" loading="lazy">`; }
+/* v24: the cast has no photo files — the portrait is an initial
+   disc in the bowler's accent. The card itself carries the full
+   listing (Joshua, addendum 15): name, RIGHT/LEFT hand, SPIN or
+   STRAIGHT, and what they do — no digging needed. */
+function charPortrait(ch) { return ch.face ? `<img src="${ch.face}" alt="${ch.name}">` : `<span class="portInit" style="background:#12161f;color:${ch.accent};">${ch.name.charAt(0)}</span>`; }
 function charCard(ch, selected, otherTag, onPick) {
   const wrap = document.createElement('div');
   wrap.className = 'charCard' + (selected ? ' sel' : '');
   wrap.dataset.char = ch.id;
   if (selected) { wrap.style.borderColor = ch.accent; wrap.style.boxShadow = `0 0 10px ${ch.accent}`; }
   wrap.innerHTML = `<span class="port"${selected ? ` style="border-color:${ch.accent}"` : ''}>${charPortrait(ch)}</span>`
-    + `<span style="flex:1;min-width:0;"><span class="cn" style="display:block;">${ch.name}</span><span class="ct" style="display:block;">${ch.title.toUpperCase()}</span></span>`
+    + `<span style="flex:1;min-width:0;"><span class="cn" style="display:block;">${ch.name}</span>`
+    + `<span class="cb" style="display:block;color:${ch.accent};">${ch.hand === 'L' ? 'LEFT' : 'RIGHT'} · ${ch.style === 'spin' ? 'SPIN' : 'STRAIGHT'}</span>`
+    + `<span class="ct" style="display:block;">${ch.line}</span></span>`
     + (otherTag ? `<span class="who">${otherTag}</span>` : '');
   wrap.addEventListener('click', () => { onPick(ch.id); AudioX.ui(); });
   return wrap;
@@ -3440,9 +4434,9 @@ function renderSetupSummary() {
   const b1 = L.BALL_BY_ID[curBallId], c1 = CHAR_BY_ID[p1CharId];
   if (setupPlayers === 2) {
     const b2 = L.BALL_BY_ID[p2BallId], c2 = CHAR_BY_ID[p2CharId];
-    el.textContent = `${c1.name} (${b1.name}) vs ${c2.name} (${b2.name}) · ${curSkin.name} · 10 frames`;
+    el.textContent = `${c1.name} (${b1.name}) vs ${c2.name} (${b2.name}) · ${curSkin.name} · ${matchFrames()} frames`;
   } else {
-    el.textContent = `${c1.name} with the ${b1.name} · ${curSkin.name} · solo · 10 frames`;
+    el.textContent = `${c1.name} with the ${b1.name} · ${curSkin.name} · solo · ${matchFrames()} frames`;
   }
 }
 function renderSetupLanes() {
@@ -3500,7 +4494,7 @@ function renderSetupDesigns() {
   };
   mk(null);
   for (const d of BALL_DESIGNS) mk(d);
-  $('#setupDesignName').textContent = save.ballDesign ? BALL_DESIGN_BY_ID[save.ballDesign].name : 'Roster Look';
+  $('#setupDesignName').textContent = (save.ballDesign && BALL_DESIGN_BY_ID[save.ballDesign]) ? BALL_DESIGN_BY_ID[save.ballDesign].name : 'Roster Look';
 }
 $('#sp1').addEventListener('click', () => { setupPlayers = 1; renderSetup(); showStep(setupStep); AudioX.ui(); });
 $('#sp2').addEventListener('click', () => { setupPlayers = 2; renderSetup(); showStep(setupStep); AudioX.ui(); });
@@ -3714,7 +4708,7 @@ function exitMatch() {
   $('#angleStrip').style.visibility = 'hidden';
   $('#mph').style.visibility = 'hidden';
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('open'));
-  buildScoreboard(5);
+  buildScoreboard(matchFrames());
   resetPinViews([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   $('#playBtn').disabled = false; $('#practiceBtn').disabled = false;
   $('#turnTag').textContent = 'COSMIC BOWLING';
@@ -3742,14 +4736,30 @@ let ballLog = null;
 let renderPaused = false;
 function tick(now) {
   requestAnimationFrame(tick);
+  // v24: pump the celebration relay — the playing clip is drawn
+  // onto the jumbotron wall / hanging monitor canvas every frame
+  if (screenBusy && celebVideoEl && celebCtx && celebVideoEl.readyState >= 2) {
+    drawCover(celebCtx, celebVideoEl, celebCanvas.width, celebCanvas.height);
+    celebCanvasTex.needsUpdate = true;
+  }
+  WallAds.tick(now); // v24: the regular face's jumbotron rotation (silent, canvas only)
   // wall-clock dt with a generous cap: on a 60 fps phone this changes
   // nothing; on a slow frame (tab switch, weak GPU) the game still
   // advances in real time instead of slow-motion.
   let dt = Math.min(0.25, (now - lastT) / 1000);
   lastT = now;
-  timeScale = window.__fast ? 6
+  // v24 (addendum 12): as the ball reaches the pins the last
+  // stretch eases into a touch of slow motion, so the crash into
+  // the rack plays up close and readable
+  let slowmo = 1;
+  if (!window.__fast && phase === 'rolling' && throwState) {
+    const bz = throwState.ball.z;
+    const pinsFlying = throwState.pins.some(p => p.down && !p.gone);
+    if (bz > 15.6 || (bz > 13 && pinsFlying)) slowmo = 0.55;
+  }
+  timeScale = (window.__fast ? 6
     : (phase === 'rolling' && (mode === 'local2' || turn === 'you')) ? ROLL_TIMESCALE
-    : (mode !== 'local2' && turn === 'ai' && (phase === 'rolling' || phase === 'aithrow') ? 1.6 : 1);
+    : (mode !== 'local2' && turn === 'ai' && (phase === 'rolling' || phase === 'aithrow') ? 1.6 : 1)) * slowmo;
   const sdt = dt * timeScale;
   gameTime += sdt;
   // scheduled callbacks
@@ -3835,9 +4845,13 @@ function tick(now) {
 }
 
 /* ================= boot ================= */
+// v24 save migration: a finish retired by the design cull falls
+// back to the ball's roster look — no crash, no progress lost.
+if (save.ballDesign && !BALL_DESIGN_BY_ID[save.ballDesign]) { save.ballDesign = null; persist(); }
+buildHangMonitor(); // v24: built here — drawHangScore reads match state declared above the boot
 applySkin(curSkin.id);
 setBallSkin(L.BALL_BY_ID[curBallId]);
-buildScoreboard(5);
+buildScoreboard(matchFrames());
 refreshTop(); refreshDeck(); refreshScore(); refreshPinDots();
 resetPinViews([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 resize();
@@ -3849,7 +4863,7 @@ requestAnimationFrame(tick);
 /* debug / test hooks (used by the drift + match harnesses) */
 window.CB3D = {
   L, save: () => save,
-  version: 'v23-flow-celeb',
+  version: 'v24-uv-murals',
   calib: () => ({ slot: calibSlot, shots: calibShots ? calibShots.length : -1, p1: calibProfile(1), p2: calibProfile(2) }),
   lastThrowRec: () => lastThrowRec,
   startCalib: (slot) => startCalib(slot),
@@ -3862,6 +4876,17 @@ window.CB3D = {
   wobbleCount: () => wobbleCount,
   setWobbleForce: m => { wobbleForce = (m === 'fall' || m === 'hold') ? m : null; return wobbleForce; },
   adWall: () => adPanelCount,
+  murals: () => sideWallMats.map(m => ({ map: !!m.map, emissiveI: m.emissiveIntensity })),
+  room: () => ({ leftEI: sideWallMats[0] ? sideWallMats[0].emissiveIntensity : null, rightAds: !!(sideWallMats[1] && sideWallMats[1].map === WallAds.current()), dressing: backDressGrp ? backDressGrp.visible : null, fluor: fluorGrp ? fluorGrp.visible : null }),
+  // v24 rig hooks: the ball census + the flagship shell state
+  balls: () => ({ roster: L.BALLS.map(b => b.id), designs: BALL_DESIGNS.length, marble: BALL_DESIGNS.filter(d => d.skin.pattern === 'marble').map(d => d.id) }),
+  ballMat: () => ({ transparent: ballMesh.material.transparent, opacity: ballMesh.material.opacity, skull: !!(skullGrp && skullGrp.visible) }),
+  screen: () => ({ busy: screenBusy, celebKind: Celeb.kind, turkeyWall: !!(turkeyWallTex && sideWallMats[1] && sideWallMats[1].map === turkeyWallTex), turkeyMon: !!(turkeyMonTex && hangScreenMat && hangScreenMat.map === turkeyMonTex) }),
+  machine: () => ({ busy: PinMachine.busy, kind: PinMachine.kind }),
+  chars: () => CHARACTERS.map(c => ({ id: c.id, name: c.name, hand: c.hand, style: c.style })),
+  pickChar: (who, id) => { pickChar(who, id); return { p1: p1CharId, p2: p2CharId }; },
+  ads: () => ({ idx: adIdx, count: HOUSE_ADS.length, active: WallAds.active(), audioEls: document.querySelectorAll('audio').length, onWall: !!(sideWallMats[1] && sideWallMats[1].map === WallAds.current()) }),
+  gloss: () => ({ env: !!envRT, laneRough: laneRefs[2] && laneRefs[2].surf ? laneRefs[2].surf.roughness : null, pinRough: pinMats[0] ? pinMats[0].roughness : null }),
   phase: () => phase,
   state: () => ({
     phase, mode, turn, skin: curSkin.id, ballDesign: save.ballDesign,
@@ -3903,7 +4928,6 @@ window.CB3D = {
              pinSample: [ +ca.getX(120).toFixed(3), +ca.getY(120).toFixed(3), +ca.getZ(120).toFixed(3) ] };
   },
   laneChoices: () => [...document.querySelectorAll('#setupLanes [data-skin]')].map(b => b.dataset.skin),
-  chars: () => CHARACTERS.map(c => ({ id: c.id, name: c.name })),
   pickChar: (who, id) => { pickChar(who, id); return { p1: p1CharId, p2: p2CharId }; },
   startLocal2: (n1, n2, b2) => {
     if (n1) { p1Name = String(n1).toUpperCase().slice(0, 12); save.p1Name = p1Name; }
