@@ -457,7 +457,7 @@ function stepThrow(st, dt) {
           // pocket branches feed the chain: a driven pocket hit
           // scatters decisively; the spare branch nearly as hard —
           // everything but the spared corner goes down
-          const e = st.pocketBranch === 'drive' ? 0.80 : st.pocketBranch === 'spare' ? 0.76 : 0.71, j = -(1 + e) * rvn / (2 / LANE.pinMass);
+          const e = st.pocketBranch === 'drive' ? 0.80 : st.pocketBranch === 'spare' ? 0.76 : 0.76, j = -(1 + e) * rvn / (2 / LANE.pinMass); // v26 (Joshua 19:15 CT): base chain restitution up — pins go down together, no staggered trickle
           a.vx -= j / LANE.pinMass * nx; a.vz -= j / LANE.pinMass * nz;
           c.vx += j / LANE.pinMass * nx; c.vz += j / LANE.pinMass * nz;
           const push = (rr - d) / 2;
