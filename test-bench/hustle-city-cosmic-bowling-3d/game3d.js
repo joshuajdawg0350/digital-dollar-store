@@ -647,9 +647,10 @@ scene.add(hemi);
 const key = new THREE.DirectionalLight(0xcfe0ff, 1.6);
 key.position.set(3.5, 7.5, 10);
 key.castShadow = true;
-key.shadow.mapSize.set(1024, 1024);
+key.shadow.mapSize.set(2048, 2048); // v26: denser shadow texels over the deck
+key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02;
 key.shadow.camera.left = -3; key.shadow.camera.right = 3;
-key.shadow.camera.top = 6; key.shadow.camera.bottom = -6;
+key.shadow.camera.top = 4.2; key.shadow.camera.bottom = -4.2; // v26: frustum tightened on the deck end
 key.shadow.camera.near = 1; key.shadow.camera.far = 25;
 key.target.position.set(0, 0, 18.6);
 scene.add(key); scene.add(key.target);
@@ -1037,7 +1038,7 @@ function sideMuralTexture(side) {
   g.fillStyle = foot; g.fillRect(0, H - 95, W, 95);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
+  t.anisotropy = 16;
   sideMuralTex[idx] = t;
   return t;
 }
@@ -1078,7 +1079,13 @@ function paintSideWalls(sk) {
     const side = i === 0 ? -1 : 1;
     let map = null, glow = null;
     if (side < 0) { const r = regularWallTextures(room, side); map = r.map; glow = r.glow; }
-    else { map = WallAds.current(); glow = map; } // the jumbotron runs the ad rotation (regular only)
+    /* v26 (Joshua 2026-12-06 19:02 CT): the ad rotation no longer
+       dresses this wall — the old Hustle City ad squares come OFF
+       the side walls for good. The wall's own new face is the quiet
+       running-light-strips wall; the jumbotron (StageScreen) still
+       takes the wall over for celebrations only, and hands this
+       quiet wall back when the clip ends. */
+    else { const r = regularWallTextures(room, side); map = r.map; glow = r.glow; }
     if (m.map !== map) { m.map = map; m.emissiveMap = glow; }
     m.emissive.set('#ffffff');
     m.emissiveIntensity = 0.85;
@@ -1167,7 +1174,9 @@ function regularWallTextures(sk, side) {
     }
   }
   const map = new THREE.CanvasTexture(c);
+  map.anisotropy = 16; // v26: the side walls are read at a glancing angle the whole game
   const glow = new THREE.CanvasTexture(gc);
+  glow.anisotropy = 16;
   map.colorSpace = THREE.SRGBColorSpace; glow.colorSpace = THREE.SRGBColorSpace;
   const out = { map, glow };
   regWallTex.set(key, out);
@@ -1350,9 +1359,9 @@ let envCam = null, envRT = null;
 function captureEnv() {
   if (!renderer || !scene || !ballMesh) return;
   if (!envCam) {
-    envRT = new THREE.WebGLCubeRenderTarget(256, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); // v25 (B): sharper reflections in the pins' gloss
+    envRT = new THREE.WebGLCubeRenderTarget(512, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); // v26 (Joshua 19:03 CT): 512 cube — reflections in the pins' gloss resolve into real shapes
     envCam = new THREE.CubeCamera(0.1, 60, envRT);
-    envCam.position.set(0, 1.1, 7);
+    envCam.position.set(0, 1.0, 13.0); // v26: photographed from mid-lane, nearer the deck, so the pins mirror the bright end of the alley
     scene.add(envCam);
   }
   const wasBall = ballMesh.visible;
@@ -1374,7 +1383,7 @@ function captureEnv() {
   // v25: the pins override the shared pass — full polished lacquer
   // (roughness 0.08, clearcoat 1.0 @ 0.08, hotter env) so the deck
   // close-up reads as real glossy pins, not matte plastic
-  for (const m of pinMats) { m.roughness = 0.08; m.clearcoat = 1.0; m.clearcoatRoughness = 0.08; m.envMapIntensity = 1.25; m.needsUpdate = true; }
+  for (const m of pinMats) { m.roughness = 0.05; m.clearcoat = 1.0; m.clearcoatRoughness = 0.04; m.envMapIntensity = 1.6; m.needsUpdate = true; } // v26: glassier — mirror-smooth lacquer, hotter env
 }
 
 /* v24 JUMBOTRON ADS (Joshua): while the regular face is up and no
@@ -1449,11 +1458,14 @@ const WallAds = {
   },
   current() { this.ensure(); const ad = HOUSE_ADS[adIdx % HOUSE_ADS.length]; return ad.realTex || adTexList[adIdx % adTexList.length]; },
   refresh() {
-    if (!sideWallMats.length) return;
-    const m = sideWallMats[1], t = this.current();
-    if (m.map !== t) { m.map = t; m.emissiveMap = t; m.needsUpdate = true; }
+    /* v26: retired — the ad rotation never repaints the wall (see
+       paintSideWalls). Celebrations dress the wall via StageScreen. */
+    return;
   },
   tick(now) {
+    return; // v26: rotation retired — the wall stays the quiet new wall
+  },
+  tickRetired(now) {
     if (!this.active() || screenBusy === 'wall' || !sideWallMats.length) return;
     if (!adNextAt) { adNextAt = now + 7000; return; }
     if (now >= adNextAt) {
@@ -1523,9 +1535,9 @@ function signTexture(sk) {
   // HUSTLE CITY 20% bigger (size 110, maxW 940) in electric chrome;
   // J-DAWGS across the top in near-black letters with a chrome
   // outline; the COSMIC BOWLING subline follows each version's spec.
-  const c = document.createElement('canvas'); c.width = 2048; c.height = 512;
+  const c = document.createElement('canvas'); c.width = 4096; c.height = 1024;
   const g = c.getContext('2d');
-  g.scale(2, 2); // v25 (F): supersampled — sign lettering stays in 1024x256 units, twice as crisp
+  g.scale(4, 4); // v26 (Joshua 19:03 CT): supersampled x4 — the far-end lettering stays in 1024x256 units, four times as crisp
   const SG = sk.sign;
   g.fillStyle = SG.field; g.fillRect(0, 0, 1024, 256);
   if (SG.border === 'spectrum') {
@@ -1578,6 +1590,7 @@ function signTexture(sk) {
   fitText(g, '★ COSMIC BOWLING ★', 512, 222, 900, 54, 820);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 16; // v26: the sign is read at glancing angles — keep the lettering crisp
   return t;
 }
 
@@ -1610,6 +1623,7 @@ function maskingTexture(sk) {
   fitText(g, 'COSMIC BOWLING', 192, 416, 900, 30, 330);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 16; // v26: crisp masking lettering at glancing angles
   return t;
 }
 
@@ -1696,7 +1710,7 @@ function buildBillboard() {
   const lc = document.createElement('canvas'); lc.width = 2048; lc.height = 320;
   liveCtx = lc.getContext('2d');
   liveCtx.scale(2, 2); // v25 (F): supersampled — drawLiveDisplay keeps 1024x160 units
-  liveTex = new THREE.CanvasTexture(lc); liveTex.colorSpace = THREE.SRGBColorSpace;
+  liveTex = new THREE.CanvasTexture(lc); liveTex.colorSpace = THREE.SRGBColorSpace; liveTex.anisotropy = 16; // v26: crisp live-panel text
   liveMat = new THREE.MeshStandardMaterial({ map: liveTex, roughness: 0.5, emissive: 0xffffff, emissiveMap: liveTex, emissiveIntensity: 0.9 });
   const liveFrame = new THREE.Mesh(new THREE.BoxGeometry(3.04, 0.56, 0.08), signFrameMat);
   liveFrame.position.set(0, 1.28, 20.19); scene.add(liveFrame);
@@ -1732,11 +1746,12 @@ function buildBillboard() {
      same room; the skins only re-light it. One extra shadow light
      with a tight frustum; nothing taxes the rest of the lane. */
   spot.castShadow = true;
-  spot.shadow.mapSize.set(1024, 1024);
+  spot.shadow.mapSize.set(2048, 2048); // v26: sharper pin shadows in the deck spot's pool
   spot.shadow.camera.near = 1; spot.shadow.camera.far = 10;
-  const rc = document.createElement('canvas'); rc.width = 1024; rc.height = 96;
+  const rc = document.createElement('canvas'); rc.width = 2048; rc.height = 192;
   reliefCtx = rc.getContext('2d');
-  reliefTex = new THREE.CanvasTexture(rc); reliefTex.colorSpace = THREE.SRGBColorSpace;
+  reliefCtx.scale(2, 2); // v26: supersampled — drawRelief keeps its 1024x96 units, twice as crisp
+  reliefTex = new THREE.CanvasTexture(rc); reliefTex.colorSpace = THREE.SRGBColorSpace; reliefTex.anisotropy = 16; // v26: crisp relief lettering
   reliefMat = new THREE.MeshStandardMaterial({ map: reliefTex, roughness: 0.35, metalness: 0.35, emissive: 0xffffff, emissiveMap: reliefTex, emissiveIntensity: 0.55 });
   const reliefShadowPlate = new THREE.Mesh(new THREE.BoxGeometry(2.62, 0.30, 0.05), housingMat);
   reliefShadowPlate.position.set(0.04, 0.80, 20.27); scene.add(reliefShadowPlate);
@@ -2358,7 +2373,7 @@ const pinGeo = (() => {
    by the skin's own pin glow (near-zero white under the regular
    fluorescent light; coloured UV glow on the cosmic lanes) plus
    the captured room reflections. */
-const pinMatBase = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.0, clearcoat: 1.0, clearcoatRoughness: 0.08, emissive: 0x8fd8ff, emissiveIntensity: 0.22 });
+const pinMatBase = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.05, metalness: 0.0, clearcoat: 1.0, clearcoatRoughness: 0.04, emissive: 0x8fd8ff, emissiveIntensity: 0.22 }); // v26: glassy lacquer values (captureEnv re-asserts them per skin)
 pinMats.push(pinMatBase);
 /* v25 (K, Joshua 2026-12-06): BLACK-LIGHT GLOW — in Cosmic Bowling
    the pins fluoresce under the UV in the skin's own glow colour at
@@ -2441,7 +2456,7 @@ function setPinsAfterThrow(targetStanding, needRack, done) {
     if (!v.grp.visible) continue;
     if (needRack || v.mode === 'falling' || v.mode === 'down') v.mode = 'clear';
   }
-  schedule(0.12, () => { // v25 (A+W): the clear is a blink, not a machine cycle
+  schedule(0.08, () => { // v26 (Joshua 19:04 CT): the clear is a blink, not a machine cycle
     pinSetBusy = false;
     resetPinViews(targetStanding);
     if (done && mode !== null) done();
@@ -2630,16 +2645,11 @@ function monitorTexture(sk, variant) {
     mon.position.set(cx, 3.22, 17.6); mon.rotation.x = 0.18;
     scene.add(mon);
   });
-  // Hustle City posters on both side walls
-  for (const s of [-1, 1]) {
-    const postMat = new THREE.MeshStandardMaterial({ map: posterTexture('HUSTLE CITY', 'COSMIC BOWLING', curSkin, s), roughness: 0.7, emissive: new THREE.Color(curSkin.poster.emissive), emissiveIntensity: curSkin.poster.emissiveI });
-    posterMats[s < 0 ? 0 : 1] = postMat;
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.25), postMat);
-    p.rotation.y = s * -Math.PI / 2 + (s < 0 ? Math.PI : 0);
-    p.position.set(s * 3.35, 2.3, 6.5);
-    if (s < 0) p.rotation.y = Math.PI / 2; else p.rotation.y = -Math.PI / 2;
-    scene.add(p);
-  }
+  /* v26 (Joshua 2026-12-06 19:02 CT): the old Hustle City poster
+     squares that hung on BOTH side walls are GONE — "that's old
+     stuff left over... just leave our new walls." The poster planes
+     are no longer built; posterMats stays empty and the applySkin
+     repaint below is a no-op over an empty list. */
   // bench seating behind the approach
   benchMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(curSkin.seating), roughness: 0.7 });
   for (let i = 0; i < 4; i++) {
@@ -2906,6 +2916,28 @@ function humanTurn() { return turn === 'you' || mode === 'local2'; }
 function activeBallId() { return (mode === 'local2' && turn === 'ai') ? p2BallId : curBallId; }
 let aim = { startX: -0.10, angleDeg: 0 }; // near-centre default stance, like the top games — a casual diagonal flick from the default stance must curve, not gutter
 let throwState = null;
+/* v26 (Joshua 2026-12-06 19:04 + 19:15 CT): pacing + drama state.
+   impactGameT — gameTime of the current roll's first pin contact
+   (the post-impact speedup keys off it). dramaStrike — set at
+   release when the game's own physics, pre-run on the exact launch
+   params with the rng stream snapshot/restored, says this first
+   ball at a fresh rack is a strike: that roll gets the slow
+   dramatic build and the exploding impact (item 8), and NO other
+   roll is slowed by it. */
+let impactGameT = null;
+let dramaStrike = false;
+function dramaTimeScale() {
+  const b = throwState.ball;
+  if (impactGameT !== null) {
+    // the impact beat: a breath of slow motion as the rack explodes,
+    // then the brisk post-impact pace (item 4) takes over
+    return (gameTime - impactGameT < 0.28) ? 0.3 : 1.3;
+  }
+  const z = b.z;
+  if (z < 11) return 0.36; // the slow, dramatic build down the lane
+  if (z < 17.2) return 0.36 + (1.05 - 0.36) * (z - 11) / 6.2; // gathering pace into the rack
+  return 1.05;
+}
 let lastThrowInfo = null; // pocket-rule readout of the last settled throw (rig)
 let settleT = 0, pendingAfterSettle = null;
 let clockLeft = 20, clockOn = false;
@@ -3225,7 +3257,19 @@ function pinFallStart(p) {
   // tipping over stiff
   v.svX = p.vx * 0.55; v.svZ = p.vz * 0.55;
   v.hop = Math.min(0.5, sp * 0.10); v.hopT = 0;
-  v.fallRate = 2.7 + Math.min(1.3, sp * 0.35);
+  /* v26 (Joshua 2026-12-06 19:15 CT): non-strike hits are DECISIVE —
+     pins go down together, not in a staggered trickle — so the base
+     fall rate is up and follows the blow harder. And on a DRAMA
+     STRIKE the rack EXPLODES: faster falls, bigger hops, harder
+     spin (view layer only — the score was already settled by the
+     physics, and the pre-sim proved all ten were going down). */
+  v.fallRate = 3.6 + Math.min(1.8, sp * 0.45);
+  if (dramaStrike) {
+    v.fallRate *= 1.5;
+    v.hop = Math.min(0.85, v.hop * 1.8);
+    v.spinV *= 1.5;
+    v.svX *= 1.35; v.svZ *= 1.35;
+  }
 }
 function tickPins(dt) {
   for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
@@ -3365,8 +3409,12 @@ function tickCamera(dt) {
     look.set(0, 0.25, 12);
   }
   const jumbo = jumboCam && Celeb.active();
-  const kp = 1 - Math.exp(-dt * (jumbo ? 4.2 : camMode === 'chase' ? 7.5 : camMode === 'wobble' ? 5.5 : 4.6));
-  const kl = 1 - Math.exp(-dt * (jumbo ? 5.0 : camMode === 'chase' ? 9 : camMode === 'wobble' ? 6.5 : 5.2)); // v25 (W): brisker returns out of the deck scene
+  /* v26: the return to the aim camera snaps home faster when it has
+     far to travel (back from the deck after a roll) — the last of the
+     dead air between throws (Joshua 2026-12-06 19:04 CT). */
+  const farFromAim = camMode === 'aim' && !jumbo && camPos.distanceTo(desired) > 2.5;
+  const kp = 1 - Math.exp(-dt * (jumbo ? 4.2 : camMode === 'chase' ? 7.5 : camMode === 'wobble' ? 5.5 : farFromAim ? 8.5 : 4.6));
+  const kl = 1 - Math.exp(-dt * (jumbo ? 5.0 : camMode === 'chase' ? 9 : camMode === 'wobble' ? 6.5 : farFromAim ? 9.5 : 5.2)); // v25 (W): brisker returns out of the deck scene
   camPos.lerp(desired, kp); camLook.lerp(look, kl);
   camera.position.copy(camPos);
   camera.lookAt(camLook);
@@ -3651,6 +3699,23 @@ function doThrow(params) {
   const pins = L.makeRack(side.standing);
   throwState = L.createThrow(curBallDef(), curStats(), params, pins, 1.0);
   throwState.rng = rand; // the pocket rule rolls on the game's own stream
+  /* v26 (Joshua 2026-12-06 19:15 CT): the strike drama. On a human
+     first ball at a fresh rack, pre-run the game's OWN physics on
+     the exact launch params with the rng stream snapshot/restored
+     (seedBox.s out and back), so the prediction IS the result the
+     live throw will produce — the drama can never contradict the
+     score. Only a predicted strike earns the slow build + the
+     exploding rack; every other roll keeps the fast cycle. */
+  impactGameT = null;
+  dramaStrike = false;
+  if (humanTurn() && side.standing.length === 10 && atFreshRack(side, side.ball)) {
+    const savedSeed = seedBox.s;
+    const sim = L.createThrow(curBallDef(), curStats(), params, L.makeRack(side.standing), 1.0);
+    sim.rng = rand;
+    for (let i = 0; i < 2400 && !sim.ball.done; i++) L.stepThrow(sim, 1 / 240);
+    dramaStrike = L.pinsDown(sim).length === 10;
+    seedBox.s = savedSeed;
+  }
   Buzz.reset();
   RealSfx.throwStart();
   phase = 'rolling';
@@ -3701,7 +3766,14 @@ function isSplitLeave(standing) {
    so it scores as a strike and the strike celebration fires exactly
    as for a clean strike. If it holds, the spare attempt proceeds
    normally. The beat never holds the flow longer than itself. */
-const WOBBLE_SECONDS = 1.3;
+const WOBBLE_SECONDS = 1.8; // v26 (Joshua 19:15 CT): the scene runs ~2s, tap-to-skip unchanged
+/* v26 (Joshua 2026-12-06 19:15 CT): the wobble close-up is an
+   OCCASIONAL treat — "every now and then" — not an every-time
+   insert. When a lone pin is left standing after a first ball at a
+   fresh rack, the scene fires about one time in three (this draw);
+   the other times the throw finalizes straight away. The QA rig's
+   wobbleForce bypasses the draw so the proof stays deterministic. */
+const WOBBLE_SCENE_CHANCE = 0.35;
 const WOBBLE_FALL_CHANCE = 0.2; // non-pocket leaves: 1 in 5 wobbles ends with the pin falling
 const POCKET_WOBBLE_FALL_CHANCE = 0.5; // pocket leaves: Joshua's 50% (2026-12-04 22:34 CT)
 let wobble = null;              // { n, t, willFall, st, pocket }
@@ -3724,6 +3796,7 @@ function maybeWobble(st) {
     const p = st.pins.find(q => !q.down && !q.gone);
     const v = p ? pinViews[p.n] : null;
     if (p && v && v.mode === 'stand') {
+      if (!wobbleForce && rand() >= WOBBLE_SCENE_CHANCE) { finalizeThrow(down); return; } // v26: not this time — the treat stays occasional
       phase = 'wobble';
       wobbleCount++;
       camMode = 'wobble'; // the dramatic close-up scene (tickCamera)
@@ -4649,11 +4722,24 @@ function tick(now) {
   if (!window.__fast && phase === 'rolling' && throwState) {
     const bz = throwState.ball.z;
     const pinsFlying = throwState.pins.some(p => p.down && !p.gone);
-    if (bz > 15.6 || (bz > 13 && pinsFlying)) slowmo = 0.55;
+    // v26: the slow-mo beat ENDS 0.22 game-s after first pin contact —
+    // v25 let it run through the whole pin action (0.6 x 0.55 = 0.33x),
+    // which was most of the drag Joshua named (2026-12-06 19:04 CT)
+    if ((bz > 15.6 || (bz > 13 && pinsFlying)) && (impactGameT === null || gameTime - impactGameT < 0.22)) slowmo = 0.55;
   }
   timeScale = (window.__fast ? 6
     : (phase === 'rolling' && (mode === 'local2' || turn === 'you')) ? ROLL_TIMESCALE
     : (mode !== 'local2' && turn === 'ai' && (phase === 'rolling' || phase === 'aithrow') ? 1.6 : 1)) * slowmo;
+  /* v26 PACING (Joshua 2026-12-06 19:04 CT): once the pins are met and
+     the slow-mo beat has played, the rest of the roll runs BRISK
+     (1.3x) — pins finish, the ball exits, and the cycle back to the
+     next throw stops dragging. A drama strike (19:15 CT) runs its
+     own profile instead: slow build, exploding impact, then this
+     same brisk finish. The approach itself keeps the settled 0.6. */
+  if (!window.__fast && phase === 'rolling' && throwState && (mode === 'local2' || turn === 'you')) {
+    if (dramaStrike) timeScale = dramaTimeScale();
+    else if (impactGameT !== null && gameTime - impactGameT >= 0.22) timeScale = 1.3;
+  }
   const sdt = dt * timeScale;
   gameTime += sdt;
   // scheduled callbacks
@@ -4683,7 +4769,7 @@ function tick(now) {
       if (ballLog) ballLog.push({ x: throwState.ball.x, z: throwState.ball.z, vx: throwState.ball.vx, vz: throwState.ball.vz });
       const evs = throwState.events.splice(0);
       for (const ev of evs) {
-        if (ev.type === 'pinhit') { RealSfx.pinHit(); Buzz.pinHit(ev.speed || 0); }
+        if (ev.type === 'pinhit') { if (impactGameT === null) impactGameT = gameTime; RealSfx.pinHit(); Buzz.pinHit(ev.speed || 0); }
         else if (ev.type === 'pinfall') { const p = throwState.pins.find(q => q.n === ev.pin); if (p) pinFallStart(p); }
         else if (ev.type === 'gutter') RealSfx.gutter();
         else if (ev.type === 'land') RealSfx.land();
@@ -4706,7 +4792,7 @@ function tick(now) {
     refreshPinDots();
     if (b.done) {
       RealSfx.rollStop();
-      phase = 'settle'; settleT = 0.18; // v25 (A+W): brisk end — the deck scene resolves fast, no lingering close-up
+      phase = 'settle'; settleT = 0.10; // v26 (Joshua 19:04 CT): tighter still — the deck scene resolves fast, no lingering close-up
       camMode = L.pinsDown(throwState).length ? 'scatter' : 'aim';
       lastThrowInfo = { pocketHit: !!throwState.pocketHit, pocketBranch: throwState.pocketBranch || null, sparedPin: throwState.sparedPin || null };
       const st2 = throwState;
@@ -4736,7 +4822,48 @@ function tick(now) {
   tickPins(sdt);
   tickCamera(dt);
   animateSign(now / 1000);
+  updateHudMon();
   if (!renderPaused && !document.hidden) renderer.render(scene, camera);
+}
+
+/* v26 MONITOR LAW (Joshua 2026-12-06 19:13 CT): the scoreboard
+   monitor stays visible in EVERY game state. The physical monitor
+   hangs at z 6.5; the follow camera rides to the deck and leaves it
+   behind — that is why it vanished mid-roll. So: every frame, if
+   the hanging monitor is not framed by the camera (off-screen or
+   shrunk below its locked size), its HUD twin — fed from the very
+   same scoreboard canvas, at the monitor's exact locked screen
+   place and size — takes over. The player always has the monitor;
+   no state hides it, shrinks it, or leaves it behind. */
+const hudMonEl = () => document.getElementById('hudMon');
+let hudFrame = 0;
+function updateHudMon() {
+  const el = hudMonEl();
+  if (!el) return;
+  if (!hangScreenMesh || !hangCanvas || phase === 'menu') { el.style.display = 'none'; return; }
+  hangScreenMesh.updateWorldMatrix(true, false);
+  const pos = hangScreenMesh.geometry.attributes.position;
+  const v = new THREE.Vector3();
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i).applyMatrix4(hangScreenMesh.matrixWorld).project(camera);
+    if (v.x < x0) x0 = v.x; if (v.x > x1) x1 = v.x;
+    if (v.y < y0) y0 = v.y; if (v.y > y1) y1 = v.y;
+  }
+  const wFrac = (x1 - x0) / 2;
+  // a monitor BEHIND the camera can project back inside the frame —
+  // check the view-space depth of its centre so it never fakes "framed"
+  const centre = new THREE.Vector3();
+  hangScreenMesh.getWorldPosition(centre);
+  centre.applyMatrix4(camera.matrixWorldInverse);
+  const inFront = centre.z < -0.1;
+  const framed = inFront && x0 > -1.02 && x1 < 1.06 && y0 > -1.02 && y1 < 1.06 && wFrac > 0.45;
+  if (framed) { el.style.display = 'none'; return; }
+  el.style.display = 'block';
+  if ((hudFrame++ % 6) === 0) { // ~10 Hz is plenty — the grid only changes on game events
+    const g = el.getContext('2d');
+    g.drawImage(hangCanvas, 0, 0, el.width, el.height);
+  }
 }
 
 /* ================= boot ================= */
@@ -4758,7 +4885,7 @@ requestAnimationFrame(tick);
 /* debug / test hooks (used by the drift + match harnesses) */
 window.CB3D = {
   L, save: () => save,
-  version: 'v25-open-lane',
+  version: 'v26-joshua',
   lastThrowRec: () => lastThrowRec,
   celeb: () => ({ kind: Celeb.kind, streaks: { ...streaks }, failed: { ...Celeb.failed },
     ready: { strike: Celeb.ready('strike'), spare: Celeb.ready('spare'), turkey: Celeb.ready('turkey') },
@@ -4775,7 +4902,8 @@ window.CB3D = {
   ballMat: () => ({ transparent: ballMesh.material.transparent, opacity: ballMesh.material.opacity, skull: !!(skullGrp && skullGrp.visible) }),
   screen: () => ({ busy: screenBusy, celebKind: Celeb.kind, turkeyWall: !!(turkeyWallTex && sideWallMats[1] && sideWallMats[1].map === turkeyWallTex), turkeyMon: !!(turkeyMonTex && hangScreenMat && hangScreenMat.map === turkeyMonTex) }),
   camState: () => ({ mode: camMode, jumbo: jumboCam, celeb: Celeb.kind, pos: camera.position.toArray().map(v => +v.toFixed(2)), look: camLook.toArray().map(v => +v.toFixed(2)) }),
-  wobbleInfo: () => ({ active: !!wobble, count: wobbleCount, sweat: sweatBead.visible, secs: WOBBLE_SECONDS }),
+  wobbleInfo: () => ({ active: !!wobble, count: wobbleCount, sweat: sweatBead.visible, secs: WOBBLE_SECONDS, chance: WOBBLE_SCENE_CHANCE }),
+  drama: () => ({ strike: dramaStrike, impactGameT }), // v26: strike-drama proof hook
   texSizes: () => ({ sign: signMat && signMat.map ? signMat.map.image.width : 0, mask: maskingMat && maskingMat.map ? maskingMat.map.image.width : 0, live: liveTex ? liveTex.image.width : 0, hang: hangCanvas ? hangCanvas.width : 0 }),
   testCeleb: k => Celeb.play(k, k.toUpperCase() + '!', 'TEST'),
   /* v25 (T): the sweep rig — synthesizes the finger stream a player
@@ -4824,6 +4952,7 @@ window.CB3D = {
   skinIds: () => Object.values(SKINS).map(s => ({ id: s.id, group: s.group })),
   hangTex: () => ({ w: hangCanvas.width, h: hangCanvas.height, aniso: hangScoreTex.anisotropy }),
   machine: () => ({ present: false, busy: pinSetBusy, kind: null }),
+  hudMon: () => { const el = document.getElementById('hudMon'); return el ? { display: el.style.display, visible: el.style.display === 'block' } : null; }, // v26: monitor-law proof hook
   monitorBox: () => {
     if (!hangScreenMesh) return null;
     hangScreenMesh.updateWorldMatrix(true, false);
