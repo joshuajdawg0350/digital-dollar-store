@@ -75,13 +75,25 @@
      controls). */
   #pinCard, #mph { pointer-events: none; }
   /* v25 (C, Joshua 2026-12-06): the SHOT CLOCK and PINS boxes are OFF the play view */
-  #clockWrap, #pinCard { display: none !important; }
+  /* v26 (Joshua 2026-12-06 19:02 CT): the SHOT CLOCK box stays off,
+     but the PINS triangle comes BACK — moved to the LEFT of the
+     hanging monitor (its locked frame starts at x 0.42 of the stage)
+     so the monitor is never covered again. */
+  #clockWrap { display: none !important; }
+  /* v26 (Joshua 2026-12-06 19:13 CT): the scoreboard monitor must be
+     visible in EVERY game state. When the follow camera leaves the
+     hanging monitor behind, this HUD twin — fed from the very same
+     scoreboard canvas — holds the monitor's exact locked place and
+     size (x 0.42..1.03, y 0.08..0.22 of the stage). */
+  #hudMon { position: absolute; z-index: 4; top: 7.9%; right: -2.6%; width: 60.7%; aspect-ratio: 1180 / 510;
+    background: #000; border: 6px solid #0a0d12; border-radius: 8px; box-shadow: 0 4px 18px #000c;
+    display: none; pointer-events: none; }
   #turnTag { top: 8px; left: 8px; }
   #clockWrap { top: 8px; right: 8px; text-align: center; visibility: hidden; }
   #clockNum { font-size: 17px; font-weight: 900; color: #fff; text-shadow: 0 0 8px var(--accA90); line-height: 1; }
   #clockWrap .lab { font-size: 7.5px; color: var(--soft); letter-spacing: .14em; }
   #clockWrap.low #clockNum { color: #ff6b6b; text-shadow: 0 0 8px #ff6b6b; }
-  #pinCard { position: absolute; z-index: 5; top: 52px; right: 8px; padding: 5px 7px; border-radius: 8px;
+  #pinCard { position: absolute; z-index: 5; top: 50px; right: 60.8%; padding: 5px 7px; border-radius: 8px;
     background: #0b0f16cc; border: 1px solid #39465c; }
   #pinCard .lab { font-size: 7.5px; color: var(--soft); letter-spacing: .12em; text-align: center; margin-bottom: 2px; }
   #pinDots { display: grid; grid-template-columns: repeat(4, 9px); gap: 2.5px; justify-content: center; }
@@ -397,6 +409,7 @@
     <div class="tag" id="turnTag">COSMIC BOWLING</div>
     <div class="tag" id="clockWrap"><div id="clockNum">20</div><div class="lab">SHOT CLOCK</div></div>
     <div id="pinCard"><div class="lab">PINS</div><div id="pinDots"></div></div>
+    <canvas id="hudMon" width="1180" height="510"></canvas>
     <div id="mph">0 MPH</div>
     <div id="banner"><div class="big"></div><div class="sub"></div></div>
     <div id="celeb" aria-hidden="true">
