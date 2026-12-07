@@ -74,6 +74,8 @@
      readout must still reach the canvas (they are readouts, not
      controls). */
   #pinCard, #mph { pointer-events: none; }
+  /* v25 (C, Joshua 2026-12-06): the SHOT CLOCK and PINS boxes are OFF the play view */
+  #clockWrap, #pinCard { display: none !important; }
   #turnTag { top: 8px; left: 8px; }
   #clockWrap { top: 8px; right: 8px; text-align: center; visibility: hidden; }
   #clockNum { font-size: 17px; font-weight: 900; color: #fff; text-shadow: 0 0 8px var(--accA90); line-height: 1; }
@@ -364,6 +366,7 @@
 <body>
 <div id="app">
   <div id="topbar">
+    <a id="arcadeBackBtn" href="https://digitaldollarstore.org/arcade/" aria-label="Back to the Hustle City Arcade">&#8592; BACK TO ARCADE</a>
     <div class="title">HUSTLE CITY<small>COSMIC BOWLING 3D</small></div>
     <span id="savedTag">SAVED ✓</span>
     <button id="exitBtn">✕ EXIT</button>
@@ -423,7 +426,6 @@
       <button class="btn" id="careerBtn">CAREER</button>
       <button class="btn" id="bagBtn">BALLS</button>
       <button class="btn" id="lookBtn">LANES</button>
-      <button class="btn" id="advBtn">ADVANCED</button>
       <button class="btn" id="helpBtn">?</button>
     </div>
   </div>
@@ -499,7 +501,6 @@
     </div>
   </div>
 
-    <button class="btn mini" id="setupAdvBtn" style="margin-top:12px;">ADVANCED · THROW CALIBRATION</button>
   </div>
 
   <div class="setupStep" id="stepMode" style="display:none;">
@@ -569,36 +570,6 @@
   </div>
   <div class="foot">© 2026 J-Dawgs Industries · Hustle City Cosmic Bowling™ · BUILD v25-open-lane</div>
 </div></div>
-
-<div class="screen" id="advScreen"><div class="box">
-  <button class="btn mini x" id="advClose">CLOSE ✕</button>
-  <h2>ADVANCED</h2>
-  <div class="sub">Optional extras. Everything in this room is <b style="color:#fff;">off unless you turn it on</b> — the standard game never changes for anyone who skips it.</div>
-  <div class="grouphead">THROW CALIBRATION</div>
-  <div class="sub">Ten practice shots teach the game how <b style="color:#fff;">you</b> roll — the way your straight ball drifts, the bend your flick naturally makes, your power — and from then on it quietly corrects for them on <b style="color:#fff;">your throws only</b>. Each player calibrates separately; the other player's throws are never touched. Skip it and you play the exact standard game.</div>
-  <div class="card" id="calibCard1">
-    <div class="nm" id="calibName1">PLAYER 1</div>
-    <div class="ds" id="calibStat1">Not calibrated — plays the standard game, exactly as it ships.</div>
-    <div style="display:flex;gap:6px;margin-top:8px;">
-      <button class="btn mini" id="calibGo1" style="flex:2;">CALIBRATE — 10 SHOTS</button>
-      <button class="btn mini" id="calibClear1" style="flex:1;" disabled>CLEAR</button>
-    </div>
-  </div>
-  <div class="card" id="calibCard2" style="margin-top:10px;">
-    <div class="nm" id="calibName2">PLAYER 2</div>
-    <div class="ds" id="calibStat2">Not calibrated — plays the standard game, exactly as it ships.</div>
-    <div style="display:flex;gap:6px;margin-top:8px;">
-      <button class="btn mini" id="calibGo2" style="flex:2;">CALIBRATE — 10 SHOTS</button>
-      <button class="btn mini" id="calibClear2" style="flex:1;" disabled>CLEAR</button>
-    </div>
-  </div>
-  <div class="card" id="calibReadout" style="display:none;margin-top:10px;">
-    <div class="nm" id="calibReadoutTitle">DIALED IN</div>
-    <div class="ds" id="calibReadoutText">—</div>
-  </div>
-  <div class="foot">© 2026 J-Dawgs Industries · Hustle City Cosmic Bowling™ · BUILD v25-open-lane</div>
-</div></div>
-
 
 <div class="screen" id="resultsScreen"><div class="box">
   <div class="card" id="resultsCard">
@@ -670,12 +641,18 @@
     }).catch(() => {});
   }
 </script>
-<!-- ARCADE-BACK-BTN v1 — house back-to-arcade control (added 2026-12-04) -->
+<!-- ARCADE-BACK-BTN v1 — house back-to-arcade control (added 2026-12-04).
+     v25 (N, Joshua 2026-12-06): the button now lives IN the top strip as
+     its left member — the strip holds ONLY this button (left) and EXIT
+     (far right); everything else is off the strip, the middle is blank. -->
 <style id="arcade-back-style">
-#arcadeBackBtn{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:8px;z-index:2147483000;display:flex;align-items:center;min-height:44px;padding:10px 14px;background:#000;color:#fff;border:2px solid #2f7bff;border-radius:10px;font:700 14px/1.1 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:.04em;text-decoration:none;box-shadow:0 2px 10px rgba(0,0,0,.55);-webkit-tap-highlight-color:transparent}
+#arcadeBackBtn{position:static;display:flex;align-items:center;min-height:40px;padding:8px 12px;background:#000;color:#fff;border:2px solid #2f7bff;border-radius:10px;font:700 13px/1.1 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:.04em;text-decoration:none;box-shadow:0 2px 10px rgba(0,0,0,.55);-webkit-tap-highlight-color:transparent;white-space:nowrap}
 #arcadeBackBtn:active{background:#2f7bff;color:#fff}
+/* v25 (N): strip holds BACK TO ARCADE + EXIT only — title, saved tag and
+   the chips/trophies pills come OFF the strip (elements stay in the DOM,
+   hidden, so the game's counters keep working wherever they surface) */
+#topbar .title, #topbar #savedTag, #topbar .pill { display: none !important; }
 </style>
-<a id="arcadeBackBtn" href="https://digitaldollarstore.org/arcade/" aria-label="Back to the Hustle City Arcade">&#8592; BACK TO ARCADE</a>
 <!-- /ARCADE-BACK-BTN -->
 </body>
 </html>
