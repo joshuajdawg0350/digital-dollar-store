@@ -31,11 +31,9 @@ if (typeof save.ballDesign !== 'string') save.ballDesign = null;
 if (typeof save.p1Name !== 'string' || !save.p1Name) save.p1Name = 'PLAYER 1';
 if (typeof save.p2Name !== 'string' || !save.p2Name) save.p2Name = 'PLAYER 2';
 if (typeof save.hintOff !== 'boolean') save.hintOff = false;
-/* v20: per-player throw-calibration profiles (the Advanced room).
-   null = never calibrated = the standard game, byte for byte. */
-if (!save.calib || typeof save.calib !== 'object') save.calib = { p1: null, p2: null };
-if (!('p1' in save.calib)) save.calib.p1 = null;
-if (!('p2' in save.calib)) save.calib.p2 = null;
+/* v25 (U, Joshua 2026-12-06): throw calibration REMOVED entirely —
+   no setup flow, no profiles, no bias on throws. Any 'calib' field
+   in an old device save is inert: nothing reads it, ever. */
 let savedT = null;
 function persist() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {}
@@ -581,6 +579,12 @@ const RealSfx = {
     this.ambSrc = src; this.counts.amb++;
   },
 };
+/* v25 fix: warm the recordings up at boot. init() used to fire
+   only lazily (first throw / second turn's ambStart), so the
+   first throw of a session rolled silent and the alley ambience
+   missed the first frame entirely. init() is idempotent; the
+   context resumes on the first real gesture (AudioX.ensure). */
+RealSfx.init();
 
 /* ================= haptics (v14) =================
    A buzz in the hand when the ball meets the pins — ONE per throw,
@@ -597,34 +601,39 @@ const RealSfx = {
    sound/settings toggle, so haptics ride always-on with the sound. */
 /* Haptics (v19 rewrite — Joshua, 2026-12-04 22:39 CT): "Instead of
    a whole bunch of rumbles on the pin bust, make one big hard
-   rumble — one big long one." The bust earns exactly ONE sustained
-   vibration — a single 520 ms duration, never a pulse pattern — at
-   the moment the rack breaks. Grazes and lone-pin knocks are not a
-   bust and get nothing; nothing else in the game vibrates.
+   rumble — one big long one."
+   AMENDED (v25-J, Joshua 2026-12-06): the rumble pattern is ONE
+   LONG RUMBLE, THEN TWO TAP RUMBLES — vibrate [450, 120, 90, 120,
+   90]: a long pulse, a pause, a tap, a pause, a tap — fired once
+   at the moment the rack breaks (a bust, 3+ pins). Grazes and
+   lone-pin knocks are not a bust and get nothing; nothing else in
+   the game vibrates. The matching audio feel is the real recorded pin
+   hit (AudioX 'hit'/'scatter') — never synthesized.
    Platform truth: the Vibration API is Android/Chrome — iOS Safari
    does not implement it, so iPhones feel nothing; that is a
    platform limit, not a bug. */
 const Buzz = {
   fired: false, at: 0, pins: 0,
+  PATTERN: [450, 120, 90, 120, 90], // v25 (J): long, pause, tap, pause, tap
   reset() { this.fired = false; this.pins = 0; this.at = 0; },
   pinHit(speed) {
     if (phase !== 'rolling' || this.fired) return;
     this.pins++;
-    if (!this.at) this.at = gameTime + 0.22; // let the bust gather, then ONE rumble
+    if (!this.at) this.at = gameTime + 0.22; // let the bust gather, then the pattern
   },
   poll() {
     if (this.fired || !this.at || gameTime < this.at) return;
     this.fired = true;
     if (this.pins < 3) return; // not a bust — no rumble
     if (!('vibrate' in navigator)) return;
-    try { navigator.vibrate(520); } catch (e) {}
+    try { navigator.vibrate(this.PATTERN); } catch (e) {}
   },
 };
 
 /* ================= three setup ================= */
 const canvas = $('#gl');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5)); // v25 (B): crisper deck at close range
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
@@ -663,8 +672,9 @@ function fitText(g, text, cx, y, weight, size, maxW) {
   g.fillText(text, cx, y);
 }
 function laneTexture(sk, laneIdx) {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 2048;
+  const c = document.createElement('canvas'); c.width = 512; c.height = 4096;
   const g = c.getContext('2d');
+  g.scale(2, 2); // v25 (B): supersampled — all lane/deck drawing below stays in 256x2048 units
   const LT = sk.lane;
   // boards: v8 keeps its exact hsl striping; flat skins fill a base
   // colour with alternating per-board shading; the synthwave skin
@@ -744,7 +754,7 @@ function laneTexture(sk, laneIdx) {
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = 16; // v25 (B): the deck stays sharp at the chase cam's glancing angle
   t.flipY = false; // plane v=1 sits at the foul end; yOf() is written for it
   return t;
 }
@@ -753,8 +763,9 @@ function cosmosTexture(sk) {
   // Back-wall backdrop, painted per skin: cosmic nebula / aurora /
   // moon / banded sun, or the regular rooms (solid, checker, panels,
   // sky, skyline, awning, halftone) — all inside the one backdrop canvas.
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+  const c = document.createElement('canvas'); c.width = 2048; c.height = 1024;
   const g = c.getContext('2d');
+  g.scale(2, 2); // v25 (F): supersampled back-wall backdrop
   const CO = sk.cosmos;
   const grad = g.createLinearGradient(0, 0, 0, 512);
   grad.addColorStop(0, CO.grad[0]); grad.addColorStop(0.6, CO.grad[1]); grad.addColorStop(1, CO.grad[2]);
@@ -1038,17 +1049,36 @@ function sideMuralTexture(side) {
    things that change is the lanes." ONE alley for both modes —
    the room (walls, ceiling, monitor, back wall, jumbotron, rack)
    is IDENTICAL always, built from the regular reference room;
-   switching modes changes ONLY the lane package. The UV mural
-   walls are superseded by this rule. */
+   switching modes changes ONLY the lane package.
+   v25 (O+P, Joshua 2026-12-06) SUPERSEDES the wall part of that
+   rule: COSMIC walls are the UV MURALS (his pick #3) on both
+   sides, and the jumbotron exists in REGULAR only. */
 const ROOM = () => SKINS['pro-tour'];
 function paintSideWalls(sk) {
   if (!sideWallMats.length) return;
+  if (sk.group !== 'regular') {
+    // v25 (O, Joshua 2026-12-06): COSMIC walls are the UV MURALS he
+    // picked (option #3, 2026-12-05) — huge blacklight murals down
+    // BOTH side walls, glowing through their own emissive. This
+    // restores the pick over the v24-FINAL one-room drift (plain
+    // signage walls in cosmic). No ads and no jumbotron on cosmic
+    // walls (P: the jumbotron is regular-only).
+    sideWallMats.forEach((m, i) => {
+      const t = sideMuralTexture(i === 0 ? -1 : 1);
+      if (m.map !== t) { m.map = t; m.emissiveMap = t; }
+      m.emissive.set('#ffffff');
+      m.emissiveIntensity = 0.9;
+      m.color.set('#ffffff');
+      m.needsUpdate = true;
+    });
+    return;
+  }
   const room = ROOM();
   sideWallMats.forEach((m, i) => {
     const side = i === 0 ? -1 : 1;
     let map = null, glow = null;
     if (side < 0) { const r = regularWallTextures(room, side); map = r.map; glow = r.glow; }
-    else { map = WallAds.current(); glow = map; } // the jumbotron runs the ad rotation
+    else { map = WallAds.current(); glow = map; } // the jumbotron runs the ad rotation (regular only)
     if (m.map !== map) { m.map = map; m.emissiveMap = glow; }
     m.emissive.set('#ffffff');
     m.emissiveIntensity = 0.85;
@@ -1199,26 +1229,31 @@ function drawHangScore() {
     let total = '';
     if (sc) for (const fr of sc.frames) if (fr.cum !== null && fr.cum !== undefined) total = fr.cum;
     g.fillStyle = ink; g.textAlign = 'left'; g.textBaseline = 'middle';
-    g.font = '900 30px system-ui, sans-serif';
+    // v25 (Q, Joshua 2026-12-06): a cleaner, nicer scoreboard face —
+    // a proper font stack, tabular numbers so scores line up and read
+    // at a glance, slightly larger key figures
+    const FONT = '"Avenir Next","Segoe UI",system-ui,-apple-system,sans-serif';
+    try { g.fontVariantNumeric = 'tabular-nums'; } catch (e) {}
+    g.font = `900 32px ${FONT}`;
     g.fillText(names[ri][0], 22, y0 + blockH / 2 - 20);
-    g.font = '800 19px system-ui, sans-serif'; g.globalAlpha = 0.75;
+    g.font = `800 19px ${FONT}`; g.globalAlpha = 0.75;
     g.fillText(names[ri][1], 22, y0 + blockH / 2 + 16); g.globalAlpha = 1;
     g.textAlign = 'center';
-    g.fillStyle = head; g.font = '800 15px system-ui, sans-serif';
+    g.fillStyle = head; g.font = `800 15px ${FONT}`;
     g.fillText('TOTAL', W - totalW / 2, y0 + 26);
-    g.fillStyle = num; g.font = '900 52px system-ui, sans-serif';
+    g.fillStyle = num; g.font = `900 56px ${FONT}`;
     g.fillText(String(total), W - totalW / 2, y0 + blockH / 2 + 18);
     for (let f = 0; f < nF; f++) {
       const band = Math.floor(f / cols), col = f % cols;
       const cx = fx + fw * col, cy = y0 + band * bandH;
       const cur = !!side && !side.done && side.frame === f && turn === who && phase !== 'over';
       if (cur) { g.fillStyle = 'rgba(255,255,255,0.10)'; g.fillRect(cx + 2, cy + 2, fw - 4, bandH - 4); }
-      g.textAlign = 'left'; g.fillStyle = head; g.font = '800 16px system-ui, sans-serif';
+      g.textAlign = 'left'; g.fillStyle = head; g.font = `800 16px ${FONT}`;
       g.fillText('FRAME ' + (f + 1), cx + 10, cy + 15);
       g.textAlign = 'center';
-      g.fillStyle = '#ffffff'; g.font = '800 27px system-ui, sans-serif';
+      g.fillStyle = '#ffffff'; g.font = `800 28px ${FONT}`;
       g.fillText(side ? rollMarks(null, f, side) : '', cx + fw / 2, cy + bandH / 2 + 2);
-      g.fillStyle = num; g.font = '900 44px system-ui, sans-serif';
+      g.fillStyle = num; g.font = `900 46px ${FONT}`;
       const cum = sc && sc.frames[f] && sc.frames[f].cum !== null ? sc.frames[f].cum : '';
       g.fillText(String(cum), cx + fw / 2, cy + bandH - 32);
     }
@@ -1236,10 +1271,12 @@ function drawHangScore() {
   hangScoreTex.needsUpdate = true;
 }
 function buildHangMonitor() {
-  hangCanvas = document.createElement('canvas'); hangCanvas.width = 1180; hangCanvas.height = 510;
+  hangCanvas = document.createElement('canvas'); hangCanvas.width = 3540; hangCanvas.height = 1530;
   hangCtx = hangCanvas.getContext('2d');
+  hangCtx.scale(3, 3); // v25 (Q): supersampled x3 — drawHangScore keeps drawing in 1180x510 units, three times as crisp
   hangScoreTex = new THREE.CanvasTexture(hangCanvas);
   hangScoreTex.colorSpace = THREE.SRGBColorSpace;
+  hangScoreTex.anisotropy = 16; // v25 (Q): the monitor hangs at an angle — full anisotropy keeps the score grid crisp edge to edge, no blurry upscale
   hangScreenMat = new THREE.MeshBasicMaterial({ map: hangScoreTex });
   const grp = new THREE.Group();
   // v25 MONITOR — LOCKED TO JOSHUA'S MOCKUP (2026-12-06 06:55 CT):
@@ -1251,21 +1288,21 @@ function buildHangMonitor() {
   // camera faces +z, so picture-right is world -x — the group sits
   // at x -1.22 and renders on the right of the screen (verified in
   // the v25 proof shots, not assumed).
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(2.95, 1.35, 0.09),
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(3.39, 1.55, 0.10), // v25 (C): a little bigger per Joshua's latest word
     new THREE.MeshStandardMaterial({ color: 0x0a0d12, roughness: 0.4, metalness: 0.3 }));
   grp.add(frame);
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(2.75, 1.19), hangScreenMat);
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(3.16, 1.37), hangScreenMat);
   screen.rotation.y = Math.PI;
   screen.position.z = -0.055;
   grp.add(screen);
   hangGrp = grp; hangScreenMesh = screen;
   const rodMat = new THREE.MeshBasicMaterial({ color: 0x11151c });
-  for (const rx of [-0.95, 0.95]) {
+  for (const rx of [-1.10, 1.10]) {
     const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.3, 6), rodMat);
     rod.position.set(rx, 1.3, 0);
     grp.add(rod);
   }
-  grp.position.set(-1.16, 3.9, 6.5);
+  grp.position.set(-1.16, 3.9, 6.5); // LOCKED (Joshua 2026-12-06 10:56 CT): this exact size + top-right placement approved from the 10:27 frame — do not resize or move again
   grp.rotation.x = 0.22;
   scene.add(grp);
   drawHangScore();
@@ -1313,7 +1350,7 @@ let envCam = null, envRT = null;
 function captureEnv() {
   if (!renderer || !scene || !ballMesh) return;
   if (!envCam) {
-    envRT = new THREE.WebGLCubeRenderTarget(128, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    envRT = new THREE.WebGLCubeRenderTarget(256, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); // v25 (B): sharper reflections in the pins' gloss
     envCam = new THREE.CubeCamera(0.1, 60, envRT);
     envCam.position.set(0, 1.1, 7);
     scene.add(envCam);
@@ -1394,7 +1431,7 @@ function houseAdTexture(ad) {
   return t;
 }
 const WallAds = {
-  active() { return true; }, // DESIGN-FINAL: the jumbotron runs in the one room, both modes
+  active() { return curSkin.group === 'regular'; }, // v25 (P, Joshua 2026-12-06): the jumbotron is REGULAR-ONLY — cosmic walls are the UV murals, never ads
   ensure() {
     if (adTexList) return;
     // v24: the five approved ads are built from the REAL game
@@ -1448,12 +1485,11 @@ const StageScreen = {
       screenBusy = 'wall';
       return;
     }
-    if (kind === 'turkey' && curSkin.group !== 'regular' && turkeyMonTex) {
-      if (hangScreenMat) { hangScreenMat.map = turkeyMonTex; hangScreenMat.needsUpdate = true; }
-      celebVideoEl = null;
-      screenBusy = 'monitor';
-      return;
-    }
+    /* v25 (P, Joshua 2026-12-06): the jumbotron is REGULAR-ONLY.
+       Cosmic has no jumbotron and no celebration wall — cosmic
+       celebrations play on the hanging monitor (the branch below
+       routes by skin group only). Amendments F+G (billboard,
+       jumbotron camera swing) are regular-only too. */
     if (!celebCanvas) {
       celebCanvas = document.createElement('canvas');
       celebCtx = celebCanvas.getContext('2d');
@@ -1487,8 +1523,9 @@ function signTexture(sk) {
   // HUSTLE CITY 20% bigger (size 110, maxW 940) in electric chrome;
   // J-DAWGS across the top in near-black letters with a chrome
   // outline; the COSMIC BOWLING subline follows each version's spec.
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 256;
+  const c = document.createElement('canvas'); c.width = 2048; c.height = 512;
   const g = c.getContext('2d');
+  g.scale(2, 2); // v25 (F): supersampled — sign lettering stays in 1024x256 units, twice as crisp
   const SG = sk.sign;
   g.fillStyle = SG.field; g.fillRect(0, 0, 1024, 256);
   if (SG.border === 'spectrum') {
@@ -1555,8 +1592,9 @@ function signTexture(sk) {
    event callouts (STRIKE! / SPARE! / turn prompts / finals),
    redrawn on game events only, never per frame. */
 function maskingTexture(sk) {
-  const c = document.createElement('canvas'); c.width = 384; c.height = 512;
-  const g = c.getContext('2d'); const SG = sk.sign;
+  const c = document.createElement('canvas'); c.width = 768; c.height = 1024;
+  const g = c.getContext('2d'); g.scale(2, 2); // v25 (F): supersampled masking art
+  const SG = sk.sign;
   g.fillStyle = SG.field; g.fillRect(0, 0, 384, 512);
   g.strokeStyle = (SG.border === 'chrome' || SG.border === 'spectrum') ? '#9fb6cc' : SG.border;
   g.lineWidth = 6; g.strokeRect(9, 9, 366, 494);
@@ -1655,8 +1693,9 @@ function buildBillboard() {
     bulbGroups[i % 3].push(b);
   });
   // the LIVE display panel under the sign, in its own chrome frame
-  const lc = document.createElement('canvas'); lc.width = 1024; lc.height = 160;
+  const lc = document.createElement('canvas'); lc.width = 2048; lc.height = 320;
   liveCtx = lc.getContext('2d');
+  liveCtx.scale(2, 2); // v25 (F): supersampled — drawLiveDisplay keeps 1024x160 units
   liveTex = new THREE.CanvasTexture(lc); liveTex.colorSpace = THREE.SRGBColorSpace;
   liveMat = new THREE.MeshStandardMaterial({ map: liveTex, roughness: 0.5, emissive: 0xffffff, emissiveMap: liveTex, emissiveIntensity: 0.9 });
   const liveFrame = new THREE.Mesh(new THREE.BoxGeometry(3.04, 0.56, 0.08), signFrameMat);
@@ -1767,8 +1806,9 @@ function drawRelief() {
 let adPanelCount = 0;
 function adTexture(ad, cw, ch) {
   cw = cw || 512; ch = ch || 400;
-  const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+  const c = document.createElement('canvas'); c.width = cw * 2; c.height = ch * 2;
   const g = c.getContext('2d');
+  g.scale(2, 2); // v25 (F): supersampled ad panels — lettering drawn in cw x ch units
   g.fillStyle = ad.bg; g.fillRect(0, 0, cw, ch);
   g.strokeStyle = ad.accent; g.lineWidth = Math.max(8, cw * 0.024);
   const ix = cw * 0.028, iy = ch * 0.035;
@@ -1885,14 +1925,16 @@ function buildBackDressing() {
   const signTex3 = new THREE.CanvasTexture(sc); signTex3.colorSpace = THREE.SRGBColorSpace;
   panel(2.6, 0.62, new THREE.MeshStandardMaterial({ map: signTex3, roughness: 0.5, emissive: 0xffffff, emissiveMap: signTex3, emissiveIntensity: 0.8 }), -0.3, 4.56);
   // the digital clock — live local time, green LED
-  const cc = document.createElement('canvas'); cc.width = 512; cc.height = 200;
+  const cc = document.createElement('canvas'); cc.width = 1024; cc.height = 400;
   clockCtx = cc.getContext('2d');
+  clockCtx.scale(2, 2); // v25 (F): supersampled wall clock
   clockTex = new THREE.CanvasTexture(cc); clockTex.colorSpace = THREE.SRGBColorSpace;
   clockLast = ''; drawWallClock();
   panel(1.0, 0.42, new THREE.MeshStandardMaterial({ map: clockTex, roughness: 0.5, emissive: 0xffffff, emissiveMap: clockTex, emissiveIntensity: 0.9 }), 2.85, 4.56);
   // two small scoreboards (DESIGN-FINAL), flanking the sign row
-  const c = document.createElement('canvas'); c.width = 512; c.height = 300;
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 600;
   const g = c.getContext('2d');
+  g.scale(2, 2); // v25 (F): supersampled wall scoreboards
   g.fillStyle = '#0a1220'; g.fillRect(0, 0, 512, 300);
   g.strokeStyle = '#38b6ff'; g.lineWidth = 5; g.strokeRect(8, 8, 496, 284);
   g.fillStyle = '#7df9ff'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -2318,6 +2360,21 @@ const pinGeo = (() => {
    the captured room reflections. */
 const pinMatBase = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.0, clearcoat: 1.0, clearcoatRoughness: 0.08, emissive: 0x8fd8ff, emissiveIntensity: 0.22 });
 pinMats.push(pinMatBase);
+/* v25 (K, Joshua 2026-12-06): BLACK-LIGHT GLOW — in Cosmic Bowling
+   the pins fluoresce under the UV in the skin's own glow colour at
+   the skin's own intensity (cosmic skins spec 0.45–0.55: clear and
+   tasteful, never blown out; the regular room specs 0.06 — nearly
+   dark under fluorescent light). Before v25 the skin's pins.glow
+   values were defined but never applied — every pin sat at the
+   boot emissive. The balls already take the lane's ballGlow in
+   setBallSkin; the pins now take theirs here. */
+function paintPinGlow(sk) {
+  for (const m of pinMats) {
+    m.emissive.set(sk.pins.glow);
+    m.emissiveIntensity = sk.pins.glowI;
+    m.needsUpdate = true;
+  }
+}
 function paintPins(sk) {
   const posA = pinGeo.attributes.position;
   const attr = pinGeo.attributes.color;
@@ -2343,6 +2400,28 @@ const pinViews = {}; // n -> { grp, pivot, mode, fallT, spinV, fade }
     pinViews[n] = { grp, pivot, mesh, mode: 'stand', fallT: 0, spinV: 0 };
   }
 }
+paintPinGlow(curSkin); // v25 (K): the boot skin's glow applies from the first frame
+/* v25 (H, Joshua 2026-12-06): the lone wobbling pin SWEATS — one
+   glossy bead that swells on the pin's brow and slides down its
+   face while it teeters. A single shared mesh, re-parented onto
+   the wobbling pin's pivot so it leans with the pin, and hidden
+   the moment the beat resolves. */
+const sweatBead = new THREE.Mesh(
+  new THREE.SphereGeometry(0.011, 12, 10),
+  new THREE.MeshPhysicalMaterial({ color: 0xcfeaff, roughness: 0.05, metalness: 0, clearcoat: 1, transparent: true, opacity: 0.92, emissive: 0x2a4a66, emissiveIntensity: 0.35 }));
+sweatBead.visible = false;
+scene.add(sweatBead);
+function sweatOn(v) {
+  v.pivot.add(sweatBead);
+  sweatBead.position.set(0.016, 0.302, -0.040);
+  sweatBead.scale.set(0.01, 0.01, 0.01);
+  sweatBead.visible = true;
+}
+function sweatOff() {
+  sweatBead.visible = false;
+  if (sweatBead.parent) sweatBead.parent.remove(sweatBead);
+  scene.add(sweatBead);
+}
 /* ================= PIN SET (v25, Joshua 2026-12-06) =================
    The pinsetter machine is GONE — Joshua: "Remove the pin scraping
    machine and just have one set the pins after. It's in the way and
@@ -2362,7 +2441,7 @@ function setPinsAfterThrow(targetStanding, needRack, done) {
     if (!v.grp.visible) continue;
     if (needRack || v.mode === 'falling' || v.mode === 'down') v.mode = 'clear';
   }
-  schedule(0.5, () => {
+  schedule(0.12, () => { // v25 (A+W): the clear is a blink, not a machine cycle
     pinSetBusy = false;
     resetPinViews(targetStanding);
     if (done && mode !== null) done();
@@ -2375,8 +2454,9 @@ function setPinsAfterThrow(targetStanding, needRack, done) {
    neighbouring lanes dressed, frames up top (the scoreboard bar),
    ball returns, overhead monitors. Not a bare lane in a void. */
 function posterTexture(big, small, sk, side) {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 320;
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 640;
   const g = c.getContext('2d');
+  g.scale(2, 2); // v25 (F): supersampled wall posters
   const P = sk.poster;
   g.fillStyle = P.bg; g.fillRect(0, 0, 512, 320);
   // per-skin motif, painted behind the lettering
@@ -2844,12 +2924,10 @@ const rand = L.rng(seedBox);
 
 function curSide() { return turn === 'you' ? sides.you : sides.ai; }
 function curBallDef() {
-  if (mode === 'calib') return L.BALL_BY_ID[calibSlot === 2 ? p2BallId : curBallId];
   if (mode === 'local2') return L.BALL_BY_ID[activeBallId()];
   return turn === 'you' ? L.BALL_BY_ID[curBallId] : { id: 'rival', name: 'Rival', type: L.RIVALS[rivalIdx].type };
 }
 function curStats() {
-  if (mode === 'calib') { const id = calibSlot === 2 ? p2BallId : curBallId; return L.ballStatsAt(L.BALL_BY_ID[id], save.balls[id].level); }
   if (mode === 'local2') { const id = activeBallId(); return L.ballStatsAt(L.BALL_BY_ID[id], save.balls[id].level); }
   if (turn === 'you') return L.ballStatsAt(L.BALL_BY_ID[curBallId], save.balls[curBallId].level);
   return { ...L.RIVALS[rivalIdx].stats };
@@ -2909,6 +2987,7 @@ const Celeb = {
     // overlay is parked offscreen and only the caption rides along.
     $('#celebCaption').classList.add('show');
     StageScreen.show(kind, v);
+    if (screenBusy === 'wall') jumboCam = true; // v25 (G+P+V): swing to the jumbotron on strike, spare AND turkey — regular only, since cosmic never routes to the wall
     try { v.currentTime = 0; } catch (e) { /* not seekable yet — plays from the top anyway */ }
     const p = v.play();
     // An AbortError here is benign — it means our own hide()/pause()
@@ -2929,6 +3008,7 @@ const Celeb = {
     return true;
   },
   hide() {
+    jumboCam = false; // v25 (G): celebration over — the view returns to the aim/monitor framing
     clearTimeout(this.timer); this.timer = null; this.kind = null; this.endsAt = 0;
     const c = $('#celeb'); if (c) c.classList.remove('show');
     const cap = $('#celebCaption'); if (cap) cap.classList.remove('show');
@@ -2957,192 +3037,18 @@ for (const [cid, ckind] of [['#celebStrike', 'strike'], ['#celebSpare', 'spare']
   try { v.load(); } catch (e) { /* preload attribute already asks */ }
 }
 
-/* ================= throw calibration (v20, ADVANCED) =================
-   Joshua (2026-12-04 22:26 CT): "Can we have the player calibrate
-   how they roll the ball on each game? For each player? Like throw
-   10 calibration shots to see how they roll." — and: "Make that an
-   advanced feature. Not something that's on all the time."
-
-   So: OPTIONAL and OFF by default. Calibration lives behind the
-   ADVANCED door (deck button / setup step 1); the standard game
-   never mentions it and never changes for a player who skips it —
-   with no profile on file, gestureEnd runs the exact v18/v19
-   expressions and the throw is byte-identical (rig-proven).
-
-   PER PLAYER: P1 and P2 calibrate separately (their own picked
-   ball, their own 10 shots); a profile touches ONLY that player's
-   throws. Career / solo / practice throws are player 1's.
-
-   THE SESSION: 10 shots at a fresh rack, no shot clock, no score.
-   Each shot records what the STANDARD model did with the flick —
-   the launch-angle residual vs the aim line (their leak), the
-   flick's own bend (curveDeg — their natural curve), the power,
-   and where the ball actually crossed the head pin vs the aim
-   line. The profile is the mean of the ten:
-     angleBias — subtracted from that player's future launch
-       angles (their residual leak cancels; deliberate aim is
-       untouched because the residual is measured against the aim);
-     curveBias — subtracted from their future curveDeg BEFORE
-       effectiveHook (their natural bend stops hooking a straight
-       ball; a deliberate bend keeps everything past the bias —
-       bias is corrected, intent is not);
-     avgPower / driftM — read-out only.
-   Profiles persist per slot in the save (labeled p1 / p2) until
-   the player clears them in the Advanced room. */
-let calibSlot = 1;            // whose profile a session is building
-let calibShots = null;        // measurements while a session runs
+/* v25 (U, Joshua 2026-12-06): the throw-calibration feature that
+   lived here (v20, the Advanced room) is REMOVED entirely — no
+   sessions, no per-player profiles, no bias corrections on throws.
+   Old device saves may still carry an inert data field from it;
+   nothing reads it. The throw path is the pure base mapping. */
 let lastParsed = null;        // parse of the latest human gesture (consumed by doThrow)
 let lastThrowRec = null;      // {slot, mode, parsed, params, deckX} of the latest human throw
 let deckCrossX = null;        // ball x where the live throw crosses the head pin
-let advFrom = 'deck';         // where the Advanced room was opened from
-let advReadoutSlot = 0;       // slot whose fresh read-out the room shows (0 = none)
-
-function calibProfile(slot) {
-  const p = save.calib && save.calib['p' + slot];
-  return p || null;
-}
 /* Whose throws are on the lane right now: in local 2P the 'ai'
-   side is player 2; everywhere else a human throw is player 1's.
-   (The career AI never routes through gestureEnd, so it can never
-   pick up a profile.) */
+   side is player 2; everywhere else a human throw is player 1's. */
 function throwSlot() { return mode === 'local2' ? (turn === 'you' ? 1 : 2) : 1; }
-function calibName(slot) { return slot === 2 ? p2Name : p1Name; }
-function calibSummary(p) {
-  const inch = Math.abs(p.driftM) * 39.37;
-  const drift = inch < 1.5 ? 'runs true down your line'
-    : `drifts about ${Math.round(inch)} inches ${p.driftM > 0 ? 'left' : 'right'} at the pins`;
-  const cb = Math.abs(p.curveBias);
-  const curve = cb < 0.8 ? 'no natural bend'
-    : `a natural bend of about ${cb.toFixed(1)}° to the ${p.curveBias > 0 ? 'right' : 'left'}`;
-  const pw = p.avgPower < 0.35 ? 'easy' : p.avgPower < 0.6 ? 'medium' : p.avgPower < 0.82 ? 'firm' : 'hard';
-  return { drift, curve, power: `${pw} power (~${Math.round(p.avgPower * 100)}%)` };
-}
 
-function startCalib(slot) {
-  calibSlot = slot === 2 ? 2 : 1;
-  calibShots = [];
-  mode = 'calib';
-  rivalIdx = 0;
-  sides = { you: L.newSideN(matchFrames()), ai: L.newSideN(matchFrames()) };
-  turn = 'you';
-  aiQueue = [];
-  resetLive();
-  buildScoreboard(matchFrames());
-  const aiRow = document.querySelector('#scoreTable tr.ai');
-  if (aiRow) aiRow.style.display = 'none';
-  resetPinViews([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-  refreshScore(); refreshTop();
-  document.querySelectorAll('.screen').forEach(s => s.classList.remove('open'));
-  setBallSkin(L.BALL_BY_ID[calibSlot === 2 ? p2BallId : curBallId]);
-  aim = { startX: -0.10, angleDeg: 0 };
-  banner('CALIBRATION', `${calibName(calibSlot)} — 10 shots, throw your normal straight ball`, 1600);
-  $('#playBtn').disabled = true; $('#practiceBtn').disabled = true;
-  beginAim();
-}
-
-/* One calibration shot settled. NOT a scored ball: no feedRoll, no
-   stats, no streaks — measure, reset the rack, next shot. */
-function calibFinalize(downNums) {
-  const rec = lastThrowRec;
-  throwState = null;
-  $('#mph').style.visibility = 'hidden';
-  if (rec && rec.parsed) {
-    const aimLineX = rec.params.startX + Math.tan(rec.parsed.aimDeg * Math.PI / 180) * (L.LANE.headPinZ + 0.4);
-    calibShots.push({
-      angleResid: rec.params.angleDeg - rec.parsed.aimDeg,
-      curveDeg: rec.parsed.curveDeg || 0,
-      power: rec.params.power,
-      crossOff: (rec.deckX !== null && rec.deckX !== undefined) ? rec.deckX - aimLineX : null,
-      pins: downNums.length,
-    });
-  }
-  if (calibShots.length >= 10) { finishCalib(); return; }
-  sides.you.standing = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-  schedule(0.55, () => resetPinViews([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]));
-  banner(`SHOT ${calibShots.length + 1} OF 10`, 'Same again — your normal straight ball', 900);
-  beginAim();
-}
-
-function finishCalib() {
-  const shots = calibShots;
-  const mean = k => shots.reduce((s, x) => s + x[k], 0) / shots.length;
-  const crosses = shots.filter(s => s.crossOff !== null);
-  const clamp = (v, m) => Math.max(-m, Math.min(m, v));
-  save.calib['p' + calibSlot] = {
-    angleBias: clamp(mean('angleResid'), 3.5),
-    curveBias: clamp(mean('curveDeg'), 4),
-    avgPower: mean('power'),
-    driftM: crosses.length ? crosses.reduce((s, x) => s + x.crossOff, 0) / crosses.length : 0,
-    shots: shots.length,
-    when: new Date().toISOString(),
-  };
-  persist();
-  advReadoutSlot = calibSlot;
-  endCalibSession(true);
-  toast(`${calibName(calibSlot)} — dialed in`);
-}
-
-/* Shared way out of a calibration session (finish or EXIT): the
-   partial session is discarded unless finishCalib already saved
-   the profile. Lands back in the Advanced room. */
-function endCalibSession(toAdv) {
-  calibShots = null;
-  gesture = null;
-  aiQueue = [];
-  pendingAfterSettle = null;
-  throwState = null;
-  clockOn = false;
-  mode = null;
-  phase = 'menu';
-  camMode = 'menu';
-  $('#clockWrap').style.visibility = 'hidden';
-  $('#angleStrip').style.visibility = 'hidden';
-  $('#mph').style.visibility = 'hidden';
-  document.querySelectorAll('.screen').forEach(s => s.classList.remove('open'));
-  buildScoreboard(matchFrames());
-  resetPinViews([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-  $('#playBtn').disabled = false; $('#practiceBtn').disabled = false;
-  $('#turnTag').textContent = 'COSMIC BOWLING';
-  setHint('');
-  refreshExit();
-  if (toAdv) { renderAdv(); $('#advScreen').classList.add('open'); }
-  else showTitle();
-}
-
-/* ---- the Advanced room ---- */
-function renderAdv() {
-  for (const slot of [1, 2]) {
-    const prof = calibProfile(slot);
-    $(`#calibName${slot}`).textContent = `PLAYER ${slot} — ${calibName(slot)}`;
-    $(`#calibStat${slot}`).textContent = prof
-      ? `Calibrated: your roll ${calibSummary(prof).drift}, with ${calibSummary(prof).curve} and ${calibSummary(prof).power}. Your throws correct for it.`
-      : 'Not calibrated — plays the standard game, exactly as it ships.';
-    $(`#calibGo${slot}`).textContent = prof ? '↻ RECALIBRATE' : 'CALIBRATE — 10 SHOTS';
-    $(`#calibClear${slot}`).disabled = !prof;
-    $(`#calibClear${slot}`).style.opacity = prof ? '' : '.45';
-  }
-  const ro = $('#calibReadout');
-  const prof = advReadoutSlot ? calibProfile(advReadoutSlot) : null;
-  if (prof) {
-    const s = calibSummary(prof);
-    $('#calibReadoutTitle').textContent = `DIALED IN — ${calibName(advReadoutSlot)}`;
-    $('#calibReadoutText').textContent =
-      `Your roll: ${s.drift} · ${s.curve} · ${s.power}. ` +
-      `From now on ${calibName(advReadoutSlot)}'s throws quietly correct for that — ` +
-      `${calibName(advReadoutSlot === 2 ? 1 : 2)}'s throws are untouched. ` +
-      `It stays on until you clear it here.`;
-    ro.style.display = '';
-  } else {
-    ro.style.display = 'none';
-  }
-}
-function openAdv(from) {
-  advFrom = from || 'deck';
-  advReadoutSlot = 0;
-  renderAdv();
-  $('#advScreen').classList.add('open');
-  $('#advScreen').scrollTop = 0; // always open at the top — the room is tall
-}
 function soFarOf(side) { return side.frames ? L.scoreSoFarN(side.rolls, side.frames) : L.scoreSoFar5(side.rolls); }
 function gameOf(side) { return side.frames ? L.scoreGameN(side.rolls, side.frames) : L.scoreGame5(side.rolls); }
 /* Rebuild the scoreboard grid for a match of nFrames frames (5 for
@@ -3292,6 +3198,7 @@ function selectBall(id) {
 
 /* ================= pins: view sync ================= */
 function resetPinViews(standingNums) {
+  sweatOff(); // v25 (H): a reset never leaves a stray bead behind
   const pos = L.rackPositions();
   for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
     const v = pinViews[n];
@@ -3367,6 +3274,13 @@ function tickPins(dt) {
       const amp = 0.04 + 0.15 * Math.sin(k * Math.PI);
       v.pivot.rotation.x = Math.sin(v.wobT * 11.0) * amp;
       v.pivot.rotation.z = Math.cos(v.wobT * 8.35) * amp * 0.85;
+      // v25 (H): the bead swells on the brow, then slides down the face
+      if (sweatBead.visible && sweatBead.parent === v.pivot) {
+        const s = Math.min(1, v.wobT / 0.35) * (0.85 + 0.3 * k);
+        sweatBead.scale.set(0.85 * s, 1.3 * s, 0.85 * s);
+        const by = 0.302 - 0.052 * k;
+        sweatBead.position.set(0.016 + Math.sin(v.wobT * 11.0) * 0.0025, by, -(pinRadiusAt(by) + 0.006));
+      }
     } else if (v.mode === 'wobbleback') {
       const d = Math.max(0, 1 - dt * 9);
       v.pivot.rotation.x *= d; v.pivot.rotation.z *= d;
@@ -3376,7 +3290,7 @@ function tickPins(dt) {
       // out fast, gone in about a third of a second
       v.grp.position.y += dt * 0.35;
       v.mesh.material.transparent = true;
-      v.mesh.material.opacity = Math.max(0, v.mesh.material.opacity - dt * 3.0);
+      v.mesh.material.opacity = Math.max(0, v.mesh.material.opacity - dt * 4.5); // v25 (W): faster fade-out
       if (v.mesh.material.opacity <= 0) { v.grp.visible = false; v.mode = 'gone'; }
     }
   }
@@ -3386,10 +3300,20 @@ function tickPins(dt) {
 const camPos = new THREE.Vector3(0, 1.6, -3.4);
 const camLook = new THREE.Vector3(0, 0.2, 10);
 let camMode = 'menu';
+let jumboCam = false; // v25 (G): true while a strike/turkey celebration owns the jumbotron
 function tickCamera(dt) {
   const desired = new THREE.Vector3(), look = new THREE.Vector3();
   const b = throwState ? throwState.ball : null;
-  if (camMode === 'menu') {
+  if (jumboCam && Celeb.active()) {
+    // v25 (G+V): the celebration swing — turn off the deck and pull
+    // BACK so the whole jumbotron wall (picture-left, x +3.4) and
+    // the celebration are in frame together while the clip plays;
+    // it starts the same tick the result lands (V: no beats in
+    // between). When the clip ends Celeb.hide() drops the flag and
+    // the flow's own camMode (aim — monitor in frame) resumes.
+    desired.set(-3.1, 2.9, 0.6);
+    look.set(3.4, 1.7, 10.8);
+  } else if (camMode === 'menu') {
     menuOrbit += dt * 0.11;
     desired.set(Math.sin(menuOrbit) * 1.7, 1.5 + Math.sin(menuOrbit * 0.7) * 0.25, -2.9 + Math.cos(menuOrbit) * 0.5);
     look.set(0, 0.3, 12);
@@ -3440,8 +3364,9 @@ function tickCamera(dt) {
     desired.set(0, 1.52, -2.5);
     look.set(0, 0.25, 12);
   }
-  const kp = 1 - Math.exp(-dt * (camMode === 'chase' ? 7.5 : camMode === 'wobble' ? 5.5 : 3.2));
-  const kl = 1 - Math.exp(-dt * (camMode === 'chase' ? 9 : camMode === 'wobble' ? 6.5 : 3.6));
+  const jumbo = jumboCam && Celeb.active();
+  const kp = 1 - Math.exp(-dt * (jumbo ? 4.2 : camMode === 'chase' ? 7.5 : camMode === 'wobble' ? 5.5 : 4.6));
+  const kl = 1 - Math.exp(-dt * (jumbo ? 5.0 : camMode === 'chase' ? 9 : camMode === 'wobble' ? 6.5 : 5.2)); // v25 (W): brisker returns out of the deck scene
   camPos.lerp(desired, kp); camLook.lerp(look, kl);
   camera.position.copy(camPos);
   camera.lookAt(camLook);
@@ -3450,6 +3375,23 @@ function project(x, z) {
   const v = new THREE.Vector3(x, 0.1, z).project(camera);
   const r = canvas.getBoundingClientRect();
   return { x: (v.x * 0.5 + 0.5) * r.width + r.left, y: (-v.y * 0.5 + 0.5) * r.height + r.top };
+}
+/* v25 (T): the inverse of project() onto the LANE PLANE (y = 0) —
+   the ray through a screen point meets the lane surface here.
+   parseThrowWorld fits the throw line through these world points,
+   so the read is perspective-free by construction. */
+function unprojectToLane(sx, sy) {
+  const r = canvas.getBoundingClientRect();
+  const nx = ((sx - r.left) / r.width) * 2 - 1;
+  const ny = -((sy - r.top) / r.height) * 2 + 1;
+  const v = new THREE.Vector3(nx, ny, 0.5).unproject(camera);
+  const dir = v.sub(camera.position).normalize();
+  if (dir.y >= -0.02) return null; // ray at/above the horizon — no lane point
+  const t = -camera.position.y / dir.y;
+  const px = camera.position.x + dir.x * t;
+  const pz = camera.position.z + dir.z * t;
+  if (pz < -2 || pz > 30) return null; // behind the foul line or past the pit — not lane the finger can mean
+  return { x: px, z: pz };
 }
 
 /* ================= input — the throw =================
@@ -3553,7 +3495,11 @@ function gestureMoveSample(x, y, t) {
         // proven on the rig: a 170 px screen-left drag parked the
         // ball at the screen's right edge). The finger now moves the
         // ball the way the finger moves: drag right, ball goes right.
-        aim.startX = Math.max(-0.44, Math.min(0.44, aim.startX - apply * mppNow));
+        // v25 (T): the stance reaches the GUTTER CENTRES (+/-0.615) —
+        // a player can line the ball up over either gutter and slide
+        // it straight down the channel; the old +/-0.44 clamp kept
+        // every stance on the lane boards
+        aim.startX = Math.max(-0.615, Math.min(0.615, aim.startX - apply * mppNow));
       } else {
         // same screen-true sign for the lane (angle) drag: drag
         // right, the aim angles toward the right of the screen
@@ -3568,7 +3514,7 @@ function gestureEnd(x, y, t, id, src, cancelled) {
   $('#needleWrap').style.visibility = 'hidden';
   if (cancelled || phase !== 'aim' || !humanTurn()) return;
   g.samples.push({ x, y, t });
-  const parsed = L.parseThrow(g.samples);
+  const parsed = L.parseThrowWorld(g.samples, unprojectToLane);
   if (!parsed) return; // a drag, not a throw — ball stays lined up
   /* v18 THROW MODEL — the needle is gone. Through v17 the hook was
      read off a ~1 Hz timing needle (needleValue sampled at the
@@ -3586,23 +3532,26 @@ function gestureEnd(x, y, t, id, src, cancelled) {
          curveDeg, through the same effectiveHook shaping the
          needle used, so ball spin stats still matter);
        a straight flick hooks ~0 at any pull speed, any hold time.
-     launchStraighten still forgives small slop on a middle aim. */
-  /* v20 calibration: if THIS player has a profile (and this is not
-     itself a calibration session — sessions measure the raw roll),
-     their measured biases come out before the standard model runs:
-     the natural bend is subtracted from the flick's curve, and the
-     residual leak is subtracted from the launch angle. With no
-     profile, prof is null and every value below is exactly the
-     v18/v19 read — the standard game, byte-identical. */
-  const prof = mode !== 'calib' ? calibProfile(throwSlot()) : null;
+     (v25/T: launchStraighten no longer touches human throws and
+     parseThrow reads the flick true — see the notes at the read.) */
+  /* v25 (U): NO bias layer — calibration is removed, so nothing
+     corrects the flick after the read. The values below are the
+     pure base mapping (T/Claude: the fitted lane line). */
   let hook = 0;
   let curveDeg = parsed.curveDeg;
-  if (prof && curveDeg !== null && curveDeg !== undefined) curveDeg = curveDeg - prof.curveBias;
   if (curveDeg !== null && curveDeg !== undefined) {
     hook = L.effectiveHook(Math.max(-1, Math.min(1, curveDeg / 7)), curStats());
   }
-  let angleDeg = Math.max(-9, Math.min(9, L.launchStraighten(aim.angleDeg - parsed.errDeg, parsed.power, aim.angleDeg)));
-  if (prof) angleDeg = Math.max(-9, Math.min(9, angleDeg - prof.angleBias));
+  // v25 (T, Claude's mandated mapping): ONE mapping function for
+  // the flick — its launch direction is the fitted world line's
+  // angle (unprojected to the lane plane, PCA fit): the ball takes
+  // the line the finger drew on the lane surface. No
+  // launchStraighten, no deadzone, no gain. The player's pre-set
+  // aim angle (the lane-drag arrows) adds as a plain offset, and
+  // the stance (aim.startX) is the drag's, untouched by the flick
+  // read. The old v16/v18 middle-forgiveness and the screen-space
+  // fit are superseded.
+  let angleDeg = Math.max(-9, Math.min(9, aim.angleDeg + parsed.angleDeg));
   lastParsed = { errDeg: parsed.errDeg, curveDeg: parsed.curveDeg, power: parsed.power, loft: parsed.loft, aimDeg: aim.angleDeg, startX: aim.startX };
   doThrow({
     startX: aim.startX,
@@ -3614,6 +3563,7 @@ function gestureEnd(x, y, t, id, src, cancelled) {
 canvas.addEventListener('pointerdown', e => {
   lastPointerT = performance.now();
   AudioX.ensure();
+  if (skipWobble()) return; // v25 (W): a tap skips the wobble insert
   if (gestureStart(e.clientX, e.clientY, e.timeStamp, e.pointerId, 'pointer')) {
     try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
   }
@@ -3633,6 +3583,7 @@ canvas.addEventListener('pointercancel', e => gestureEnd(e.clientX, e.clientY, e
    drag as a scroll/zoom on engines that fall back this far. ---- */
 canvas.addEventListener('touchstart', e => {
   if (performance.now() - lastPointerT < 250) return; // pointer path owns it
+  if (skipWobble()) { e.preventDefault(); return; } // v25 (W): tap to skip the wobble insert
   const t = e.changedTouches[0];
   if (t && gestureStart(t.clientX, t.clientY, e.timeStamp, 'touch' + t.identifier, 'touch')) e.preventDefault();
 }, { passive: false });
@@ -3680,20 +3631,19 @@ function doThrow(params) {
   // a STRAIGHT thrower's ball rolls flat whatever the needle
   // said; a lefty SPIN thrower's hook breaks the other way.
   // (Career rivals throw their own way via aiStep — humanTurn()
-  // is false for them — and calibration stays a pure measure.)
-  if (humanTurn() && mode !== 'calib') {
+  // is false for them.)
+  if (humanTurn()) {
     const ch = activeChar();
     if (ch.style === 'straight') params = { ...params, hook: 0 };
     else if (ch.hand === 'L') params = { ...params, hook: -params.hook };
   }
   deckCrossX = null;
   if (humanTurn()) {
-    // measurement record (v20): the parse this throw came from,
-    // the exact params createThrow is about to consume, and —
-    // filled in by the physics loop — where the ball crosses the
-    // head pin. Consumed by the calibration session; also exposed
-    // to the QA rigs via CB3D.lastThrow.
-    lastThrowRec = { slot: mode === 'calib' ? calibSlot : throwSlot(), mode, parsed: lastParsed, params: { ...params }, deckX: null };
+    // measurement record: the parse this throw came from, the
+    // exact params createThrow is about to consume, and — filled
+    // in by the physics loop — where the ball crosses the head
+    // pin. Exposed to the QA rigs via CB3D.lastThrow.
+    lastThrowRec = { slot: throwSlot(), mode, parsed: lastParsed, params: { ...params }, deckX: null };
   }
   lastParsed = null;
   const side = curSide();
@@ -3783,13 +3733,24 @@ function maybeWobble(st) {
       wobble = { n: p.n, t: 0, st, pocket: st.pocketBranch === 'spare', willFall: wobbleForce ? wobbleForce === 'fall' : rand() < rate };
       wobbleCamTarget = { x: p.x, z: p.z };
       v.mode = 'wobble'; v.wobT = 0;
+      sweatOn(v); // v25 (H): the bead appears as the close-up cuts in
       return;
     }
   }
   finalizeThrow(down);
 }
+/* v25 (W, Joshua 2026-12-06): TAP TO SKIP the wobble insert — a tap
+   anywhere during the beat resolves it on the spot (the fall/hold
+   outcome is unchanged; the follow-on settle shrinks to a blink). */
+function skipWobble() {
+  if (phase !== 'wobble' || !wobble) return false;
+  resolveWobble();
+  settleT = Math.min(settleT, 0.05);
+  return true;
+}
 function resolveWobble() {
   const w = wobble; wobble = null;
+  sweatOff(); // v25 (H): the beat is over either way — fall or hold
   const v = pinViews[w.n];
   const p = w.st.pins.find(q => q.n === w.n);
   if (w.willFall && p) {
@@ -3798,17 +3759,16 @@ function resolveWobble() {
       v.grp.rotation.y = Math.atan2(v.pivot.rotation.z, v.pivot.rotation.x) || 0.6;
       v.mode = 'falling'; v.fallT = 0.12; v.spinV = 1.4;
     }
-    phase = 'settle'; settleT = 0.38; // let the fall read before the clear
+    phase = 'settle'; settleT = 0.25; // let the fall read before the clear (v25 A: tightened)
     pendingAfterSettle = () => finalizeThrow(L.pinsDown(w.st));
   } else {
     if (v) v.mode = 'wobbleback';
-    phase = 'settle'; settleT = 0.22;
+    phase = 'settle'; settleT = 0.15;
     pendingAfterSettle = () => finalizeThrow(L.pinsDown(w.st));
   }
 }
 
 function finalizeThrow(downNums) {
-  if (mode === 'calib') { calibFinalize(downNums); return; }
   const side = curSide();
   const throwerName = mode === 'local2' ? (turn === 'you' ? p1Name : p2Name)
     : turn === 'you' ? p1Name : (mode === 'career' ? L.RIVALS[rivalIdx].name : p1Name);
@@ -3912,19 +3872,19 @@ function beginAim() {
   refreshExit();
   // v24: a lefty's stance mirrors — when the throwing hand
   // changes, the stance and aim line flip sides with it
-  if (mode !== 'calib') {
+  {
     const ch = activeChar();
     if (ch.hand !== aimHand) { aim.startX = -aim.startX; aim.angleDeg = -aim.angleDeg; aimHand = ch.hand; }
   }
   camMode = 'aim';
-  clockLeft = 20; clockOn = mode !== 'calib'; // calibration is a measurement, not a race — no shot clock
-  $('#clockWrap').style.visibility = mode === 'calib' ? 'hidden' : 'visible';
+  clockLeft = 20; clockOn = true;
+  $('#clockWrap').style.visibility = 'visible';
   $('#angleStrip').style.visibility = 'visible';
   ballGrp.visible = true;
   ballGrp.position.set(aim.startX, L.LANE.ballR, -0.4);
-  $('#turnTag').textContent = mode === 'calib' ? `CALIBRATION · ${calibName(calibSlot)} · SHOT ${(calibShots ? calibShots.length : 0) + 1} OF 10` : mode === 'local2' ? `${turn === 'you' ? p1Name : p2Name} · FRAME ${curSide().frame + 1} · BALL ${curSide().ball + 1}` : mode === 'practice' ? `PRACTICE · FRAME ${curSide().frame + 1}` : mode === 'solo' ? `${p1Name} · FRAME ${curSide().frame + 1} · BALL ${curSide().ball + 1}` : `FRAME ${curSide().frame + 1} · BALL ${curSide().ball + 1}`;
+  $('#turnTag').textContent = mode === 'local2' ? `${turn === 'you' ? p1Name : p2Name} · FRAME ${curSide().frame + 1} · BALL ${curSide().ball + 1}` : mode === 'practice' ? `PRACTICE · FRAME ${curSide().frame + 1}` : mode === 'solo' ? `${p1Name} · FRAME ${curSide().frame + 1} · BALL ${curSide().ball + 1}` : `FRAME ${curSide().frame + 1} · BALL ${curSide().ball + 1}`;
   refreshLive();
-  setHint(AIM_HINT);
+  setHint(''); // v25 (D): no instruction strip across the lane during play
   refreshPinDots();
 }
 function aiStep() {
@@ -4605,23 +4565,8 @@ $('#bagBtn').addEventListener('click', () => { renderBag(); renderDesigns(); $('
 $('#lookBtn').addEventListener('click', () => { renderLooks(); $('#looksScreen').classList.add('open'); AudioX.ui(); });
 $('#lookReset').addEventListener('click', () => { pickSkin('v8'); AudioX.ui(); });
 $('#helpBtn').addEventListener('click', () => { $('#helpScreen').classList.add('open'); AudioX.ui(); });
-/* v20: the Advanced room — calibration lives here and nowhere
-   else on the main path. */
-$('#advBtn').addEventListener('click', () => { openAdv('deck'); AudioX.ui(); });
-$('#setupAdvBtn').addEventListener('click', () => { $('#setupScreen').classList.remove('open'); openAdv('setup'); AudioX.ui(); });
-$('#advClose').addEventListener('click', () => {
-  $('#advScreen').classList.remove('open');
-  if (advFrom === 'setup') $('#setupScreen').classList.add('open');
-  AudioX.ui();
-});
-for (const slot of [1, 2]) {
-  $(`#calibGo${slot}`).addEventListener('click', () => { startCalib(slot); AudioX.ui(); });
-  $(`#calibClear${slot}`).addEventListener('click', () => {
-    save.calib['p' + slot] = null; persist(); renderAdv();
-    toast(`${calibName(slot)} — calibration cleared, standard game`);
-    AudioX.ui();
-  });
-}
+/* v25 (U): the Advanced room and its buttons are GONE with the
+   calibration feature — no handlers remain to wire. */
 $('#curOrb').addEventListener('click', () => { renderBag(); renderDesigns(); $('#bagScreen').classList.add('open'); });
 $('#playBtn').addEventListener('click', () => { showTitle(); AudioX.ui(); });
 $('#practiceBtn').addEventListener('click', () => { startMatch(0, true); });
@@ -4642,7 +4587,6 @@ function refreshExit() {
   $('#exitBtn').style.display = (mode && phase !== 'over') ? 'block' : 'none';
 }
 function exitMatch() {
-  if (mode === 'calib') { endCalibSession(true); AudioX.ui(); return; }
   gesture = null;
   aiQueue = [];
   pendingAfterSettle = null;
@@ -4762,7 +4706,7 @@ function tick(now) {
     refreshPinDots();
     if (b.done) {
       RealSfx.rollStop();
-      phase = 'settle'; settleT = 0.85;
+      phase = 'settle'; settleT = 0.18; // v25 (A+W): brisk end — the deck scene resolves fast, no lingering close-up
       camMode = L.pinsDown(throwState).length ? 'scatter' : 'aim';
       lastThrowInfo = { pocketHit: !!throwState.pocketHit, pocketBranch: throwState.pocketBranch || null, sparedPin: throwState.sparedPin || null };
       const st2 = throwState;
@@ -4815,10 +4759,7 @@ requestAnimationFrame(tick);
 window.CB3D = {
   L, save: () => save,
   version: 'v25-open-lane',
-  calib: () => ({ slot: calibSlot, shots: calibShots ? calibShots.length : -1, p1: calibProfile(1), p2: calibProfile(2) }),
   lastThrowRec: () => lastThrowRec,
-  startCalib: (slot) => startCalib(slot),
-  openAdv: () => openAdv(),
   celeb: () => ({ kind: Celeb.kind, streaks: { ...streaks }, failed: { ...Celeb.failed },
     ready: { strike: Celeb.ready('strike'), spare: Celeb.ready('spare'), turkey: Celeb.ready('turkey') },
     plays: { ...Celeb.plays },
@@ -4833,6 +4774,55 @@ window.CB3D = {
   balls: () => ({ roster: L.BALLS.map(b => b.id), designs: BALL_DESIGNS.length, marble: BALL_DESIGNS.filter(d => d.skin.pattern === 'marble').map(d => d.id) }),
   ballMat: () => ({ transparent: ballMesh.material.transparent, opacity: ballMesh.material.opacity, skull: !!(skullGrp && skullGrp.visible) }),
   screen: () => ({ busy: screenBusy, celebKind: Celeb.kind, turkeyWall: !!(turkeyWallTex && sideWallMats[1] && sideWallMats[1].map === turkeyWallTex), turkeyMon: !!(turkeyMonTex && hangScreenMat && hangScreenMat.map === turkeyMonTex) }),
+  camState: () => ({ mode: camMode, jumbo: jumboCam, celeb: Celeb.kind, pos: camera.position.toArray().map(v => +v.toFixed(2)), look: camLook.toArray().map(v => +v.toFixed(2)) }),
+  wobbleInfo: () => ({ active: !!wobble, count: wobbleCount, sweat: sweatBead.visible, secs: WOBBLE_SECONDS }),
+  texSizes: () => ({ sign: signMat && signMat.map ? signMat.map.image.width : 0, mask: maskingMat && maskingMat.map ? maskingMat.map.image.width : 0, live: liveTex ? liveTex.image.width : 0, hang: hangCanvas ? hangCanvas.width : 0 }),
+  testCeleb: k => Celeb.play(k, k.toUpperCase() + '!', 'TEST'),
+  /* v25 (T): the sweep rig — synthesizes the finger stream a player
+     would produce for the world line from (stanceX, -0.4) to
+     (deckTarget, headPinZ) and runs it through the REAL gesture
+     pipeline (gestureStart/Move/End), returning the launch params
+     the game actually produced. */
+  testSlide: (stanceX, deckTarget) => {
+    if (phase !== 'aim' || !humanTurn()) return null;
+    aim.startX = stanceX; aim.angleDeg = 0;
+    const bp = project(stanceX, -0.4);
+    const t0 = 100000 + (performance.now() % 100000);
+    const S = [{ x: bp.x, y: bp.y, t: t0 }, { x: bp.x, y: bp.y + 55, t: t0 + 90 }, { x: bp.x, y: bp.y + 95, t: t0 + 180 }];
+    const N = 14;
+    for (let i = 1; i <= N; i++) {
+      const f = i / N;
+      const wz = -0.4 + 18.69 * Math.pow(f, 1.6) * 0.55;
+      const wx = stanceX + (deckTarget - stanceX) * ((wz + 0.4) / 18.69);
+      const sp = project(wx, wz);
+      S.push({ x: sp.x, y: sp.y, t: t0 + 180 + f * 170 });
+    }
+    if (!gestureStart(S[0].x, S[0].y, S[0].t, 'rig', 'pointer')) return null;
+    for (let i = 1; i < S.length - 1; i++) gestureMoveSample(S[i].x, S[i].y, S[i].t);
+    const last = S[S.length - 1];
+    gestureEnd(last.x, last.y, last.t, 'rig', 'pointer', false);
+    return lastThrowRec ? { startX: lastThrowRec.params.startX, angleDeg: lastThrowRec.params.angleDeg, hook: lastThrowRec.params.hook, power: lastThrowRec.params.power } : null;
+  },
+  /* v25 (T): the physics half of the sweep — steps the REAL sim on
+     given params and returns the ball's x at the head pin. */
+  simDeckX: (params) => {
+    const st = L.createThrow(curBallDef(), curStats(), params, L.makeRack([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]), 1.0);
+    st.rng = rand;
+    const dt = 1 / 300;
+    for (let i = 0; i < 3600; i++) {
+      L.stepThrow(st, dt);
+      if (st.ball.z >= L.LANE.headPinZ || st.ball.done) break;
+    }
+    return +st.ball.x.toFixed(4);
+  },
+  buzzState: () => ({ fired: Buzz.fired, pins: Buzz.pins, pattern: Buzz.PATTERN }),
+  lastThrow: () => lastThrowRec,
+  aimState: () => ({ startX: aim.startX, angleDeg: aim.angleDeg }),
+  ballScreen: () => project(aim.startX, -0.4),
+  glowState: () => ({ skin: curSkin.id, group: curSkin.group, pinGlowI: pinMats[1].emissiveIntensity, pinGlow: pinMats[1].emissive.getHexString(), ballGlowI: ballMesh.material.emissiveIntensity }),
+  wallState: () => ({ leftMural: !!(sideWallMats[0] && sideWallMats[0].map === sideMuralTexture(-1)), rightMural: !!(sideWallMats[1] && sideWallMats[1].map === sideMuralTexture(1)), rightAds: !!(sideWallMats[1] && sideWallMats[1].map === WallAds.current()), adsActive: WallAds.active() }),
+  skinIds: () => Object.values(SKINS).map(s => ({ id: s.id, group: s.group })),
+  hangTex: () => ({ w: hangCanvas.width, h: hangCanvas.height, aniso: hangScoreTex.anisotropy }),
   machine: () => ({ present: false, busy: pinSetBusy, kind: null }),
   monitorBox: () => {
     if (!hangScreenMesh) return null;
@@ -4874,6 +4864,7 @@ window.CB3D = {
   startMatch: i => startMatch(i, false),
   startPractice: () => startMatch(0, true),
   startSolo: () => { startSolo(); return true; },
+  toMenu: () => { exitMatch(); return true; },
   billboard: () => ({ status: liveState.status, event: liveState.event, score: liveState.score, draws: liveDraws }),
   openSetup: () => { openSetup(setupPlayers); return true; },
   titleOpen: () => $('#titleScreen').classList.contains('open'),
