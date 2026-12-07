@@ -1347,6 +1347,33 @@ function drawCover(g, v, W, H) {
   else { sw = iw; sh = iw / ta; sx = 0; sy = (ih - sh) / 2; }
   g.drawImage(v, sx, sy, sw, sh, 0, 0, W, H);
 }
+/* v27: the celebration caption, painted into the monitor frame
+   itself — a soft dark band along the frame's bottom edge with
+   the word and the thrower's name inside it, so the whole
+   celebration (clip + caption) lives inside the monitor. */
+function paintCelebCaption(g, W, H) {
+  const big = Celeb.capBig, who = Celeb.capWho;
+  if (!big) return;
+  const bandH = who ? H * 0.30 : H * 0.22;
+  const grad = g.createLinearGradient(0, H - bandH, 0, H);
+  grad.addColorStop(0, 'rgba(2,4,10,0)');
+  grad.addColorStop(0.45, 'rgba(2,4,10,0.78)');
+  grad.addColorStop(1, 'rgba(2,4,10,0.92)');
+  g.fillStyle = grad;
+  g.fillRect(0, H - bandH, W, bandH);
+  g.textAlign = 'center';
+  g.fillStyle = '#ffffff';
+  g.shadowColor = '#35c5ff'; g.shadowBlur = 18;
+  g.font = `900 ${Math.round(H * 0.16)}px system-ui, sans-serif`;
+  g.fillText(big, W / 2, H - bandH + (who ? H * 0.145 : H * 0.15));
+  if (who) {
+    g.shadowBlur = 0;
+    g.fillStyle = '#cfe9ff';
+    g.font = `800 ${Math.round(H * 0.062)}px system-ui, sans-serif`;
+    g.fillText(who, W / 2, H - H * 0.055);
+  }
+  g.shadowBlur = 0;
+}
 /* v24 REALISM (Joshua's standard — no default/flat materials):
    polished gloss on the lanes, pins and balls, lit by the room
    itself. A cube camera photographs the alley once per skin and
@@ -1488,39 +1515,40 @@ const StageScreen = {
   show(kind, v) {
     this.hide();
     if (!v) return;
-    if (kind === 'turkey' && curSkin.group === 'regular' && turkeyWallTex) {
-      const m = sideWallMats[1];
-      m.map = turkeyWallTex; m.emissiveMap = turkeyWallTex;
-      m.emissive.set('#ffffff'); m.emissiveIntensity = 1.0; m.color.set('#ffffff');
-      m.needsUpdate = true;
-      celebVideoEl = null;
-      screenBusy = 'wall';
-      return;
-    }
-    /* v25 (P, Joshua 2026-12-06): the jumbotron is REGULAR-ONLY.
-       Cosmic has no jumbotron and no celebration wall — cosmic
-       celebrations play on the hanging monitor (the branch below
-       routes by skin group only). Amendments F+G (billboard,
-       jumbotron camera swing) are regular-only too. */
+    /* v27 (Joshua, 2026-12-07): celebrations play INSIDE the
+       top-right monitor's frame in BOTH modes — the old regular
+       treatment (the clip across the whole right wall, a camera
+       swing to face it, a screen-wide caption) was too big.
+       The relay canvas matches the monitor's own score canvas
+       (1180x510) so the picture fills the frame at full
+       sharpness, and the caption is painted into the frame
+       (paintCelebCaption). Turkey uses the monitor-sized art
+       in both modes; the old portrait wall art is retired. */
     if (!celebCanvas) {
       celebCanvas = document.createElement('canvas');
       celebCtx = celebCanvas.getContext('2d');
       celebCanvasTex = new THREE.CanvasTexture(celebCanvas);
       celebCanvasTex.colorSpace = THREE.SRGBColorSpace;
     }
-    celebVideoEl = v;
-    if (curSkin.group === 'regular') {
-      celebCanvas.width = 960; celebCanvas.height = 200;
-      const m = sideWallMats[1];
-      m.map = celebCanvasTex; m.emissiveMap = celebCanvasTex;
-      m.emissive.set('#ffffff'); m.emissiveIntensity = 1.0; m.color.set('#ffffff');
-      m.needsUpdate = true;
-      screenBusy = 'wall';
-    } else {
-      celebCanvas.width = 920; celebCanvas.height = 398;
+    celebCanvas.width = 1180; celebCanvas.height = 510;
+    if (kind === 'turkey' && turkeyMonTex && turkeyMonTex.image) {
+      const img = turkeyMonTex.image;
+      const iw = img.width || 545, ih = img.height || 290;
+      const sa = iw / ih, ta = celebCanvas.width / celebCanvas.height;
+      let sw, sh, sx, sy;
+      if (sa > ta) { sh = ih; sw = ih * ta; sx = (iw - sw) / 2; sy = 0; }
+      else { sw = iw; sh = iw / ta; sx = 0; sy = (ih - sh) / 2; }
+      celebCtx.drawImage(img, sx, sy, sw, sh, 0, 0, celebCanvas.width, celebCanvas.height);
+      paintCelebCaption(celebCtx, celebCanvas.width, celebCanvas.height);
+      celebVideoEl = null; // still art — the parked clip still times the celebration
       if (hangScreenMat) { hangScreenMat.map = celebCanvasTex; hangScreenMat.needsUpdate = true; }
       screenBusy = 'monitor';
+      celebCanvasTex.needsUpdate = true;
+      return;
     }
+    celebVideoEl = v;
+    if (hangScreenMat) { hangScreenMat.map = celebCanvasTex; hangScreenMat.needsUpdate = true; }
+    screenBusy = 'monitor';
     celebCanvasTex.needsUpdate = true;
   },
   hide() {
@@ -1530,16 +1558,51 @@ const StageScreen = {
   },
 };
 
+/* ================= custom slots (v27) =================
+   The pin end is the sellable custom surface, so every word on
+   it is a config slot. A sales build fills these with the
+   buyer's own company / name / message; JOSHUA'S copy ships
+   with the house branding filled in — never blank. Character
+   limits keep text inside its frame at the drawn sizes
+   (fitText shrinks past them rather than overflowing):
+     jumbotron.top <= 12 chars, jumbotron.headline <= 16,
+     jumbotron.sub <= 26, panel head line <= 14, panel
+     sub <= 32, cushion head <= 12, cushion sub <= 32. */
+const SLOT_CFG = {
+  jumbotron: { top: 'J-DAWGS', headline: 'HUSTLE CITY', sub: '★ COSMIC BOWLING ★' },
+  cushion: { bg: '#101318', accent: '#c9d4dc', head: ['J-DAWGS'], sub: 'BIG DREAMS FOR A SMALL WORLD' },
+  low: [
+    { bg: '#2b0f04', accent: '#ff7a3c', head: ['SNACK BAR'], sub: 'NACHOS · HOT DOGS · SODA' },
+    { bg: '#06231a', accent: '#2bffc4', head: ['HUMAN HANDS'], sub: 'NEED A HAND? BOOK A LOCAL' },
+    { bg: '#241a04', accent: '#ffb84d', head: ['SHOE RENTAL'], sub: 'ALL SIZES · $4 A PAIR' },
+    { bg: '#20060a', accent: '#ff3b30', head: ['HUSTLE CITY', 'DRAG RACING'], sub: 'FEEL THE RUMBLE' },
+    { bg: '#0a1f1f', accent: '#38e1ff', head: ['PRO SHOP'], sub: 'BALLS DRILLED WHILE YOU WAIT' },
+    { bg: '#0b1030', accent: '#7df9ff', head: ['GLOW BOWL'], sub: 'FRIDAY NIGHTS · BLACK LIGHT' },
+  ],
+  high: [
+    { bg: '#0d1b2e', accent: '#38b6ff', head: ['HUSTLE CITY', 'POKER'], sub: 'AI vs AI · LIVE NIGHTLY' },
+    { bg: '#1c0b2e', accent: '#c44dff', head: ['PROMPT', 'GENERATOR'], sub: 'PROMPTS THAT WORK · $2.99' },
+    { bg: '#101c08', accent: '#9dff3c', head: ['LEAGUE NIGHT'], sub: 'TUESDAYS · SIGN UP AT THE DESK' },
+    { bg: '#2b0a1e', accent: '#ff9cf0', head: ['BIRTHDAY', 'PARTIES'], sub: 'BOOK THE PARTY ROOM' },
+  ],
+};
+
 function signTexture(sk) {
   // THE SIGN SPEC (Joshua, 2026-12-03) — every version, no exceptions:
-  // HUSTLE CITY 20% bigger (size 110, maxW 940) in electric chrome;
-  // J-DAWGS across the top in near-black letters with a chrome
-  // outline; the COSMIC BOWLING subline follows each version's spec.
-  const c = document.createElement('canvas'); c.width = 4096; c.height = 1024;
+  // the headline in electric chrome; the top line in near-black
+  // letters with a chrome outline; the subline follows each
+  // version's spec. v27: the words are the jumbotron slot's
+  // (SLOT_CFG) and the canvas matches the enlarged face.
+  const c = document.createElement('canvas'); c.width = 4096; c.height = 1396;
   const g = c.getContext('2d');
-  g.scale(4, 4); // v26 (Joshua 19:03 CT): supersampled x4 — the far-end lettering stays in 1024x256 units, four times as crisp
+  g.scale(4, 4); // supersampled x4 — lettering drawn in 1024x349 units
+  // v27: the canvas matches the enlarged jumbotron face
+  // (4.40 x 1.50 m, aspect 2.933) exactly — the v26 canvas was
+  // 4:1 art squeezed onto a 2.65:1 face, which pinched every
+  // letter to two-thirds of its drawn width.
   const SG = sk.sign;
-  g.fillStyle = SG.field; g.fillRect(0, 0, 1024, 256);
+  const JT = SLOT_CFG.jumbotron;
+  g.fillStyle = SG.field; g.fillRect(0, 0, 1024, 349);
   if (SG.border === 'spectrum') {
     const cols = ['#ff2438', '#ff6a00', '#b6ff00', '#00e5ff', '#8a2bff'];
     const seg = 1004 / 5;
@@ -1548,46 +1611,46 @@ function signTexture(sk) {
       g.strokeStyle = col;
       g.beginPath();
       g.moveTo(10 + i * seg, 10); g.lineTo(10 + (i + 1) * seg, 10);
-      g.moveTo(10 + i * seg, 246); g.lineTo(10 + (i + 1) * seg, 246);
+      g.moveTo(10 + i * seg, 339); g.lineTo(10 + (i + 1) * seg, 339);
       g.stroke();
     });
     g.strokeStyle = '#46536a';
     g.beginPath();
-    g.moveTo(10, 10); g.lineTo(10, 246);
-    g.moveTo(1014, 10); g.lineTo(1014, 246);
+    g.moveTo(10, 10); g.lineTo(10, 339);
+    g.moveTo(1014, 10); g.lineTo(1014, 339);
     g.stroke();
   } else if (SG.border === 'chrome') {
-    const bg2 = g.createLinearGradient(0, 0, 0, 256);
+    const bg2 = g.createLinearGradient(0, 0, 0, 349);
     bg2.addColorStop(0, '#ffffff'); bg2.addColorStop(0.55, '#9fb6cc'); bg2.addColorStop(1, '#e8f4ff');
-    g.strokeStyle = bg2; g.lineWidth = SG.borderW; g.strokeRect(10, 10, 1004, 236);
+    g.strokeStyle = bg2; g.lineWidth = SG.borderW; g.strokeRect(10, 10, 1004, 329);
   } else {
-    g.strokeStyle = SG.border; g.lineWidth = SG.borderW; g.strokeRect(10, 10, 1004, 236);
+    g.strokeStyle = SG.border; g.lineWidth = SG.borderW; g.strokeRect(10, 10, 1004, 329);
   }
   g.textAlign = 'center';
-  // J-DAWGS top line: black fill, chrome-gradient stroke
-  const chrome = g.createLinearGradient(0, 14, 0, 54);
+  // top line (jumbotron slot): black fill, chrome-gradient stroke
+  const chrome = g.createLinearGradient(0, 18, 0, 72);
   chrome.addColorStop(0, '#ffffff'); chrome.addColorStop(0.55, '#9fb6cc'); chrome.addColorStop(1, '#e8f4ff');
-  let js = 40;
+  let js = 48;
   g.font = `900 ${js}px system-ui, sans-serif`;
-  while (js > 12 && g.measureText('J-DAWGS').width > 700) { js -= 2; g.font = `900 ${js}px system-ui, sans-serif`; }
+  while (js > 12 && g.measureText(JT.top).width > 760) { js -= 2; g.font = `900 ${js}px system-ui, sans-serif`; }
   g.lineWidth = 2.5; g.strokeStyle = chrome;
-  g.strokeText('J-DAWGS', 512, 50);
+  g.strokeText(JT.top, 512, 68);
   g.fillStyle = '#05070a';
-  g.fillText('J-DAWGS', 512, 50);
-  // headline: electric chrome, 20% bigger than the v8 build
-  const grad = g.createLinearGradient(0, 66, 0, 146);
+  g.fillText(JT.top, 512, 68);
+  // headline (jumbotron slot): electric chrome
+  const grad = g.createLinearGradient(0, 92, 0, 200);
   grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.55, '#bfe0ff'); grad.addColorStop(1, '#ffffff');
   if (SG.headlineStroke) {
-    let hs = 110;
+    let hs = 128;
     g.font = `900 ${hs}px system-ui, sans-serif`;
-    while (hs > 20 && g.measureText('HUSTLE CITY').width > 940) { hs -= 4; g.font = `900 ${hs}px system-ui, sans-serif`; }
+    while (hs > 20 && g.measureText(JT.headline).width > 940) { hs -= 4; g.font = `900 ${hs}px system-ui, sans-serif`; }
     g.lineWidth = 1.5; g.strokeStyle = SG.headlineStroke;
-    g.strokeText('HUSTLE CITY', 512, 142);
+    g.strokeText(JT.headline, 512, 198);
   }
   g.fillStyle = grad;
-  fitText(g, 'HUSTLE CITY', 512, 142, 900, 110, 940);
+  fitText(g, JT.headline, 512, 198, 900, 128, 940);
   g.fillStyle = SG.sub;
-  fitText(g, '★ COSMIC BOWLING ★', 512, 222, 900, 54, 820);
+  fitText(g, JT.sub, 512, 302, 900, 62, 860);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 16; // v26: the sign is read at glancing angles — keep the lettering crisp
@@ -1665,42 +1728,46 @@ function buildBillboard() {
   const housingMat = new THREE.MeshStandardMaterial({ color: 0x11151d, roughness: 0.45, metalness: 0.7 });
   signFrameMat = new THREE.MeshStandardMaterial({ color: 0x9fb6cc, roughness: 0.28, metalness: 0.95 });
   // chrome frame plate behind the sign — the rim reads as real depth
-  const plate = new THREE.Mesh(new THREE.BoxGeometry(3.24, 1.34, 0.1), signFrameMat);
-  plate.position.set(0, 2.05, 20.30); scene.add(plate);
+  // v27 (Joshua, 2026-12-07): the jumbotron is STRETCHED OUT BIG —
+  // the sign grows from 3.05 x 1.15 m to 4.40 x 1.50 m and fills
+  // its frame plate edge to edge, readable from the throwing
+  // position; the masking row, beam and columns widen with it.
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(4.58, 1.66, 0.1), signFrameMat);
+  plate.position.set(0, 2.42, 20.30); scene.add(plate);
   // main sign: a deep housing, Sign Spec art on the camera face only
   const signMats = [housingMat, housingMat, housingMat, housingMat, housingMat, signMat];
-  const sign = new THREE.Mesh(new THREE.BoxGeometry(3.05, 1.15, 0.24), signMats);
-  sign.position.set(0, 2.05, 20.16); scene.add(sign);
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(4.40, 1.50, 0.24), signMats);
+  sign.position.set(0, 2.42, 20.16); scene.add(sign);
   // masking-unit graphic panels flanking the sign + over the neighbours
   const maskTex = maskingTexture(curSkin);
   maskingMat = new THREE.MeshStandardMaterial({ map: maskTex, roughness: 0.6, emissive: 0xffffff, emissiveMap: maskTex, emissiveIntensity: 0.35 });
   maskingFarMat = new THREE.MeshStandardMaterial({ map: maskTex, roughness: 0.6, emissive: 0xffffff, emissiveMap: maskTex, emissiveIntensity: 0.16, color: 0x9aa0a8 });
   const panelMats = [housingMat, housingMat, housingMat, housingMat, housingMat, maskingMat];
-  const panelGeo = new THREE.BoxGeometry(0.72, 1.15, 0.2);
+  const panelGeo = new THREE.BoxGeometry(0.72, 1.50, 0.2);
   for (const s of [-1, 1]) {
     const p = new THREE.Mesh(panelGeo, panelMats);
-    p.position.set(s * 1.95, 2.05, 20.18); scene.add(p);
+    p.position.set(s * 2.56, 2.42, 20.18); scene.add(p);
   }
   const farMats = [housingMat, housingMat, housingMat, housingMat, housingMat, maskingFarMat];
-  const farGeo = new THREE.BoxGeometry(1.02, 1.15, 0.14);
-  for (const cx of [-2.87, 2.87]) {
+  const farGeo = new THREE.BoxGeometry(1.02, 1.50, 0.14);
+  for (const cx of [-3.44, 3.44]) {
     const p = new THREE.Mesh(farGeo, farMats);
-    p.position.set(cx, 2.05, 20.22); scene.add(p);
+    p.position.set(cx, 2.42, 20.22); scene.add(p);
   }
   // hanger beam + columns tying the masking row together
-  const beam = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.16, 0.26), housingMat);
-  beam.position.set(0, 2.86, 20.2); scene.add(beam);
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.16, 0.26), housingMat);
+  beam.position.set(0, 3.34, 20.2); scene.add(beam);
   for (const s of [-1, 1]) {
-    const col = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.9, 0.09), housingMat);
-    col.position.set(s * 2.28, 1.15, 20.24); scene.add(col);
+    const col = new THREE.Mesh(new THREE.BoxGeometry(0.09, 3.2, 0.09), housingMat);
+    col.position.set(s * 3.9, 1.8, 20.24); scene.add(col);
   }
   // chase-light bulbs around the sign frame — three banks, lit in turn
   bulbOnMat = new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffb84d, emissiveIntensity: 2.2, roughness: 0.4 });
   bulbOffMat = new THREE.MeshStandardMaterial({ color: 0x2c2f36, emissive: 0xffb84d, emissiveIntensity: 0.12, roughness: 0.6 });
   const bulbGeo = new THREE.SphereGeometry(0.032, 10, 8);
   const per = [];
-  for (let x = -1.58; x <= 1.581; x += 0.226) { per.push([x, 2.685]); per.push([x, 1.415]); }
-  for (let y = 1.60; y <= 2.501; y += 0.225) { per.push([-1.585, y]); per.push([1.585, y]); }
+  for (let x = -2.24; x <= 2.241; x += 0.224) { per.push([x, 3.22]); per.push([x, 1.62]); }
+  for (let y = 1.79; y <= 3.051; y += 0.21) { per.push([-2.26, y]); per.push([2.26, y]); }
   per.forEach(([x, y], i) => {
     const b = new THREE.Mesh(bulbGeo, bulbOffMat);
     b.position.set(x, y, 20.21); scene.add(b);
@@ -1776,8 +1843,8 @@ function buildBillboard() {
     const strip = new THREE.Mesh(stripGeo, deckNeonMat);
     strip.position.set(s * 0.575, 0.055, 18.6); scene.add(strip);
   }
-  const beamGlow = new THREE.Mesh(new THREE.BoxGeometry(6.9, 0.045, 0.045), deckNeonMat);
-  beamGlow.position.set(0, 2.755, 20.06); scene.add(beamGlow);
+  const beamGlow = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.045, 0.045), deckNeonMat);
+  beamGlow.position.set(0, 3.235, 20.06); scene.add(beamGlow);
   const sheen = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.7),
     new THREE.MeshPhysicalMaterial({ color: 0x0a0c14, roughness: 0.12, metalness: 0.1, clearcoat: 0.8, transparent: true, opacity: 0.45 }));
   sheen.rotation.x = -Math.PI / 2;
@@ -1841,6 +1908,7 @@ function adTexture(ad, cw, ch) {
   fitText(g, ad.sub, cw / 2, y0 + lines.length * step + ch * 0.05, 800, ch * 0.095, cw * 0.84);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 16; // v27: panels are read at glancing angles down the lane — keep them crisp
   return t;
 }
 function adPanel(w, h, ad, x, y, z, frameMat, cw, ch, emissiveI) {
@@ -1855,33 +1923,23 @@ function adPanel(w, h, ad, x, y, z, frameMat, cw, ch, emissiveI) {
 }
 function buildAdWall() {
   const frameMat = new THREE.MeshStandardMaterial({ color: 0x11151d, roughness: 0.45, metalness: 0.7 });
+  // v27: the panels are custom slots now — content comes from
+  // SLOT_CFG (house branding on Joshua's copy, the buyer's own
+  // words on a sales build); the frames and layout are unchanged.
   // deck-level band, directly behind the pins (left to right)
-  const lowAds = [
-    { bg: '#2b0f04', accent: '#ff7a3c', head: ['SNACK BAR'], sub: 'NACHOS · HOT DOGS · SODA' },
-    { bg: '#06231a', accent: '#2bffc4', head: ['HUMAN HANDS'], sub: 'NEED A HAND? BOOK A LOCAL' },
-    { bg: '#241a04', accent: '#ffb84d', head: ['SHOE RENTAL'], sub: 'ALL SIZES · $4 A PAIR' },
-    { bg: '#20060a', accent: '#ff3b30', head: ['HUSTLE CITY', 'DRAG RACING'], sub: 'FEEL THE RUMBLE' },
-    { bg: '#0a1f1f', accent: '#38e1ff', head: ['PRO SHOP'], sub: 'BALLS DRILLED WHILE YOU WAIT' },
-    { bg: '#0b1030', accent: '#7df9ff', head: ['GLOW BOWL'], sub: 'FRIDAY NIGHTS · BLACK LIGHT' },
-  ];
+  const lowAds = SLOT_CFG.low;
   const lowW = [1.18, 0.94, 1.12, 1.18, 0.94, 1.12];
   let x = -3.36;
   lowAds.forEach((ad, i) => { adPanel(lowW[i], 1.06, ad, x + lowW[i] / 2, 0.78, 21.12, frameMat); x += lowW[i] + 0.05; });
   // upper row, above the masking units (left to right)
-  const highAds = [
-    { bg: '#0d1b2e', accent: '#38b6ff', head: ['HUSTLE CITY', 'POKER'], sub: 'AI vs AI · LIVE NIGHTLY' },
-    { bg: '#1c0b2e', accent: '#c44dff', head: ['PROMPT', 'GENERATOR'], sub: 'PROMPTS THAT WORK · $2.99' },
-    { bg: '#101c08', accent: '#9dff3c', head: ['LEAGUE NIGHT'], sub: 'TUESDAYS · SIGN UP AT THE DESK' },
-    { bg: '#2b0a1e', accent: '#ff9cf0', head: ['BIRTHDAY', 'PARTIES'], sub: 'BOOK THE PARTY ROOM' },
-  ];
+  const highAds = SLOT_CFG.high;
   const highW = [1.62, 1.52, 1.52, 1.62];
   x = -3.36;
   // the upper row sits further back and half behind the scoring
   // monitors, so its backlights run hotter to stay readable
   highAds.forEach((ad, i) => { adPanel(highW[i], 1.02, ad, x + highW[i] / 2, 3.66, 21.12, frameMat, 512, 400, 0.9); x += highW[i] + 0.06; });
   // sponsor strip on the pit cushion, right behind the head pin
-  adPanel(1.31, 0.62, { bg: '#101318', accent: '#c9d4dc', head: ['J-DAWGS'], sub: 'BIG DREAMS FOR A SMALL WORLD' },
-    0, 0.55, 20.78, frameMat, 640, 300);
+  adPanel(1.31, 0.62, SLOT_CFG.cushion, 0, 0.55, 20.78, frameMat, 640, 300);
 }
 
 /* v24 (Joshua, addendum 6): the REGULAR back wall keeps its
@@ -2285,13 +2343,59 @@ buildLane(0, 2); buildLane(-1.42, 1); buildLane(1.42, 3); buildLane(-2.84, 0); b
   floor.rotation.x = -Math.PI / 2; floor.position.set(0, -0.02, -6);
   scene.add(floor);
 }
+/* v27: the pit and cushion stop being flat colour boxes — a
+   procedural padded-vinyl texture (seams + speckle) gives the
+   deck end a finished surface in the close camera. The cushion
+   texture is grayscale so the per-skin cushion colour still
+   tints it (applySkin sets cushionMat.color). */
+let _pitTex = null;
+function pitTexture() {
+  if (_pitTex) return _pitTex;
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#0a0c11'; g.fillRect(0, 0, 512, 256);
+  let seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let i = 0; i < 2600; i++) {
+    g.fillStyle = `rgba(255,255,255,${(rnd() * 0.05).toFixed(3)})`;
+    g.fillRect(rnd() * 512, rnd() * 256, 1.6, 1.6);
+  }
+  for (let x = 0; x <= 512; x += 64) { // padded panel seams
+    g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(x - 2, 0, 4, 256);
+    g.fillStyle = 'rgba(190,210,235,0.13)'; g.fillRect(x + 2, 0, 2, 256);
+  }
+  g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(0, 250, 512, 6);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  _pitTex = t;
+  return t;
+}
+function cushionTexture() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#d8dde3'; g.fillRect(0, 0, 512, 256);
+  let seed = 13;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let i = 0; i < 1800; i++) {
+    g.fillStyle = `rgba(0,0,0,${(rnd() * 0.05).toFixed(3)})`;
+    g.fillRect(rnd() * 512, rnd() * 256, 1.6, 1.6);
+  }
+  for (let y = 0; y <= 256; y += 52) { // horizontal quilt seams
+    g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(0, y - 2, 512, 4);
+    g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(0, y + 2, 512, 2);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
 // pit + masking unit + sign
 {
   const pit = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.5, 1.1),
-    new THREE.MeshStandardMaterial({ color: 0x05060a, roughness: 1 }));
+    new THREE.MeshStandardMaterial({ map: pitTexture(), roughness: 0.92 }));
   pit.position.set(0, 0.18, 20.35); scene.add(pit);
   const cushion = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.75, 0.12),
-    cushionMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(curSkin.cushion), roughness: 0.85 }));
+    cushionMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(curSkin.cushion), map: cushionTexture(), roughness: 0.85 }));
   cushion.position.set(0, 0.55, 20.85); scene.add(cushion);
   const signTex = signTexture(curSkin);
   signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.6, emissive: 0xffffff, emissiveMap: signTex, emissiveIntensity: 0.5 });
@@ -2616,7 +2720,7 @@ function monitorTexture(sk, variant) {
       scene.add(m);
     }
     const pit2 = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.5, 1.1),
-      new THREE.MeshStandardMaterial({ color: 0x05060a, roughness: 1 }));
+      new THREE.MeshStandardMaterial({ map: pitTexture(), roughness: 0.92 }));
     pit2.position.set(cx, 0.18, 20.35); scene.add(pit2);
   }
   // ball return with house balls, right of the approach
@@ -2993,6 +3097,7 @@ function banner(big, sub, ms) {
 const Celeb = {
   kind: null, timer: null, failed: {}, endsAt: 0, waiters: [],
   plays: { strike: 0, spare: 0, turkey: 0 }, // lifetime firings (rig counter — back-to-back same-kind celebrations restart the clip without the overlay ever closing, so show/hide polling cannot count them)
+  capBig: null, capWho: '', // v27: the live caption, painted into the monitor frame
   el(kind) { return kind === 'strike' ? $('#celebStrike') : kind === 'spare' ? $('#celebSpare') : $('#celebTurkey'); },
   ready(kind) { const v = this.el(kind); return !!v && !this.failed[kind] && v.readyState >= 2; },
   /* v23: a celebration owns the screen until the clip has played
@@ -3011,15 +3116,15 @@ const Celeb = {
     this.plays[kind]++;
     this.hide();
     this.kind = kind;
-    $('#celebCaption').innerHTML = `${big}${who ? `<span class="who">${who}</span>` : ''}`;
+    // v27: the caption rides INSIDE the monitor frame now —
+    // painted onto the celebration canvas under the clip (see
+    // paintCelebCaption + the tick relay). No DOM caption, no
+    // camera swing: the celebration stays inside the monitor.
+    this.capBig = big;
+    this.capWho = who || '';
     v.classList.add('on');
     $('#celeb').classList.add('show');
-    // v24: the clip plays IN the alley now (jumbotron wall on the
-    // regular face, hanging monitor on the cosmic face); the DOM
-    // overlay is parked offscreen and only the caption rides along.
-    $('#celebCaption').classList.add('show');
     StageScreen.show(kind, v);
-    if (screenBusy === 'wall') jumboCam = true; // v25 (G+P+V): swing to the jumbotron on strike, spare AND turkey — regular only, since cosmic never routes to the wall
     try { v.currentTime = 0; } catch (e) { /* not seekable yet — plays from the top anyway */ }
     const p = v.play();
     // An AbortError here is benign — it means our own hide()/pause()
@@ -3043,7 +3148,7 @@ const Celeb = {
     jumboCam = false; // v25 (G): celebration over — the view returns to the aim/monitor framing
     clearTimeout(this.timer); this.timer = null; this.kind = null; this.endsAt = 0;
     const c = $('#celeb'); if (c) c.classList.remove('show');
-    const cap = $('#celebCaption'); if (cap) cap.classList.remove('show');
+    this.capBig = null; this.capWho = ''; // v27: caption lives on the canvas now
     StageScreen.hide();
     for (const id of ['#celebStrike', '#celebSpare', '#celebTurkey']) {
       const v = $(id); if (v) { v.classList.remove('on'); try { v.pause(); } catch (e) { /* noop */ } }
@@ -4707,6 +4812,7 @@ function tick(now) {
   // onto the jumbotron wall / hanging monitor canvas every frame
   if (screenBusy && celebVideoEl && celebCtx && celebVideoEl.readyState >= 2) {
     drawCover(celebCtx, celebVideoEl, celebCanvas.width, celebCanvas.height);
+    paintCelebCaption(celebCtx, celebCanvas.width, celebCanvas.height); // v27: caption inside the frame
     celebCanvasTex.needsUpdate = true;
   }
   WallAds.tick(now); // v24: the regular face's jumbotron rotation (silent, canvas only)
@@ -4860,9 +4966,13 @@ function updateHudMon() {
   const framed = inFront && x0 > -1.02 && x1 < 1.06 && y0 > -1.02 && y1 < 1.06 && wFrac > 0.45;
   if (framed) { el.style.display = 'none'; return; }
   el.style.display = 'block';
-  if ((hudFrame++ % 6) === 0) { // ~10 Hz is plenty — the grid only changes on game events
+  // v27: while a celebration owns the monitor, the twin shows
+  // the celebration canvas (every frame — it's video); otherwise
+  // the score grid at ~10 Hz is plenty.
+  const celebBusy = screenBusy === 'monitor' && celebCanvas;
+  if (celebBusy || (hudFrame++ % 6) === 0) {
     const g = el.getContext('2d');
-    g.drawImage(hangCanvas, 0, 0, el.width, el.height);
+    g.drawImage(celebBusy ? celebCanvas : hangCanvas, 0, 0, el.width, el.height);
   }
 }
 
@@ -4885,7 +4995,7 @@ requestAnimationFrame(tick);
 /* debug / test hooks (used by the drift + match harnesses) */
 window.CB3D = {
   L, save: () => save,
-  version: 'v26-joshua',
+  version: 'v27-joshua',
   lastThrowRec: () => lastThrowRec,
   celeb: () => ({ kind: Celeb.kind, streaks: { ...streaks }, failed: { ...Celeb.failed },
     ready: { strike: Celeb.ready('strike'), spare: Celeb.ready('spare'), turkey: Celeb.ready('turkey') },
