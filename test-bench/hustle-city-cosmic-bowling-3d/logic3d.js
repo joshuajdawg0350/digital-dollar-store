@@ -636,6 +636,27 @@ function fitLinePCA(pts) {
   return { angleDeg: Math.atan2(ax, az) * 180 / Math.PI, rms: Math.sqrt(res / pts.length), cx: mx, cz: mz };
 }
 
+/* v27: quadratic launch read — least-squares parabola x(z) over
+   the launch window; returns the slope at the launch end (the
+   direction the flick STARTED in) plus the fit rms. A straight
+   line fit cannot see a launch direction on a curving path; the
+   parabola's end slope can. */
+function fitQuadLaunch(pts) {
+  if (!pts || pts.length < 4) return null;
+  let n = pts.length, sz = 0, sz2 = 0, sz3 = 0, sz4 = 0, sx = 0, sxz = 0, sxz2 = 0, zmin = Infinity, zmax = -Infinity;
+  for (const p of pts) { const z = p.z, z2 = z * z; sz += z; sz2 += z2; sz3 += z2 * z; sz4 += z2 * z2; sx += p.x; sxz += p.x * z; sxz2 += p.x * z2; if (z < zmin) zmin = z; if (z > zmax) zmax = z; }
+  if (zmax - zmin < 0.35) return null;
+  const A = [[n, sz, sz2], [sz, sz2, sz3], [sz2, sz3, sz4]], B = [sx, sxz, sxz2];
+  const det = (m) => m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+  const D = det(A);
+  if (Math.abs(D) < 1e-12) return null;
+  const rep = (col) => A.map((row, i) => row.map((v, j) => j === col ? B[i] : v));
+  const a = det(rep(0)) / D, b = det(rep(1)) / D, c = det(rep(2)) / D;
+  let res = 0;
+  for (const p of pts) { const e = p.x - (a + b * p.z + c * p.z * p.z); res += e * e; }
+  return { angleDeg: Math.atan(b + 2 * c * pts[0].z) * 180 / Math.PI, rms: Math.sqrt(res / n) };
+}
+
 function parseThrowWorld(samples, unproject) {
   if (!samples || samples.length < 3 || typeof unproject !== 'function') return null;
   let di = 0;
@@ -662,12 +683,41 @@ function parseThrowWorld(samples, unproject) {
     if (w) wpts.push({ x: w.x, z: w.z, f: (deep.y - s.y) / rise });
   }
   const win = (f0, f1) => wpts.filter(p => p.f >= f0 && p.f <= f1);
-  let late = fitLinePCA(win(0.40, 0.98));
-  if (late && late.rms > 0.09) late = null; // a wiggle is not a line — widen once
-  if (!late) late = fitLinePCA(win(0.15, 0.98));
-  if (late && late.rms > 0.12) late = null;
+  /* v27 (Joshua, 2026-12-07 — "I can only throw the ball in about
+     three places"): the v25 read took the throw angle from the
+     LATE window of the flick. A real flick arcs (the finger
+     pivots), so the late direction is the launch direction
+     rotated by the whole curl — strong flicks railed at the
+     +/-9 deg clamp and every aim collapsed onto the two gutters
+     and the middle (sweep-proven: one outcome bin on arced
+     flicks). The fix blends two reads of the same world points:
+       line read   — PCA over the whole flick: exact for straight
+                     and bowed flicks, biased by ~half the curl
+                     on arced flicks;
+       launch read — the quadratic launch slope over f <= 0.6:
+                     exact for arced flicks, dragged by a bow's
+                     entry slope on bowed flicks.
+     The gate tells them apart: on a true arc the mid-flick
+     direction sits on the opposite side of the line read from
+     the launch correction, so d1 = -sign(gap) * mid runs large
+     positive only for arcs (sweep medians: straights <= -0.4 deg,
+     arcs >= +2.5 deg). lam ramps 0..1 as d1 crosses [0, 2] deg,
+     and the 1.05 factor trues the launch read's small measured
+     perspective bias. No player-side gain or bias layer: at
+     lam 0 the ball takes the fitted line, at lam 1 the fitted
+     launch — the two honest reads of the gesture. */
+  const full = fitLinePCA(wpts);
+  const quad = fitQuadLaunch(win(0, 0.6));
+  const launch = (quad && quad.rms <= 0.09) ? quad : null;
+  const mid = fitLinePCA(win(0.31, 0.69));
   let angleDeg = null;
-  if (late) angleDeg = late.angleDeg;
+  if (full && launch && mid) {
+    const gap = launch.angleDeg - full.angleDeg;
+    const d1 = gap === 0 ? 0 : -Math.sign(gap) * mid.angleDeg;
+    const lam = Math.max(0, Math.min(1, d1 / 2.0));
+    angleDeg = full.angleDeg + lam * gap * 1.05;
+  } else if (full) angleDeg = full.angleDeg;
+  else if (launch) angleDeg = launch.angleDeg;
   else if (wpts.length >= 2) {
     const a = wpts[0], b = wpts[wpts.length - 1];
     if (b.z - a.z > 0.3) angleDeg = Math.atan2(b.x - a.x, b.z - a.z) * 180 / Math.PI;
@@ -843,7 +893,7 @@ const api = {
   scoreGame5, scoreSoFar5, newSide, feedRoll,
   scoreGameN, scoreSoFarN, newSideN, feedRollN,
   ballMass, hookSpeedFactor, launchStraighten, createThrow, stepThrow, runThrow, pinsDown, standingPins,
-  parseThrow, parseThrowWorld, fitLinePCA, needleValue, effectiveHook,
+  parseThrow, parseThrowWorld, fitLinePCA, fitQuadLaunch, needleValue, effectiveHook,
   RIVALS, LEAGUE_TIERS, leagueTier, trophyDelta, rng, rivalBall, aiChooseParams,
   ACHIEVEMENTS, MISSIONS, openCase, defaultSave,
 };
