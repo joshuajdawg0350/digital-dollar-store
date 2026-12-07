@@ -586,18 +586,104 @@ function parseThrow(samples) {
     const earlyDeg = fit(0.05, 0.45, 3, 900);
     curveDeg = (earlyDeg === null || rawDeg === null) ? null : rawDeg - earlyDeg;
   }
-  /* v18 grace: the tremor deadzone widens to +/-2.5 deg and the
-     angle past it is read at 0.85 gain — a fifth of a casual
-     flick's lateral error is forgiven before it ever reaches the
-     lane, while a deliberate diagonal (9 deg+) still reads big. */
-  const DEAD_DEG = 2.5;
-  const errDeg = Math.abs(rawDeg) <= DEAD_DEG ? 0
-    : Math.max(-9, Math.min(9, Math.sign(rawDeg) * (Math.abs(rawDeg) - DEAD_DEG) * 0.85));
+  /* v25 (T, Joshua 2026-12-06) — SUPERSEDES the v18 grace: the
+     flick read is TRUE. No deadzone, no gain: the fitted direction
+     IS the launch error, degree for degree, so a slide straight
+     down the gutter line goes down the gutter and a slide at any
+     board goes down that board. The old +/-2.5 deg deadzone at
+     0.85 gain (compounded by launchStraighten in the gesture path)
+     ate every small deliberate angle and left only "the middle or
+     off to the side" — Joshua's words for the bug. The least-
+     squares fit already averages tremor across the flick; nothing
+     else is forgiven or invented. */
+  const errDeg = Math.max(-14, Math.min(14, rawDeg));
   /* v18: loft only on a genuinely hard throw (power > 0.85) — a
      medium flick used to start ballooning at 0.78, floating over
      the oil and landing who-knows-where. */
   const loft = Math.max(0, Math.min(1, (power - 0.85) / 0.15)) * 0.9;
   return { power, errDeg, loft, curveDeg, from: deep, dipT: deep.t };
+}
+
+/* ================= the world-line throw read (v25, Amendment T) ======
+   Claude's mandated design (Joshua, 2026-12-06): unproject every
+   flick sample onto the LANE PLANE and fit ONE straight line
+   through the world points (PCA / total least squares). The ball
+   takes the line the finger drew on the lane surface — a gutter
+   slide IS the gutter line, a slide at any board is that board —
+   with no snapping, no dead zones and no gains anywhere, by
+   construction. The screen-space fit it replaces read the flick
+   through perspective, so the same world line read differently
+   depending on where on the screen it was drawn (the measured
+   "middle or off to the side" nonlinearity). Power and loft keep
+   the screen read (they are speed, not direction). */
+function fitLinePCA(pts) {
+  if (!pts || pts.length < 2) return null;
+  let mx = 0, mz = 0;
+  for (const p of pts) { mx += p.x; mz += p.z; }
+  mx /= pts.length; mz /= pts.length;
+  let sxx = 0, sxz = 0, szz = 0;
+  for (const p of pts) { const dx = p.x - mx, dz = p.z - mz; sxx += dx * dx; sxz += dx * dz; szz += dz * dz; }
+  if (sxx + szz < 1e-9) return null;
+  const phi = 0.5 * Math.atan2(2 * sxz, sxx - szz);
+  let ax = Math.cos(phi), az = Math.sin(phi);
+  // atan2's branch can return the minor axis — keep the major one
+  const vA = ax * ax * sxx + 2 * ax * az * sxz + az * az * szz;
+  const vB = az * az * sxx - 2 * ax * az * sxz + ax * ax * szz;
+  if (vB > vA) { const t = ax; ax = az; az = -t; }
+  if (az < 0) { ax = -ax; az = -az; } // orient toward the pins (+z)
+  let res = 0;
+  for (const p of pts) { const dx = p.x - mx, dz = p.z - mz; const perp = dx * az - dz * ax; res += perp * perp; }
+  return { angleDeg: Math.atan2(ax, az) * 180 / Math.PI, rms: Math.sqrt(res / pts.length), cx: mx, cz: mz };
+}
+
+function parseThrowWorld(samples, unproject) {
+  if (!samples || samples.length < 3 || typeof unproject !== 'function') return null;
+  let di = 0;
+  for (let i = 1; i < samples.length; i++) if (samples[i].y >= samples[di].y) di = i;
+  const deep = samples[di], last = samples[samples.length - 1];
+  const rise = deep.y - last.y;
+  if (rise < 20) return null;
+  let bestVy = 0, from = deep;
+  for (let i = di; i < samples.length; i++) {
+    const s = samples[i];
+    const dt = Math.max(0.025, (last.t - s.t) / 1000);
+    const vy = (s.y - last.y) / dt;
+    if (vy > bestVy) { bestVy = vy; from = s; }
+  }
+  const mids = samples.length - 2 - di;
+  if (mids <= 1) { const vyJump = rise / 0.28; if (vyJump > bestVy) { bestVy = vyJump; from = deep; } }
+  if (bestVy < 130) return null;
+  const power = Math.min(1, Math.max(0.08, (bestVy - 100) / 1650));
+  const loft = Math.max(0, Math.min(1, (power - 0.85) / 0.15)) * 0.9;
+  const wpts = [];
+  for (let i = di; i < samples.length - 1; i++) {
+    const s = samples[i];
+    const w = unproject(s.x, s.y);
+    if (w) wpts.push({ x: w.x, z: w.z, f: (deep.y - s.y) / rise });
+  }
+  const win = (f0, f1) => wpts.filter(p => p.f >= f0 && p.f <= f1);
+  let late = fitLinePCA(win(0.40, 0.98));
+  if (late && late.rms > 0.09) late = null; // a wiggle is not a line — widen once
+  if (!late) late = fitLinePCA(win(0.15, 0.98));
+  if (late && late.rms > 0.12) late = null;
+  let angleDeg = null;
+  if (late) angleDeg = late.angleDeg;
+  else if (wpts.length >= 2) {
+    const a = wpts[0], b = wpts[wpts.length - 1];
+    if (b.z - a.z > 0.3) angleDeg = Math.atan2(b.x - a.x, b.z - a.z) * 180 / Math.PI;
+  }
+  if (angleDeg === null) {
+    // last resort only: the legacy screen read, sign-converted —
+    // the world fit owns every normal throw
+    const legacy = parseThrow(samples);
+    if (!legacy) return null;
+    return { power: legacy.power, errDeg: legacy.errDeg, loft: legacy.loft, curveDeg: legacy.curveDeg, angleDeg: -legacy.errDeg, from: legacy.from, dipT: legacy.dipT };
+  }
+  const early = fitLinePCA(win(0.05, 0.45));
+  // curve in the gesture layer's screen convention (positive = the
+  // flick bends toward screen-right = world -x): early minus late
+  const curveDeg = early ? (early.angleDeg - angleDeg) : null;
+  return { power, errDeg: -angleDeg, loft, curveDeg, angleDeg, from: deep, dipT: deep.t };
 }
 /* Hook needle: sweeps while the player holds the pull-back. Slower
    sweep = higher Control. Value -1..1; 0 = dead centre = straight. */
@@ -757,7 +843,7 @@ const api = {
   scoreGame5, scoreSoFar5, newSide, feedRoll,
   scoreGameN, scoreSoFarN, newSideN, feedRollN,
   ballMass, hookSpeedFactor, launchStraighten, createThrow, stepThrow, runThrow, pinsDown, standingPins,
-  parseThrow, needleValue, effectiveHook,
+  parseThrow, parseThrowWorld, fitLinePCA, needleValue, effectiveHook,
   RIVALS, LEAGUE_TIERS, leagueTier, trophyDelta, rng, rivalBall, aiChooseParams,
   ACHIEVEMENTS, MISSIONS, openCase, defaultSave,
 };
