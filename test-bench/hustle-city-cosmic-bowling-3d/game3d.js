@@ -1060,8 +1060,14 @@ function sideMuralTexture(side) {
    PLAYER-VIEW SIDES (proven from the approved reference picture
    + the v25 monitor note): the camera faces +z, so world -x is
    the player's RIGHT and world +x the player's LEFT.
-   sideWallMats[0] stands at x=-3.4 (player's RIGHT -> jumbotron);
-   sideWallMats[1] stands at x=+3.4 (player's LEFT -> neon). */
+   v29 (Joshua, 2026-12-08 12:44 CT — Amendment X, DESIGN-FINAL):
+   THE SIDE WALLS SWAP. On the live v28 game the jumbotron sat
+   behind the top-right scoreboard/monitor and clashed with it,
+   so the pair trades walls, contents and behaviour unchanged:
+   sideWallMats[0] stands at x=-3.4 (player's RIGHT -> the sparse
+   neon emblems, the quiet wall behind the monitor);
+   sideWallMats[1] stands at x=+3.4 (player's LEFT -> the
+   jumbotron, WallAds rotation + warm trim, both modes). */
 const ROOM = () => SKINS['pro-tour'];
 function paintSideWalls(sk) {
   if (!sideWallMats.length) return;
@@ -1069,8 +1075,8 @@ function paintSideWalls(sk) {
   WallAds.ensure();
   sideWallMats.forEach((m, i) => {
     let map = null, glow = null;
-    if (i === 0) { map = WallAds.current(); glow = map; } // player's RIGHT wall: the jumbotron, both modes
-    else { const r = regularWallTextures(room, 1); map = r.map; glow = r.glow; } // player's LEFT wall: the neon emblems
+    if (i === 1) { map = WallAds.current(); glow = map; } // v29: player's LEFT wall: the jumbotron, both modes
+    else { const r = regularWallTextures(room, -1); map = r.map; glow = r.glow; } // v29: player's RIGHT wall: the neon emblems (side -1 = that wall's UV direction)
     if (m.map !== map) { m.map = map; m.emissiveMap = glow; }
     m.emissive.set('#ffffff');
     m.emissiveIntensity = 0.85;
@@ -1080,13 +1086,13 @@ function paintSideWalls(sk) {
 }
 
 /* v24 REGULAR FACE (Joshua's FINAL approved spec, 2026-12-05),
-   v28 placement: plain warm walls — NO panels. The player's LEFT
-   wall (x=+3.4): sparse neon emblems — a big neon dollar sign, an
-   HC monogram, and "J Dawgs" in cursive electric-blue neon (no
-   chrome J — that version was cut). The player's RIGHT wall is
-   the JUMBOTRON (WallAds dresses it; the old quiet
-   running-light-strips face is retired — the trim now frames
-   every ad inside the ad art itself).
+   v29 placement (Amendment X wall swap): plain warm walls — NO
+   panels. The player's RIGHT wall (x=-3.4): sparse neon emblems —
+   a big neon dollar sign, an HC monogram, and "J Dawgs" in
+   cursive electric-blue neon (no chrome J — that version was
+   cut). The player's LEFT wall is the JUMBOTRON (WallAds dresses
+   it; the old quiet running-light-strips face is retired — the
+   trim now frames every ad inside the ad art itself).
    Painted from the one reference room and cached; the glow
    canvas carries only what emits light. */
 const REG_PIECES_L = [
@@ -1128,9 +1134,9 @@ function regularWallTextures(sk, side) {
   gg.fillStyle = '#000'; gg.fillRect(0, 0, W, H);
   // The sparse neon emblems. The canvas x of each piece follows
   // the dressing wall's own UV direction so the emblems sit at
-  // their true z down the lane: the player's LEFT wall (side +1,
-  // x=+3.4 — the wall this texture dresses since v28) reads
-  // u=(z+3)/24; the opposite wall would read u=(21-z)/24.
+  // their true z down the lane: the player's RIGHT wall (side -1,
+  // x=-3.4 — the wall this texture dresses since the v29 swap)
+  // reads u=(21-z)/24; the opposite wall would read u=(z+3)/24.
   for (const p of REG_PIECES_L) {
     const x = (side < 0 ? (21 - p.z) / 24 : (p.z + 3) / 24) * W;
     const y = (5 - p.y) / 5 * H;
@@ -1458,7 +1464,7 @@ const WallAds = {
   current() { this.ensure(); const ad = HOUSE_ADS[adIdx % HOUSE_ADS.length]; return ad.realTex || adTexList[adIdx % adTexList.length]; },
   refresh() {
     if (!sideWallMats.length) return;
-    const m = sideWallMats[0], t = this.current(); // v28: the jumbotron wall is sideWallMats[0] (player's right)
+    const m = sideWallMats[1], t = this.current(); // v29: the jumbotron wall is sideWallMats[1] (player's left, Amendment X swap)
     if (m.map !== t) { m.map = t; m.emissiveMap = t; m.needsUpdate = true; }
   },
   tick(now) {
@@ -1484,20 +1490,46 @@ const StageScreen = {
   show(kind, v) {
     this.hide();
     if (!v) return;
-    /* v27 (Joshua, 2026-12-07): celebrations play INSIDE the
-       top-right monitor's frame in BOTH modes — the old regular
-       treatment (the clip across the whole right wall, a camera
-       swing to face it, a screen-wide caption) was too big.
-       The relay canvas matches the monitor's own score canvas
-       (1180x510) so the picture fills the frame at full
-       sharpness, and the caption is painted into the frame
-       (paintCelebCaption). Turkey uses the monitor-sized art
-       in both modes; the old portrait wall art is retired. */
+    /* v29 CELEBRATION ROUTING (Joshua, 2026-12-08 12:48 CT):
+       "On regular bowling the strike, spare and Turkey celebration
+       goes on the Jumbotron. On cosmic bowling it goes on the
+       monitor. On every lane for both of them."
+       REGULAR -> the JUMBOTRON — since this build's wall swap that
+       is the LEFT wall (sideWallMats[1]), the alley's one big
+       shared screen, so the celebration plays alley-wide on every
+       lane at once. The takeover is the wall's own settled
+       behaviour: ads pause, the celebration plays, hide() repaints
+       the wall and the ads resume. Turkey on the wall uses the
+       full-wall GOBBLE GOBBLE art (celeb-turkey-wall.webp).
+       COSMIC -> the MONITOR (top-right), exactly the v27 in-frame
+       treatment; the jumbotron is never touched, so its ads keep
+       rotating straight through a cosmic celebration.
+       The relay (tick loop) draws the clip + caption into
+       celebCanvas either way; only the canvas size and the target
+       material differ. */
     if (!celebCanvas) {
       celebCanvas = document.createElement('canvas');
       celebCtx = celebCanvas.getContext('2d');
       celebCanvasTex = new THREE.CanvasTexture(celebCanvas);
       celebCanvasTex.colorSpace = THREE.SRGBColorSpace;
+    }
+    if (curSkin.group === 'regular' && sideWallMats[1]) {
+      if (kind === 'turkey' && turkeyWallTex && turkeyWallTex.image) {
+        celebVideoEl = null; // still art — the parked clip still times the celebration
+        sideWallMats[1].map = turkeyWallTex;
+        sideWallMats[1].emissiveMap = turkeyWallTex;
+        sideWallMats[1].needsUpdate = true;
+        screenBusy = 'wall';
+        return;
+      }
+      celebCanvas.width = 2400; celebCanvas.height = 500;
+      celebVideoEl = v;
+      sideWallMats[1].map = celebCanvasTex;
+      sideWallMats[1].emissiveMap = celebCanvasTex;
+      sideWallMats[1].needsUpdate = true;
+      screenBusy = 'wall';
+      celebCanvasTex.needsUpdate = true;
+      return;
     }
     celebCanvas.width = 1180; celebCanvas.height = 510;
     if (kind === 'turkey' && turkeyMonTex && turkeyMonTex.image) {
@@ -2387,8 +2419,9 @@ function cushionTexture() {
     scene.add(strip);
   });
   // side walls — one material per wall; paintSideWalls dresses them
-  // (v28: the picked pair on every lane — neon emblems left,
-  // jumbotron right; the v24-v26 cosmic UV murals are retired)
+  // (v29: the picked pair on every lane, swapped per Amendment X —
+  // jumbotron left, neon emblems right; the v24-v26 cosmic UV
+  // murals are retired)
   sideWallMats = [-1, 1].map(() => new THREE.MeshStandardMaterial({ roughness: 1 }));
   [-1, 1].forEach((s, i) => {
     const w = new THREE.Mesh(new THREE.PlaneGeometry(24, 5), sideWallMats[i]);
@@ -3017,7 +3050,7 @@ function dramaTimeScale() {
   if (z < 17.2) return 0.36 + (1.05 - 0.36) * (z - 11) / 6.2; // gathering pace into the rack
   return 1.05;
 }
-let lastThrowInfo = null; // pocket-rule readout of the last settled throw (rig)
+let lastThrowInfo = null; // v29: physics readout of the last settled throw (rig) — the pocket rule is gone, so the readout reports what the physics did
 let settleT = 0, pendingAfterSettle = null;
 let clockLeft = 20, clockOn = false;
 let timeScale = 1;
@@ -3330,26 +3363,18 @@ function pinFallStart(p) {
   const dir = sp > 0.05 ? Math.atan2(p.vx, p.vz) : Math.atan2(p.x - p.ox, p.z - p.oz);
   v.grp.rotation.y = dir;
   v.mode = 'falling'; v.fallT = 0;
-  v.spinV = Math.max(-3, Math.min(3, p.peak * 0.8)) * (p.n % 2 ? 1 : -1);
-  // v24 impact (addendum 12): a struck pin keeps its launch —
-  // slide velocity, a hop for hard hits, and a fall rate that
-  // follows the blow, so pins scatter and bounce instead of
-  // tipping over stiff
+  /* v29 (Joshua 2026-12-08 12:48 CT): the fall renders the blow the
+     pin actually took — rotation comes from the sim's contact spin
+     (p.spin, imparted by ball and pin contacts), slide and hop from
+     its launch velocity. The v26 drama-strike multipliers are GONE:
+     on a strike the pins no longer get a synchronized cosmetic
+     boost — the explosion reads because the physics scattered them,
+     and the drama lives in the slow roll-up (dramaTimeScale), which
+     is timing, not a physics shortcut. */
+  v.spinV = Math.max(-5, Math.min(5, (p.spin || 0) * 0.5));
   v.svX = p.vx * 0.55; v.svZ = p.vz * 0.55;
   v.hop = Math.min(0.5, sp * 0.10); v.hopT = 0;
-  /* v26 (Joshua 2026-12-06 19:15 CT): non-strike hits are DECISIVE —
-     pins go down together, not in a staggered trickle — so the base
-     fall rate is up and follows the blow harder. And on a DRAMA
-     STRIKE the rack EXPLODES: faster falls, bigger hops, harder
-     spin (view layer only — the score was already settled by the
-     physics, and the pre-sim proved all ten were going down). */
   v.fallRate = 3.6 + Math.min(1.8, sp * 0.45);
-  if (dramaStrike) {
-    v.fallRate *= 1.5;
-    v.hop = Math.min(0.85, v.hop * 1.8);
-    v.spinV *= 1.5;
-    v.svX *= 1.35; v.svZ *= 1.35;
-  }
 }
 function tickPins(dt) {
   for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
@@ -3778,23 +3803,20 @@ function doThrow(params) {
   leaveBefore = side.standing.slice();
   const pins = L.makeRack(side.standing);
   throwState = L.createThrow(curBallDef(), curStats(), params, pins, 1.0);
-  throwState.rng = rand; // the pocket rule rolls on the game's own stream
   /* v26 (Joshua 2026-12-06 19:15 CT): the strike drama. On a human
      first ball at a fresh rack, pre-run the game's OWN physics on
-     the exact launch params with the rng stream snapshot/restored
-     (seedBox.s out and back), so the prediction IS the result the
+     the exact launch params, so the prediction IS the result the
      live throw will produce — the drama can never contradict the
-     score. Only a predicted strike earns the slow build + the
-     exploding rack; every other roll keeps the fast cycle. */
+     score. Only a predicted strike earns the slow build; every
+     other roll keeps the fast cycle. (v29: the physics is
+     deterministic — no rng stream to snapshot — so the pre-sim is
+     exact by construction.) */
   impactGameT = null;
   dramaStrike = false;
   if (humanTurn() && side.standing.length === 10 && atFreshRack(side, side.ball)) {
-    const savedSeed = seedBox.s;
     const sim = L.createThrow(curBallDef(), curStats(), params, L.makeRack(side.standing), 1.0);
-    sim.rng = rand;
     for (let i = 0; i < 2400 && !sim.ball.done; i++) L.stepThrow(sim, 1 / 240);
     dramaStrike = L.pinsDown(sim).length === 10;
-    seedBox.s = savedSeed;
   }
   Buzz.reset();
   RealSfx.throwStart();
@@ -3854,9 +3876,8 @@ const WOBBLE_SECONDS = 1.8; // v26 (Joshua 19:15 CT): the scene runs ~2s, tap-to
    the other times the throw finalizes straight away. The QA rig's
    wobbleForce bypasses the draw so the proof stays deterministic. */
 const WOBBLE_SCENE_CHANCE = 0.35;
-const WOBBLE_FALL_CHANCE = 0.2; // non-pocket leaves: 1 in 5 wobbles ends with the pin falling
-const POCKET_WOBBLE_FALL_CHANCE = 0.5; // pocket leaves: Joshua's 50% (2026-12-04 22:34 CT)
-let wobble = null;              // { n, t, willFall, st, pocket }
+const WOBBLE_FALL_CHANCE = 0.2; // v29: one rate for every one-pin leave — the pocket-spare branch that used to raise it is gone with the pocket rule
+let wobble = null;              // { n, t, willFall, st }
 let wobbleCount = 0;            // lifetime wobble scenes (rig counter — phase polling at 6x speed can miss the window)
 let wobbleForce = null;         // rig hook: 'fall' | 'hold' | null
 let wobbleCamTarget = null;     // deck position the wobble scene frames
@@ -3880,10 +3901,7 @@ function maybeWobble(st) {
       phase = 'wobble';
       wobbleCount++;
       camMode = 'wobble'; // the dramatic close-up scene (tickCamera)
-      // pocket leaves (the physics layer's 15% branch) wobble at
-      // Joshua's 50% fall rate; other one-pin leaves at the base rate
-      const rate = st.pocketBranch === 'spare' ? POCKET_WOBBLE_FALL_CHANCE : WOBBLE_FALL_CHANCE;
-      wobble = { n: p.n, t: 0, st, pocket: st.pocketBranch === 'spare', willFall: wobbleForce ? wobbleForce === 'fall' : rand() < rate };
+      wobble = { n: p.n, t: 0, st, willFall: wobbleForce ? wobbleForce === 'fall' : rand() < WOBBLE_FALL_CHANCE };
       wobbleCamTarget = { x: p.x, z: p.z };
       v.mode = 'wobble'; v.wobT = 0;
       sweatOn(v); // v25 (H): the bead appears as the close-up cuts in
@@ -4875,7 +4893,7 @@ function tick(now) {
       RealSfx.rollStop();
       phase = 'settle'; settleT = 0.10; // v26 (Joshua 19:04 CT): tighter still — the deck scene resolves fast, no lingering close-up
       camMode = L.pinsDown(throwState).length ? 'scatter' : 'aim';
-      lastThrowInfo = { pocketHit: !!throwState.pocketHit, pocketBranch: throwState.pocketBranch || null, sparedPin: throwState.sparedPin || null };
+      lastThrowInfo = { down: L.pinsDown(throwState), standing: throwState.pins.filter(p => !p.down).map(p => p.n) };
       const st2 = throwState;
       pendingAfterSettle = () => maybeWobble(st2);
     }
@@ -4970,22 +4988,22 @@ requestAnimationFrame(tick);
 /* debug / test hooks (used by the drift + match harnesses) */
 window.CB3D = {
   L, save: () => save,
-  version: 'v28-joshua',
+  version: 'v29-joshua',
   lastThrowRec: () => lastThrowRec,
   celeb: () => ({ kind: Celeb.kind, streaks: { ...streaks }, failed: { ...Celeb.failed },
     ready: { strike: Celeb.ready('strike'), spare: Celeb.ready('spare'), turkey: Celeb.ready('turkey') },
     plays: { ...Celeb.plays },
     showing: $('#celeb').classList.contains('show') }),
-  wobble: () => wobble ? { pin: wobble.n, t: +wobble.t.toFixed(2), willFall: wobble.willFall, pocket: !!wobble.pocket } : null,
+  wobble: () => wobble ? { pin: wobble.n, t: +wobble.t.toFixed(2), willFall: wobble.willFall } : null,
   wobbleCount: () => wobbleCount,
   setWobbleForce: m => { wobbleForce = (m === 'fall' || m === 'hold') ? m : null; return wobbleForce; },
   adWall: () => adPanelCount,
   murals: () => sideWallMats.map(m => ({ map: !!m.map, emissiveI: m.emissiveIntensity })),
-  room: () => ({ leftEI: sideWallMats[1] ? sideWallMats[1].emissiveIntensity : null, rightAds: !!(sideWallMats[0] && sideWallMats[0].map === WallAds.current()), dressing: backDressGrp ? backDressGrp.visible : null, fluor: fluorGrp ? fluorGrp.visible : null }),
+  room: () => ({ rightEI: sideWallMats[0] ? sideWallMats[0].emissiveIntensity : null, leftAds: !!(sideWallMats[1] && sideWallMats[1].map === WallAds.current()), dressing: backDressGrp ? backDressGrp.visible : null, fluor: fluorGrp ? fluorGrp.visible : null }),
   // v24 rig hooks: the ball census + the flagship shell state
   balls: () => ({ roster: L.BALLS.map(b => b.id), designs: BALL_DESIGNS.length, marble: BALL_DESIGNS.filter(d => d.skin.pattern === 'marble').map(d => d.id) }),
   ballMat: () => ({ transparent: ballMesh.material.transparent, opacity: ballMesh.material.opacity, skull: !!(skullGrp && skullGrp.visible) }),
-  screen: () => ({ busy: screenBusy, celebKind: Celeb.kind, turkeyWall: !!(turkeyWallTex && sideWallMats[0] && sideWallMats[0].map === turkeyWallTex), turkeyMon: !!(turkeyMonTex && hangScreenMat && hangScreenMat.map === turkeyMonTex) }),
+  screen: () => ({ busy: screenBusy, celebKind: Celeb.kind, turkeyWall: !!(turkeyWallTex && sideWallMats[1] && sideWallMats[1].map === turkeyWallTex), turkeyMon: !!(turkeyMonTex && hangScreenMat && hangScreenMat.map === turkeyMonTex) }),
   camState: () => ({ mode: camMode, jumbo: jumboCam, celeb: Celeb.kind, pos: camera.position.toArray().map(v => +v.toFixed(2)), look: camLook.toArray().map(v => +v.toFixed(2)) }),
   wobbleInfo: () => ({ active: !!wobble, count: wobbleCount, sweat: sweatBead.visible, secs: WOBBLE_SECONDS, chance: WOBBLE_SCENE_CHANCE }),
   drama: () => ({ strike: dramaStrike, impactGameT }), // v26: strike-drama proof hook
@@ -5020,7 +5038,6 @@ window.CB3D = {
      given params and returns the ball's x at the head pin. */
   simDeckX: (params) => {
     const st = L.createThrow(curBallDef(), curStats(), params, L.makeRack([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]), 1.0);
-    st.rng = rand;
     const dt = 1 / 300;
     for (let i = 0; i < 3600; i++) {
       L.stepThrow(st, dt);
@@ -5033,7 +5050,7 @@ window.CB3D = {
   aimState: () => ({ startX: aim.startX, angleDeg: aim.angleDeg }),
   ballScreen: () => project(aim.startX, -0.4),
   glowState: () => ({ skin: curSkin.id, group: curSkin.group, pinGlowI: pinMats[1].emissiveIntensity, pinGlow: pinMats[1].emissive.getHexString(), ballGlowI: ballMesh.material.emissiveIntensity }),
-  wallState: () => ({ leftMural: !!(sideWallMats[1] && sideWallMats[1].map === sideMuralTexture(1)), rightMural: !!(sideWallMats[0] && sideWallMats[0].map === sideMuralTexture(-1)), rightAds: !!(sideWallMats[0] && sideWallMats[0].map === WallAds.current()), adsActive: WallAds.active() }),
+  wallState: () => ({ leftMural: !!(sideWallMats[1] && sideWallMats[1].map === sideMuralTexture(1)), rightMural: !!(sideWallMats[0] && sideWallMats[0].map === sideMuralTexture(-1)), leftAds: !!(sideWallMats[1] && sideWallMats[1].map === WallAds.current()), rightAds: !!(sideWallMats[0] && sideWallMats[0].map === WallAds.current()), adsActive: WallAds.active() }),
   skinIds: () => Object.values(SKINS).map(s => ({ id: s.id, group: s.group })),
   hangTex: () => ({ w: hangCanvas.width, h: hangCanvas.height, aniso: hangScoreTex.anisotropy }),
   machine: () => ({ present: false, busy: pinSetBusy, kind: null }),
@@ -5058,7 +5075,7 @@ window.CB3D = {
                 counts: { ...RealSfx.counts }, rollPlaying: !!RealSfx.rollSrc, ambPlaying: !!RealSfx.ambSrc }),
   chars: () => CHARACTERS.map(c => ({ id: c.id, name: c.name, hand: c.hand, style: c.style })),
   pickChar: (who, id) => { pickChar(who, id); return { p1: p1CharId, p2: p2CharId }; },
-  ads: () => ({ idx: adIdx, count: HOUSE_ADS.length, active: WallAds.active(), audioEls: document.querySelectorAll('audio').length, onWall: !!(sideWallMats[0] && sideWallMats[0].map === WallAds.current()) }),
+  ads: () => ({ idx: adIdx, count: HOUSE_ADS.length, active: WallAds.active(), audioEls: document.querySelectorAll('audio').length, onWall: !!(sideWallMats[1] && sideWallMats[1].map === WallAds.current()) }),
   gloss: () => ({ env: !!envRT, laneRough: laneRefs[2] && laneRefs[2].surf ? laneRefs[2].surf.roughness : null, pinRough: pinMats[0] ? pinMats[0].roughness : null, pinClearcoat: pinMats[0] ? pinMats[0].clearcoat : null, pinCC: pinMats[0] ? pinMats[0].clearcoatRoughness : null, pinEnv: pinMats[0] ? pinMats[0].envMapIntensity : null }),
   phase: () => phase,
   state: () => ({
