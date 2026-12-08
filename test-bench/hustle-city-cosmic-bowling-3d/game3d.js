@@ -764,9 +764,9 @@ function cosmosTexture(sk) {
   // Back-wall backdrop, painted per skin: cosmic nebula / aurora /
   // moon / banded sun, or the regular rooms (solid, checker, panels,
   // sky, skyline, awning, halftone) — all inside the one backdrop canvas.
-  const c = document.createElement('canvas'); c.width = 2048; c.height = 1024;
+  const c = document.createElement('canvas'); c.width = 3072; c.height = 1536;
   const g = c.getContext('2d');
-  g.scale(2, 2); // v25 (F): supersampled back-wall backdrop
+  g.scale(3, 3); // v28: 3x supersample (was 2x) — drawing stays in 1024x512 units; the end wall is the sellable surface
   const CO = sk.cosmos;
   const grad = g.createLinearGradient(0, 0, 0, 512);
   grad.addColorStop(0, CO.grad[0]); grad.addColorStop(0.6, CO.grad[1]); grad.addColorStop(1, CO.grad[2]);
@@ -1043,49 +1043,34 @@ function sideMuralTexture(side) {
   return t;
 }
 
-/* v24: dress the two side walls for a skin — cosmic rooms wear the
-   UV murals (map + emissiveMap, so they glow under the black light);
-   regular rooms keep their plain painted wall colour. */
+/* v24: dress the two side walls for a skin. */
 /* v24 FINAL (Joshua, DESIGN-FINAL.md, 21:45 CT): "the only
    things that change is the lanes." ONE alley for both modes —
    the room (walls, ceiling, monitor, back wall, jumbotron, rack)
    is IDENTICAL always, built from the regular reference room;
    switching modes changes ONLY the lane package.
-   v25 (O+P, Joshua 2026-12-06) SUPERSEDES the wall part of that
-   rule: COSMIC walls are the UV MURALS (his pick #3) on both
-   sides, and the jumbotron exists in REGULAR only. */
+   v28 (Joshua, 2026-12-07 17:24 CT) RESTORES that rule over the
+   v25/v26 drift (cosmic walls became UV murals on both sides;
+   the jumbotron went regular-only, then its ad rotation was
+   retired outright, leaving a quiet strips wall): EVERY lane —
+   cosmic and regular alike — wears the SAME picked walls: LEFT
+   the sparse neon-emblem wall, RIGHT the jumbotron running the
+   real thumbnail commercials (WallAds), warm running-light trim
+   framing every ad.
+   PLAYER-VIEW SIDES (proven from the approved reference picture
+   + the v25 monitor note): the camera faces +z, so world -x is
+   the player's RIGHT and world +x the player's LEFT.
+   sideWallMats[0] stands at x=-3.4 (player's RIGHT -> jumbotron);
+   sideWallMats[1] stands at x=+3.4 (player's LEFT -> neon). */
 const ROOM = () => SKINS['pro-tour'];
 function paintSideWalls(sk) {
   if (!sideWallMats.length) return;
-  if (sk.group !== 'regular') {
-    // v25 (O, Joshua 2026-12-06): COSMIC walls are the UV MURALS he
-    // picked (option #3, 2026-12-05) — huge blacklight murals down
-    // BOTH side walls, glowing through their own emissive. This
-    // restores the pick over the v24-FINAL one-room drift (plain
-    // signage walls in cosmic). No ads and no jumbotron on cosmic
-    // walls (P: the jumbotron is regular-only).
-    sideWallMats.forEach((m, i) => {
-      const t = sideMuralTexture(i === 0 ? -1 : 1);
-      if (m.map !== t) { m.map = t; m.emissiveMap = t; }
-      m.emissive.set('#ffffff');
-      m.emissiveIntensity = 0.9;
-      m.color.set('#ffffff');
-      m.needsUpdate = true;
-    });
-    return;
-  }
   const room = ROOM();
+  WallAds.ensure();
   sideWallMats.forEach((m, i) => {
-    const side = i === 0 ? -1 : 1;
     let map = null, glow = null;
-    if (side < 0) { const r = regularWallTextures(room, side); map = r.map; glow = r.glow; }
-    /* v26 (Joshua 2026-12-06 19:02 CT): the ad rotation no longer
-       dresses this wall — the old Hustle City ad squares come OFF
-       the side walls for good. The wall's own new face is the quiet
-       running-light-strips wall; the jumbotron (StageScreen) still
-       takes the wall over for celebrations only, and hands this
-       quiet wall back when the clip ends. */
-    else { const r = regularWallTextures(room, side); map = r.map; glow = r.glow; }
+    if (i === 0) { map = WallAds.current(); glow = map; } // player's RIGHT wall: the jumbotron, both modes
+    else { const r = regularWallTextures(room, 1); map = r.map; glow = r.glow; } // player's LEFT wall: the neon emblems
     if (m.map !== map) { m.map = map; m.emissiveMap = glow; }
     m.emissive.set('#ffffff');
     m.emissiveIntensity = 0.85;
@@ -1094,17 +1079,16 @@ function paintSideWalls(sk) {
   });
 }
 
-/* v24 REGULAR FACE (Joshua's FINAL approved spec, 2026-12-05):
-   plain warm walls — NO panels. LEFT wall: sparse neon emblems —
-   a big neon dollar sign, an HC monogram, and "J Dawgs" in cursive
-   electric-blue neon (no chrome J — that version was cut). RIGHT
-   wall: no neon at all — a quiet wall with warm running-light
-   strips along its top and bottom edges, because that wall is the
-   JUMBOTRON: strike/spare celebration clips play across the whole
-   wall (see StageScreen), then it settles back to the strips.
-   Painted per skin (the base warms toward the reference taupe) and
-   cached; the glow canvas carries only what emits light. Pieces
-   sit clear of the hanging posters (z 4.7..8.3, y 1.2..3.4). */
+/* v24 REGULAR FACE (Joshua's FINAL approved spec, 2026-12-05),
+   v28 placement: plain warm walls — NO panels. The player's LEFT
+   wall (x=+3.4): sparse neon emblems — a big neon dollar sign, an
+   HC monogram, and "J Dawgs" in cursive electric-blue neon (no
+   chrome J — that version was cut). The player's RIGHT wall is
+   the JUMBOTRON (WallAds dresses it; the old quiet
+   running-light-strips face is retired — the trim now frames
+   every ad inside the ad art itself).
+   Painted from the one reference room and cached; the glow
+   canvas carries only what emits light. */
 const REG_PIECES_L = [
   { kind: 'dollar', z: 1.5, y: 3.6, color: '#ffb52e' },
   { kind: 'script', z: 3.2, y: 1.15, color: '#3b8bff' },
@@ -1142,36 +1126,21 @@ function regularWallTextures(sk, side) {
   const gc = document.createElement('canvas'); gc.width = W; gc.height = H;
   const gg = gc.getContext('2d');
   gg.fillStyle = '#000'; gg.fillRect(0, 0, W, H);
-  if (side < 0) {
-    // LEFT: the sparse neon emblems
-    for (const p of REG_PIECES_L) {
-      const x = (21 - p.z) / 24 * W;
-      const y = (5 - p.y) / 5 * H;
-      const font = p.kind === 'dollar' ? '900 190px Georgia, "Times New Roman", serif'
-        : p.kind === 'hc' ? '900 118px Georgia, "Times New Roman", serif'
-        : 'italic 700 84px "Segoe Script", "Brush Script MT", "Comic Sans MS", cursive';
-      const txt = p.kind === 'dollar' ? '$' : p.kind === 'hc' ? 'HC' : 'J Dawgs';
-      const core = mixHex(p.color, '#ffffff', 0.72);
-      neonText(g, txt, x, y, font, p.color, core);
-      neonText(gg, txt, x, y, font, p.color, core);
-    }
-  } else {
-    // RIGHT: the quiet jumbotron wall — warm running-light strips
-    // along the top and bottom edges, full length, nothing else
-    for (const yy of [26, H - 30]) {
-      const lg = g.createLinearGradient(0, yy - 16, 0, yy + 16);
-      lg.addColorStop(0, 'rgba(255,190,110,0)');
-      lg.addColorStop(0.5, 'rgba(255,205,140,0.55)');
-      lg.addColorStop(1, 'rgba(255,190,110,0)');
-      g.fillStyle = lg; g.fillRect(0, yy - 16, W, 32);
-      g.fillStyle = 'rgba(255,230,190,0.95)'; g.fillRect(0, yy - 2, W, 4);
-      const gl2 = gg.createLinearGradient(0, yy - 14, 0, yy + 14);
-      gl2.addColorStop(0, 'rgba(255,180,100,0)');
-      gl2.addColorStop(0.5, 'rgba(255,200,130,0.9)');
-      gl2.addColorStop(1, 'rgba(255,180,100,0)');
-      gg.fillStyle = gl2; gg.fillRect(0, yy - 14, W, 28);
-      gg.fillStyle = '#ffdca8'; gg.fillRect(0, yy - 2, W, 4);
-    }
+  // The sparse neon emblems. The canvas x of each piece follows
+  // the dressing wall's own UV direction so the emblems sit at
+  // their true z down the lane: the player's LEFT wall (side +1,
+  // x=+3.4 — the wall this texture dresses since v28) reads
+  // u=(z+3)/24; the opposite wall would read u=(21-z)/24.
+  for (const p of REG_PIECES_L) {
+    const x = (side < 0 ? (21 - p.z) / 24 : (p.z + 3) / 24) * W;
+    const y = (5 - p.y) / 5 * H;
+    const font = p.kind === 'dollar' ? '900 190px Georgia, "Times New Roman", serif'
+      : p.kind === 'hc' ? '900 118px Georgia, "Times New Roman", serif'
+      : 'italic 700 84px "Segoe Script", "Brush Script MT", "Comic Sans MS", cursive';
+    const txt = p.kind === 'dollar' ? '$' : p.kind === 'hc' ? 'HC' : 'J Dawgs';
+    const core = mixHex(p.color, '#ffffff', 0.72);
+    neonText(g, txt, x, y, font, p.color, core);
+    neonText(gg, txt, x, y, font, p.color, core);
   }
   const map = new THREE.CanvasTexture(c);
   map.anisotropy = 16; // v26: the side walls are read at a glancing angle the whole game
@@ -1413,13 +1382,14 @@ function captureEnv() {
   for (const m of pinMats) { m.roughness = 0.05; m.clearcoat = 1.0; m.clearcoatRoughness = 0.04; m.envMapIntensity = 1.6; m.needsUpdate = true; } // v26: glassier — mirror-smooth lacquer, hotter env
 }
 
-/* v24 JUMBOTRON ADS (Joshua): while the regular face is up and no
-   celebration is running, the right wall rotates SILENT house ads
-   — canvas paintings all the way down; no audio element exists in
-   this system, and game audio is never touched. Celebrations take
-   the wall over (StageScreen) and hand it back to the rotation
-   when they end. The running-light strips live on as the trim
-   framing every ad, top and bottom. */
+/* v24 JUMBOTRON ADS (Joshua): while no celebration is running,
+   the right wall rotates SILENT house ads — the real game
+   thumbnail commercials; no audio element exists in this system,
+   and game audio is never touched. The running-light strips live
+   on as the trim framing every ad, top and bottom. v28: the
+   rotation runs in the ONE room — both modes, every lane (the
+   v26 retirement is reversed; celebrations live in the monitor
+   since v27 and never take this wall). */
 const HOUSE_ADS = [
   { name: 'HUSTLE CITY FARMS', line: 'Run your own farm empire', price: '$1 DAY PASS', accent: '#39d353', art: 'ads/ad-farms.webp' },
   { name: 'HUSTLE CITY DRAG RACING', line: 'Heads-up street racing', price: '$1 DAY PASS', accent: '#ff5a3c', art: 'ads/ad-drag-racing.webp' },
@@ -1464,10 +1434,11 @@ function houseAdTexture(ad) {
   g.fillStyle = '#05070c'; g.textAlign = 'center';
   g.fillText(ad.price, 1024 - pw / 2 - 26, 105);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 16; // v28: the wall is read at a glancing angle the whole game
   return t;
 }
 const WallAds = {
-  active() { return curSkin.group === 'regular'; }, // v25 (P, Joshua 2026-12-06): the jumbotron is REGULAR-ONLY — cosmic walls are the UV murals, never ads
+  active() { return true; }, // DESIGN-FINAL + v28 (Joshua 2026-12-07): the jumbotron runs in the one room — both modes, every lane
   ensure() {
     if (adTexList) return;
     // v24: the five approved ads are built from the REAL game
@@ -1477,6 +1448,7 @@ const WallAds = {
       const painted = houseAdTexture(ad);
       new THREE.TextureLoader().load(ad.art, t => {
         t.colorSpace = THREE.SRGBColorSpace;
+        t.anisotropy = 16; // v28: glancing-angle crispness, same as every other wall texture
         ad.realTex = t;
         if (this.active() && screenBusy !== 'wall') this.refresh();
       }, undefined, () => {});
@@ -1485,14 +1457,11 @@ const WallAds = {
   },
   current() { this.ensure(); const ad = HOUSE_ADS[adIdx % HOUSE_ADS.length]; return ad.realTex || adTexList[adIdx % adTexList.length]; },
   refresh() {
-    /* v26: retired — the ad rotation never repaints the wall (see
-       paintSideWalls). Celebrations dress the wall via StageScreen. */
-    return;
+    if (!sideWallMats.length) return;
+    const m = sideWallMats[0], t = this.current(); // v28: the jumbotron wall is sideWallMats[0] (player's right)
+    if (m.map !== t) { m.map = t; m.emissiveMap = t; m.needsUpdate = true; }
   },
   tick(now) {
-    return; // v26: rotation retired — the wall stays the quiet new wall
-  },
-  tickRetired(now) {
     if (!this.active() || screenBusy === 'wall' || !sideWallMats.length) return;
     if (!adNextAt) { adNextAt = now + 7000; return; }
     if (now >= adNextAt) {
@@ -1668,8 +1637,8 @@ function signTexture(sk) {
    event callouts (STRIKE! / SPARE! / turn prompts / finals),
    redrawn on game events only, never per frame. */
 function maskingTexture(sk) {
-  const c = document.createElement('canvas'); c.width = 768; c.height = 1024;
-  const g = c.getContext('2d'); g.scale(2, 2); // v25 (F): supersampled masking art
+  const c = document.createElement('canvas'); c.width = 1536; c.height = 2048;
+  const g = c.getContext('2d'); g.scale(4, 4); // v28: 4x supersample (was 2x) — drawing stays in 384x512 units; the pin end is the sellable surface
   const SG = sk.sign;
   g.fillStyle = SG.field; g.fillRect(0, 0, 384, 512);
   g.strokeStyle = (SG.border === 'chrome' || SG.border === 'spectrum') ? '#9fb6cc' : SG.border;
@@ -1774,9 +1743,9 @@ function buildBillboard() {
     bulbGroups[i % 3].push(b);
   });
   // the LIVE display panel under the sign, in its own chrome frame
-  const lc = document.createElement('canvas'); lc.width = 2048; lc.height = 320;
+  const lc = document.createElement('canvas'); lc.width = 4096; lc.height = 640;
   liveCtx = lc.getContext('2d');
-  liveCtx.scale(2, 2); // v25 (F): supersampled — drawLiveDisplay keeps 1024x160 units
+  liveCtx.scale(4, 4); // v28: 4x supersample (was 2x) — drawLiveDisplay keeps 1024x160 units
   liveTex = new THREE.CanvasTexture(lc); liveTex.colorSpace = THREE.SRGBColorSpace; liveTex.anisotropy = 16; // v26: crisp live-panel text
   liveMat = new THREE.MeshStandardMaterial({ map: liveTex, roughness: 0.5, emissive: 0xffffff, emissiveMap: liveTex, emissiveIntensity: 0.9 });
   const liveFrame = new THREE.Mesh(new THREE.BoxGeometry(3.04, 0.56, 0.08), signFrameMat);
@@ -1887,10 +1856,10 @@ function drawRelief() {
    face, backlit like the masking panels. */
 let adPanelCount = 0;
 function adTexture(ad, cw, ch) {
-  cw = cw || 512; ch = ch || 400;
+  cw = cw || 768; ch = ch || 600;
   const c = document.createElement('canvas'); c.width = cw * 2; c.height = ch * 2;
   const g = c.getContext('2d');
-  g.scale(2, 2); // v25 (F): supersampled ad panels — lettering drawn in cw x ch units
+  g.scale(2, 2); // v25 (F): supersampled ad panels — lettering drawn in cw x ch units. v28: unit size up 512x400 -> 768x600 (canvas 1536x1200) — the end wall is the sellable surface
   g.fillStyle = ad.bg; g.fillRect(0, 0, cw, ch);
   g.strokeStyle = ad.accent; g.lineWidth = Math.max(8, cw * 0.024);
   const ix = cw * 0.028, iy = ch * 0.035;
@@ -1937,9 +1906,9 @@ function buildAdWall() {
   x = -3.36;
   // the upper row sits further back and half behind the scoring
   // monitors, so its backlights run hotter to stay readable
-  highAds.forEach((ad, i) => { adPanel(highW[i], 1.02, ad, x + highW[i] / 2, 3.66, 21.12, frameMat, 512, 400, 0.9); x += highW[i] + 0.06; });
+  highAds.forEach((ad, i) => { adPanel(highW[i], 1.02, ad, x + highW[i] / 2, 3.66, 21.12, frameMat, 768, 600, 0.9); x += highW[i] + 0.06; });
   // sponsor strip on the pit cushion, right behind the head pin
-  adPanel(1.31, 0.62, SLOT_CFG.cushion, 0, 0.55, 20.78, frameMat, 640, 300);
+  adPanel(1.31, 0.62, SLOT_CFG.cushion, 0, 0.55, 20.78, frameMat, 1024, 480);
 }
 
 /* v24 (Joshua, addendum 6): the REGULAR back wall keeps its
@@ -1977,8 +1946,9 @@ function buildBackDressing() {
     p.position.set(x, y, 21.12); backDressGrp.add(p);
   };
   // the lit sign plaque with the chrome J
-  const sc = document.createElement('canvas'); sc.width = 1400; sc.height = 260;
+  const sc = document.createElement('canvas'); sc.width = 2800; sc.height = 520;
   const sg = sc.getContext('2d');
+  sg.scale(2, 2); // v28: supersampled plaque — drawing stays in 1400x260 units
   sg.fillStyle = '#0b0e13'; sg.fillRect(0, 0, 1400, 260);
   sg.strokeStyle = 'rgba(200,215,230,0.35)'; sg.lineWidth = 4; sg.strokeRect(10, 10, 1380, 240);
   const chrome = sg.createLinearGradient(0, 30, 0, 230);
@@ -1995,13 +1965,13 @@ function buildBackDressing() {
   sg.fillText('HUSTLE CITY', 790, 92);
   sg.font = '900 62px system-ui, sans-serif';
   sg.fillText('B O W L I N G', 790, 182);
-  const signTex3 = new THREE.CanvasTexture(sc); signTex3.colorSpace = THREE.SRGBColorSpace;
+  const signTex3 = new THREE.CanvasTexture(sc); signTex3.colorSpace = THREE.SRGBColorSpace; signTex3.anisotropy = 16; // v28
   panel(2.6, 0.62, new THREE.MeshStandardMaterial({ map: signTex3, roughness: 0.5, emissive: 0xffffff, emissiveMap: signTex3, emissiveIntensity: 0.8 }), -0.3, 4.56);
   // the digital clock — live local time, green LED
   const cc = document.createElement('canvas'); cc.width = 1024; cc.height = 400;
   clockCtx = cc.getContext('2d');
   clockCtx.scale(2, 2); // v25 (F): supersampled wall clock
-  clockTex = new THREE.CanvasTexture(cc); clockTex.colorSpace = THREE.SRGBColorSpace;
+  clockTex = new THREE.CanvasTexture(cc); clockTex.colorSpace = THREE.SRGBColorSpace; clockTex.anisotropy = 16; // v28
   clockLast = ''; drawWallClock();
   panel(1.0, 0.42, new THREE.MeshStandardMaterial({ map: clockTex, roughness: 0.5, emissive: 0xffffff, emissiveMap: clockTex, emissiveIntensity: 0.9 }), 2.85, 4.56);
   // two small scoreboards (DESIGN-FINAL), flanking the sign row
@@ -2021,7 +1991,7 @@ function buildBackDressing() {
     g.fillText(marks[r][col], x + 44, y + 50);
     g.fillStyle = '#7df9ff';
   }
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 16; // v28
   panel(0.95, 0.55, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.45 }), -2.85, 4.56);
   panel(0.95, 0.55, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.45 }), 1.68, 4.56);
   // clean light strips under the sign + fixture bars up top
@@ -2351,8 +2321,9 @@ buildLane(0, 2); buildLane(-1.42, 1); buildLane(1.42, 3); buildLane(-2.84, 0); b
 let _pitTex = null;
 function pitTexture() {
   if (_pitTex) return _pitTex;
-  const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+  const c = document.createElement('canvas'); c.width = 2048; c.height = 1024;
   const g = c.getContext('2d');
+  g.scale(4, 4); // v28: 4x supersample — drawing stays in 512x256 units
   g.fillStyle = '#0a0c11'; g.fillRect(0, 0, 512, 256);
   let seed = 7;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -2367,13 +2338,15 @@ function pitTexture() {
   g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(0, 250, 512, 6);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 16; // v28
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   _pitTex = t;
   return t;
 }
 function cushionTexture() {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+  const c = document.createElement('canvas'); c.width = 2048; c.height = 1024;
   const g = c.getContext('2d');
+  g.scale(4, 4); // v28: 4x supersample — drawing stays in 512x256 units; the cushion face fills the close camera
   g.fillStyle = '#d8dde3'; g.fillRect(0, 0, 512, 256);
   let seed = 13;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -2387,6 +2360,7 @@ function cushionTexture() {
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 16; // v28
   return t;
 }
 // pit + masking unit + sign
@@ -2412,8 +2386,9 @@ function cushionTexture() {
     strip.rotation.x = Math.PI / 2; strip.position.set(0, 3.4, z);
     scene.add(strip);
   });
-  // side walls — v24: one material per wall so each side wears its
-  // own UV mural in the cosmic rooms (paintSideWalls dresses them)
+  // side walls — one material per wall; paintSideWalls dresses them
+  // (v28: the picked pair on every lane — neon emblems left,
+  // jumbotron right; the v24-v26 cosmic UV murals are retired)
   sideWallMats = [-1, 1].map(() => new THREE.MeshStandardMaterial({ roughness: 1 }));
   [-1, 1].forEach((s, i) => {
     const w = new THREE.Mesh(new THREE.PlaneGeometry(24, 5), sideWallMats[i]);
@@ -2455,10 +2430,10 @@ function pinRadiusAt(h) {
 const pinGeo = (() => {
   const hs = new Set(PIN_PROFILE.map(p => p[0]));
   for (const e of [0.243, 0.261, 0.269, 0.287]) hs.add(e); // stripe edges, exact
-  for (let h = 0.004; h < 0.381; h += 0.0055) hs.add(+h.toFixed(4));
+  for (let h = 0.004; h < 0.381; h += 0.0035) hs.add(+h.toFixed(4));
   const rows = [...hs].sort((a, b) => a - b).filter((h, i, a) => i === 0 || h - a[i - 1] > 0.0012);
   const pts = rows.map(h => new THREE.Vector2(pinRadiusAt(h), h));
-  const geo = new THREE.LatheGeometry(pts, 72);
+  const geo = new THREE.LatheGeometry(pts, 128); // v28: 72 -> 128 radial segments + denser profile rows — the sharpest pins the build can carry (one shared geometry, all 10 pins)
   const colors = [];
   const posA = geo.attributes.position;
   // COSMIC pins (v8): electric ice-blue bodies, hot-magenta stripes —
@@ -2526,7 +2501,7 @@ paintPinGlow(curSkin); // v25 (K): the boot skin's glow applies from the first f
    the wobbling pin's pivot so it leans with the pin, and hidden
    the moment the beat resolves. */
 const sweatBead = new THREE.Mesh(
-  new THREE.SphereGeometry(0.011, 12, 10),
+  new THREE.SphereGeometry(0.011, 20, 14),
   new THREE.MeshPhysicalMaterial({ color: 0xcfeaff, roughness: 0.05, metalness: 0, clearcoat: 1, transparent: true, opacity: 0.92, emissive: 0x2a4a66, emissiveIntensity: 0.35 }));
 sweatBead.visible = false;
 scene.add(sweatBead);
@@ -4815,7 +4790,7 @@ function tick(now) {
     paintCelebCaption(celebCtx, celebCanvas.width, celebCanvas.height); // v27: caption inside the frame
     celebCanvasTex.needsUpdate = true;
   }
-  WallAds.tick(now); // v24: the regular face's jumbotron rotation (silent, canvas only)
+  WallAds.tick(now); // v24/v28: the jumbotron rotation — silent, canvas only, both modes
   // wall-clock dt with a generous cap: on a 60 fps phone this changes
   // nothing; on a slow frame (tab switch, weak GPU) the game still
   // advances in real time instead of slow-motion.
@@ -4995,7 +4970,7 @@ requestAnimationFrame(tick);
 /* debug / test hooks (used by the drift + match harnesses) */
 window.CB3D = {
   L, save: () => save,
-  version: 'v27-joshua',
+  version: 'v28-joshua',
   lastThrowRec: () => lastThrowRec,
   celeb: () => ({ kind: Celeb.kind, streaks: { ...streaks }, failed: { ...Celeb.failed },
     ready: { strike: Celeb.ready('strike'), spare: Celeb.ready('spare'), turkey: Celeb.ready('turkey') },
@@ -5006,11 +4981,11 @@ window.CB3D = {
   setWobbleForce: m => { wobbleForce = (m === 'fall' || m === 'hold') ? m : null; return wobbleForce; },
   adWall: () => adPanelCount,
   murals: () => sideWallMats.map(m => ({ map: !!m.map, emissiveI: m.emissiveIntensity })),
-  room: () => ({ leftEI: sideWallMats[0] ? sideWallMats[0].emissiveIntensity : null, rightAds: !!(sideWallMats[1] && sideWallMats[1].map === WallAds.current()), dressing: backDressGrp ? backDressGrp.visible : null, fluor: fluorGrp ? fluorGrp.visible : null }),
+  room: () => ({ leftEI: sideWallMats[1] ? sideWallMats[1].emissiveIntensity : null, rightAds: !!(sideWallMats[0] && sideWallMats[0].map === WallAds.current()), dressing: backDressGrp ? backDressGrp.visible : null, fluor: fluorGrp ? fluorGrp.visible : null }),
   // v24 rig hooks: the ball census + the flagship shell state
   balls: () => ({ roster: L.BALLS.map(b => b.id), designs: BALL_DESIGNS.length, marble: BALL_DESIGNS.filter(d => d.skin.pattern === 'marble').map(d => d.id) }),
   ballMat: () => ({ transparent: ballMesh.material.transparent, opacity: ballMesh.material.opacity, skull: !!(skullGrp && skullGrp.visible) }),
-  screen: () => ({ busy: screenBusy, celebKind: Celeb.kind, turkeyWall: !!(turkeyWallTex && sideWallMats[1] && sideWallMats[1].map === turkeyWallTex), turkeyMon: !!(turkeyMonTex && hangScreenMat && hangScreenMat.map === turkeyMonTex) }),
+  screen: () => ({ busy: screenBusy, celebKind: Celeb.kind, turkeyWall: !!(turkeyWallTex && sideWallMats[0] && sideWallMats[0].map === turkeyWallTex), turkeyMon: !!(turkeyMonTex && hangScreenMat && hangScreenMat.map === turkeyMonTex) }),
   camState: () => ({ mode: camMode, jumbo: jumboCam, celeb: Celeb.kind, pos: camera.position.toArray().map(v => +v.toFixed(2)), look: camLook.toArray().map(v => +v.toFixed(2)) }),
   wobbleInfo: () => ({ active: !!wobble, count: wobbleCount, sweat: sweatBead.visible, secs: WOBBLE_SECONDS, chance: WOBBLE_SCENE_CHANCE }),
   drama: () => ({ strike: dramaStrike, impactGameT }), // v26: strike-drama proof hook
@@ -5058,7 +5033,7 @@ window.CB3D = {
   aimState: () => ({ startX: aim.startX, angleDeg: aim.angleDeg }),
   ballScreen: () => project(aim.startX, -0.4),
   glowState: () => ({ skin: curSkin.id, group: curSkin.group, pinGlowI: pinMats[1].emissiveIntensity, pinGlow: pinMats[1].emissive.getHexString(), ballGlowI: ballMesh.material.emissiveIntensity }),
-  wallState: () => ({ leftMural: !!(sideWallMats[0] && sideWallMats[0].map === sideMuralTexture(-1)), rightMural: !!(sideWallMats[1] && sideWallMats[1].map === sideMuralTexture(1)), rightAds: !!(sideWallMats[1] && sideWallMats[1].map === WallAds.current()), adsActive: WallAds.active() }),
+  wallState: () => ({ leftMural: !!(sideWallMats[1] && sideWallMats[1].map === sideMuralTexture(1)), rightMural: !!(sideWallMats[0] && sideWallMats[0].map === sideMuralTexture(-1)), rightAds: !!(sideWallMats[0] && sideWallMats[0].map === WallAds.current()), adsActive: WallAds.active() }),
   skinIds: () => Object.values(SKINS).map(s => ({ id: s.id, group: s.group })),
   hangTex: () => ({ w: hangCanvas.width, h: hangCanvas.height, aniso: hangScoreTex.anisotropy }),
   machine: () => ({ present: false, busy: pinSetBusy, kind: null }),
@@ -5083,7 +5058,7 @@ window.CB3D = {
                 counts: { ...RealSfx.counts }, rollPlaying: !!RealSfx.rollSrc, ambPlaying: !!RealSfx.ambSrc }),
   chars: () => CHARACTERS.map(c => ({ id: c.id, name: c.name, hand: c.hand, style: c.style })),
   pickChar: (who, id) => { pickChar(who, id); return { p1: p1CharId, p2: p2CharId }; },
-  ads: () => ({ idx: adIdx, count: HOUSE_ADS.length, active: WallAds.active(), audioEls: document.querySelectorAll('audio').length, onWall: !!(sideWallMats[1] && sideWallMats[1].map === WallAds.current()) }),
+  ads: () => ({ idx: adIdx, count: HOUSE_ADS.length, active: WallAds.active(), audioEls: document.querySelectorAll('audio').length, onWall: !!(sideWallMats[0] && sideWallMats[0].map === WallAds.current()) }),
   gloss: () => ({ env: !!envRT, laneRough: laneRefs[2] && laneRefs[2].surf ? laneRefs[2].surf.roughness : null, pinRough: pinMats[0] ? pinMats[0].roughness : null, pinClearcoat: pinMats[0] ? pinMats[0].clearcoat : null, pinCC: pinMats[0] ? pinMats[0].clearcoatRoughness : null, pinEnv: pinMats[0] ? pinMats[0].envMapIntensity : null }),
   phase: () => phase,
   state: () => ({
