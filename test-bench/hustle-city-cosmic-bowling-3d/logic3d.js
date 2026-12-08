@@ -14,7 +14,7 @@ const LANE = {
   width: 1.06, halfWidth: 0.53,
   gutterCentre: 0.615,
   headPinZ: 18.29, deckEndZ: 19.75, pitZ: 20.4,
-  ballR: 0.108, pinR: 0.0605, pinMass: 1.38,
+  ballR: 0.108, pinR: 0.0605, pinMass: 1.58,
   pinSpacing: 0.3048, rowDepth: 0.2639,
 };
 
@@ -31,7 +31,7 @@ function makeRack(pinNums) {
   const pos = rackPositions();
   return (pinNums || [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]).map(n => ({
     n, x: pos[n][0], z: pos[n][1], ox: pos[n][0], oz: pos[n][1],
-    vx: 0, vz: 0, down: false, gone: false, hit: false, peak: 0,
+    vx: 0, vz: 0, spin: 0, down: false, gone: false, hit: false, peak: 0, maxSp: 0, inPit: false,
   }));
 }
 
@@ -261,9 +261,12 @@ function feedRollN(side, pinsDownNums) {
 /* ================= physics — rigid-body pins on the lane plane ========
    Ball and pins are rigid bodies in the lane plane (x across, z down
    the lane): impulse collisions with restitution, pin-on-pin chains,
-   kickback bounces off the side walls. A pin topples only when truly
-   hit or shoved off its spot — no patterned faults, no scripted falls.
-   The 3D layer renders height/topple from these states. */
+   kickback bounces off the side walls, contact spin, and a pit box
+   dead wood bounces in and settles in. A pin topples only when truly
+   hit or shoved off its spot — no patterned faults, no scripted
+   falls (the v19 pocket-rule outcome roll was removed in v29,
+   Joshua 2026-12-08: pins fall because the physics says so).
+   The 3D layer renders height/topple/spin from these states. */
 function ballMass(stats) { return 3.4 + stats.power * 0.32; }
 function pinExitBoost(ballDef) { return ballDef.type === 'Bounce' ? 1.30 : 1.10; }
 
@@ -324,31 +327,41 @@ function createThrow(ballDef, stats, params, pins, hookFactor) {
       r: LANE.ballR, spin: params.hook, loftZ: params.loft * 6.0,
       airborne: params.loft > 0.03, inGutter: false, done: false, dist: 0,
     },
-    pins: pins.map(p => ({ ...p })),
+    pins: pins.map(p => ({ ...p, spin: 0, maxSp: 0, inPit: false })),
     t: 0, events: [], hook: params.hook,
     maxHookAccel: (stats.spin / 10) * 2.7 * (hookFactor || 1) * hookSpeedFactor(params.power),
-    /* v19 pocket rule state (Joshua, 2026-12-04 22:32-22:34 CT):
-       a first ball at a full rack that connects with the head pin
-       IN THE POCKET (either side) resolves 85% as a driven clean
-       strike and 15% as exactly one standing pin — the far corner —
-       which then wobbles at a 50% fall rate in the view layer.
-       rng defaults to Math.random; the game injects its own. */
-    fullRack: pins.length === 10,
-    pocketChecked: false, pocketHit: false, pocketBranch: null, sparedPin: null,
-    rng: Math.random,
+    /* v29 (Joshua, 2026-12-08 12:48 CT): NO scripted outcomes. The
+       v19 pocket rule (an 85/15 roll on pocket contact that boosted
+       the drive branch and made one corner pin un-fallable in the
+       spare branch) is REMOVED — a pin falls only when the physics
+       below moves it far enough with a real blow behind it. The
+       pocket still strikes more than the nose or a graze, but only
+       because the geometry and momentum say so. The sim is now
+       deterministic: nothing in stepThrow reads an rng. */
+    rng: Math.random, // legacy field (the game assigns it); unused by the physics
   };
 }
 
-/* Pocket geometry: at the ball's first contact with the head pin,
-   the ball centre's lateral offset from the pin's spot, as a
-   fraction of the contact distance (ballR + pinR). Dead-nose hits
-   (~0) and thin grazes (~1) are NOT the pocket; the pocket is the
-   solid side contact in between, with pace still on the ball. */
-const POCKET_OFF_MIN = 0.30, POCKET_OFF_MAX = 0.88, POCKET_MIN_PACE = 5.5;
-const POCKET_DRIVE_CHANCE = 0.85; // Joshua's 85/15 (2026-12-04 22:34 CT)
 /* Natural spin bite: tangential pin drag per unit of normal impulse
    at ball-pin contact, scaled by the ball's spin (see stepThrow). */
 const SPIN_BITE = 0.35;
+/* v29 pin-action constants: one rule set for every hit.
+   TOPPLE_DIST / TOPPLE_PEAK: a pin goes down when it has been
+   shoved this far off its spot with at least this hard a blow
+   behind the shove. TOPPLE_FAR: a pin displaced this far is down
+   too, but only if it once carried real pace of its own (maxSp
+   over TOPPLE_CARRY_SPEED) — a pin shoved a third of a metre at
+   half a metre a second has tipped and slid, while a feather
+   touch that merely leans a pin slowly off its spot leaves it
+   standing (it wobbles; both cases measured in the v29 tuning
+   traces: pocket pin 4 carried at 0.52 m/s falls, nose-hit
+   pin 7 leaned at 0.34 m/s stands).
+   CHAIN_E: pin-on-pin restitution. PIT_*: the pit is a real box —
+   dead wood bounces off its back and sides and settles there
+   instead of vanishing at the pit line. */
+const TOPPLE_DIST = 0.085, TOPPLE_PEAK = 1.10, TOPPLE_FAR = 0.14, TOPPLE_CARRY_SPEED = 0.45;
+const CHAIN_E = 0.68;
+const PIT_BACK_Z = 20.55, PIT_SIDE_X = 1.58, PIT_E = 0.34, PIT_SIDE_E = 0.42;
 
 function stepThrow(st, dt) {
   const b = st.ball, ev = st.events;
@@ -371,26 +384,32 @@ function stepThrow(st, dt) {
   }
   b.x += b.vx * dt; b.z += b.vz * dt; b.dist += Math.abs(b.vz) * dt;
 
-  const drive = st.pocketBranch === 'drive', spareBranch = st.pocketBranch === 'spare';
-  const toppleDist = drive ? 0.052 : spareBranch ? 0.058 : 0.065;
   for (const p of st.pins) {
     if (p.gone) continue;
-    const spared = spareBranch && p.n === st.sparedPin;
     const sp = Math.hypot(p.vx, p.vz);
+    if (sp > p.maxSp) p.maxSp = sp; // the fastest this pin ever travelled — the carry test
     if (sp > 0.001) {
       p.x += p.vx * dt; p.z += p.vz * dt;
-      const damp = Math.exp(-1.05 * dt);
+      // deck friction on the lane/deck; the pit floor grips harder
+      const damp = Math.exp(-(p.inPit ? 2.3 : 1.05) * dt);
       p.vx *= damp; p.vz *= damp;
-      // the spared corner pin (pocket 15% branch) gets shoved and
-      // teeters but its energy bleeds off fast — it stays standing
-      if (spared) { const bleed = Math.exp(-7 * dt); p.vx *= bleed; p.vz *= bleed; }
       if (Math.hypot(p.vx, p.vz) < 0.05) { p.vx = 0; p.vz = 0; }
     }
-    if (Math.abs(p.x) > 0.60) { p.x = Math.sign(p.x) * 0.60; p.vx = -p.vx * 0.66; }
-    if (p.z > LANE.pitZ || Math.abs(p.x) > 0.72) p.gone = true;
-    if (spared) p.gone = false; // the 15% leave survives the throw — the wobble decides it
-    if (!p.down && !spared && ((Math.hypot(p.x - p.ox, p.z - p.oz) > toppleDist && p.peak > 0.85) ||
-                    Math.hypot(p.x - p.ox, p.z - p.oz) > 0.14 || p.gone)) {
+    if (p.spin) p.spin *= Math.exp(-1.7 * dt);
+    if (!p.inPit && p.z > LANE.deckEndZ + LANE.pinR) p.inPit = true;
+    if (p.inPit) {
+      // the pit is a box: dead wood bounces off its back and side
+      // walls and settles there — it does not vanish at the line
+      if (p.z > PIT_BACK_Z) { p.z = PIT_BACK_Z; if (p.vz > 0) p.vz = -p.vz * PIT_E; }
+      if (Math.abs(p.x) > PIT_SIDE_X) { p.x = Math.sign(p.x) * PIT_SIDE_X; p.vx = -p.vx * PIT_SIDE_E; }
+      if (p.z < LANE.deckEndZ - 0.05) p.z = LANE.deckEndZ - 0.05; // dead wood stays in the pit
+    } else if (Math.abs(p.x) > 0.60) {
+      // the kickbacks alongside the deck
+      p.x = Math.sign(p.x) * 0.60; p.vx = -p.vx * 0.66;
+    }
+    if (p.z > PIT_BACK_Z + 0.6 || Math.abs(p.x) > PIT_SIDE_X + 0.25) p.gone = true; // escape hatch only
+    if (!p.down && ((Math.hypot(p.x - p.ox, p.z - p.oz) > TOPPLE_DIST && p.peak > TOPPLE_PEAK) ||
+                    (Math.hypot(p.x - p.ox, p.z - p.oz) > TOPPLE_FAR && p.maxSp > TOPPLE_CARRY_SPEED) || p.gone)) {
       p.down = true; ev.push({ type: 'pinfall', pin: p.n });
     }
   }
@@ -404,23 +423,17 @@ function stepThrow(st, dt) {
         const d = Math.sqrt(d2), nx = dx / d, nz = dz / d;
         const rvn = (p.vx - b.vx) * nx + (p.vz - b.vz) * nz;
         if (rvn < 0) {
-          // v19 POCKET DETECTION: first contact with the head pin at
-          // a full rack — offset inside the pocket window with pace
-          // on the ball rolls Joshua's 85/15 (drive / spare-the-corner)
-          if (p.n === 1 && st.fullRack && !st.pocketChecked && !p.hit) {
-            st.pocketChecked = true;
-            const off = Math.abs(b.x - p.ox) / rr;
-            if (b.vz > POCKET_MIN_PACE && off >= POCKET_OFF_MIN && off <= POCKET_OFF_MAX) {
-              st.pocketHit = true;
-              st.pocketSide = b.x > p.ox ? 'R' : 'L'; // ball on the pin-3 side = right pocket
-              if ((st.rng || Math.random)() < POCKET_DRIVE_CHANCE) st.pocketBranch = 'drive';
-              else { st.pocketBranch = 'spare'; st.sparedPin = st.pocketSide === 'R' ? 10 : 7; }
-            }
-          }
           const e = 0.64, j = -(1 + e) * rvn / (1 / mb + 1 / mp);
-          const pboost = boost * (st.pocketBranch === 'drive' ? 1.12 : 1); // + pocket drive
           b.vx -= j / mb * nx; b.vz -= j / mb * nz;
-          p.vx += j / mp * nx * pboost; p.vz += j / mp * nz * pboost;
+          p.vx += j / mp * nx * boost; p.vz += j / mp * nz * boost;
+          /* v29: contact spins the pin — the tangential share of
+             the blow twists it around its own axis, in the
+             direction the contact face is moving. The view layer
+             renders its fall rotation from this, not from a
+             cosmetic guess. */
+          const tx = -nz, tz = nx;
+          const vt = (p.vx - b.vx) * tx + (p.vz - b.vz) * tz;
+          p.spin = Math.max(-16, Math.min(16, p.spin + vt * 2.0));
           /* v19 NATURAL SPIN BITE (Joshua, 2026-12-04 22:35 CT):
              the ball's spin is a physical property of the throw —
              it comes from the flick's bend (params.hook), decays as
@@ -448,24 +461,49 @@ function stepThrow(st, dt) {
     for (let k = i + 1; k < ps.length; k++) {
       if (ps[k].gone) continue;
       const a = ps[i], c = ps[k];
+      // v29: dead wood in the pit lies below deck level — it cannot
+      // chain back into a pin still on the deck, nor be re-hit by one
+      if (a.inPit !== c.inPit) continue;
       const dx = c.x - a.x, dz = c.z - a.z, rr = LANE.pinR * 2;
       const d2 = dx * dx + dz * dz;
       if (d2 < rr * rr && d2 > 1e-9) {
         const d = Math.sqrt(d2), nx = dx / d, nz = dz / d;
         const rvn = (c.vx - a.vx) * nx + (c.vz - a.vz) * nz;
         if (rvn < 0) {
-          // pocket branches feed the chain: a driven pocket hit
-          // scatters decisively; the spare branch nearly as hard —
-          // everything but the spared corner goes down
-          const e = st.pocketBranch === 'drive' ? 0.80 : st.pocketBranch === 'spare' ? 0.76 : 0.76, j = -(1 + e) * rvn / (2 / LANE.pinMass); // v26 (Joshua 19:15 CT): base chain restitution up — pins go down together, no staggered trickle
+          const e = CHAIN_E, j = -(1 + e) * rvn / (2 / LANE.pinMass);
           a.vx -= j / LANE.pinMass * nx; a.vz -= j / LANE.pinMass * nz;
           c.vx += j / LANE.pinMass * nx; c.vz += j / LANE.pinMass * nz;
+          // v29: a glancing chain contact twists both pins
+          const tx = -nz, tz = nx;
+          const vt = (c.vx - a.vx) * tx + (c.vz - a.vz) * tz;
+          a.spin = Math.max(-16, Math.min(16, a.spin - vt * 0.9));
+          c.spin = Math.max(-16, Math.min(16, c.spin + vt * 0.9));
           const push = (rr - d) / 2;
           a.x -= nx * push; a.z -= nz * push; c.x += nx * push; c.z += nz * push;
           a.peak = Math.max(a.peak, Math.abs(rvn)); c.peak = Math.max(c.peak, Math.abs(rvn));
           if (!c.hit) { c.hit = true; ev.push({ type: 'pinhit', pin: c.n, speed: Math.abs(rvn) }); }
           if (!a.hit) { a.hit = true; ev.push({ type: 'pinhit', pin: a.n, speed: Math.abs(rvn) }); }
         }
+      }
+    }
+  }
+  /* v29: positional separation — no two pins may end a step inside
+     each other, even across the pit lip where impulses are
+     level-blocked. A pin pinned against the pit's back wall gives
+     its share of the push to the other pin. */
+  for (let i = 0; i < ps.length; i++) {
+    if (ps[i].gone) continue;
+    for (let k = i + 1; k < ps.length; k++) {
+      if (ps[k].gone) continue;
+      const a = ps[i], c = ps[k];
+      const dx = c.x - a.x, dz = c.z - a.z, rr = LANE.pinR * 2;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < rr * rr && d2 > 1e-9) {
+        const d = Math.sqrt(d2), nx = dx / d, nz = dz / d, push = (rr - d) / 2;
+        const aPinned = a.inPit && a.z >= PIT_BACK_Z - 0.002, cPinned = c.inPit && c.z >= PIT_BACK_Z - 0.002;
+        const aShare = aPinned ? 0 : cPinned ? 1 : 0.5, cShare = 1 - aShare;
+        a.x -= nx * push * 2 * aShare; a.z -= nz * push * 2 * aShare;
+        c.x += nx * push * 2 * cShare; c.z += nz * push * 2 * cShare;
       }
     }
   }
