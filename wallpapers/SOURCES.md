@@ -72,3 +72,31 @@ license are recorded in `manifest.json` (title, source, license, creator).
   988 before batch 3, 1,088 after. (A count of 759 seen earlier in the day
   was a stale figure from before the dark-wing batch landed; the live page
   itself read 988.)
+
+- **Batch 4 — Purple Everything (Joshua's order, 2026-12-08)** — 100 wallpapers
+  in one new shelf, "Purple Everything" (cat "purple"), and the current
+  "★ Newest 100" shelf. All 100 are J-Dawgs in-house AI-generated originals —
+  no stock, no third-party art, no text in any image. Purple is the dominant
+  color in every piece, verified by an HSV purple-share check on the finished
+  files (median 95% of pixels in the purple band; lowest piece 44%, a violet
+  fox in a dark twilight forest). Subjects: fantasy (dragons, wizard tower,
+  fairy glen, crystal castle, unicorn, phoenix, witch's cottage, enchanted
+  stag), nature (lavender fields, wisteria, jacaranda, iris/lilac/orchid/rose
+  close-ups, canyon, moor, tulip rows from above), water (violet wave,
+  jellyfish, reef, waterfall, frozen lake, koi pond), space (nebula, galaxy,
+  astronaut, purple planet, aurora, eclipse, comet, station), futuristic
+  (cyber city, neon alley, hover car, robot, mecha, cyber samurai, synthwave),
+  skulls (amethyst, neon, jeweled, smoke, galaxy), butterflies & animals
+  (morpho macro, swarm, wing close-up, luna moth, purple frog, octopus,
+  peacock, fox, owl, seahorse, hummingbird, neon cat), abstract & elements
+  (ink, smoke, amethyst cluster, geode, liquid chrome, fractal, light trails,
+  flames, lightning, marble, bubbles, prism) and purple vehicles & scenes
+  (muscle car, superbike, lowrider, balloons, lighthouse, library, train,
+  city rain). Processed to the section standard (1080x2400 full, 360x800
+  thumbs, WebP) with aHash entries appended to the manifest. One aHash
+  collision was recorded against an existing collection image
+  (purple-gen-tulip-rows — a coarse-hash structural match on a striped-field
+  layout; the image itself is an original generation, visually distinct, and
+  was kept). Build records: ~/workspace/free-wallpapers-batch4-purple/.
+  Count reconciliation 2026-12-08: page = manifest = files — 1,088 before
+  batch 4, 1,188 after.
