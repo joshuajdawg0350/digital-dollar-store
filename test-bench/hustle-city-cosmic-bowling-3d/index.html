@@ -667,5 +667,22 @@
 #topbar .title, #topbar #savedTag, #topbar .pill { display: none !important; }
 </style>
 <!-- /ARCADE-BACK-BTN -->
+<!-- HC-FAMILY-RETARGET (2026-12-08): on a family device, this page's
+     back-to-arcade control lands on the family arcade. The button also
+     navigates on touchend/click at the button itself, so the game's own
+     touch handling can never swallow it. The style lifts the game's own
+     top strip above its title screen (a fixed overlay that otherwise
+     covers the strip on the first screen a player sees). -->
+<style id="hc-topbar-lift">#topbar{position:relative;z-index:2147483000}</style>
+<script>(function(){
+  var b=document.getElementById("arcadeBackBtn");
+  try{if(b&&(localStorage.getItem("hcArcadeOwner")==="1"||localStorage.getItem("hcFamilyArcade")==="1"))b.href="https://digitaldollarstore.org/family-arcade/";}catch(e){}
+  if(b){
+    var go=function(e){e.preventDefault();e.stopPropagation();window.location.assign(b.href);};
+    b.addEventListener("click",go,true);
+    b.addEventListener("touchend",go,true);
+  }
+})();</script>
+
 </body>
 </html>
