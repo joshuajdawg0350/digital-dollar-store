@@ -93,10 +93,11 @@ license are recorded in `manifest.json` (title, source, license, creator).
   flames, lightning, marble, bubbles, prism) and purple vehicles & scenes
   (muscle car, superbike, lowrider, balloons, lighthouse, library, train,
   city rain). Processed to the section standard (1080x2400 full, 360x800
-  thumbs, WebP) with aHash entries appended to the manifest. One aHash
-  collision was recorded against an existing collection image
-  (purple-gen-tulip-rows — a coarse-hash structural match on a striped-field
-  layout; the image itself is an original generation, visually distinct, and
-  was kept). Build records: ~/workspace/free-wallpapers-batch4-purple/.
+  thumbs, WebP) with aHash entries appended to the manifest. One value in the manifest's flat hash
+  list (mixed aHash/dHash formats from earlier batches) equaled the new
+  purple-gen-tulip-rows aHash; a per-image recompute over the whole existing
+  collection found no image actually sharing that hash, and the piece is an
+  original generation, visually distinct — a bookkeeping artifact, not a
+  duplicate. Build records: ~/workspace/free-wallpapers-batch4-purple/.
   Count reconciliation 2026-12-08: page = manifest = files — 1,088 before
   batch 4, 1,188 after.
