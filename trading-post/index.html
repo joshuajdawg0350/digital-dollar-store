@@ -839,6 +839,91 @@
 }
 @media(max-width:560px){.ddsx-brand{gap:9px}.ddsx-brand img{height:40px}.ddsx-brand-name{font-size:.84rem;letter-spacing:.02em}.ddsx-nav-toggle{padding:8px 12px;font-size:.85rem}}
 </style>
+      <style>
+      /* ---------- Trading Post cart ---------- */
+      .cart-add-btn {
+        display: inline-flex; align-items: center; gap: 6px;
+        background: #10151c; color: #7dd8ff; text-decoration: none;
+        font-weight: 700; font-size: 11.5px; line-height: 1;
+        padding: 5px 12px; min-height: 44px; border-radius: 999px; border: 1px solid #39c2ff;
+        cursor: pointer; font-family: inherit;
+      }
+      .cart-add-btn:hover { background: #16202e; }
+      .cart-add-btn.big { font-size: 12.5px; padding: 8px 13px; width: 100%; justify-content: center; margin-bottom: 12px; }
+      .cart-add-btn.in-cart { background: #0a2a44; color: #bfe9ff; }
+      #tp-cart-bar {
+        position: fixed; left: 50%; transform: translateX(-50%);
+        bottom: calc(14px + env(safe-area-inset-bottom, 0px)); z-index: 50;
+        display: flex; align-items: center; gap: 14px; max-width: min(94vw, 34rem);
+        background: rgba(5, 8, 14, .96); border: 1px solid #33435e;
+        border-radius: 999px; padding: 8px 8px 8px 20px; color: #eef2f8;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, .55);
+        font-family: 'Archivo', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+      }
+      #tp-cart-bar .tp-bar-label { font-weight: 800; letter-spacing: .02em; white-space: nowrap; }
+      #tp-cart-bar .tp-bar-total { color: #ffd34d; font-weight: 800; white-space: nowrap; }
+      #tp-cart-bar button {
+        background: linear-gradient(180deg, #e8f1fa, #9db4cc); color: #0a0f16; border: 1px solid #d7e5f2;
+        border-radius: 999px; cursor: pointer; font-weight: 800; font-size: .92rem;
+        padding: 10px 18px; font-family: inherit; white-space: nowrap;
+      }
+      #tp-cart-scrim {
+        position: fixed; inset: 0; background: rgba(2, 4, 8, .62); z-index: 64;
+        opacity: 0; pointer-events: none; transition: opacity .25s ease;
+      }
+      #tp-cart-scrim.open { opacity: 1; pointer-events: auto; }
+      #tp-cart-panel {
+        position: fixed; top: 0; right: 0; height: 100dvh; width: min(26rem, 94vw); z-index: 65;
+        background: #05080e; color: #c9d4e4; border-left: 1px solid #33435e;
+        transform: translateX(102%); transition: transform .3s cubic-bezier(.16, 1, .3, 1);
+        display: flex; flex-direction: column;
+        font-family: 'Archivo', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+        box-shadow: -18px 0 44px rgba(0, 0, 0, .5);
+      }
+      #tp-cart-panel.open { transform: translateX(0); }
+      #tp-cart-panel .tp-cart-head {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 18px 20px; border-bottom: 1px solid #263144;
+      }
+      #tp-cart-panel .tp-cart-head h2 { margin: 0; font-size: 1.15rem; color: #eef2f8; }
+      #tp-cart-close {
+        background: transparent; border: 1px solid #33435e; color: #eef2f8;
+        width: 40px; height: 40px; border-radius: 10px; font-size: 1.05rem; cursor: pointer;
+      }
+      #tp-cart-items { flex: 1; overflow-y: auto; padding: 8px 20px; }
+      .tp-cart-line {
+        display: flex; align-items: center; gap: 12px; padding: 13px 0;
+        border-bottom: 1px solid rgba(199, 206, 218, .1);
+      }
+      .tp-cart-line .tp-line-name { flex: 1; color: #eef2f8; font-weight: 600; line-height: 1.35; }
+      .tp-cart-line .tp-line-price { font-weight: 800; color: #eef2f8; white-space: nowrap; }
+      .tp-line-remove {
+        background: transparent; border: 1px solid rgba(199, 206, 218, .25); color: #93a1b5;
+        border-radius: 8px; padding: 7px 10px; cursor: pointer; font-size: .8rem; font-family: inherit;
+      }
+      .tp-line-remove:hover { color: #fff; border-color: #fff; }
+      .tp-cart-empty { padding: 28px 0; color: #93a1b5; line-height: 1.55; }
+      #tp-cart-foot { border-top: 1px solid #263144; padding: 16px 20px 20px; }
+      .tp-cart-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+      .tp-cart-row .t { color: #93a1b5; font-weight: 600; }
+      .tp-cart-row .v { color: #eef2f8; font-weight: 800; }
+      .tp-cart-row.grand .t { color: #eef2f8; }
+      .tp-cart-row.grand .v { color: #ffd34d; font-size: 1.3rem; }
+      .tp-cart-note { color: #93a1b5; font-size: .85rem; line-height: 1.5; margin: 6px 0 14px; }
+      #tp-checkout-btn {
+        width: 100%; background: linear-gradient(180deg, #e8f1fa, #9db4cc); color: #0a0f16; border: 1px solid #d7e5f2;
+        border-radius: 12px; font-weight: 800; font-size: 1rem; padding: 15px; cursor: pointer; font-family: inherit;
+      }
+      #tp-checkout-btn:disabled { opacity: .55; cursor: wait; }
+      #tp-cart-msg { color: #ffc46b; font-size: .88rem; line-height: 1.5; margin-top: 12px; display: none; }
+      .tp-cart-alt { margin-top: 14px; display: none; }
+      .tp-cart-alt.open { display: block; }
+      .tp-cart-alt p { color: #93a1b5; font-size: .85rem; line-height: 1.5; margin: 0 0 10px; }
+      .tp-cart-alt .venmo-btn, .tp-cart-alt .cashapp-btn, .tp-cart-alt .mail-btn { width: 100%; justify-content: center; margin-top: 8px; }
+      @media (max-width: 480px) {
+        #tp-cart-bar { left: 8px; right: 8px; transform: none; max-width: none; justify-content: space-between; }
+      }
+    </style>
   </head>
   <body>
 <header class="ddsx-header">
@@ -980,10 +1065,10 @@
 
         <section id="sec-how">
           <div class="sec-head"><h2 class="sec">How buying works</h2></div>
-          <p class="sec-sub">Four simple steps — no account, no checkout cart.</p>
+          <p class="sec-sub">Four simple steps — no account needed. Gather pieces in the cart and check out once, or pay per item — your call.</p>
           <div class="steps" style="margin-top:0">
             <div class="step"><span class="num">1</span><p><strong>Find something you like</strong>Browse or search the shelves above and tap an item for the full story.</p></div>
-            <div class="step"><span class="num">2</span><p><strong>Pay by any card, Venmo, Cash App — we take everything</strong>Every item has pay buttons with the price and shipping already figured in — any debit or credit card, Apple Pay, Google Pay, Link, Venmo, or Cash App.</p></div>
+            <div class="step"><span class="num">2</span><p><strong>Pay by any card, Venmo, Cash App — we take everything</strong>Every item has pay buttons with the price and shipping already figured in — any debit or credit card, Apple Pay, Google Pay, Link, Venmo, or Cash App. Or add pieces to the cart and pay once at the end.</p></div>
             <div class="step"><span class="num">3</span><p><strong>Send Joshua your shipping address</strong>Paid with Venmo or Cash App? Those apps never ask for an address — tap the item's Step 2 button to email yours; the item and total are filled in for you. Paid by any card? Card checkout collects your address at checkout, so you're done.</p></div>
             <div class="step"><span class="num">4</span><p><strong>Joshua confirms, then it ships</strong>Once your payment and your address have both arrived, Joshua confirms your order — and shipped items go out the same day they're ordered. Local pickup in Springfield is always welcome if you'd rather come get it.</p></div>
           </div>
@@ -1197,6 +1282,7 @@
           '<a class="cashapp-btn" href="' + CASHAPP_URL + '" target="_blank" rel="noopener">' + CASHAPP_ICON + 'Pay with Cash App</a>' +
           (it.stripe ? '<a class="card-btn" href="' + it.stripe + '" target="_blank" rel="noopener">' + CARD_ICON + 'Pay $' + total + ' by Any Card</a>' : '') +
           '<a class="mail-btn" href="' + shipEmailUrl(it.name, total) + '">' + MAIL_ICON + 'Step 2: Send shipping address</a>' +
+          '<button type="button" class="cart-add-btn" data-cart-add="' + it.id + '">Add to Cart</button>' +
           '</div></div>';
       }
       function renderCards(items) {
@@ -1382,6 +1468,7 @@
           : '';
         const soldBox = it.sold ? '<div class="sold-banner">Sold</div>' : '';
         const paySection = it.sold || !priced ? '' :
+          '<button type="button" class="cart-add-btn big" data-cart-add="' + it.id + '">Add to Cart</button>' +
           '<a class="venmo-btn big" href="' + venmoUrl(it.name, total) + '" target="_blank" rel="noopener">' + VENMO_ICON + 'Pay $' + total + ' with Venmo</a>' +
           '<p class="pay-note">Opens Venmo to pay <strong>@' + VENMO_HANDLE + '</strong> — the total is filled in. Please put “' + esc(it.name) + '” in the payment note.</p>' +
           '<a class="cashapp-btn big" href="' + CASHAPP_URL + '" target="_blank" rel="noopener">' + CASHAPP_ICON + 'Pay with Cash App</a>' +
@@ -1530,5 +1617,230 @@ contact_email: joshuajdawg0350@gmail.com
 (function(){var t=document.querySelector('.ddsx-nav-toggle'),n=document.getElementById('ddsx-nav');
 if(t&&n){t.addEventListener('click',function(){var open=n.classList.toggle('open');t.setAttribute('aria-expanded',open?'true':'false');});}})();
 </script>
+
+    <script>
+    /* Trading Post cart — gather pieces and check out once.
+       Prices and shipping are figured from the store's own DATA on
+       this page (the same numbers printed on every item); card
+       checkout posts item ids ONLY to /api/tp-checkout, which prices
+       the cart again server-side and opens one Stripe checkout for
+       the whole order. Shipping mirrors the store's cart rules:
+       30 or more cards ship free; cards and coins together ship $5
+       flat per order; the Benchmade knife adds $12; the souvenir
+       spoons add $5 per order; any other piece carries its usual
+       per-item shipping once. Pieces that ship at actual cost (or
+       buyer-arranged, like the pachislo) can't check out by card —
+       the cart steers those to one Venmo / Cash App payment for the
+       whole cart instead, same as the store's single-item flow. */
+    (function () {
+      'use strict';
+      var LS_KEY = 'tp-cart-v1';
+      var CHECKOUT_URL = 'https://human-hands-ai-inbox-joshuajdawg0350-1282.vercel.app/api/tp-checkout';
+      var SPOONS = { 'souvenir-spoons-set3': true, 'souvenir-spoon-victoria-canada': true };
+
+      function cartShipping(list) {
+        if (list.filter(function (it) { return it.cat === 'cards'; }).length >= 30) return 0;
+        var ship = 0;
+        if (list.some(function (it) { return it.cat === 'cards' || it.cat === 'coins' || it.cat === 'money'; })) ship += 5;
+        if (list.some(function (it) { return it.id === 'knife'; })) ship += 12;
+        if (list.some(function (it) { return SPOONS[it.id]; })) ship += 5;
+        list.forEach(function (it) {
+          if (it.cat === 'cards' || it.cat === 'coins' || it.cat === 'money' || it.id === 'knife' || SPOONS[it.id]) return;
+          ship += shipOf(it);
+        });
+        return ship;
+      }
+      function usable(it) { return it && !it.sold && typeof it.value === 'number'; }
+      function loadCart() {
+        try {
+          var raw = JSON.parse(localStorage.getItem(LS_KEY) || '[]');
+          if (!Array.isArray(raw)) return [];
+          return raw.filter(function (id) { return usable(byId[id]); });
+        } catch (e) { return []; }
+      }
+      function saveCart() { try { localStorage.setItem(LS_KEY, JSON.stringify(cart)); } catch (e) {} }
+
+      var cart = loadCart();
+      var bar, barLabel, barTotal, panel, scrim, itemsEl, shipEl, totalEl, msgEl, altEl, checkoutBtn;
+
+      function items() { return cart.map(function (id) { return byId[id]; }); }
+      function itemsTotal() { return items().reduce(function (s, it) { return s + it.value; }, 0); }
+      function shipTotal() { return cartShipping(items()); }
+      function grandTotal() { return itemsTotal() + shipTotal(); }
+      function hasSpecial() { return items().some(function (it) { return isActualCost(it) || isBuyerShips(it); }); }
+
+      function render() {
+        var n = cart.length, grand = grandTotal();
+        barLabel.textContent = 'Cart · ' + n + (n === 1 ? ' item' : ' items');
+        barTotal.textContent = '$' + grand;
+        itemsEl.innerHTML = '';
+        if (!n) {
+          var empty = document.createElement('p');
+          empty.className = 'tp-cart-empty';
+          empty.textContent = 'Your cart is empty. Add any pieces you like as you browse — check out once when you are done.';
+          itemsEl.appendChild(empty);
+        }
+        items().forEach(function (it) {
+          var line = document.createElement('div');
+          line.className = 'tp-cart-line';
+          var name = document.createElement('span');
+          name.className = 'tp-line-name';
+          name.textContent = it.name;
+          var price = document.createElement('span');
+          price.className = 'tp-line-price';
+          price.textContent = '$' + it.value;
+          var rm = document.createElement('button');
+          rm.className = 'tp-line-remove';
+          rm.type = 'button';
+          rm.textContent = 'Remove';
+          rm.setAttribute('aria-label', 'Remove ' + it.name + ' from cart');
+          rm.addEventListener('click', function () { removeFromCart(it.id); });
+          line.appendChild(name); line.appendChild(price); line.appendChild(rm);
+          itemsEl.appendChild(line);
+        });
+        shipEl.textContent = shipTotal() === 0 && n ? 'FREE' : '$' + shipTotal();
+        totalEl.textContent = '$' + grand;
+        checkoutBtn.disabled = !n;
+        checkoutBtn.textContent = n ? 'Checkout with Card — $' + grand : 'Checkout with Card';
+        // Combined one-payment routes for the whole cart (always
+        // available; the way carts with actual-cost pieces settle).
+        var names = items().map(function (it) { return it.name; }).join(', ');
+        if (names.length > 180) names = names.slice(0, 177) + '...';
+        var venmo = altEl.querySelector('.tp-alt-venmo');
+        venmo.setAttribute('href', venmoUrl('Trading Post cart: ' + names, grand));
+        venmo.innerHTML = VENMO_ICON + 'Pay $' + grand + ' with Venmo — the whole cart';
+        var mail = altEl.querySelector('.tp-alt-mail');
+        mail.setAttribute('href', shipEmailUrl('Trading Post cart (' + n + (n === 1 ? ' item' : ' items') + ')', grand));
+        altEl.querySelector('.tp-alt-note').textContent =
+          'Cash App doesn\'t pre-fill the amount — enter $' + grand + ' yourself and put the item names in the payment note.';
+        refreshButtons();
+      }
+
+      function refreshButtons() {
+        document.querySelectorAll('[data-cart-add]').forEach(function (btn) {
+          var inCart = cart.indexOf(btn.getAttribute('data-cart-add')) !== -1;
+          btn.classList.toggle('in-cart', inCart);
+          if (btn.classList.contains('big')) {
+            var it = byId[btn.getAttribute('data-cart-add')];
+            btn.textContent = inCart ? 'In Cart — View Cart' : 'Add to Cart — $' + (it ? (it.value + shipOf(it)) : '');
+          } else {
+            btn.textContent = inCart ? 'In Cart — View' : 'Add to Cart';
+          }
+        });
+      }
+
+      function addToCart(id) {
+        if (cart.indexOf(id) === -1) { cart.push(id); saveCart(); }
+        render();
+      }
+      function removeFromCart(id) {
+        cart = cart.filter(function (x) { return x !== id; });
+        saveCart(); render();
+      }
+      function openPanel() { panel.classList.add('open'); scrim.classList.add('open'); }
+      function closePanel() { panel.classList.remove('open'); scrim.classList.remove('open'); }
+      function showMsg(text) { msgEl.textContent = text; msgEl.style.display = text ? 'block' : 'none'; }
+
+      function checkout() {
+        if (!cart.length) return;
+        if (hasSpecial()) {
+          altEl.classList.add('open');
+          showMsg('Some pieces in this cart ship at actual cost (or by your own arrangement for the pachislo), so card checkout can\'t take them. Pay the whole cart in one Venmo or Cash App payment below — Joshua confirms the exact shipping before anything goes out.');
+          return;
+        }
+        checkoutBtn.disabled = true;
+        checkoutBtn.textContent = 'Taking you to checkout…';
+        showMsg('');
+        fetch(CHECKOUT_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items: cart.slice() })
+        }).then(function (res) {
+          return res.json().then(function (data) { return { ok: res.ok, data: data }; });
+        }).then(function (r) {
+          if (r.ok && r.data && r.data.url) { window.location.href = r.data.url; return; }
+          throw new Error((r.data && r.data.error) || 'checkout_failed');
+        }).catch(function () {
+          checkoutBtn.disabled = false;
+          render();
+          altEl.classList.add('open');
+          showMsg('Card checkout for the whole cart isn\'t switched on yet — pay the whole cart in one Venmo or Cash App payment below, or use the pay buttons on each piece. Your cart is saved here.');
+        });
+      }
+
+      function init() {
+        document.addEventListener('click', function (e) {
+          var b = e.target && e.target.closest ? e.target.closest('[data-cart-add]') : null;
+          if (!b) return;
+          var id = b.getAttribute('data-cart-add');
+          if (!usable(byId[id])) return;
+          if (cart.indexOf(id) !== -1) { openPanel(); return; }
+          addToCart(id);
+        });
+
+        bar = document.createElement('div');
+        bar.id = 'tp-cart-bar';
+        bar.innerHTML = '<span class="tp-bar-label"></span><span class="tp-bar-total"></span>';
+        var viewBtn = document.createElement('button');
+        viewBtn.type = 'button';
+        viewBtn.textContent = 'View Cart';
+        viewBtn.addEventListener('click', openPanel);
+        bar.appendChild(viewBtn);
+        barLabel = bar.querySelector('.tp-bar-label');
+        barTotal = bar.querySelector('.tp-bar-total');
+        document.body.appendChild(bar);
+
+        scrim = document.createElement('div');
+        scrim.id = 'tp-cart-scrim';
+        scrim.addEventListener('click', closePanel);
+        document.body.appendChild(scrim);
+
+        panel = document.createElement('aside');
+        panel.id = 'tp-cart-panel';
+        panel.setAttribute('aria-label', 'Shopping cart');
+        panel.innerHTML =
+          '<div class="tp-cart-head"><h2>Your Cart</h2><button id="tp-cart-close" type="button" aria-label="Close cart">✕</button></div>' +
+          '<div id="tp-cart-items"></div>' +
+          '<div id="tp-cart-foot">' +
+          '<div class="tp-cart-row"><span class="t">Shipping — one charge for the whole order</span><span class="v" id="tp-cart-ship"></span></div>' +
+          '<div class="tp-cart-row grand"><span class="t">Total</span><span class="v" id="tp-cart-total"></span></div>' +
+          '<p class="tp-cart-note">One checkout for the whole cart. 30 or more cards ship free. Card checkout collects your shipping address; Venmo and Cash App never do — use the Step 2 button after paying there.</p>' +
+          '<button id="tp-checkout-btn" type="button">Checkout with Card</button>' +
+          '<p id="tp-cart-msg" role="status"></p>' +
+          '<div class="tp-cart-alt" id="tp-cart-alt">' +
+          '<p><strong>Or pay the whole cart in one payment:</strong></p>' +
+          '<a class="venmo-btn tp-alt-venmo" href="#" target="_blank" rel="noopener"></a>' +
+          '<a class="cashapp-btn tp-alt-cash" href="' + CASHAPP_URL + '" target="_blank" rel="noopener">' + CASHAPP_ICON + 'Pay with Cash App</a>' +
+          '<p class="tp-alt-note"></p>' +
+          '<a class="mail-btn tp-alt-mail" href="#">' + MAIL_ICON + 'Step 2: Send Joshua your shipping address</a>' +
+          '</div>' +
+          '</div>';
+        document.body.appendChild(panel);
+        itemsEl = panel.querySelector('#tp-cart-items');
+        shipEl = panel.querySelector('#tp-cart-ship');
+        totalEl = panel.querySelector('#tp-cart-total');
+        msgEl = panel.querySelector('#tp-cart-msg');
+        altEl = panel.querySelector('#tp-cart-alt');
+        checkoutBtn = panel.querySelector('#tp-checkout-btn');
+        panel.querySelector('#tp-cart-close').addEventListener('click', closePanel);
+        checkoutBtn.addEventListener('click', checkout);
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closePanel(); });
+
+        // The shelves re-render on search/filter — keep button states true.
+        var pending = false;
+        new MutationObserver(function () {
+          if (pending) return;
+          pending = true;
+          requestAnimationFrame(function () { pending = false; refreshButtons(); });
+        }).observe(document.body, { childList: true, subtree: true });
+
+        render();
+      }
+
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+      else init();
+    })();
+    </script>
+
 </body>
 </html>
