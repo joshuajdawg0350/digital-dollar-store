@@ -86,3 +86,4 @@
 @media (max-width:480px){
   #dds-cart-bar{left:8px;right:8px;transform:none;max-width:none;justify-content:space-between}
 }
+.pass .dds-add-cart{display:flex;justify-content:center;width:100%;max-width:26rem;margin:.4rem auto 0}

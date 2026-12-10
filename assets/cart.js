@@ -37,7 +37,9 @@
     '8x2cN56CdaYs8S9cdn3kt1t': { name: 'Watch Faces Pack 1', cents: 100 },
     'eVq00j3q15E8b0h4KV3kt1u': { name: 'Top 25 Templates Pack', cents: 100 },
     'fZu14n1hT7Mgb0h91b3kt1i': { name: 'Classic Games Pack', cents: 100 },
-    '9B6fZh8Kl6Ic0lDfpz3ku2L': { name: '10-Question Prompt Builder', cents: 1999 }
+    '9B6fZh8Kl6Ic0lDfpz3ku2L': { name: '10-Question Prompt Builder', cents: 1999 },
+    '9B6aEX1hT0jO9Wdcdn3ku2J': { name: 'Cross-Platform AI Prompt Generator', cents: 2999 },
+    'cNi9AT4u58Qk4BT7X73kt1C': { name: 'Arcade Day Pass', cents: 100 }
   };
 
   function money(cents) { return '$' + (cents / 100).toFixed(2); }
@@ -140,6 +142,23 @@
   }
 
   function init() {
+    // The arcade day pass: its buy buttons point at "#" and are wired
+    // to the pass's Stripe link by the arcade page's own script, so the
+    // link scan below cannot find them — give them an Add button here.
+    ['passBuyBtn', 'passBuyBtn2'].forEach(function (pid) {
+      var a = document.getElementById(pid);
+      if (!a || !a.parentElement) return;
+      if (a.parentElement.querySelector('.dds-add-cart[data-dds-id="cNi9AT4u58Qk4BT7X73kt1C"]')) return;
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'dds-add-cart';
+      btn.setAttribute('data-dds-id', 'cNi9AT4u58Qk4BT7X73kt1C');
+      btn.setAttribute('aria-label', 'Add Arcade Day Pass to cart');
+      btn.textContent = 'Add to Cart';
+      btn.addEventListener('click', function () { addToCart('cNi9AT4u58Qk4BT7X73kt1C'); });
+      a.insertAdjacentElement('afterend', btn);
+    });
+
     // Add-to-cart buttons beside every known product's Buy button.
     document.querySelectorAll('a[href*="buy.stripe.com/"], a[href*="jdawgs.gumroad.com/l/"]').forEach(function (a) {
       var id = slugOf(a);
