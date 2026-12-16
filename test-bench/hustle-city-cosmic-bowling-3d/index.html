@@ -943,7 +943,7 @@ function createThrow(ballDef, stats, params, pins, hookFactor) {
   return {
     ballDef, stats,
     ball: {
-      x: params.startX, z: -0.4,
+      x: Math.max(-LANE.halfWidth, Math.min(LANE.halfWidth, params.startX)), z: -0.4, // v30: a throw always starts ON the lane — a start past the edge (|x| > halfWidth + 0.015) latched the gutter on step one whatever the angle, so the outer stances could never reach the pins
       vx: v * Math.sin(ang), vz: v * Math.cos(ang),
       r: LANE.ballR, spin: params.hook, loftZ: params.loft * 6.0,
       airborne: params.loft > 0.03, inGutter: false, done: false, dist: 0,
@@ -1368,14 +1368,23 @@ function parseThrowWorld(samples, unproject) {
   const full = fitLinePCA(wpts);
   const quad = fitQuadLaunch(win(0, 0.6));
   const launch = (quad && quad.rms <= 0.09) ? quad : null;
-  const mid = fitLinePCA(win(0.31, 0.69));
   let angleDeg = null;
-  if (full && launch && mid) {
-    const gap = launch.angleDeg - full.angleDeg;
-    const d1 = gap === 0 ? 0 : -Math.sign(gap) * mid.angleDeg;
-    const lam = Math.max(0, Math.min(1, d1 / 2.0));
-    angleDeg = full.angleDeg + lam * gap * 1.05;
-  } else if (full) angleDeg = full.angleDeg;
+  /* v30 (2026-12-15, Joshua: "only got like five spots you can
+     actually hit... wherever you put your finger that's where that
+     ball goes"): the v27 blend is REMOVED. Measured on synthesized
+     flick streams run through this pipeline, the quadratic launch
+     read is dominated by the pull-back retrace hook — the finger
+     rising out of the dip hooks sideways in world space — so it
+     reports ~+/-9 deg for nearly every flick from an outer stance
+     and ~1/3 of the true angle from centre, and the gate (d1 from
+     the mid read) fires lam = 1 on ordinary flicks, importing that
+     bogus angle wholesale: inward flicks launched at the OPPOSITE
+     gutter, outward flicks squashed to a third of their angle. The
+     full-line PCA read was accurate to ~0.25 deg on every measured
+     stream. The ball now takes the fitted line, full stop; the
+     launch read survives only as the fallback when no line fit
+     exists. */
+  if (full) angleDeg = full.angleDeg;
   else if (launch) angleDeg = launch.angleDeg;
   else if (wpts.length >= 2) {
     const a = wpts[0], b = wpts[wpts.length - 1];
@@ -5649,7 +5658,7 @@ function gestureMoveSample(x, y, t) {
         // a player can line the ball up over either gutter and slide
         // it straight down the channel; the old +/-0.44 clamp kept
         // every stance on the lane boards
-        aim.startX = Math.max(-0.615, Math.min(0.615, aim.startX - apply * mppNow));
+        aim.startX = Math.max(-0.53, Math.min(0.53, aim.startX - apply * mppNow)); // v30: the stance stays ON the lane (LANE.halfWidth = 0.53) — the old +/-0.615 reach lined the ball up over the gutter, where the physics latches it into the channel on the first step
       } else {
         // same screen-true sign for the lane (angle) drag: drag
         // right, the aim angles toward the right of the screen
