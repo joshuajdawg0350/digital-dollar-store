@@ -7299,15 +7299,21 @@ body:has(#titleScreen.open) #topbar{position:relative;z-index:40}
 </style>
 
 <style>
-#hookBar{position:fixed;left:50%;transform:translateX(-50%);bottom:132px;z-index:40;display:none;align-items:center;gap:8px;
- background:rgba(5,10,22,.86);border:1px solid #38b6ff88;border-radius:999px;padding:7px 14px;color:#e8f4ff;
+/* 2026-12-18 URGENT (Joshua: "You can't even throw the ball after you
+   pick which hook"): the bar used to float at bottom:132px, squarely
+   over the ball. Throw handlers live on the GL canvas only, so a flick
+   starting on the ball hit the slider, never the canvas, and no gesture
+   ever started. The control now lives in the DECK (over the button row,
+   aim phase only) — off the lane, off the ball, off the flick. */
+#hookBar{position:fixed;left:8px;right:8px;bottom:calc(4px + env(safe-area-inset-bottom));height:41px;z-index:40;display:none;align-items:center;justify-content:center;gap:10px;
+ background:rgba(5,10,22,.97);border:1px solid #38b6ff88;border-radius:12px;padding:2px 14px;color:#e8f4ff;
  font:800 12px system-ui;letter-spacing:.12em;box-shadow:0 4px 18px #000a;touch-action:none}
-#hookBar input{width:150px;accent-color:#38b6ff;height:28px}
+#hookBar input{flex:1;max-width:230px;accent-color:#38b6ff;height:34px;touch-action:none;margin:0}
 #pinShow{position:fixed;inset:0;z-index:35;pointer-events:none;display:none}
 #pinShowTxt{position:fixed;left:0;right:0;top:16%;z-index:36;text-align:center;pointer-events:none;display:none;
  font:1000 54px system-ui;color:#fff;letter-spacing:.04em;text-shadow:0 0 18px #38b6ff,0 0 46px #ff2d78,0 3px 0 #123}
 </style>
-<div id="hookBar"><span>◀</span><input id="hookSlider" type="range" min="-100" max="100" value="0"><span>▶ HOOK</span></div>
+<div id="hookBar"><span>HOOK ◀</span><input id="hookSlider" type="range" min="-100" max="100" value="0" aria-label="Hook"><span>▶</span></div>
 <canvas id="pinShow"></canvas><div id="pinShowTxt"></div>
 <script>
 /* 2026-12-18 Joshua fix: truthful aim guide, explicit hook, pin show */
@@ -7315,7 +7321,42 @@ body:has(#titleScreen.open) #topbar{position:relative;z-index:40}
  window.__hookSet=0;
  const bar=document.getElementById('hookBar'), sl=document.getElementById('hookSlider');
  sl.addEventListener('input',()=>{window.__hookSet=sl.value/100;});
- ['pointerdown','touchstart'].forEach(e=>bar.addEventListener(e,ev=>ev.stopPropagation(),{passive:true}));
+ /* Throw can never be stranded by a control again:
+    (1) a flick starting anywhere in the stage/deck that is not a real
+        control is forwarded into the SAME gesture machine the canvas uses;
+    (2) a mostly-VERTICAL drag that starts on the slider is a throw, not
+        a hook pick — the hook value is restored and the flick takes over;
+    (3) the slider blurs on release, so focus/capture never lingers. */
+ const gl=document.getElementById('gl');
+ let fwdId=null, sliderPress=null;
+ const aiming=()=>typeof phase!=='undefined'&&phase==='aim'&&humanTurn();
+ document.addEventListener('pointerdown',e=>{
+   if(!aiming()||e.target===gl)return;
+   if(e.target===sl){sliderPress={id:e.pointerId,x:e.clientX,y:e.clientY,t:e.timeStamp,val:sl.value,hook:window.__hookSet};return;}
+   if(e.target.closest('button,input,a,.orb,.screen,#topbar'))return;
+   if(e.clientY<gl.getBoundingClientRect().top)return;
+   lastPointerT=performance.now();
+   if(gestureStart(e.clientX,e.clientY,e.timeStamp,e.pointerId,'pointer'))fwdId=e.pointerId;
+ },true);
+ document.addEventListener('pointermove',e=>{
+   if(sliderPress&&e.pointerId===sliderPress.id){
+     const dx=e.clientX-sliderPress.x, dy=e.clientY-sliderPress.y;
+     if(Math.abs(dy)>26&&Math.abs(dy)>Math.abs(dx)*1.15){
+       const sp=sliderPress; sliderPress=null;
+       sl.value=sp.val; window.__hookSet=sp.hook; try{sl.blur()}catch(_){}
+       lastPointerT=performance.now();
+       if(gestureStart(sp.x,sp.y,sp.t,sp.id,'pointer')){fwdId=sp.id;gestureMoveSample(e.clientX,e.clientY,e.timeStamp);}
+     }
+     return;
+   }
+   if(fwdId!==null&&e.pointerId===fwdId)gestureMoveSample(e.clientX,e.clientY,e.timeStamp);
+ },true);
+ const fwdEnd=cancelled=>e=>{
+   if(sliderPress&&e.pointerId===sliderPress.id){sliderPress=null;try{sl.blur()}catch(_){}}
+   if(fwdId!==null&&e.pointerId===fwdId){fwdId=null;gestureEnd(e.clientX,e.clientY,e.timeStamp,e.pointerId,'pointer',cancelled);}
+ };
+ document.addEventListener('pointerup',fwdEnd(false),true);
+ document.addEventListener('pointercancel',fwdEnd(true),true);
  // aim guide dots — stepped through the REAL physics, no pins, preset aim+hook
  const dots=[];
  try{
