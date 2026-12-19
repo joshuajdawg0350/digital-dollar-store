@@ -1,16 +1,9 @@
 "use strict";
-const CACHE = "hcdp-v2";
-const ASSETS = [
-  "./",
-  "./index.html",
-  "./game-core.js",
-  "./manifest.webmanifest",
-  "./assets/room-backdrop.webp",
-  "./assets/house-chrome-deck.webp",
-  "./icons/icon-180.png",
-  "./icons/icon-192.png",
-  "./icons/icon-512.png"
-];
+const CACHE = "hcdp-v2-3d";
+const ASSETS = ["./","./index.html","./game-core.js","./manifest.webmanifest",
+ "./assets/casino-floor.webp","./assets/marquee-skyline.webp","./assets/side-skin.webp",
+ "./assets/court-j.webp","./assets/court-q.webp","./assets/court-k.webp","./assets/house-chrome-deck.webp",
+ "./icons/icon-180.png","./icons/icon-192.png","./icons/icon-512.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
