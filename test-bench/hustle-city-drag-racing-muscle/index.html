@@ -19,6 +19,10 @@ h1,h2{font-family:"Arial Black",Arial,sans-serif;margin:0;letter-spacing:.5px}
 .logoJ{color:#dbe9f7;text-shadow:0 1px 0 #000,0 0 10px rgba(43,140,255,.7);font-family:"Arial Black",Arial;font-size:30px;line-height:1;padding:2px 9px;border:2px solid #9db8d4;border-radius:9px;background:linear-gradient(180deg,#22344a,#060a12)}
 .topbar h2{font-size:clamp(16px,3.4vw,24px);flex:1}
 .cash{font-family:"Arial Black",Arial;color:#5fd06a;font-size:clamp(15px,3vw,20px);white-space:nowrap}
+.arcadeBtn{display:inline-flex;align-items:center;gap:5px;background:#0a1424;border:2px solid #2b8cff;color:#fff;border-radius:10px;font-family:"Arial Black",Arial;font-size:13px;padding:8px 12px;text-decoration:none;white-space:nowrap;box-shadow:0 0 14px rgba(43,140,255,.3)}
+.arcadeBtn:active{transform:translateY(2px)}
+#arcadeTitle{position:absolute;top:calc(12px + env(safe-area-inset-top));left:12px;z-index:6}
+@media (max-width:620px){#titleIn{padding-top:58px!important}#scr-garage .logoJ{display:none}#scr-garage .topbar{gap:7px;padding:10px 9px}.arcadeBtn{font-size:11.5px;padding:7px 9px}}
 .iconbtn{background:#0a1424;border:2px solid #2b5c8f;color:#fff;border-radius:10px;font-size:17px;padding:7px 12px;cursor:pointer;font-family:"Arial Black",Arial}
 /* TITLE */
 #scr-title{background:#000}
@@ -112,7 +116,7 @@ table.slip th{font-family:"Arial Black",Arial;font-size:13px}
 }
 </style></head><body><div id="app">
 
-<section class="scr" id="scr-title"><div id="titleBg"></div><div id="titleIn">
+<section class="scr" id="scr-title"><div id="titleBg"></div><a class="arcadeBtn" id="arcadeTitle" href="https://digitaldollarstore.org/arcade/inside.html">← ARCADE</a><div id="titleIn">
   <div><div class="kicker">J-DAWGS INDUSTRIES LLC PRESENTS</div>
   <h1><span class="chrome">HUSTLE CITY</span><br><span class="chrome">DRAG</span> <span class="red">RACING</span></h1></div>
   <img src="assets/player-stage5.png" alt="The black Charger, pro drag" style="margin-top:auto;width:min(920px,97vw);max-height:30dvh;object-fit:contain;filter:drop-shadow(0 16px 12px rgba(0,0,0,.85))">
@@ -131,7 +135,7 @@ table.slip th{font-family:"Arial Black",Arial;font-size:13px}
 </section>
 
 <section class="scr" id="scr-garage">
-  <div class="topbar"><button class="iconbtn" id="garageBack">‹</button><div class="logoJ">J</div><h2 class="chrome">GARAGE</h2><div class="cash" data-cash></div><button class="iconbtn" data-go="ladder">RACE ›</button></div>
+  <div class="topbar"><button class="iconbtn" id="garageBack">‹</button><div class="logoJ">J</div><h2 class="chrome">GARAGE</h2><a class="arcadeBtn" id="arcadeGarage" href="https://digitaldollarstore.org/arcade/inside.html">← ARCADE</a><div class="cash" data-cash></div><button class="iconbtn" data-go="ladder">RACE ›</button></div>
   <div id="garageIn">
     <div id="garageCar"><img id="garageImg" alt="Your Charger"></div>
     <h2 id="garageName" class="chrome"></h2><div id="garageDesc"></div>
