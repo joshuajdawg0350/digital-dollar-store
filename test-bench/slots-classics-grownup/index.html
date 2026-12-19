@@ -428,6 +428,17 @@ body{background:#02040a}
 .lamp{font-size:8.5px;letter-spacing:.07em}
 .meter label{font-size:8px;letter-spacing:.18em;text-indent:.18em;white-space:nowrap}
 #roomLights{animation-duration:3.2s}
+</style><style>
+/* Joshua 2026-12-19: no bulb/chase lights anywhere — clean chrome + glass */
+.bulb{display:none!important}
+#roomLights{display:none!important}
+#marquee{inset:4px;border:1px solid #d7e4f2;
+ box-shadow:0 0 0 2px #39465a,0 0 0 4px #aebdcf,0 0 0 6px #202a3a,0 0 0 7px #070a11,
+ 0 12px 24px rgba(0,0,0,.9),0 0 34px rgba(0,130,255,.32),inset 0 0 46px #000,inset 0 -22px 30px rgba(0,0,0,.75),
+ inset 0 1px 0 rgba(255,255,255,.75)}
+#marqueeWrap.chromeWin #marquee{animation:chromeWinGlow .5s ease-in-out infinite alternate}
+@keyframes chromeWinGlow{from{box-shadow:0 0 0 2px #39465a,0 0 0 4px #cfe0f2,0 0 0 6px #202a3a,0 12px 24px rgba(0,0,0,.9),0 0 34px rgba(0,150,255,.55),inset 0 0 46px #000}
+ to{box-shadow:0 0 0 2px #5a6d88,0 0 0 4px #ffffff,0 0 0 6px #2c3a50,0 12px 24px rgba(0,0,0,.9),0 0 72px rgba(40,180,255,.95),0 0 110px rgba(0,230,150,.35),inset 0 0 30px rgba(0,20,40,.6)}}
 </style></head><body>
 <div id="room"></div><div id="roomLights"></div>
 <div id="app">
@@ -1694,28 +1705,11 @@ function showPay(){
  $('newGame').onclick=()=>{if(busy)return;S.credits=1000;S.lineBet=1;S.unlocked=1000;spinWin=0;highlight=null;
   meters();setControls();save();ov.classList.remove('show');msg('FRESH STACK · GOOD LUCK','hot');AU.fanfare(false)};
 }
-/* ---------- marquee chase lights ---------- */
-let bulbs=[],chaseStep=0,chaseFast=0;
-function buildBulbs(){
- const wrap=$('marqueeWrap');wrap.querySelectorAll('.bulb').forEach(b=>b.remove());bulbs=[];
- const w=wrap.clientWidth,h=wrap.clientHeight;if(!w)return;
- const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
- const path=document.createElementNS('http://www.w3.org/2000/svg','path');
- const x=6,y=6,ww=w-12,hh=h-12,r=Math.min(58,hh/2);
- path.setAttribute('d',`M ${x+r} ${y} H ${x+ww-r} A ${r} ${r} 0 0 1 ${x+ww} ${y+r} V ${y+hh-14} A 14 14 0 0 1 ${x+ww-14} ${y+hh} H ${x+14} A 14 14 0 0 1 ${x} ${y+hh-14} V ${y+r} A ${r} ${r} 0 0 1 ${x+r} ${y} Z`);
- svg.style.cssText='position:absolute;width:0;height:0';svg.appendChild(path);wrap.appendChild(svg);
- const L=path.getTotalLength(),n=Math.max(22,Math.round(L/34));
- for(let i=0;i<n;i++){const p=path.getPointAtLength(L*i/n),b=document.createElement('div');
-  b.className='bulb'+(i%3===1?' b':i%3===2?' r':'');b.style.left=p.x+'px';b.style.top=p.y+'px';
-  wrap.appendChild(b);bulbs.push(b)}
- svg.remove();
-}
-function chaseBurst(ms){chaseFast=Math.max(chaseFast,Date.now()+(ms||2200))}
-setInterval(()=>{
- chaseStep++;
- const fast=Date.now()<chaseFast;
- bulbs.forEach((b,i)=>b.classList.toggle('off',fast?(i+chaseStep)%2===0:(i+chaseStep)%3===0));
-},95);
+/* ---------- marquee: clean chrome + glass (Joshua 2026-12-19: no light-up bulbs) ---------- */
+function buildBulbs(){ const w=$('marqueeWrap'); if(w)w.querySelectorAll('.bulb').forEach(b=>b.remove()); }
+let _chromeT=null;
+function chaseBurst(ms){ const w=$('marqueeWrap'); if(!w)return; w.classList.add('chromeWin');
+ clearTimeout(_chromeT); _chromeT=setTimeout(()=>w.classList.remove('chromeWin'),ms||2200); }
 /* ---------- pull arm: drag it down with your thumb ---------- */
 let armPull=0,armDrag=null,armSpring=null;
 function layoutArm(pull){

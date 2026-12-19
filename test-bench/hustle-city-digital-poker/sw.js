@@ -1,5 +1,5 @@
 "use strict";
-const CACHE = "hcdp-v2-3d";
+const CACHE = "hcdp-v3-nobulbs";
 const ASSETS = ["./","./index.html","./game-core.js","./manifest.webmanifest",
  "./assets/casino-floor.webp","./assets/marquee-skyline.webp","./assets/side-skin.webp",
  "./assets/court-j.webp","./assets/court-q.webp","./assets/court-k.webp","./assets/house-chrome-deck.webp",

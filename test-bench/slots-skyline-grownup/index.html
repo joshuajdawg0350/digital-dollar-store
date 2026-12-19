@@ -649,7 +649,20 @@ body.celebrate #spinBtn{animation:spinGlow .18s infinite alternate}
 </style>
 <style>#title h1{font-size:clamp(25px,min(9vw,5.1dvh),42px);line-height:.94}#title{padding:10px 8px}#title .sub{font-size:clamp(11px,min(4vw,2.2dvh),18px)}</style>
 <style>#backBtn{width:auto;padding:0 9px;font-size:10.5px;letter-spacing:1px;white-space:nowrap}.topbar{gap:6px}.topbar .iconbtn{flex:0 0 auto}.brand{font-size:8.5px;letter-spacing:.7px;gap:5px;min-width:0}.chromeDollar{width:25px;height:25px;flex:0 0 25px}</style>
-</head>
+<style>
+/* Joshua 2026-12-19: no bulb/chase lights, no segmented LED columns, no bokeh dots — clean chrome + glass */
+.bulb,.bulbs{display:none!important}
+#casino:before{display:none!important}
+#cab:after{background:
+  linear-gradient(180deg,#e8f2fc,#8fa6bf 18%,#334257 50%,#9db4cc 82%,#e8f2fc) left 4px top 70px/4px calc(100% - 96px) no-repeat,
+  linear-gradient(180deg,#e8f2fc,#8fa6bf 18%,#334257 50%,#9db4cc 82%,#e8f2fc) right 4px top 70px/4px calc(100% - 96px) no-repeat,
+  linear-gradient(90deg,rgba(24,155,255,.35),transparent 32px,transparent calc(100% - 32px),rgba(24,155,255,.35)),
+  radial-gradient(70% 26% at 50% 0%,rgba(90,190,255,.32),transparent 72%),
+  radial-gradient(60% 18% at 50% 100%,rgba(255,45,75,.14),transparent 75%)}
+#marquee{border:2px solid #d7e4f2}
+body.celebrate #marquee{animation:chromeWinGlowS .45s ease-in-out infinite alternate}
+@keyframes chromeWinGlowS{from{filter:brightness(1.05)}to{filter:brightness(1.35)}}
+</style></head>
 <body>
 <div id="casino"></div><div class="spill" id="spillL"></div><div class="spill" id="spillR"></div><div id="floorGlow"></div>
 <div id="cab">
@@ -660,9 +673,7 @@ body.celebrate #spinBtn{animation:spinGlow .18s infinite alternate}
   <button class="iconbtn" id="infoBtn" aria-label="Paytable and how to play">i</button>
  </div>
  <div id="marquee">
-  <div class="bulbs top" id="bulbsT"></div>
   <div id="title"><div class="kick">HUSTLE CITY SLOTS</div><h1>MIDNIGHT<br>SKYLINE</h1><div class="sub">★ VAULT CITY ★</div></div>
-  <div class="bulbs bot" id="bulbsB"></div>
  </div>
  <div id="fsBar"></div>
  <div id="deck">
@@ -1423,8 +1434,7 @@ function buildCabinet(){
   $("#featMoon .fArt").style.backgroundImage="url("+ART.S+")";
   $("#featSkull .fArt").style.backgroundImage="url("+ART.V+")";
   $("#featHeist .fArt").style.backgroundImage="url("+ART.H+")";
-  ["#bulbsT","#bulbsB"].forEach((sel,r)=>{ const row=$(sel);
-    for(let i=0;i<17;i++){const b=document.createElement("div");b.className="bulb"+((i+r)%5===2?" r":"");row.appendChild(b);} });
+   /* Joshua 2026-12-19: bulb rows removed — clean chrome + glass */
   const reels=$("#reels");
   for(let r=0;r<5;r++){const d=document.createElement("div");d.className="reel";d.innerHTML='<div class="strip"></div>';
     reels.appendChild(d);reelEls.push(d);}
