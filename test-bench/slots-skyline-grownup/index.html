@@ -241,7 +241,7 @@ h2.sec{font-family:"Arial Black",Arial;letter-spacing:2px;font-size:16px;color:#
 <body>
 <div id="cab">
  <div class="topbar">
-  <button class="iconbtn" id="backBtn" aria-label="Back">‹</button>
+  <button class="iconbtn" id="backBtn" aria-label="Back to the arcade">&#8592; ARCADE</button>
   <div class="brand"><div class="chromeDollar"><span>$</span></div>J-DAWGS INDUSTRIES LLC</div>
   <button class="iconbtn" id="soundBtn" aria-label="Sound on or off">♪</button>
   <button class="iconbtn" id="infoBtn" aria-label="Paytable and how to play">i</button>
@@ -957,7 +957,7 @@ $("#maxBtn").onclick=()=>{ if(busy)return; ac(); S.bet=S.unlocked; coinPing(5); 
 $("#newGame").onclick=()=>{ if(busy)return; S.bal=1000; S.bet=1; S.unlocked=5; clearWinShow();
   updateMeters(0); banner("FRESH 1,000 — THE CITY IS YOURS","hot"); coinRain(30); };
 $("#soundBtn").onclick=()=>{ S.sound=!S.sound; if(!S.sound)stopRoll(); updateMeters(); if(S.sound)coinPing(3); };
-$("#backBtn").onclick=()=>{ if(history.length>1)history.back(); else location.href="https://digitaldollarstore.org/"; };
+$("#backBtn").onclick=()=>{ location.href="https://digitaldollarstore.org/arcade/inside.html"; };
 document.addEventListener("keydown",e=>{
   if(e.code==="Space"&&!$("#bonusOv").classList.contains("on")&&!$("#payOv").classList.contains("on")){
     e.preventDefault(); if(spinning)stopReels(); else doSpin(); }});
@@ -1020,4 +1020,7 @@ if(new URLSearchParams(location.search).get("test")==="1"){
 }
 
 </script>
+<!-- ARCADE-BACK 2026-12-18 -->
+<style id="jd-arcade-back-style">#backBtn{width:auto!important;min-width:0!important;flex:0 0 auto!important;height:44px!important;min-height:44px;padding:0 12px!important;border-radius:999px!important;border:2px solid #2f7bff!important;background:#000!important;color:#fff!important;font:700 12px/1.1 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif!important;letter-spacing:.03em;white-space:nowrap;touch-action:manipulation;box-sizing:border-box;display:flex;align-items:center;justify-content:center;text-decoration:none}#backBtn:active{background:#2f7bff!important}#brand,.brand{letter-spacing:.12em!important;min-width:0;overflow:hidden}.brand{font-size:8.5px!important;white-space:nowrap}</style>
+<!-- /ARCADE-BACK -->
 </body></html>

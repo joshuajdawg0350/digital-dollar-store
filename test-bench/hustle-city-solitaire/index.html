@@ -198,9 +198,9 @@ footer.note{margin-top:12px; font-size:12px; color:#6f8699; text-align:center; l
 #hcNavStrip a{display:flex;align-items:center;min-height:40px;padding:8px 14px;background:#000;color:#fff;border:2px solid #2f7bff;border-radius:10px;font-weight:700;font-size:13px;line-height:1.1;letter-spacing:.04em;text-decoration:none;-webkit-tap-highlight-color:transparent;white-space:nowrap}
 #hcNavStrip a:active{background:#2f7bff;color:#fff}
 </style>
-<div id="hcNavStrip"><a id="hcBackBtn" href="https://digitaldollarstore.org/arcade/">&#8592; BACK TO ARCADE</a><a id="hcExitBtn" href="https://digitaldollarstore.org/">EXIT &#10005;</a></div>
+<div id="hcNavStrip"><a id="hcBackBtn" href="https://digitaldollarstore.org/arcade/inside.html">&#8592; BACK TO ARCADE</a><a id="hcExitBtn" href="https://digitaldollarstore.org/">EXIT &#10005;</a></div>
 <script>(function(){
-  try{if(localStorage.getItem("hcArcadeOwner")==="1"||localStorage.getItem("hcFamilyArcade")==="1"){var b=document.getElementById("hcBackBtn");if(b)b.href="https://digitaldollarstore.org/family-arcade/";var s=document.querySelectorAll(".hcSmartBack");for(var i=0;i<s.length;i++)s[i].href="https://digitaldollarstore.org/family-arcade/";}}catch(e){}
+  /* owner family-arcade rewrite removed 2026-12-18: Back always returns inside the arcade */
   /* Some games swallow page taps/clicks for their own controls. The strip's
      links navigate on touchend/click at the strip itself, so Back and Exit
      always work, even inside those games. */

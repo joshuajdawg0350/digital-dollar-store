@@ -211,7 +211,7 @@ body{font-family:"Avenir Next","Segoe UI",system-ui,Arial,sans-serif;color:#fff;
 </style></head><body>
 <div id="app">
  <div id="topbar">
-  <button class="round" id="backBtn" aria-label="Back">&#8592;</button>
+  <button class="round" id="backBtn" aria-label="Back to the arcade">&#8592; ARCADE</button>
   <div id="brand"><b>J-DAWGS</b> INDUSTRIES LLC</div>
   <button class="round" id="soundBtn" aria-label="Sound on or off">&#128266;</button>
   <button class="round" id="payBtn" aria-label="Paytable and how to play">i</button>
@@ -1090,7 +1090,7 @@ function init(){
   $('soundBtn').textContent=S.sound?'\u{1F50A}':'\u{1F507}';save();if(S.sound)AU.click()};
  $('payBtn').onclick=()=>{AU.init();AU.click();showPay()};
  $('backBtn').onclick=()=>{AU.click();if($('payOv').classList.contains('show')){$('payOv').classList.remove('show');return}
-  if(history.length>1)history.back();else location.href='../'};
+  location.href='https://digitaldollarstore.org/arcade/inside.html'};
  $('cabinet').addEventListener('pointerdown',()=>{if($('winShow').classList.contains('show'))skipShow=true});
  document.addEventListener('keydown',e=>{
   if(e.code==='Space'||e.code==='Enter'){e.preventDefault();AU.init();spinAnim?stopNow():play()}
@@ -1188,4 +1188,7 @@ window.__test={
 };
 init();
 
-</script></body></html>
+</script><!-- ARCADE-BACK 2026-12-18 -->
+<style id="jd-arcade-back-style">#backBtn{width:auto!important;min-width:0!important;flex:0 0 auto!important;height:44px!important;min-height:44px;padding:0 12px!important;border-radius:999px!important;border:2px solid #2f7bff!important;background:#000!important;color:#fff!important;font:700 12px/1.1 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif!important;letter-spacing:.03em;white-space:nowrap;touch-action:manipulation;box-sizing:border-box;display:flex;align-items:center;justify-content:center;text-decoration:none}#backBtn:active{background:#2f7bff!important}#brand,.brand{letter-spacing:.12em!important;min-width:0;overflow:hidden}.brand{font-size:8.5px!important;white-space:nowrap}</style>
+<!-- /ARCADE-BACK -->
+</body></html>
