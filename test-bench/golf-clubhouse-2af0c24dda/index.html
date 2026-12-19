@@ -285,6 +285,12 @@ table.card tr:last-child td:not(.tot){color:#0a624b;background:#edf2df}
  #hint{width:calc(100% - 190px);font-size:10.5px}#hint b{font-size:13px}#hint em{font-size:10px}
 }
 @media(pointer:fine){#hint em{font-size:0}#hint em:after{content:'Right-drag to look';font:400 11px/1.4 Arial}}
+/* 2026-12-19 v2.4: zoom toggle, cup-distance readout, hole fade */
+#btn-zoom{position:absolute;right:max(12px,env(safe-area-inset-right,0px));top:calc(138px + var(--base));z-index:30;pointer-events:auto;min-height:44px;padding:8px 14px!important;font-size:15px!important;letter-spacing:.05em;touch-action:none}
+#putt-info{position:absolute;left:max(12px,env(safe-area-inset-left,0px));top:calc(144px + var(--base));z-index:30;pointer-events:none;font:800 14px/1.2 Club,Arial,sans-serif;letter-spacing:.07em;color:#fff;text-shadow:0 2px 5px #02140f,0 0 12px #02140f;background:#031b17b8;border:1px solid #ffffff38;border-radius:999px;padding:7px 12px}
+#putt-info:empty{display:none}
+#hole-fade{position:fixed;inset:0;background:#02100d;opacity:0;pointer-events:none;z-index:60}
+@media(max-height:520px){#btn-zoom{top:calc(58px + var(--base))}#putt-info{top:calc(64px + var(--base))}}
 /* 2026-12-18: skip the walk between holes; readable power */
 #btn-skip-walk{position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:calc(24px + var(--floor));z-index:70;min-height:68px;min-width:152px;padding:10px 22px;font-size:26px;letter-spacing:.06em;touch-action:none;flex-direction:column;gap:2px}
 #btn-skip-walk small{display:block;font:700 10px/1.2 Arial,sans-serif;letter-spacing:.14em;opacity:.75}
@@ -476,12 +482,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     </svg>
     <i id="azimuth"></i><div class="puck">AIM</div>
   </div>
+  <div id="putt-info"></div>
+  <button id="btn-zoom" class="btn ghost small" aria-label="Camera zoom: auto, close, or wide">ZOOM · AUTO</button>
   <div id="play-btns">
     <button class="btn ghost small" id="btn-restart-hole"><span>↻</span> HOLE</button>
     <button class="btn ghost small" id="btn-back-map"><span>←</span> BACK</button>
   </div>
 </div>
 
+<div id="hole-fade"></div>
 <button id="btn-skip-walk" class="btn hidden">SKIP &#9656;&#9656;<small>TAP ANYWHERE</small></button>
 
 <!-- TITLE -->
@@ -494,8 +503,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
  <div class="clubhouse">
   <div class="meta">9 HOLES <i></i> PAR 24 <i></i> PUTTING ONLY</div>
   <button class="btn play" id="btn-play">PLAY MINI GOLF <span>→</span></button>
-  <div class="howto"><svg width="27" height="27" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="20" r="4"/><path d="M12 16L23 5M16 5H23V12"/></svg><div><b>Slide side to side to aim</b> &mdash; the arrow swings a full 360&deg;, a little slide for a little move. The AIM pad points it anywhere fast.<br>Hold <strong>POWER</strong>, watch the %, release to putt. Tap <strong>SKIP</strong> to skip the walk between holes.</div></div>
-  <div class="demo-badge">DEMO · NOT FOR SALE</div>
+  <div class="howto"><svg width="27" height="27" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="20" r="4"/><path d="M12 16L23 5M16 5H23V12"/></svg><div><b>Slide side to side to aim</b> &mdash; the arrow swings a full 360&deg;, a little slide for a little move. The AIM pad points it anywhere fast.<br>Hold <strong>POWER</strong>, watch the %, release to putt. The camera <strong>zooms right to your putt</strong> — the <strong>ZOOM</strong> button switches close / wide / auto.</div></div>
   <div class="brand">J-DAWGS INDUSTRIES LLC</div>
  </div>
 
@@ -1346,7 +1354,9 @@ function setAim(dir,len,power){
  aimHeadMat.color.setHex(power>0?0xff6a1f:0xffd23e);
  aimHead=new T.Mesh(tip,aimHeadMat);
  aimHead.position.set(S.B.x+dir.dx*(len+.18),headY,S.B.z+dir.dz*(len+.18));
- aimHead.quaternion.setFromUnitVectors(V(0,1),axis);aimHead.renderOrder=21;scene.add(aimHead)
+ aimHead.quaternion.setFromUnitVectors(V(0,1),axis);aimHead.renderOrder=21;
+ if(typeof cupDist==='function'&&cupDist()<=5)aimHead.scale.setScalar(.68); /* v2.4: arrow, not a traffic cone */
+ scene.add(aimHead)
 }
 function clearAim(){ if(aimLine){ scene.remove(aimLine); aimLine.geometry.dispose(); aimLine.dispose();aimLine=null; }
 
@@ -2571,7 +2581,10 @@ function updateAvatar(dt){
     AV.lie=null;
     const d=Math.hypot(B.x-lie.x,B.z-lie.z);
     const returned=!lie.transport&&(lie.back>.09||d<.65);
-    if(returned||lie.transport||trailCrossesObstacle()){ /* v2: never walk the ball's line over an obstacle */
+    /* v2.4 (Joshua: the walking is ridiculous): EVERY rest fades him to
+       the ball in 0.48 s. The trail replay that locked input for 2-5 s
+       after a long roll is gone; he never walks over an obstacle either. */
+    if(true){
       // Do not replay any part of an out-and-back route. Re-address
       // the actual resting ball, keeping the contact point untouched.
       AV.trail.length=0;
@@ -3970,6 +3983,21 @@ const hole=(i)=>HOLES[i].def, hgrp=(i)=>HOLES[i].group;
 
 HOLES.forEach(({def,group},i)=>{finishHole(group,def,i);batch(group);shadowsIn(group)});
 function shotSpeed(power){ return MAX_SPEED * Math.pow(power, 0.9); }
+/* v2.4 CLOSE PUTT POWER (disclosed): within 5 units of the cup the whole
+   gauge is rescaled to the putt in front of you, so a tap-in is a real
+   hold-and-release instead of a 0.24 s sliver under the mis-tap floor.
+   Full bar still blasts well past the cup if the line is wrong (about
+   2.5x the distance), and short is still short — the line and the pace
+   are both still the player's. Beyond 5 units nothing changes at all. */
+function cupDist(){ return (S.B&&S.H) ? Math.hypot(S.B.x-S.H.cup.x, S.B.z-S.H.cup.z) : 99; }
+function closePutt(){ return cupDist() <= 5; }
+function shotSpeedFor(power){
+  const d = cupDist();
+  /* same level only: a ball below the crater rim or up the spiral is
+     "close" on the map but still needs the whole gauge to get there */
+  const level = S.B && S.H && Math.abs(S.B.y - S.H.cup.y) < 1.2;
+  return (d <= 5 && level) ? (3.4 + 1.7*d) * Math.pow(power, 0.9) : shotSpeed(power);
+}
 function totalScore(){ return S.scores.reduce((a,b)=>a+(b||0), 0); }
 function totalPar(){ return HOLES.reduce((a,h)=>a+h.def.par, 0); }
 function currentHoleIdx(){ const i = S.scores.findIndex(s=>s===null); return i===-1 ? 8 : i; }
@@ -4022,7 +4050,7 @@ function aimAtCup(){
 let previousFinish=-1;
 function loadHole(i){
   const previous=S.screen==='done'?S.holeIdx:previousFinish;previousFinish=-1;
-  stopLook();homePad();endStroll();clearAim();aimKey='';S.drag=null;
+  stopLook();homePad();endStroll();clearAim();aimKey='';S.drag=null;view.key='';
   resetLens();
   $('hint').style.opacity='1';
   S.holeIdx = i;
@@ -4053,6 +4081,8 @@ function loadHole(i){
 }
 function startPlay(){
   if(tour.journey)return;
+  if(typeof holeCardTimer!=='undefined'){clearTimeout(holeCardTimer);holeCardTimer=null;}
+  $('overlay-intro').classList.remove('stroll');
   endStroll();clearView();
   $('overlay-intro').classList.add('hidden');
   $('hud').classList.remove('hidden');
@@ -4099,6 +4129,16 @@ function showFinal(){
 $('btn-play').addEventListener('click', ()=>{ renderMap(); showScreen('screen-map'); });
 $('btn-map-back').addEventListener('click', ()=>showScreen('screen-title'));
 $('btn-tee').addEventListener('click', startPlay);
+/* v2.4: persistent zoom you can aim and shoot from — AUTO / CLOSE / WIDE.
+   Controls and the aim line stay live in every mode. */
+$('btn-zoom').addEventListener('click', e=>{
+  e.preventDefault();
+  view.mode = view.mode === 'auto' ? 'close' : view.mode === 'close' ? 'wide' : 'auto';
+  $('btn-zoom').textContent = 'ZOOM · ' + view.mode.toUpperCase();
+  view.nonce++; aimKey = ''; clearView();
+});
+/* tap anywhere on a hole card = play now, never wait on a card */
+$('overlay-intro').addEventListener('pointerdown', e=>{ if(e.target.id !== 'btn-tee') startPlay(); });
 $('btn-back-map').addEventListener('click', ()=>{ clearAim(); renderMap(); showScreen('screen-map'); });
 $('btn-restart-hole').addEventListener('click', ()=>loadHole(S.holeIdx));
 $('btn-done-map').addEventListener('click', ()=>{ renderMap(); showScreen('screen-map'); });
@@ -4118,6 +4158,11 @@ $('btn-again').addEventListener('click', ()=>{
    CHARGE_TIME seconds (slow + smooth so soft putts are easy to dial), let
    go and the golfer swings at exactly that charge. */
 const CHARGE_TIME = 2.4;
+/* v2.4 aim-camera state: AUTO goes to the ball scaled by cup distance,
+   CLOSE is always tight on the ball, WIDE is the old whole-hole shot.
+   cur = pose on screen now, last = last rendered pose (transition start,
+   so the camera never jumps), t = transition progress. */
+const view = { mode:'auto', key:'', t:1, from:null, to:null, cur:null, last:null, nonce:0 };
 const raycaster = new THREE.Raycaster();
 function pointerWorld(e){
   const r = renderer.domElement.getBoundingClientRect();
@@ -4149,7 +4194,10 @@ function refreshAim(){
   if(key === aimKey) return;
   aimKey = key; bearing();
   /* true direction, stopping at the first wall the ball would meet */
-  const L = Math.max(.7, aimCapLength(S.H, S.B.x, S.B.z, S.aim.dx, S.aim.dz, 10));
+  let L = Math.max(.7, aimCapLength(S.H, S.B.x, S.B.z, S.aim.dx, S.aim.dz, 10));
+  /* v2.4: close to the cup the guide ends just past the cup, so the arrow
+     the player is steering by is actually on the zoomed screen. */
+  if(cupDist() <= 5) L = Math.min(L, Math.max(1.0, cupDist() + 0.8));
   setAim(S.aim, L, power);
 }
 /* 2026-12-18 (Joshua: "a lot more accurate ... aim it a lot easier 360
@@ -4167,13 +4215,16 @@ function refreshAim(){
      stance, so aiming never fights his shuffle; he lines up as you go.
    S.aim stays the single unit vector the guide draws and physics fires. */
 const AIM_DEG_PER_PX = 0.25;
+/* v2.4: zoomed in on a close putt the slide gets twice as fine — a thumb
+   nudge is a nudge, not a miss. The AIM pad still points anywhere fast. */
+function aimDegPerPx(){ return (closePutt() || view.mode === 'close') ? 0.12 : AIM_DEG_PER_PX; }
 function avAtBall(){
   return AV.mode === 'idle' && !AV.trail.length && !AV.pending && !!S.B &&
          Math.hypot(AV.x-S.B.x, AV.z-S.B.z) < 1.6;
 }
 function rotateAimPx(px){
   if(!S.aim || !px) return;
-  const a = Math.atan2(S.aim.dx, S.aim.dz) - px*AIM_DEG_PER_PX*Math.PI/180;
+  const a = Math.atan2(S.aim.dx, S.aim.dz) - px*aimDegPerPx()*Math.PI/180;
   S.aim = { dx: Math.sin(a), dz: Math.cos(a) };
   refreshAim();
 }
@@ -4227,7 +4278,7 @@ function chargeFire(){
   if(S.screen !== 'play' || !S.B || S.B.mode !== 'aim' || !avAtBall() || AV.pending){ refreshAim(); return; }
   if(p < 0.04 || !S.aim){ refreshAim(); return; } /* a tap too short to mean it — no stroke spent */
   if(!AV.ready) avPlaceAtStance(); /* he had the whole charge to line up; never eat the shot */
-  const sp = shotSpeed(p);
+  const sp = shotSpeedFor(p); /* v2.4: close gauge rescaled to the putt */
   S.strokes++;
   $('stroke-pill').textContent = 'STROKE '+(S.strokes+1);
   /* the golfer swings — the ball launches when the putter comes through */
@@ -4326,8 +4377,14 @@ let looking=false,prior=null;
 function enterLook(x,y,span,mouse){
  if(!S.B||S.screen!=='play'||S.charging||AV.pending||steering||S.B.mode!=='aim')return;
  if(prior&&S.drag){S.aim=prior;refreshAim()}
- S.drag=null;looking=true;tour.look={x,y,span,yaw:0,dist:6.42,pitch:.28,mouse};
- $('hud').classList.add('surveying')
+  S.drag=null;looking=true;
+  /* v2.4: the look starts EXACTLY where the aim camera is — never low
+     inside the loop rails — and the aim line and controls stay on screen */
+  const target=view.cur?view.cur.look.clone():V(S.B.x,S.B.y+.3,S.B.z);
+  const off=camera.position.clone().sub(target),dist=clamp(off.length(),2.2,52);
+  tour.look={x,y,span,mouse,target,dist,
+             yaw:Math.atan2(off.x,off.z),
+             pitch:clamp(Math.asin(clamp(off.y/(off.length()||1),-1,1)),.06,1.42)}
 }
 function scan(x,y,span){
  const o=tour.look;if(!o)return;
@@ -4336,7 +4393,10 @@ function scan(x,y,span){
  o.x=x;o.y=y;o.span=span
 }
 function stopLook(){
- looking=false;tour.look=null;prior=null;$('hud').classList.remove('surveying');clearView()
+  const was=!!tour.look;
+  looking=false;tour.look=null;prior=null;$('hud').classList.remove('surveying');
+  if(was)view.key=''; /* v2.4: glide back to the aim view, no snap */
+  clearView()
 }
 function pair(e){
  const t=Array.from(e.touches).filter(t=>t.target===cvs);
@@ -4486,75 +4546,25 @@ function walkAprons(){
           rect:[Math.min(p.x,q.x),Math.min(p.z,q.z),Math.max(p.x,q.x),Math.max(p.z,q.z)]};
  })
 }
+let holeCardTimer=null;
 function leaveGreen(old,i){
- tour.time=0;tour.look=null;tour.journey=null;tour.track=0;setBlock(i);
- if(i!==old+1||old<0){avPlaceAtStance();return}
- const last=HOLES[old].def,c=last.cup,stance=avStanceTarget();
- const floor=groundAt(S.H,stance.x,stance.z,S.B.y+1);
- const target=worldSpot(i,stance.x,Number.isNaN(floor)?S.B.y:floor,stance.z);
- const row=WALK_ROWS[old];
- // 2026-12-18: on the path the whole way. Out of the green on its gate
- // centerline (survey x, where town() paves the spur), along the paved
- // row, in on the next green's spur and tee ramp. The only off-paving
- // steps are on a green itself, cup to gate and gate to stance.
- // Lay out alternating footprints on the existing paths. Explicit landings
- // on the rail caps keep both feet clear of the low course boundaries.
- /* v2 (Joshua's photo: walking down the volcano): GATE TO GATE. The stroll
-    starts behind a camera cut, so it starts ON THE PAVING just outside the
-    exit gate — no cup teleport, no straight line across a green, no cone,
-    no vault interior, no rail-cap landings. Path-only by construction:
-    spur -> row -> spur/ramp -> gate -> tee apron. */
- let start;
- if(old===6){const e=worldSpot(old,last.bounds.minX,0,c.z+.08);start=V(e.x+.75,-.036,e.z)}
- else{const wall=worldSpot(old,0,0,last.bounds.minZ).z;
-      start=V(survey[old][0],-.036,wall+Math.sign(row-wall)*.85)}
- const steps=[start];
- function line(p){
-  const a=steps[steps.length-1],d=a.distanceTo(p);
-  if(d<.06)return;
-  const n=Math.max(Math.ceil(d/1.015),Math.round(d/.91));
-  for(let j=1;j<=n;j++)steps.push(a.clone().lerp(p,j/n))
- }
- function turn(x,z,dx,dz,ex,ez,r=1.22){
-  line(V(x-r*dx,-.036,z-r*dz));
-  for(let k=1;k<=3;k++){
-   const u=k/3;
-   line(V(x+r*(ex*u*u-dx*(1-u)**2),-.036,z+r*(ez*u*u-dz*(1-u)**2)))
-  }
- }
- const destX=i===6?-.5:survey[i][0],along=Math.sign(destX-start.x)||1;
- if(old===6){
-  turn(-.5,start.z,1,0,0,1,.99);turn(-.5,row,0,1,-1,0)
- }else{
-  const wall=worldSpot(old,0,0,last.bounds.minZ).z,dir=Math.sign(row-wall);
-  const x=survey[old][0]; /* the green's paved gate */
-  if(old===3)line(V(destX,-.036,row));
-  else turn(x,row,0,dir,along,0,Math.min(1.22,Math.abs(row-wall)-.8))
- }
- if(i===6){
-  turn(-.5,0,-1,0,0,1);
-  turn(-.5,20,0,1,-1,0,.715);
-  line(V(-6.87,3.1,20))
- }else{
-  const edge=worldSpot(i,stance.x,0,S.H.bounds.maxZ);
-  const dir=Math.sign(edge.z-row),y=target.y;
-  if(old!==3)turn(destX,row,along,0,0,dir);
-  line(V(destX,i===4?1.125:-.036,edge.z-dir*.665));
-  line(V(destX,y,edge.z));            /* through the gate at ground level */
-  line(V(destX,y,edge.z+dir*.663))
- }
- line(target);
- const feet=steps.map(p=>toLocal(i,p)),times=[0];
- for(let j=0;j<feet.length;j++){
-  const a=feet[Math.max(0,j-1)],b=feet[j],d=feet[Math.min(j+1,feet.length-1)];
-  const rise=Math.max(Math.abs(b.y-a.y),Math.abs(d.y-b.y));
-  times.push(times[j]+.433+.24*rise)
- }
- tour.journey={old,feet,times,step:0,duration:times[times.length-1]+.36,face:Math.atan2(stance.fx,stance.fz)};
- $('overlay-intro').classList.add('hidden');
- S.screen='walk';AV.mode='walk';AV.ready=false;AV.pending=null;AV.trail.length=0;
- AV.swing.rotation.x=0;avSetOpacity(1);walkRig(true);travel(0);
- $('btn-skip-walk').classList.remove('hidden')
+  tour.time=0;tour.look=null;tour.journey=null;tour.track=0;setBlock(i);
+  clearTimeout(holeCardTimer);holeCardTimer=null;
+  $('overlay-intro').classList.remove('stroll');
+  avPlaceAtStance();AV.ready=true;
+  if(i!==old+1||old<0)return; /* first hole / restart: the normal TEE OFF card */
+  /* v2.4 (Joshua, 2026-12-19: "the walking from scene to scene is
+     ridiculous"): the 16-29 second stroll cutscene is DEAD. Clean fade
+     to the next tee, a brief hole card that dismisses itself, and the
+     player is putting about a second after tapping NEXT HOLE. A tap
+     anywhere on the card plays immediately. Nobody ever waits. */
+  const f=$('hole-fade');
+  f.style.transition='none';f.style.opacity='1';
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    f.style.transition='opacity .5s ease';f.style.opacity='0';
+  }));
+  $('overlay-intro').classList.add('stroll'); /* compact card, no essay */
+  holeCardTimer=setTimeout(()=>{ holeCardTimer=null; if(S.screen==='intro')startPlay(); },1100);
 }
 // Only the carry pose uses knee and ankle joints. The original leg meshes
 // and their pivot animations are used unchanged for shots and ball tracking.
@@ -4699,29 +4709,75 @@ function stageSightlines(cam,intro){
  const up=intro||!lens.close;
  if(flag.visible!==up){flag.visible=up;renderer.shadowMap.needsUpdate=true}
 }
-function address(){
- const b=S.B,c=S.H.cup,back=S.holeIdx===0&&b.z<=-12;
- const key=back?[b.x,b.z,camera.aspect].join('/'):'front';
- if(key===lens.key)return;
- lens.key=key;lens.behind=back;
- if(!back){
-  camera.position.fromArray(S.H.cam.pos);camera.lookAt(...S.H.cam.look);camera.fov=50;
- }else{
-  // Look past the player's open shoulder. Allow room at both edges of
-  // a portrait screen, including a lie against either perimeter board.
-  const dx=b.x-c.x,dz=b.z-c.z,r=Math.hypot(dx,dz);
-  const cx=lerp(b.x,c.x,.44)-.14,cz=lerp(b.z,c.z,.45);
-  // Equal x/z perspective foreshortening keeps both original axes of
-  // the thumb pad aligned with the projected direction.
-  const a=PI*.25;
-  const span=Math.abs(dx*Math.cos(a)-dz*Math.sin(a));
-  const d=Math.max(7.8,4+1.58*r,(span+2.72)/(.81*camera.aspect));
-  const flat=d*.704,top=d*.71;
-  lens.target=V(cx,.56,cz);
-  camera.position.set(cx+Math.sin(a)*flat,top+.52,cz+Math.cos(a)*flat);
-  camera.lookAt(cx,.56,cz);camera.fov=49;
- }
- camera.updateProjectionMatrix();camera.updateMatrixWorld();bearing();clearView();
+/* v2.4 (Joshua, 2026-12-19: "zoom in while they're putting and then be
+   able to aim the putter close"). EVERY aim is framed from the ball:
+   behind the ball on the ball-to-cup line, elevated enough that the loop,
+   the vault walls and the scenery are under the sightline instead of in
+   front of it, scaled by the distance to the cup. Close putt: ball big,
+   cup and the whole aim guide in frame. Mid: ball and target. Long/tee:
+   wider, ball still readable, guide in frame. The player aims AND shoots
+   from this view; ZOOM switches AUTO / CLOSE / WIDE without ever hiding
+   the line or the controls. Moves are one smooth 0.8 s glide from
+   whatever was on screen — never a jump, never the old fixed wide shot
+   the instant the ball stops. */
+function aimPose(){
+  const b=S.B,c=S.H.cup,d=Math.hypot(c.x-b.x,c.z-b.z);
+  if(view.mode==='wide')
+    return {pos:V(...S.H.cam.pos),look:V(...S.H.cam.look),fov:50};
+  let ux,uz;
+  if(d>0.35){ux=(c.x-b.x)/d;uz=(c.z-b.z)/d}
+  else if(S.aim){ux=S.aim.dx;uz=S.aim.dz}
+  else{ux=0;uz=-1}
+  const tight=view.mode==='close';
+  const e=tight?Math.min(d,3.2):d;                 /* framing distance */
+  let range,pitch,fov,tf,side;
+  if(e<=5){range=6.2+e*1.05;pitch=.995;fov=46;tf=.52;side=.14}        /* 57 deg */
+  else if(e<=11){range=9+e*.95;pitch=.873;fov=48;tf=.46;side=.09}     /* 50 deg */
+  else{range=14.5+e*.66;pitch=.803;fov=50;tf=.36;side=0}              /* 46 deg */
+  /* the vault is a walled room with a sign over the door: from a putting
+     angle the sign eats the ball, so inside/near it the camera goes
+     properly overhead and looks in through the open top */
+  if(S.holeIdx===0&&b.z<-13&&e<=7){pitch=1.36;range*=1.10}
+  /* a landscape screen has height to spare sideways, not vertically */
+  if(camera.aspect>1)range*=1.12;
+  const ahead=tight?Math.min(d*tf,1.7):d*tf;
+  const look=V(b.x+ux*ahead, lerp(b.y,c.y,clamp(ahead/(d||1),0,1))+.18, b.z+uz*ahead);
+  /* behind the ball, a few degrees to the open side so the golfer stands
+     beside the line instead of on it */
+  const cs=Math.cos(side),sn=Math.sin(side);
+  const bx=-ux*cs-uz*sn, bz=-uz*cs+ux*sn;
+  const pos=V(look.x+bx*range*Math.cos(pitch),
+              Math.max(look.y+range*Math.sin(pitch), Math.max(b.y,c.y)+3.2),
+              look.z+bz*range*Math.cos(pitch));
+  return {pos,look,fov};
+}
+function aimCamera(dt){
+  const b=S.B,d=cupDist();
+  lens.close=view.mode!=='wide'&&d<=5; /* flag out of the cup on a close putt */
+  lens.line=null;
+  const key=[S.holeIdx,view.mode,view.nonce,b.x.toFixed(2),b.z.toFixed(2),b.y.toFixed(2),
+             camera.aspect.toFixed(2)].join('/');
+  if(key!==view.key){
+    view.key=key;view.to=aimPose();
+    view.from=view.last||view.cur||view.to;
+    view.t=view.from===view.to?1:0;
+    const info=$('putt-info');
+    if(info)info.textContent=d<=5?('CLOSE PUTT · '+d.toFixed(1)+' TO CUP'):(d.toFixed(1)+' TO CUP');
+  }
+  if(view.t<1)view.t=Math.min(1,view.t+dt/0.8);
+  const w=smoother(view.t);
+  view.cur={pos:view.from.pos.clone().lerp(view.to.pos,w),
+            look:view.from.look.clone().lerp(view.to.look,w),
+            fov:lerp(view.from.fov,view.to.fov,w)};
+  lens.aimLook=view.cur.look;lens.behind=S.holeIdx===0&&b.z<=-12;
+  /* the INPUT camera is the rendered camera, always — the AIM pad, the
+     azimuth tick and every projection agree with the player's eyes */
+  camera.position.copy(view.cur.pos);camera.fov=view.cur.fov;
+  camera.lookAt(view.cur.look);camera.updateProjectionMatrix();camera.updateMatrixWorld();
+  bearing();
+  if(view.t<1)return pose(beauty,view.cur.pos.clone(),view.cur.look.clone(),view.cur.fov);
+  if(lens.key!==key){lens.key=key;clearView()}
+  return camera;
 }
 function finishView(b,c,d){
  // Use the live approach line. Lock the angle on entry so that a cup
@@ -4747,13 +4803,17 @@ function finishView(b,c,d){
 }
 function courseCamera(dt){
  const i=S.holeIdx,B=S.B,c=S.H.cup,d=Math.hypot(B.x-c.x,B.z-c.z);
- const rolling=B.mode==='roll',done=B.mode==='done',back=i===0&&B.z<=-12;
- if(B.mode==='aim')address();
- if(tour.look){
-  const {yaw,pitch,dist}=tour.look,orbit=V(B.x,B.y+1.092,B.z);
-  const arm=V(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(dist);
-  return pose(beauty,orbit.clone().add(arm),orbit,55)
- }
+  const rolling=B.mode==='roll',done=B.mode==='done',back=i===0&&B.z<=-12;
+  if(tour.look){
+   const {yaw,pitch,dist}=tour.look,orbit=tour.look.target||V(B.x,B.y+1.092,B.z);
+   const arm=V(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(dist);
+   const eye=orbit.clone().add(arm),fov=view.cur?view.cur.fov:50;
+   view.cur={pos:eye.clone(),look:orbit.clone(),fov};
+   camera.position.copy(eye);camera.fov=fov;camera.lookAt(orbit);
+   camera.updateProjectionMatrix();camera.updateMatrixWorld();
+   return pose(beauty,eye,orbit.clone(),fov)
+  }
+  if(B.mode==='aim'){tour.track=0;return aimCamera(dt)}
  const approaching=(B.x-c.x)*B.vx+(B.z-c.z)*B.vz<0;
  const height=Math.abs(B.y-c.y);
  if(done||(rolling&&d<5.35&&height<1.18&&approaching&&(i!==0||back)))lens.close=true;
@@ -4802,7 +4862,7 @@ function courseCamera(dt){
    const t=V(sx,.34,sz-1.7+k*.7);
    const pos=t.clone().add(V(0,r*.72,r*.694));
    if(!lens.behind&&w<1){
-    pos.lerp(camera.position,1-w);t.lerp(V(...S.H.cam.look),1-w)
+     pos.lerp(camera.position,1-w);t.lerp(lens.aimLook||V(...S.H.cam.look),1-w)
    }
    return pose(beauty,pos,t,50)
   }
@@ -4815,7 +4875,7 @@ function courseCamera(dt){
  const w=smoother(tour.track),t=V(B.x,B.y+.225,B.z);
  const passage=i===6?.86:i===8?clamp(1-Math.abs(B.z+17)*.245,0,1):0;
  const goal=V(B.x*.88,B.y+8.81+passage*2.8,B.z+7.21-6.16*passage);
- const a=camera.position.clone().lerp(goal,w),b=V(...S.H.cam.look).lerp(t,w);
+  const a=camera.position.clone().lerp(goal,w),b=(lens.aimLook?lens.aimLook.clone():V(...S.H.cam.look)).lerp(t,w);
  return pose(beauty,a,b,50+w*6)
 }
 function drawCity(cam,force){
@@ -4871,7 +4931,9 @@ function present(dt){
  if(i!==2)HOLES[2].def.update(HOLES[2].group,tour.street);
  if(i!==5&&intro)HOLES[5].def.update(HOLES[5].group,tour.street);
  const cam=S.qaCam?pose(beauty,V(...S.qaCam.pos),V(...S.qaCam.look),S.qaCam.fov||46):walking?travel(tour.time):intro?overview():courseCamera(dt);
- updateGolferSprite(cam,dt); /* v2: first moment the real camera is known */
+  { const dir=V();cam.getWorldDirection(dir);
+    view.last={pos:cam.position.clone(),look:cam.position.clone().addScaledVector(dir,12),fov:cam.fov}; }
+  updateGolferSprite(cam,dt); /* v2: first moment the real camera is known */
  stageSightlines(cam,intro);
  // The wide-view sun atlas updates intermittently. Use the live contact
  // shadow in motion so a fast ball never leaves a second shadow behind.
@@ -4881,9 +4943,9 @@ function present(dt){
  ballShade.visible=S.B.mode!=='pipe'&&S.B.mode!=='splash'&&S.B.mode!=='loop'&&S.B.mode!=='done';
  ballShade.position.set(S.B.x,S.B.y+.023,S.B.z);
  shoesShade.position.set(avatar.position.x,avatar.position.y+.03,avatar.position.z);shoesShade.material.opacity=.92*avMats[0].opacity;
- if(aimLine)aimLine.visible=!intro&&!tour.look;
- if(aimHead)aimHead.visible=!intro&&!tour.look;
- const moving=!!(intro||tour.look||tour.track||S.drag||S.charging||AV.mode!=='idle'||!AV.ready||Math.abs(AV.legL.rotation.x)>.0002||Math.abs(Math.sin(AV.face-AV.faceT))>.001);
+  if(aimLine)aimLine.visible=!intro; /* v2.4: the line is never hidden */
+  if(aimHead)aimHead.visible=!intro;
+  const moving=!!(intro||tour.look||tour.track||view.t<1||S.drag||S.charging||AV.mode!=='idle'||!AV.ready||Math.abs(AV.legL.rotation.x)>.0002||Math.abs(Math.sin(AV.face-AV.faceT))>.001);
  if(!moving&&tour.ground===aimKey&&tour.street-(tour.last||0)<1/30)return;
  tour.last=tour.street;tour.ground=aimKey;
  lens.justArrived=AV.ready&&!lens.wasReady;lens.wasReady=AV.ready;
@@ -4976,7 +5038,7 @@ animate();
 
 /* ---------------- QA / debug hook ---------------- */
 window.__mini = {
-  version: 'hc-mini-2.3-sprite',
+  version: 'hc-mini-2.4-zoom',
   state(){ return { screen:S.screen, hole:S.holeIdx+1, name:S.H ? S.H.name : null,
     strokes:S.strokes, scores:S.scores.slice(), ballMode:S.B ? S.B.mode : null,
     charge:+S.charge.toFixed(3), charging:S.charging,
@@ -4989,7 +5051,10 @@ window.__mini = {
              distToBall: S.B ? +Math.hypot(AV.x-S.B.x, AV.z-S.B.z).toFixed(3) : null,
              swingRot: AV.swing ? +AV.swing.rotation.x.toFixed(3) : 0,
              sprite:{state:GS.state,frame:GS.frame,view:GS.view,flip:GS.flip,dist:+GS.dist.toFixed(2),opacity:avMats[0].opacity} },
-    cup:S.H ? { x:S.H.cup.x, z:S.H.cup.z } : null, ht:+S.HT.toFixed(2) }; },
+    cup:S.H ? { x:S.H.cup.x, z:S.H.cup.z, y:S.H.cup.y } : null,
+    zoom:view.mode, camT:+view.t.toFixed(3), cupDist:+cupDist().toFixed(3),
+    camPos:camera.position.toArray().map(v=>+v.toFixed(2)), camFov:+camera.fov.toFixed(1),
+    aimLineVisible:!!(aimLine&&aimLine.visible), ht:+S.HT.toFixed(2) }; },
   project(x, z, y){
     const v = new THREE.Vector3(x, (y||0) + BALL_R, z).project(camera);
     return { x:(v.x*0.5+0.5)*window.innerWidth, y:(-v.y*0.5+0.5)*window.innerHeight };
@@ -4997,7 +5062,7 @@ window.__mini = {
   ballScreen(){ return this.project(S.B.x, S.B.z, S.B.y); },
   simulate(dx, dz, power, htOffset){
     if(!S.B || !S.H) return null;
-    const sp = shotSpeed(power), B2 = { x:S.B.x, z:S.B.z, y:S.B.y, vx:dx*sp, vz:dz*sp,
+    const sp = shotSpeedFor(power), B2 = { x:S.B.x, z:S.B.z, y:S.B.y, vx:dx*sp, vz:dz*sp,
       mode:'roll', t:0, anim:null, lipped:false, stopped:false };
     let ht = S.HT + (htOffset||0); const events = []; let splashed = false, holed = false;
     for(let i=0;i<40*120;i++){
