@@ -1,0 +1,2180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Hustle City Coaster</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+  html,body{width:100%;height:100%;overflow:hidden;background:#02030a;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#eef6ff;touch-action:none}
+  canvas{display:block;width:100%;height:100%;position:fixed;inset:0}
+  #back-btn{
+    position:fixed;top:max(14px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));
+    z-index:40;padding:8px 14px;border-radius:999px;
+    background:rgba(4,10,26,.62);border:1px solid rgba(110,190,255,.38);
+    color:#e9f4ff;text-decoration:none;font-size:12px;font-weight:700;letter-spacing:.14em;
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    transition:border-color .2s,background .2s,transform .15s;
+  }
+  #back-btn:hover,#back-btn:active{background:rgba(16,44,96,.82);border-color:rgba(150,220,255,.85);transform:translateY(-1px)}
+
+  #hud{
+    position:fixed;top:max(12px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));
+    z-index:30;display:flex;flex-direction:column;align-items:flex-end;gap:5px;
+    pointer-events:none;opacity:0;transition:opacity .6s ease;
+  }
+  #hud.visible{opacity:1}
+  .hud-row{
+    display:flex;align-items:baseline;gap:14px;
+    padding:7px 14px;border-radius:12px;
+    background:rgba(3,9,24,.54);border:1px solid rgba(90,175,255,.28);
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    box-shadow:0 0 22px rgba(20,120,255,.16);
+  }
+  #speed-val{font-size:24px;font-weight:800;letter-spacing:.03em;color:#ffffff;text-shadow:0 0 12px rgba(70,180,255,.85);font-variant-numeric:tabular-nums}
+  .hud-unit{font-size:10px;font-weight:700;letter-spacing:.16em;color:#7ec8ff;margin-left:3px}
+  #timer-val{font-size:13px;font-weight:700;letter-spacing:.08em;color:#cfe7ff;font-variant-numeric:tabular-nums}
+  #prog-wrap{width:170px;height:3px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden}
+  #prog-bar{height:100%;width:0%;background:linear-gradient(90deg,#1d8cff,#7be3ff,#ffffff);box-shadow:0 0 10px rgba(70,195,255,.95)}
+
+  #controls{
+    position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));
+    z-index:30;display:flex;gap:8px;align-items:center;
+    opacity:0;pointer-events:none;transition:opacity .6s ease;
+  }
+  #controls.visible{opacity:1;pointer-events:auto}
+  .ctrl-btn{
+    appearance:none;border:1px solid rgba(110,195,255,.4);background:rgba(4,12,30,.62);
+    color:#e8f5ff;font-size:11px;font-weight:800;letter-spacing:.13em;
+    padding:10px 14px;border-radius:999px;cursor:pointer;
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    transition:all .16s ease;text-transform:uppercase;
+    box-shadow:0 0 16px rgba(10,110,255,.14);
+  }
+  .ctrl-btn:hover{border-color:#98dcff;background:rgba(14,42,92,.78)}
+  .ctrl-btn.active{
+    border-color:#9cf0ff;background:linear-gradient(135deg,rgba(25,135,255,.85),rgba(110,220,255,.72));
+    color:#021024;box-shadow:0 0 24px rgba(60,190,255,.75);
+  }
+  .ctrl-btn.boost-on{
+    border-color:#ffffff;background:linear-gradient(135deg,rgba(255,48,78,.88),rgba(48,160,255,.9));
+    color:#fff;box-shadow:0 0 28px rgba(80,195,255,.95),0 0 12px rgba(255,55,80,.7);
+    transform:scale(1.04);
+  }
+
+  #speed-vignette{
+    position:fixed;inset:0;pointer-events:none;z-index:10;opacity:0;
+    background:radial-gradient(circle at 50% 50%,transparent 48%,rgba(12,110,255,.28) 88%,rgba(255,255,255,.24) 100%);
+    transition:opacity .12s linear;
+  }
+  #tunnel-flash{
+    position:fixed;inset:0;pointer-events:none;z-index:9;opacity:0;
+    background:radial-gradient(circle at 50% 50%,transparent 35%,rgba(255,35,62,.35) 100%);
+    transition:opacity .18s linear;
+  }
+
+  #start-overlay{
+    position:fixed;inset:0;z-index:35;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:22px;padding:24px;
+    background:radial-gradient(circle at 50% 45%,rgba(4,12,32,.14) 0%,rgba(2,4,12,.58) 70%,rgba(2,3,10,.82) 100%);
+    transition:opacity .7s ease,transform .7s ease;
+  }
+  #start-overlay.hidden{opacity:0;pointer-events:none;transform:scale(1.04)}
+  .title-wrap{text-align:center}
+  h1{
+    font-size:clamp(34px,7.2vw,74px);font-weight:900;letter-spacing:.12em;line-height:1.02;
+    text-transform:uppercase;color:#ffffff;
+    text-shadow:0 0 18px rgba(70,180,255,.9),0 0 48px rgba(30,115,255,.65);
+  }
+  .sub{
+    margin-top:10px;font-size:clamp(11px,1.8vw,14px);font-weight:700;letter-spacing:.34em;
+    color:#8ed4ff;text-transform:uppercase;opacity:.92;
+  }
+  #start-btn{
+    appearance:none;border:2px solid rgba(155,228,255,.95);
+    padding:18px 46px;border-radius:999px;cursor:pointer;
+    background:linear-gradient(135deg,rgba(14,115,255,.92),rgba(58,205,255,.88));
+    color:#ffffff;font-size:clamp(15px,2.4vw,20px);font-weight:900;letter-spacing:.24em;
+    text-transform:uppercase;
+    box-shadow:0 0 36px rgba(42,175,255,.78),inset 0 0 20px rgba(255,255,255,.35);
+    transition:transform .16s ease,box-shadow .2s ease;
+    animation:pulseBtn 2.4s ease-in-out infinite;
+  }
+  #start-btn:hover{transform:scale(1.05);box-shadow:0 0 54px rgba(80,210,255,.98),inset 0 0 26px rgba(255,255,255,.55)}
+  #start-btn:active{transform:scale(.97)}
+  @keyframes pulseBtn{
+    0%,100%{box-shadow:0 0 30px rgba(42,175,255,.68),inset 0 0 18px rgba(255,255,255,.3)}
+    50%{box-shadow:0 0 52px rgba(90,220,255,.98),inset 0 0 26px rgba(255,255,255,.5)}
+  }
+  #hint{
+    position:fixed;bottom:max(18px,env(safe-area-inset-bottom));left:max(16px,env(safe-area-inset-left));
+    z-index:25;font-size:10px;letter-spacing:.18em;color:rgba(190,225,255,.62);
+    text-transform:uppercase;pointer-events:none;opacity:0;transition:opacity 1s ease;
+  }
+  #hint.visible{opacity:1}
+  @media(max-width:600px){
+    #prog-wrap{width:130px}
+    #speed-val{font-size:20px}
+    .ctrl-btn{padding:9px 11px;font-size:10px;letter-spacing:.1em}
+    #hint{display:none}
+  }
+</style>
+</head>
+<body>
+<a id="back-btn" href="https://digitaldollarstore.org/arcade/inside.html">&#8592; BACK</a>
+
+<div id="speed-vignette"></div>
+<div id="tunnel-flash"></div>
+
+<div id="hud">
+  <div class="hud-row">
+    <div><span id="speed-val">0</span><span class="hud-unit">KM/H</span></div>
+    <div id="timer-val">0:00 / 3:00</div>
+  </div>
+  <div id="prog-wrap"><div id="prog-bar"></div></div>
+</div>
+
+<div id="controls">
+  <button id="btn-view" class="ctrl-btn" type="button">CHASE</button>
+  <button id="btn-boost" class="ctrl-btn" type="button">BOOST</button>
+  <button id="btn-sound" class="ctrl-btn active" type="button">SOUND ON</button>
+</div>
+
+<div id="hint">Drag to look &middot; V View &middot; Space Boost &middot; M Sound</div>
+
+<div id="start-overlay">
+  <div class="title-wrap">
+    <h1>Hustle City<br>Coaster</h1>
+    <div class="sub">Neon Night Ride &middot; 3:00 Loop</div>
+  </div>
+  <button id="start-btn" type="button">TAP TO RIDE</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+"use strict";
+
+/* =========================================================
+   1. RENDERER, SCENE, CAMERA & ATMOSPHERE
+   ========================================================= */
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x02030a);
+const BASE_FOG_COLOR = new THREE.Color(0x030716);
+const TUNNEL1_FOG = new THREE.Color(0x03112b);
+const TUNNEL2_FOG = new THREE.Color(0x1b040c);
+const TUNNEL3_FOG = new THREE.Color(0x09162e);
+const BASE_FOG_DENSITY = 0.00105;
+scene.fog = new THREE.FogExp2(BASE_FOG_COLOR.getHex(), BASE_FOG_DENSITY);
+
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.35, 3200);
+scene.add(camera);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.18;
+document.body.insertBefore(renderer.domElement, document.body.firstChild);
+
+/* Subtle lighting strictly for metallic chrome track rails & car sheen */
+const hemiLight = new THREE.HemisphereLight(0x6fb8ff, 0x0b1630, 1.35);
+scene.add(hemiLight);
+const moonDirLight = new THREE.DirectionalLight(0xd9f0ff, 1.45);
+moonDirLight.position.set(-180, 420, -900);
+scene.add(moonDirLight);
+const rimLight = new THREE.DirectionalLight(0x2890ff, 0.9);
+rimLight.position.set(350, 160, 480);
+scene.add(rimLight);
+const headLightSpot = new THREE.PointLight(0x88d4ff, 1.4, 85, 1.6);
+scene.add(headLightSpot);
+
+/* Deterministic seeded RNG for clean repeatable city layout */
+let rngState = 20250917;
+function rand(){
+  rngState = (rngState * 1664525 + 1013904223) >>> 0;
+  return rngState / 4294967296;
+}
+function randRange(a, b){ return a + (b - a) * rand(); }
+function clamp(v, a, b){ return v < a ? a : (v > b ? b : v); }
+function lerp(a, b, t){ return a + (b - a) * t; }
+function smoothstep(e0, e1, x){
+  const t = clamp((x - e0) / (e1 - e0), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+/* =========================================================
+   2. PROCEDURAL CANVAS TEXTURES
+   ========================================================= */
+function makeBuildingTexture(style){
+  const c = document.createElement("canvas");
+  c.width = 256; c.height = 512;
+  const ctx = c.getContext("2d");
+
+  // Dark curtain-wall glass base
+  const g = ctx.createLinearGradient(0, 0, 0, 512);
+  if (style === 3) {
+    g.addColorStop(0, "#050b18");
+    g.addColorStop(0.5, "#071226");
+    g.addColorStop(1, "#030711");
+  } else {
+    g.addColorStop(0, "#040814");
+    g.addColorStop(1, "#02040a");
+  }
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 512);
+
+  // Subtle vertical mullions
+  ctx.fillStyle = "rgba(70,150,255,0.09)";
+  for (let x = 0; x < 256; x += 16) ctx.fillRect(x, 0, 1, 512);
+
+  const cols = style === 1 ? 16 : 12;
+  const rows = style === 3 ? 42 : 48;
+  const cw = 256 / cols;
+  const rh = 512 / rows;
+
+  for (let r = 0; r < rows; r++) {
+    // Dark mechanical band every ~10 floors
+    if (r % 11 === 5 && style !== 3) {
+      ctx.fillStyle = (rand() < 0.25) ? "rgba(255,40,70,0.45)" : "rgba(45,155,255,0.22)";
+      ctx.fillRect(0, r * rh + rh * 0.4, 256, 2);
+      continue;
+    }
+    const floorLitProb = (r === 0 || r === 1 || r === rows - 2) ? 0.92 : (style === 3 ? 0.72 : (rand() < 0.35 ? 0.72 : 0.28));
+    for (let col = 0; col < cols; col++) {
+      if (rand() < floorLitProb) {
+        const p = rand();
+        let color;
+        if (style === 0) {
+          color = p < 0.48 ? "#a8e0ff" : (p < 0.80 ? "#f2f8ff" : (p < 0.97 ? "#2ea2ff" : "#ff4b66"));
+        } else if (style === 1) {
+          color = p < 0.56 ? "#eef6ff" : (p < 0.94 ? "#61c6ff" : "#ff3e5c");
+        } else if (style === 2) {
+          color = p < 0.38 ? "#76cbff" : (p < 0.88 ? "#d7eeff" : "#ff3858");
+        } else {
+          // Hero obsidian spire: crisp high-contrast neon glass!
+          color = p < 0.45 ? "#e9f6ff" : (p < 0.92 ? "#3bb6ff" : "#ff4764");
+        }
+        const alpha = randRange(0.45, 0.98);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = color;
+        const padX = style === 1 ? 2 : 3;
+        const padY = style === 3 ? 2 : 2.5;
+        ctx.fillRect(col * cw + padX, r * rh + padY, cw - padX * 2, rh - padY * 1.9);
+      }
+    }
+    ctx.globalAlpha = 1;
+    // Occasional glowing horizontal light band on hero spire
+    if (style === 3 && r % 6 === 0) {
+      ctx.fillStyle = (r % 12 === 0) ? "rgba(180,235,255,0.88)" : "rgba(38,165,255,0.78)";
+      ctx.fillRect(0, r * rh, 256, 2.2);
+    }
+  }
+
+  // Subtle vertical neon accent strip
+  if (style === 1 || style === 3) {
+    ctx.fillStyle = "rgba(130,220,255,0.78)";
+    ctx.fillRect(0, 0, 3, 512);
+    ctx.fillRect(253, 0, 3, 512);
+  }
+  if (style === 2) {
+    ctx.fillStyle = "rgba(50,165,255,0.65)";
+    ctx.fillRect(126, 0, 3, 512);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.encoding = THREE.sRGBEncoding;
+  return tex;
+}
+
+function makeGroundTexture(){
+  const c = document.createElement("canvas");
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#03050c";
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Subtle wet asphalt shimmer blocks
+  for (let i = 0; i < 6; i++) {
+    ctx.fillStyle = i % 2 === 0 ? "rgba(10,24,52,0.22)" : "rgba(6,14,34,0.22)";
+    ctx.fillRect(randRange(0,400), randRange(0,400), randRange(50,140), randRange(50,140));
+  }
+  // Avenue grid lines (matching spacing = 128 in UV)
+  ctx.strokeStyle = "rgba(45,140,255,0.38)";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(0, 0); ctx.lineTo(512, 0);
+  ctx.moveTo(0, 0); ctx.lineTo(0, 512);
+  ctx.moveTo(0, 256); ctx.lineTo(512, 256);
+  ctx.moveTo(256, 0); ctx.lineTo(256, 512);
+  ctx.stroke();
+
+  // Dashed lane centerlines
+  ctx.strokeStyle = "rgba(210,238,255,0.42)";
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([12, 14]);
+  ctx.beginPath();
+  for (const pos of [128, 384]) {
+    ctx.moveTo(pos, 0); ctx.lineTo(pos, 512);
+    ctx.moveTo(0, pos); ctx.lineTo(512, pos);
+  }
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Soft intersection glow
+  for (const ix of [0, 256]) {
+    for (const iy of [0, 256]) {
+      const rg = ctx.createRadialGradient(ix, iy, 2, ix, iy, 46);
+      rg.addColorStop(0, "rgba(140,220,255,0.26)");
+      rg.addColorStop(1, "rgba(10,40,95,0)");
+      ctx.fillStyle = rg;
+      ctx.fillRect(ix - 48, iy - 48, 96, 96);
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(16, 16);
+  tex.encoding = THREE.sRGBEncoding;
+  return tex;
+}
+
+function makeGlowSpriteTexture(innerColor, outerColor){
+  const c = document.createElement("canvas");
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext("2d");
+  const rg = ctx.createRadialGradient(128, 128, 2, 128, 128, 126);
+  rg.addColorStop(0, innerColor);
+  rg.addColorStop(0.28, outerColor);
+  rg.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = rg;
+  ctx.fillRect(0, 0, 256, 256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.encoding = THREE.sRGBEncoding;
+  return tex;
+}
+
+function makeMoonTexture(){
+  const c = document.createElement("canvas");
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext("2d");
+  const rg = ctx.createRadialGradient(210, 200, 30, 256, 256, 256);
+  rg.addColorStop(0, "#ffffff");
+  rg.addColorStop(0.75, "#d8eeff");
+  rg.addColorStop(1, "#82bfff");
+  ctx.fillStyle = rg;
+  ctx.fillRect(0, 0, 512, 512);
+  // Subtle lunar maria
+  for (let i = 0; i < 28; i++) {
+    ctx.fillStyle = `rgba(95,135,190,${randRange(0.08, 0.22)})`;
+    ctx.beginPath();
+    ctx.arc(randRange(70, 440), randRange(70, 440), randRange(14, 72), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.encoding = THREE.sRGBEncoding;
+  return tex;
+}
+
+const bldgTex = [
+  makeBuildingTexture(0),
+  makeBuildingTexture(1),
+  makeBuildingTexture(2),
+  makeBuildingTexture(3)
+];
+const glowBlueTex = makeGlowSpriteTexture("rgba(220,248,255,0.95)", "rgba(35,145,255,0.48)");
+const glowRedTex = makeGlowSpriteTexture("rgba(255,215,220,0.95)", "rgba(255,28,55,0.45)");
+const glowWhiteTex = makeGlowSpriteTexture("rgba(255,255,255,1)", "rgba(130,210,255,0.5)");
+
+/* =========================================================
+   3. SKY, STARS, MOON & DISTANT HORIZON
+   ========================================================= */
+(function buildSky(){
+  // Subtle night sky gradient dome
+  const skyGeo = new THREE.SphereGeometry(2400, 24, 16);
+  const posAttr = skyGeo.attributes.position;
+  const cols = new Float32Array(posAttr.count * 3);
+  const cTop = new THREE.Color(0x010207);
+  const cHor = new THREE.Color(0x061433);
+  const cTmp = new THREE.Color();
+  for (let i = 0; i < posAttr.count; i++) {
+    const y = clamp(posAttr.getY(i) / 2400, 0, 1);
+    cTmp.copy(cHor).lerp(cTop, Math.pow(y, 0.55));
+    cols[i*3] = cTmp.r; cols[i*3+1] = cTmp.g; cols[i*3+2] = cTmp.b;
+  }
+  skyGeo.setAttribute("color", new THREE.BufferAttribute(cols, 3));
+  const skyMesh = new THREE.Mesh(skyGeo, new THREE.MeshBasicMaterial({
+    vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false
+  }));
+  scene.add(skyMesh);
+
+  // Starfield
+  const starCount = 2400;
+  const sPos = new Float32Array(starCount * 3);
+  const sCol = new Float32Array(starCount * 3);
+  for (let i = 0; i < starCount; i++) {
+    const u = rand();
+    const v = rand();
+    const theta = u * 2 * Math.PI;
+    const phi = Math.acos(clamp(v * 0.96 + 0.04, 0, 1));
+    const r = randRange(1650, 2250);
+    sPos[i*3]   = r * Math.sin(phi) * Math.cos(theta);
+    sPos[i*3+1] = r * Math.cos(phi);
+    sPos[i*3+2] = r * Math.sin(phi) * Math.sin(theta);
+    const b = randRange(0.55, 1.0);
+    const tint = rand();
+    sCol[i*3]   = tint > 0.85 ? b * 0.72 : b;
+    sCol[i*3+1] = tint > 0.9 ? b * 0.82 : b * 0.95;
+    sCol[i*3+2] = b;
+  }
+  const starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute("position", new THREE.BufferAttribute(sPos, 3));
+  starGeo.setAttribute("color", new THREE.BufferAttribute(sCol, 3));
+  scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({
+    size: 3.1, vertexColors: true, transparent: true, opacity: 0.95,
+    sizeAttenuation: true, fog: false, depthWrite: false
+  })));
+
+  // Giant neon moon framing the mega first drop & vertical loops
+  const moonPos = new THREE.Vector3(-190, 420, -1480);
+  const moonMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(96, 28, 24),
+    new THREE.MeshBasicMaterial({ map: makeMoonTexture(), fog: false })
+  );
+  moonMesh.position.copy(moonPos);
+  scene.add(moonMesh);
+
+  const moonHalo = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: glowBlueTex, transparent: true, opacity: 0.62,
+    blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+  }));
+  moonHalo.position.copy(moonPos);
+  moonHalo.scale.set(620, 620, 1);
+  scene.add(moonHalo);
+
+  // Ground plane
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(3600, 3600),
+    new THREE.MeshBasicMaterial({ map: makeGroundTexture(), color: 0xffffff })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = 0;
+  scene.add(ground);
+})();
+
+/* =========================================================
+   4. PARAMETRIC CLOSED ROLLER COASTER TRACK BUILDER
+      Hermite curves + Exact Vertical Loops + Exact Helix
+      Guaranteed C1 tangent continuity & zero frame flipping!
+   ========================================================= */
+function V(x, y, z){ return new THREE.Vector3(x, y, z); }
+
+function buildTrackData(){
+  const rawPts = [];
+  const rawTags = []; // bitmask/string tag: 0=normal, 1=lift, 2=drop1, 3=loop, 4=helix, 5=station, 6=tunnel1, 7=tunnel2, 8=tunnel3
+
+  function pushPt(p, tag){
+    if (rawPts.length > 0 && rawPts[rawPts.length - 1].distanceToSquared(p) < 0.04) return;
+    rawPts.push(p.clone());
+    rawTags.push(tag);
+  }
+
+  function addLine(p0, p1, steps, tag){
+    for (let i = 0; i <= steps; i++) {
+      pushPt(p0.clone().lerp(p1, i / steps), tag);
+    }
+  }
+
+  function addHermite(p0, t0, p1, t1, steps, tag){
+    const chord = p0.distanceTo(p1);
+    const m0 = t0.clone().normalize().multiplyScalar(chord);
+    const m1 = t1.clone().normalize().multiplyScalar(chord);
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps;
+      const u2 = u * u, u3 = u2 * u;
+      const h00 = 2*u3 - 3*u2 + 1;
+      const h10 = u3 - 2*u2 + u;
+      const h01 = -2*u3 + 3*u2;
+      const h11 = u3 - u2;
+      const p = new THREE.Vector3()
+        .addScaledVector(p0, h00)
+        .addScaledVector(m0, h10)
+        .addScaledVector(p1, h01)
+        .addScaledVector(m1, h11);
+      pushPt(p, tag);
+    }
+  }
+
+  function addHermiteScaled(p0, t0, scale0, p1, t1, scale1, steps, tag){
+    const m0 = t0.clone().normalize().multiplyScalar(scale0);
+    const m1 = t1.clone().normalize().multiplyScalar(scale1);
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps;
+      const u2 = u * u, u3 = u2 * u;
+      const p = new THREE.Vector3()
+        .addScaledVector(p0, 2*u3 - 3*u2 + 1)
+        .addScaledVector(m0, u3 - 2*u2 + u)
+        .addScaledVector(p1, -2*u3 + 3*u2)
+        .addScaledVector(m1, u3 - u2);
+      pushPt(p, tag);
+    }
+  }
+
+  const loopMeta = [];
+  function addVerticalLoop(entryPos, fwdDir, sideDir, Rx, Ry, sideShift, steps){
+    const f = fwdDir.clone().normalize();
+    const s = sideDir.clone().normalize();
+    const startIdx = rawPts.length;
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps;
+      const th = u * Math.PI * 2;
+      const sf = Rx * Math.sin(th);
+      const sy = Ry * (1 - Math.cos(th));
+      const ss = sideShift * (u - Math.sin(th) / (Math.PI * 2));
+      const p = entryPos.clone()
+        .addScaledVector(f, sf)
+        .addScaledVector(s, ss);
+      p.y += sy;
+      pushPt(p, 3);
+    }
+    const endIdx = rawPts.length - 1;
+    loopMeta.push({
+      center: entryPos.clone().addScaledVector(s, sideShift * 0.5).add(V(0, Ry, 0)),
+      fwd: f, side: s, Rx, Ry, rawStart: startIdx, rawEnd: endIdx
+    });
+    return entryPos.clone().addScaledVector(s, sideShift);
+  }
+
+  const helixCenter = { x: -255, z: -45, radius: 40, towerRadius: 23 };
+  function addHelix(cx, cz, radius, startAngle, totalAngle, startY, endY, steps){
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps;
+      const ang = startAngle + totalAngle * u;
+      pushPt(V(cx + radius * Math.cos(ang), lerp(startY, endY, u), cz + radius * Math.sin(ang)), 4);
+    }
+    const endAng = startAngle + totalAngle;
+    const endPos = V(cx + radius * Math.cos(endAng), endY, cz + radius * Math.sin(endAng));
+    const endTan = V(-radius * totalAngle * Math.sin(endAng), endY - startY, radius * totalAngle * Math.cos(endAng)).normalize();
+    return { endPos, endTan };
+  }
+
+  const N = V(0,0,-1), S = V(0,0,1), E = V(1,0,0), W = V(-1,0,0);
+
+  // 1. STATION (flat neon launch straight heading North -Z)
+  addLine(V(0, 26, 128), V(0, 26, 56), 28, 5);
+
+  // 2. SHORT PUNCHY CHAIN-LIFT CLIMB (steep exciting climb revealing Hustle City skyline)
+  addHermiteScaled(V(0, 26, 56), N, 62, V(0, 126, -68), V(0, 0.72, -0.69), 145, 58, 1);
+  addHermiteScaled(V(0, 126, -68), V(0, 0.72, -0.69), 130, V(0, 218, -196), N, 95, 58, 1);
+
+  // 3. MEGA FIRST DROP (stomach-drop plunge straight between Twin Monolith Skyscrapers!)
+  addHermiteScaled(V(0, 218, -196), N, 58, V(0, 118, -288), V(0, -0.92, -0.39), 115, 56, 2);
+  addHermiteScaled(V(0, 118, -288), V(0, -0.92, -0.39), 108, V(0, 16, -402), N, 86, 58, 2);
+
+  // 4. TUNNEL 1: Sub-Grid Hyper Tube (fast glowing curved tunnel right under neon avenue!)
+  addLine(V(0, 16, -402), V(0, 16, -422), 10, 0);
+  addHermiteScaled(V(0, 16, -422), N, 100, V(22, 18, -622), V(0.18, 0, -0.98), 105, 86, 6);
+
+  // 5. High-speed banked sweep & mini airtime pop up into Vertical Loop 1
+  addHermiteScaled(V(22, 18, -622), V(0.18, 0, -0.98), 110, V(95, 62, -692), V(0.95, 0, -0.30), 100, 62, 0);
+  addHermiteScaled(V(95, 62, -692), V(0.95, 0, -0.30), 95, V(190, 26, -684), E, 88, 60, 0);
+
+  // 6. VERTICAL LOOP 1 (giant electric-blue loop over the northern neon district)
+  const loop1Exit = addVerticalLoop(V(190, 26, -684), E, S, 50, 56, 26, 130);
+
+  // 7. Blasting exit + soaring airtime camelback hill curving South (+Z)
+  addHermiteScaled(loop1Exit, E, 115, V(382, 146, -590), V(0.68, 0, 0.73), 145, 76, 0);
+  addHermiteScaled(V(382, 146, -590), V(0.68, 0, 0.73), 140, V(415, 38, -425), S, 135, 74, 0);
+
+  // 8. HERO SKYSCRAPER VAULT: straight UP & OVER Apex Tower (top y=174 at x=415, z=-210)!
+  addHermiteScaled(V(415, 38, -425), S, 100, V(415, 198, -210), S, 115, 84, 0);
+  addHermiteScaled(V(415, 198, -210), S, 92, V(415, 22, -10), S, 118, 86, 2);
+
+  // 9. Banked S-turn sweeping into TUNNEL 2 (Crimson Pulse Core Tube)
+  addHermiteScaled(V(415, 22, -10), S, 128, V(348, 18, 168), W, 112, 74, 0);
+  addLine(V(348, 18, 168), V(192, 24, 168), 72, 7);
+
+  // 10. VERTICAL LOOP 2 (Giant Moon Loop — even taller, upside down facing skyline!)
+  const loop2Exit = addVerticalLoop(V(192, 24, 168), W, S, 58, 65, 32, 145);
+
+  // 11. Rising Sky-Bridge Swoop across Hustle City up to the Hero Helix Tower
+  addHermiteScaled(loop2Exit, W, 150, V(-15, 118, 222), V(-0.95, 0.31, -0.05), 140, 82, 0);
+  addHermiteScaled(V(-15, 118, 222), V(-0.95, 0.31, -0.05), 155, V(-255, 206, -5), V(-1, -0.085, 0), 140, 88, 0);
+
+  // 12. HERO SKYSCRAPER HELIX: 2.75 thrilling tight revolutions hugging Obsidian Spire windows!
+  const hx = addHelix(
+    helixCenter.x, helixCenter.z, helixCenter.radius,
+    Math.PI * 0.5, Math.PI * 2 * 2.75,
+    206, 28, 340
+  );
+
+  // 13. Neon Canyon Return Run: huge airtime camelback + TUNNEL 3 (Warp Gate) + final swoop to station
+  addHermiteScaled(hx.endPos, hx.endTan, 92, V(-205, 128, 122), S, 110, 74, 0);
+  addHermiteScaled(V(-205, 128, 122), S, 112, V(-188, 22, 272), V(0.28, 0, 0.96), 108, 72, 0);
+  addHermiteScaled(V(-188, 22, 272), V(0.28, 0, 0.96), 72, V(-135, 22, 336), E, 66, 46, 0);
+  addLine(V(-135, 22, 336), V(-10, 22, 336), 54, 8);
+  addHermiteScaled(V(-10, 22, 336), E, 108, V(72, 74, 248), V(-0.18, 0, -0.98), 88, 62, 0);
+  addHermiteScaled(V(72, 74, 248), V(-0.18, 0, -0.98), 96, V(0, 26, 128), N, 76, 62, 0);
+
+  // Close & resample cleanly by uniform arc length for buttery-smooth rails, cars & camera!
+  const cumLen = [0];
+  let totalLen = 0;
+  for (let i = 1; i < rawPts.length; i++) {
+    totalLen += rawPts[i].distanceTo(rawPts[i - 1]);
+    cumLen.push(totalLen);
+  }
+  const closeGap = rawPts[rawPts.length - 1].distanceTo(rawPts[0]);
+  totalLen += closeGap;
+
+  // Map loop & tunnel raw indices onto arc-length normalized [0,1] ranges
+  const sampleCount = 2600;
+  const ds = totalLen / sampleCount;
+  const pos = [];
+  const tags = [];
+  let rIdx = 0;
+
+  for (let i = 0; i < sampleCount; i++) {
+    const targetD = i * ds;
+    while (rIdx < cumLen.length - 2 && cumLen[rIdx + 1] < targetD) rIdx++;
+    const p0 = rawPts[rIdx];
+    const p1 = (rIdx + 1 < rawPts.length) ? rawPts[rIdx + 1] : rawPts[0];
+    const d0 = cumLen[rIdx];
+    const d1 = (rIdx + 1 < cumLen.length) ? cumLen[rIdx + 1] : totalLen;
+    const f = d1 > d0 ? clamp((targetD - d0) / (d1 - d0), 0, 1) : 0;
+    pos.push(p0.clone().lerp(p1, f));
+    tags.push(rawTags[rIdx]);
+  }
+
+  // Light Gaussian smoothing on non-loop positions (2 passes) keeps transitions velvet-smooth
+  const smoothPos = pos.map(p => p.clone());
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 0; i < sampleCount; i++) {
+      if (tags[i] === 3 || tags[i] === 5) continue;
+      const im = (i - 1 + sampleCount) % sampleCount;
+      const ip = (i + 1) % sampleCount;
+      smoothPos[i].copy(pos[im]).multiplyScalar(0.22).addScaledVector(pos[i], 0.56).addScaledVector(pos[ip], 0.22);
+    }
+    for (let i = 0; i < sampleCount; i++) pos[i].copy(smoothPos[i]);
+  }
+
+  // Recompute exact segment lengths & tangents
+  const segLen = new Float32Array(sampleCount);
+  const tangents = [];
+  let exactTotal = 0;
+  for (let i = 0; i < sampleCount; i++) {
+    const ip = (i + 1) % sampleCount;
+    const im = (i - 1 + sampleCount) % sampleCount;
+    segLen[i] = pos[i].distanceTo(pos[ip]);
+    exactTotal += segLen[i];
+    tangents.push(pos[ip].clone().sub(pos[im]).normalize());
+  }
+
+  // Re-map loopMeta into final sample indices cleanly
+  for (const lm of loopMeta) {
+    let sMin = sampleCount, sMax = 0;
+    const dStart = cumLen[lm.rawStart], dEnd = cumLen[lm.rawEnd];
+    sMin = Math.floor((dStart / totalLen) * sampleCount);
+    sMax = Math.ceil((dEnd / totalLen) * sampleCount);
+    lm.startIdx = clamp(sMin, 0, sampleCount - 1);
+    lm.endIdx = clamp(sMax, 0, sampleCount - 1);
+  }
+
+  // Build ROCK-SOLID zero-flipping frames:
+  // - Inside vertical loops: exact analytical inward normal (world completely inverts smoothly!)
+  // - Outside vertical loops: upright-anchored perpendicular normal + parallel transport blend for near-vertical drops
+  const worldUp = V(0, 1, 0);
+  const normals = new Array(sampleCount);
+  const binormals = new Array(sampleCount);
+
+  // First pass: base normals (zero banking)
+  for (let i = 0; i < sampleCount; i++) {
+    const T = tangents[i];
+    const inLoop = loopMeta.find(lm => i >= lm.startIdx && i <= lm.endIdx);
+    if (inLoop) {
+      const th = ((i - inLoop.startIdx) / Math.max(1, inLoop.endIdx - inLoop.startIdx)) * Math.PI * 2;
+      // Inward normal rotating cleanly from worldUp -> -fwd -> -worldUp -> +fwd -> worldUp
+      const n = worldUp.clone().multiplyScalar(Math.cos(th)).addScaledVector(inLoop.fwd, -Math.sin(th));
+      // Orthogonalize against T for exact precision
+      n.addScaledVector(T, -n.dot(T)).normalize();
+      normals[i] = n;
+    } else {
+      let n;
+      if (Math.abs(T.y) < 0.88) {
+        n = worldUp.clone().addScaledVector(T, -T.y).normalize();
+      } else {
+        // Carry previous normal by parallel transport across very steep drop pitch
+        const prevT = tangents[(i - 1 + sampleCount) % sampleCount];
+        const prevN = normals[(i - 1 + sampleCount) % sampleCount] || worldUp;
+        const q = new THREE.Quaternion().setFromUnitVectors(prevT, T);
+        n = prevN.clone().applyQuaternion(q);
+        n.addScaledVector(T, -n.dot(T)).normalize();
+      }
+      normals[i] = n;
+    }
+    binormals[i] = new THREE.Vector3().crossVectors(T, normals[i]).normalize();
+  }
+
+  // Smooth base normals gently at loop entry/exit boundaries ONLY (small window avoids loop distortion)
+  const tmpN = normals.map(n => n.clone());
+  for (let pass = 0; pass < 3; pass++) {
+    for (let i = 0; i < sampleCount; i++) {
+      const nearLoop = loopMeta.some(lm => Math.abs(i - lm.startIdx) < 10 || Math.abs(i - lm.endIdx) < 10);
+      const im = (i - 1 + sampleCount) % sampleCount;
+      const ip = (i + 1) % sampleCount;
+      if (nearLoop) {
+        tmpN[i].copy(normals[im]).multiplyScalar(0.25).addScaledVector(normals[i], 0.5).addScaledVector(normals[ip], 0.25);
+        tmpN[i].addScaledVector(tangents[i], -tmpN[i].dot(tangents[i])).normalize();
+      }
+    }
+    for (let i = 0; i < sampleCount; i++) normals[i].copy(tmpN[i]);
+  }
+  for (let i = 0; i < sampleCount; i++) {
+    binormals[i] = new THREE.Vector3().crossVectors(tangents[i], normals[i]).normalize();
+  }
+
+  // Second pass: realistic curvature banking roll on horizontal turns & helix!
+  const rawBank = new Float32Array(sampleCount);
+  for (let i = 0; i < sampleCount; i++) {
+    if (tags[i] === 1 || tags[i] === 3 || tags[i] === 5) {
+      rawBank[i] = 0;
+      continue;
+    }
+    const iLook = (i + 4) % sampleCount;
+    const dT = tangents[iLook].clone().sub(tangents[i]);
+    const dist = Math.max(1e-3, segLen[i] * 4);
+    const latCurv = dT.dot(binormals[i]) / dist; // signed horizontal right curvature
+    let target = Math.atan(latCurv * 1450); // exciting responsive banking
+    if (tags[i] === 4) {
+      // Extra hypnotic inward lean on the skyscraper helix looking right into lit windows!
+      target = clamp(target * 1.18, -0.78, 0.78);
+    }
+    rawBank[i] = clamp(target, -0.82, 0.82);
+  }
+
+  // Strong smoothing filter so banking tilts gracefully into & out of curves
+  const bank = new Float32Array(sampleCount);
+  const win = 22;
+  for (let i = 0; i < sampleCount; i++) {
+    let sum = 0, wSum = 0;
+    for (let k = -win; k <= win; k++) {
+      const idx = (i + k + sampleCount) % sampleCount;
+      const w = 1 - Math.abs(k) / (win + 1);
+      sum += rawBank[idx] * w;
+      wSum += w;
+    }
+    // Zero-mask inside loops for crisp symmetric inversions
+    const distLoop = Math.min(...loopMeta.map(lm => {
+      if (i >= lm.startIdx && i <= lm.endIdx) return 0;
+      return Math.min(Math.abs(i - lm.startIdx), Math.abs(i - lm.endIdx));
+    }));
+    const loopFade = smoothstep(0, 18, distLoop);
+    bank[i] = (sum / wSum) * loopFade;
+  }
+
+  // Apply bank rotation onto frames
+  for (let i = 0; i < sampleCount; i++) {
+    const a = bank[i];
+    if (Math.abs(a) < 1e-5) continue;
+    const ca = Math.cos(a), sa = Math.sin(a);
+    const n0 = normals[i], b0 = binormals[i];
+    const nn = n0.clone().multiplyScalar(ca).addScaledVector(b0, sa).normalize();
+    const nb = b0.clone().multiplyScalar(ca).addScaledVector(n0, -sa).normalize();
+    normals[i] = nn;
+    binormals[i] = nb;
+  }
+
+  // Extract tunnel index ranges cleanly
+  function findTagRanges(targetTag){
+    const ranges = [];
+    let s = -1;
+    for (let i = 0; i < sampleCount; i++) {
+      if (tags[i] === targetTag && s === -1) s = i;
+      if (tags[i] !== targetTag && s !== -1) {
+        ranges.push({ start: s, end: i - 1, tag: targetTag });
+        s = -1;
+      }
+    }
+    if (s !== -1) ranges.push({ start: s, end: sampleCount - 1, tag: targetTag });
+    return ranges;
+  }
+  const tunnels = [
+    ...findTagRanges(6),
+    ...findTagRanges(7),
+    ...findTagRanges(8)
+  ];
+
+  // Physics-based speed profile calibrated EXACTLY to 180.0 seconds per lap!
+  let maxY = 0;
+  for (let i = 0; i < sampleCount; i++) if (pos[i].y > maxY) maxY = pos[i].y;
+
+  const baseSpeed = new Float32Array(sampleCount);
+  for (let i = 0; i < sampleCount; i++) {
+    // Energy conservation feel: screaming fast at ground level, dramatic hang-time cresting peaks!
+    const dh = Math.max(0, maxY - pos[i].y);
+    let v = Math.sqrt(18 * 18 + 2 * 7.8 * dh);
+    if (tags[i] === 5) v = 16;          // smooth station departure/return
+    else if (tags[i] === 1) v = 16.5;   // brisk punchy lift climb (~16s total to peak!)
+    else if (tags[i] === 4) v = Math.max(v, 36 + (1 - pos[i].y / maxY) * 14); // exhilarating helix ramp-up
+    else if (tags[i] === 3) v = Math.max(v, 34); // crisp speed carrying through vertical loops
+    else if (tags[i] === 6 || tags[i] === 7 || tags[i] === 8) v = Math.max(v, 52); // warp tunnel blast!
+    baseSpeed[i] = v;
+  }
+
+  // Smooth speed profile so transitions feel physically continuous
+  const smoothSpd = new Float32Array(sampleCount);
+  for (let i = 0; i < sampleCount; i++) {
+    let sum = 0;
+    for (let k = -10; k <= 10; k++) sum += baseSpeed[(i + k + sampleCount) % sampleCount];
+    smoothSpd[i] = sum / 21;
+  }
+
+  let rawLapTime = 0;
+  for (let i = 0; i < sampleCount; i++) rawLapTime += segLen[i] / smoothSpd[i];
+  // Scale speeds mildly to nail exactly 180.0 seconds full ride
+  const timeScale = rawLapTime / 180.0;
+  const speed = new Float32Array(sampleCount);
+  for (let i = 0; i < sampleCount; i++) speed[i] = smoothSpd[i] * timeScale;
+
+  // Arc-length cumulative table for fast O(1)/lookup sampling
+  const arcAt = new Float32Array(sampleCount + 1);
+  arcAt[0] = 0;
+  for (let i = 0; i < sampleCount; i++) arcAt[i + 1] = arcAt[i] + segLen[i];
+
+  return {
+    count: sampleCount, totalLen: exactTotal,
+    pos, tangents, normals, binormals, tags, bank,
+    segLen, arcAt, speed, loopMeta, tunnels, helixCenter, maxY
+  };
+}
+
+const track = buildTrackData();
+
+/* Smooth interpolated frame sampler at any arc distance s */
+function sampleTrackAtArc(sDist, outPos, outT, outN, outB){
+  let d = sDist % track.totalLen;
+  if (d < 0) d += track.totalLen;
+  const avgDs = track.totalLen / track.count;
+  let idx = Math.floor(d / avgDs);
+  idx = clamp(idx, 0, track.count - 1);
+  while (idx < track.count - 1 && track.arcAt[idx + 1] < d) idx++;
+  while (idx > 0 && track.arcAt[idx] > d) idx--;
+  const d0 = track.arcAt[idx];
+  const d1 = track.arcAt[idx + 1];
+  const f = d1 > d0 ? (d - d0) / (d1 - d0) : 0;
+  const next = (idx + 1) % track.count;
+
+  if (outPos) outPos.copy(track.pos[idx]).lerp(track.pos[next], f);
+  if (outT) outT.copy(track.tangents[idx]).lerp(track.tangents[next], f).normalize();
+  if (outN) outN.copy(track.normals[idx]).lerp(track.normals[next], f).normalize();
+  if (outB) outB.copy(track.binormals[idx]).lerp(track.binormals[next], f).normalize();
+  return idx;
+}
+
+/* =========================================================
+   5. BUILD COASTER TRACK MESHES (RAILS, SPINE, TIES, SUPPORTS, LOOPS, TUNNELS, STATION)
+   ========================================================= */
+const GAUGE = 1.45; // half-width between rails
+
+function makeOffsetTube(offsetRight, offsetUp, radius, radialSegs, mat){
+  const pts = [];
+  const step = 2; // 1300 crisp segments around the whole coaster
+  for (let i = 0; i < track.count; i += step) {
+    const p = track.pos[i].clone()
+      .addScaledVector(track.binormals[i], offsetRight)
+      .addScaledVector(track.normals[i], offsetUp);
+    pts.push(p);
+  }
+  const curve = new THREE.CatmullRomCurve3(pts, true, "centripetal");
+  const geo = new THREE.TubeGeometry(curve, 1150, radius, radialSegs, true);
+  return new THREE.Mesh(geo, mat);
+}
+
+const chromeMat = new THREE.MeshStandardMaterial({
+  color: 0xdff2ff, metalness: 0.88, roughness: 0.16, emissive: 0x0b3260, emissiveIntensity: 0.55
+});
+const spineMat = new THREE.MeshStandardMaterial({
+  color: 0x0c2444, metalness: 0.72, roughness: 0.3, emissive: 0x1078ff, emissiveIntensity: 0.85
+});
+const edgeGlowMat = new THREE.MeshBasicMaterial({ color: 0x62ceff });
+const edgeWhiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+const edgeRedMat = new THREE.MeshBasicMaterial({ color: 0xff2e52 });
+
+scene.add(makeOffsetTube(-GAUGE, 0, 0.24, 7, chromeMat));
+scene.add(makeOffsetTube( GAUGE, 0, 0.24, 7, chromeMat));
+scene.add(makeOffsetTube(0, -1.08, 0.42, 6, spineMat));
+
+// Instanced cross-ties + glowing LED edge markers
+(function buildTiesAndLights(){
+  const step = 3;
+  const count = Math.floor(track.count / step);
+
+  const tieGeo = new THREE.BoxGeometry(GAUGE * 2.18, 0.24, 0.34);
+  const tieMat = new THREE.MeshStandardMaterial({
+    color: 0x152b4d, metalness: 0.78, roughness: 0.28, emissive: 0x08224a, emissiveIntensity: 0.5
+  });
+  const tieMesh = new THREE.InstancedMesh(tieGeo, tieMat, count);
+
+  const strutGeo = new THREE.BoxGeometry(0.18, 1.15, 0.22);
+  const strutMesh = new THREE.InstancedMesh(strutGeo, tieMat, count * 2);
+
+  const ledGeo = new THREE.BoxGeometry(0.28, 0.14, 0.95);
+  const ledMesh = new THREE.InstancedMesh(ledGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }), count * 2);
+
+  const dummy = new THREE.Object3D();
+  const mat4 = new THREE.Matrix4();
+  const cBlue = new THREE.Color(0x2ca8ff);
+  const cCyan = new THREE.Color(0x9ceeff);
+  const cWhite = new THREE.Color(0xffffff);
+  const cRed = new THREE.Color(0xff2c50);
+
+  let sIdx = 0, lIdx = 0;
+  for (let k = 0; k < count; k++) {
+    const i = k * step;
+    const p = track.pos[i], t = track.tangents[i], n = track.normals[i], b = track.binormals[i];
+    mat4.makeBasis(b, n, t);
+
+    // Main cross-tie under rails
+    dummy.position.copy(p).addScaledVector(n, -0.34);
+    dummy.quaternion.setFromRotationMatrix(mat4);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    tieMesh.setMatrixAt(k, dummy.matrix);
+
+    // Left & right angled struts connecting spine to rails
+    for (const side of [-1, 1]) {
+      dummy.position.copy(p).addScaledVector(b, side * GAUGE * 0.52).addScaledVector(n, -0.68);
+      dummy.quaternion.setFromRotationMatrix(mat4);
+      dummy.rotateZ(side * 0.72);
+      dummy.updateMatrix();
+      strutMesh.setMatrixAt(sIdx++, dummy.matrix);
+
+      // Glowing edge strip on outside of rails
+      dummy.position.copy(p).addScaledVector(b, side * (GAUGE + 0.34)).addScaledVector(n, -0.05);
+      dummy.quaternion.setFromRotationMatrix(mat4);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      ledMesh.setMatrixAt(lIdx, dummy.matrix);
+
+      let col = (k % 2 === 0) ? cBlue : cCyan;
+      if (track.tags[i] === 1 && k % 3 === 0) col = cWhite;
+      else if (track.tags[i] === 5) col = (k % 4 === 0) ? cRed : cWhite;
+      else if (track.tags[i] === 2 && k % 5 === 0) col = cRed;
+      else if (track.tags[i] === 3) col = (k % 2 === 0) ? cWhite : cBlue;
+      ledMesh.setColorAt(lIdx, col);
+      lIdx++;
+    }
+  }
+  tieMesh.instanceMatrix.needsUpdate = true;
+  strutMesh.instanceMatrix.needsUpdate = true;
+  ledMesh.instanceMatrix.needsUpdate = true;
+  if (ledMesh.instanceColor) ledMesh.instanceColor.needsUpdate = true;
+  scene.add(tieMesh, strutMesh, ledMesh);
+})();
+
+// Animated bright chain-lift chase chevrons along climb!
+const liftLights = [];
+(function buildLiftChase(){
+  const geo = new THREE.BoxGeometry(GAUGE * 2.1, 0.16, 0.5);
+  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 });
+  for (let i = 0; i < track.count; i += 6) {
+    if (track.tags[i] !== 1) continue;
+    const m = new THREE.Mesh(geo, mat.clone());
+    const mat4 = new THREE.Matrix4().makeBasis(track.binormals[i], track.normals[i], track.tangents[i]);
+    m.position.copy(track.pos[i]).addScaledVector(track.normals[i], -0.18);
+    m.quaternion.setFromRotationMatrix(mat4);
+    scene.add(m);
+    liftLights.push({ mesh: m, phase: i * 0.18 });
+  }
+})();
+
+// Instanced vertical steel support columns straight to ground (skipping loops/tunnels/Apex roof)
+(function buildSupports(){
+  const colPositions = [];
+  const step = 28;
+  for (let i = 0; i < track.count; i += step) {
+    const tag = track.tags[i];
+    if (tag === 3 || tag === 6 || tag === 7 || tag === 8) continue;
+    const p = track.pos[i];
+    // Over Apex Tower roof (x=415, z=-210), anchor cleanly to rooftop y=174!
+    let baseY = 0;
+    if (Math.abs(p.x - 415) < 34 && Math.abs(p.z - (-210)) < 34 && p.y > 175) baseY = 174;
+    const h = p.y - 1.2 - baseY;
+    if (h < 4) continue;
+    colPositions.push({ x: p.x, z: p.z, baseY, h });
+  }
+  const geo = new THREE.CylinderGeometry(0.55, 0.85, 1, 8);
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0x0b172c, metalness: 0.7, roughness: 0.42, emissive: 0x041226, emissiveIntensity: 0.35
+  });
+  const inst = new THREE.InstancedMesh(geo, mat, colPositions.length);
+  const ringGeo = new THREE.TorusGeometry(0.92, 0.12, 6, 12);
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0x2ca8ff });
+  const rings = new THREE.InstancedMesh(ringGeo, ringMat, colPositions.length);
+  const dummy = new THREE.Object3D();
+
+  for (let i = 0; i < colPositions.length; i++) {
+    const c = colPositions[i];
+    dummy.position.set(c.x, c.baseY + c.h * 0.5, c.z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, c.h, 1);
+    dummy.updateMatrix();
+    inst.setMatrixAt(i, dummy.matrix);
+
+    dummy.position.set(c.x, c.baseY + c.h - 0.8, c.z);
+    dummy.rotation.set(Math.PI / 2, 0, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    rings.setMatrixAt(i, dummy.matrix);
+  }
+  scene.add(inst, rings);
+})();
+
+// Iconic glowing structural arch halos framing both Vertical Loops!
+(function buildLoopHalos(){
+  for (const lm of track.loopMeta) {
+    const group = new THREE.Group();
+    group.position.copy(lm.center);
+    // Orient local XY plane along (fwd, worldUp)
+    const basis = new THREE.Matrix4().makeBasis(lm.fwd, V(0,1,0), lm.side);
+    group.quaternion.setFromRotationMatrix(basis);
+
+    const outer = new THREE.Mesh(
+      new THREE.TorusGeometry((lm.Rx + lm.Ry) * 0.5 + 4.8, 0.65, 8, 72),
+      new THREE.MeshBasicMaterial({ color: 0x2ba8ff, transparent: true, opacity: 0.72 })
+    );
+    outer.scale.set(lm.Rx / ((lm.Rx + lm.Ry) * 0.5), lm.Ry / ((lm.Rx + lm.Ry) * 0.5), 1);
+    group.add(outer);
+
+    const accent = new THREE.Mesh(
+      new THREE.TorusGeometry((lm.Rx + lm.Ry) * 0.5 + 6.2, 0.25, 6, 72),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 })
+    );
+    accent.scale.copy(outer.scale);
+    group.add(accent);
+
+    // Tall twin structural piers beneath each loop
+    for (const s of [-1, 1]) {
+      const pier = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.1, 1.8, lm.Ry * 0.9, 8),
+        spineMat
+      );
+      pier.position.set(s * lm.Rx * 0.62, -lm.Ry * 0.55, 0);
+      group.add(pier);
+    }
+    scene.add(group);
+  }
+})();
+
+// Monumental glowing neon Tunnels (3 tunnels lined with crisp instanced pulsing rings!)
+(function buildTunnels(){
+  for (const tun of track.tunnels) {
+    const count = tun.end - tun.start;
+    const isCrimson = tun.tag === 7;
+    const isWarp = tun.tag === 8;
+
+    // Dark enclosing shell along tunnel center for dramatic outside blackout
+    const pts = [];
+    for (let i = tun.start; i <= tun.end; i += 2) {
+      pts.push(track.pos[i].clone().addScaledVector(track.normals[i], 2.2));
+    }
+    const c = new THREE.CatmullRomCurve3(pts, false);
+    const shell = new THREE.Mesh(
+      new THREE.TubeGeometry(c, Math.max(24, Math.floor(count * 0.6)), 6.6, 12, false),
+      new THREE.MeshBasicMaterial({
+        color: isCrimson ? 0x0b0206 : 0x020714,
+        side: THREE.BackSide, transparent: true, opacity: 0.88
+      })
+    );
+    scene.add(shell);
+
+    // Crisp glowing neon portal rings rushing inches past the coaster!
+    const ringGeo = new THREE.TorusGeometry(5.65, 0.28, 7, 22);
+    const ringStep = 3;
+    const ringCount = Math.floor(count / ringStep) + 1;
+    const ringInst = new THREE.InstancedMesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }), ringCount);
+    const dummy = new THREE.Object3D();
+    const mat4 = new THREE.Matrix4();
+    const cBlue = new THREE.Color(0x28adff);
+    const cWhite = new THREE.Color(0xffffff);
+    const cRed = new THREE.Color(0xff2548);
+    let rIdx = 0;
+
+    for (let i = tun.start; i <= tun.end && rIdx < ringCount; i += ringStep) {
+      const u = (i - tun.start) / Math.max(1, count);
+      mat4.makeBasis(track.binormals[i], track.normals[i], track.tangents[i]);
+      dummy.position.copy(track.pos[i]).addScaledVector(track.normals[i], 2.2);
+      dummy.quaternion.setFromRotationMatrix(mat4);
+      dummy.scale.set(1, 0.92, 1);
+      dummy.updateMatrix();
+      ringInst.setMatrixAt(rIdx, dummy.matrix);
+
+      let col = cBlue;
+      if (isCrimson) {
+        col = (u > 0.26 && u < 0.74) ? (rIdx % 2 === 0 ? cRed : cWhite) : cBlue;
+      } else if (isWarp) {
+        col = (rIdx % 2 === 0) ? cWhite : cBlue;
+      } else {
+        col = (rIdx % 3 === 0) ? cWhite : cBlue;
+      }
+      if (rIdx === 0 || rIdx === ringCount - 1) col = cWhite;
+      ringInst.setColorAt(rIdx, col);
+      rIdx++;
+    }
+    ringInst.instanceMatrix.needsUpdate = true;
+    if (ringInst.instanceColor) ringInst.instanceColor.needsUpdate = true;
+    scene.add(ringInst);
+  }
+})();
+
+// Futuristic Neon Boarding Station at (0, 26, 56..128)
+(function buildStation(){
+  const g = new THREE.Group();
+  g.position.set(0, 26, 92);
+
+  // Side platforms
+  const platGeo = new THREE.BoxGeometry(5.5, 0.8, 72);
+  const platMat = new THREE.MeshStandardMaterial({ color: 0x0a1428, metalness: 0.6, roughness: 0.35 });
+  for (const s of [-1, 1]) {
+    const plat = new THREE.Mesh(platGeo, platMat);
+    plat.position.set(s * 5.2, -0.2, 0);
+    g.add(plat);
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.22, 72), edgeGlowMat);
+    trim.position.set(s * 2.5, 0.25, 0);
+    g.add(trim);
+  }
+  // Glowing glass canopy arches
+  const archGeo = new THREE.TorusGeometry(8.5, 0.32, 6, 20, Math.PI);
+  for (let z = -30; z <= 30; z += 12) {
+    const arch = new THREE.Mesh(archGeo, z === -30 || z === 30 ? edgeWhiteMat : edgeGlowMat);
+    arch.position.set(0, 0.2, z);
+    g.add(arch);
+  }
+  const roof = new THREE.Mesh(
+    new THREE.CylinderGeometry(8.6, 8.6, 70, 14, 1, true, 0, Math.PI),
+    new THREE.MeshBasicMaterial({ color: 0x0d2f68, transparent: true, opacity: 0.28, side: THREE.DoubleSide })
+  );
+  roof.rotation.z = Math.PI / 2;
+  roof.rotation.y = Math.PI / 2;
+  roof.position.y = 0.2;
+  g.add(roof);
+  // Subtle red departure marker bar at exit portal
+  const gateBar = new THREE.Mesh(new THREE.BoxGeometry(16.8, 0.35, 0.5), edgeRedMat);
+  gateBar.position.set(0, 8.7, -34);
+  g.add(gateBar);
+  scene.add(g);
+})();
+
+/* =========================================================
+   6. HUSTLE CITY: HERO SKYSCRAPERS, 340+ TOWERS & MOVING CARS
+   ========================================================= */
+function addBeacon(x, y, z, colorTex, size){
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: colorTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false
+  }));
+  sp.position.set(x, y, z);
+  sp.scale.set(size, size, 1);
+  scene.add(sp);
+  return sp;
+}
+
+const pulsingBeacons = [];
+
+(function buildHeroSkyscrapers(){
+  // HERO 1: OBSIDIAN SPIRE (The Helix Tower centered precisely at (-255, -45))
+  const hx = track.helixCenter.x, hz = track.helixCenter.z;
+  const hRad = track.helixCenter.towerRadius; // 23m -> track rides only ~17m outside glowing windows!
+  const obsidianMat = new THREE.MeshBasicMaterial({ map: bldgTex[3], color: 0xffffff });
+  bldgTex[3].repeat.set(4, 3);
+  const spire = new THREE.Mesh(new THREE.CylinderGeometry(hRad, hRad + 2.2, 248, 12), obsidianMat);
+  spire.position.set(hx, 124, hz);
+  scene.add(spire);
+
+  // Glowing horizontal neon rings circling Obsidian Spire at every 30m!
+  for (let y = 26; y <= 246; y += 28) {
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(hRad + (1 - y / 248) * 1.8 + 0.5, 0.48, 6, 36),
+      y % 56 === 0 ? edgeWhiteMat : edgeGlowMat
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(hx, y, hz);
+    scene.add(ring);
+  }
+  // Vertical neon light fins hugging tower
+  for (let k = 0; k < 6; k++) {
+    const ang = (k / 6) * Math.PI * 2;
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.65, 250, 1.4), k % 2 === 0 ? edgeGlowMat : edgeWhiteMat);
+    fin.position.set(hx + Math.cos(ang) * (hRad + 1.0), 125, hz + Math.sin(ang) * (hRad + 1.0));
+    fin.rotation.y = -ang;
+    scene.add(fin);
+  }
+  // Crown & antenna needle
+  const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 1.6, 72, 8), edgeGlowMat);
+  antenna.position.set(hx, 284, hz);
+  scene.add(antenna);
+  pulsingBeacons.push(addBeacon(hx, 320, hz, glowRedTex, 26));
+
+  // HERO 2: APEX VAULT TOWER (track climbs UP & OVER its rooftop at x=415, z=-210!)
+  const apexMat = new THREE.MeshBasicMaterial({ map: bldgTex[1].clone(), color: 0xe6f4ff });
+  apexMat.map.repeat.set(2, 2); apexMat.map.needsUpdate = true;
+  const apexTower = new THREE.Mesh(new THREE.BoxGeometry(58, 174, 58), apexMat);
+  apexTower.position.set(415, 87, -210);
+  scene.add(apexTower);
+  // Rooftop neon frame & flanking spires
+  const roofFrame = new THREE.Mesh(new THREE.BoxGeometry(60, 1.6, 60), edgeGlowMat);
+  roofFrame.position.set(415, 174, -210);
+  scene.add(roofFrame);
+  for (const s of [-1, 1]) {
+    const pylon = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.4, 48, 8), edgeWhiteMat);
+    pylon.position.set(415 + s * 25, 198, -210);
+    scene.add(pylon);
+    pulsingBeacons.push(addBeacon(415 + s * 25, 222, -210, glowRedTex, 18));
+  }
+
+  // HERO 3: CANYON GATE TWIN MONOLITHS (framing the screaming MEGA FIRST DROP at z=-360!)
+  const gateMat = new THREE.MeshBasicMaterial({ map: bldgTex[0].clone(), color: 0xdff2ff });
+  gateMat.map.repeat.set(1.5, 3); gateMat.map.needsUpdate = true;
+  for (const s of [-1, 1]) {
+    const mono = new THREE.Mesh(new THREE.BoxGeometry(40, 245, 44), gateMat);
+    mono.position.set(s * 42, 122.5, -365);
+    scene.add(mono);
+    // Glowing inner facing strip whipping past your peripheral vision during the plunge!
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(1.1, 242, 2.2), edgeGlowMat);
+    strip.position.set(s * 21.8, 121, -343);
+    scene.add(strip);
+    const stripB = new THREE.Mesh(new THREE.BoxGeometry(1.1, 242, 2.2), edgeWhiteMat);
+    stripB.position.set(s * 21.8, 121, -387);
+    scene.add(stripB);
+    pulsingBeacons.push(addBeacon(s * 42, 250, -365, glowRedTex, 22));
+  }
+  // Dramatic neon skybridge soaring above the drop!
+  const bridge = new THREE.Mesh(new THREE.BoxGeometry(48, 8, 16), edgeGlowMat);
+  bridge.position.set(0, 178, -365);
+  scene.add(bridge);
+  const bridgeCore = new THREE.Mesh(new THREE.BoxGeometry(46, 2.5, 17), edgeWhiteMat);
+  bridgeCore.position.set(0, 178, -365);
+  scene.add(bridgeCore);
+})();
+
+// Procedural City Grid (~340 crisp instanced towers, STRICTLY cleared from coaster track!)
+(function buildCity(){
+  const maxBuildings = 360;
+  const placed = [];
+
+  // Sparse sample of track points for fast clearance testing
+  const checkPts = [];
+  for (let i = 0; i < track.count; i += 4) checkPts.push(track.pos[i]);
+
+  function isClearOfTrack(cx, cz, halfW, halfD, height){
+    // Clear hero landmark zones explicitly
+    if (Math.hypot(cx - track.helixCenter.x, cz - track.helixCenter.z) < 76) return false;
+    if (Math.abs(cx - 415) < 62 && Math.abs(cz + 210) < 62) return false;
+    if (Math.abs(cx) < 88 && Math.abs(cz + 365) < 58) return false;
+    if (Math.abs(cx) < 38 && cz > 32 && cz < 155) return false; // Station clearance
+
+    const rad = Math.hypot(halfW, halfD) + 18; // generous fast fly-by gap!
+    const radSq = rad * rad;
+    for (let i = 0; i < checkPts.length; i++) {
+      const p = checkPts[i];
+      const dx = p.x - cx, dz = p.z - cz;
+      if (dx * dx + dz * dz < radSq) {
+        // Allow shorter buildings if coaster sails far overhead (> 32m clear)
+        if (p.y < height + 30) return false;
+      }
+    }
+    return true;
+  }
+
+  // Generate grid blocks + ring skyline around the coaster circuit
+  const candidates = [];
+  for (let gx = -900; gx <= 900; gx += 72) {
+    for (let gz = -1050; gz <= 700; gz += 72) {
+      // Keep main central avenue open directly under mega drop for moving headlights!
+      if (Math.abs(gx) < 28) continue;
+      if (rand() < 0.16) continue;
+      const distCenter = Math.hypot(gx, gz + 120);
+      const isOuter = distCenter > 680;
+      const w = randRange(24, 48);
+      const d = randRange(24, 48);
+      let h = isOuter ? randRange(75, 290) : randRange(36, 215);
+      // Occasional sleek megatower in skyline background
+      if (rand() < 0.08) h = randRange(210, 320);
+      const jitterX = gx + randRange(-8, 8);
+      const jitterZ = gz + randRange(-8, 8);
+      if (isClearOfTrack(jitterX, jitterZ, w * 0.5, d * 0.5, h)) {
+        candidates.push({ x: jitterX, z: jitterZ, w, d, h, style: Math.floor(rand() * 3) });
+      }
+    }
+  }
+
+  // Shuffle slightly so styles mix richly, keep up to maxBuildings
+  for (let i = candidates.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    const tmp = candidates[i]; candidates[i] = candidates[j]; candidates[j] = tmp;
+  }
+  const finalList = candidates.slice(0, maxBuildings);
+
+  const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+  const trimGeo = new THREE.BoxGeometry(1.03, 1.3, 1.03);
+  const groups = [[], [], []];
+  for (const b of finalList) groups[b.style].push(b);
+
+  const dummy = new THREE.Object3D();
+  const trimList = [];
+
+  for (let st = 0; st < 3; st++) {
+    const list = groups[st];
+    if (list.length === 0) continue;
+    const mat = new THREE.MeshBasicMaterial({ map: bldgTex[st], color: 0xe6f4ff });
+    const inst = new THREE.InstancedMesh(boxGeo, mat, list.length);
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i];
+      dummy.position.set(b.x, b.h * 0.5, b.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(b.w, b.h, b.d);
+      dummy.updateMatrix();
+      inst.setMatrixAt(i, dummy.matrix);
+      trimList.push(b);
+      if (b.h > 175 && rand() < 0.32) {
+        pulsingBeacons.push(addBeacon(b.x, b.h + 3, b.z, rand() < 0.7 ? glowRedTex : glowBlueTex, 14));
+      }
+    }
+    inst.instanceMatrix.needsUpdate = true;
+    scene.add(inst);
+  }
+
+  // Glowing rooftop neon trims across buildings (mostly electric blue/white, rare red accent)
+  const trimInst = new THREE.InstancedMesh(trimGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }), trimList.length);
+  const cBlue = new THREE.Color(0x28a4ff);
+  const cIce = new THREE.Color(0xbceeff);
+  const cRed = new THREE.Color(0xff2c52);
+  for (let i = 0; i < trimList.length; i++) {
+    const b = trimList[i];
+    dummy.position.set(b.x, b.h + 0.4, b.z);
+    dummy.scale.set(b.w, 1, b.d);
+    dummy.updateMatrix();
+    trimInst.setMatrixAt(i, dummy.matrix);
+    const r = rand();
+    trimInst.setColorAt(i, r < 0.58 ? cBlue : (r < 0.90 ? cIce : cRed));
+  }
+  trimInst.instanceMatrix.needsUpdate = true;
+  if (trimInst.instanceColor) trimInst.instanceColor.needsUpdate = true;
+  scene.add(trimInst);
+
+  // Add subtle glowing spires on tall towers
+  const spireList = trimList.filter(b => b.h > 150 && rand() < 0.45);
+  if (spireList.length > 0) {
+    const spireInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.25, 0.7, 1, 6), edgeGlowMat, spireList.length);
+    for (let i = 0; i < spireList.length; i++) {
+      const b = spireList[i];
+      const sh = randRange(16, 48);
+      dummy.position.set(b.x, b.h + sh * 0.5, b.z);
+      dummy.scale.set(1, sh, 1);
+      dummy.updateMatrix();
+      spireInst.setMatrixAt(i, dummy.matrix);
+    }
+    scene.add(spireInst);
+  }
+})();
+
+// Moving Street Car Lights below (headlights white/ice-blue, taillights crimson red!)
+const carSystem = (function buildMovingTraffic(){
+  const carCount = 340;
+  const cars = [];
+  const headGeo = new THREE.BoxGeometry(2.2, 0.45, 5.2);
+  const headInst = new THREE.InstancedMesh(headGeo, new THREE.MeshBasicMaterial({ color: 0xeaf7ff }), carCount);
+  const tailGeo = new THREE.BoxGeometry(2.0, 0.42, 3.6);
+  const tailInst = new THREE.InstancedMesh(tailGeo, new THREE.MeshBasicMaterial({ color: 0xff2846 }), carCount);
+
+  const avenues = [-648, -504, -360, -216, -72, 0, 72, 216, 360, 504, 648];
+  for (let i = 0; i < carCount; i++) {
+    const horiz = rand() < 0.5;
+    const lane = avenues[Math.floor(rand() * avenues.length)];
+    const dir = rand() < 0.5 ? 1 : -1;
+    const laneOffset = dir * randRange(3.5, 9.5);
+    cars.push({
+      horiz, lane: lane + laneOffset, dir,
+      pos: randRange(-1050, 750),
+      speed: randRange(24, 56)
+    });
+  }
+  scene.add(headInst, tailInst);
+  const dummy = new THREE.Object3D();
+
+  return function updateTraffic(dt){
+    for (let i = 0; i < carCount; i++) {
+      const c = cars[i];
+      c.pos += c.dir * c.speed * dt;
+      if (c.pos > 820) c.pos = -1080;
+      if (c.pos < -1080) c.pos = 820;
+
+      if (c.horiz) {
+        dummy.position.set(c.pos, 0.9, c.lane);
+        dummy.rotation.set(0, Math.PI / 2, 0);
+        dummy.updateMatrix();
+        headInst.setMatrixAt(i, dummy.matrix);
+        dummy.position.set(c.pos - c.dir * 3.8, 0.9, c.lane);
+        dummy.updateMatrix();
+        tailInst.setMatrixAt(i, dummy.matrix);
+      } else {
+        dummy.position.set(c.lane, 0.9, c.pos);
+        dummy.rotation.set(0, 0, 0);
+        dummy.updateMatrix();
+        headInst.setMatrixAt(i, dummy.matrix);
+        dummy.position.set(c.lane, 0.9, c.pos - c.dir * 3.8);
+        dummy.updateMatrix();
+        tailInst.setMatrixAt(i, dummy.matrix);
+      }
+    }
+    headInst.instanceMatrix.needsUpdate = true;
+    tailInst.instanceMatrix.needsUpdate = true;
+  };
+})();
+
+/* =========================================================
+   7. SLEEK COASTER TRAIN (4 CARS) & FIRST-PERSON NOSE
+   ========================================================= */
+function makeCoasterCar(isLead){
+  const g = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({
+    color: 0x09162d, metalness: 0.85, roughness: 0.22, emissive: 0x061b3e, emissiveIntensity: 0.45
+  });
+  const trimMat = new THREE.MeshBasicMaterial({ color: 0x67d8ff });
+  const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const redMat = new THREE.MeshBasicMaterial({ color: 0xff2846 });
+
+  // Aerodynamic lower chassis
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.72, 4.1), bodyMat);
+  hull.position.set(0, 0.78, -0.1);
+  g.add(hull);
+
+  // Tapered futuristic front nose cone for lead car
+  if (isLead) {
+    const nose = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 1.38, 2.3, 6), bodyMat);
+    nose.rotation.x = Math.PI / 2;
+    nose.scale.set(1, 0.48, 1);
+    nose.position.set(0, 0.75, 2.75);
+    g.add(nose);
+
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.14, 2.0), trimMat);
+    blade.position.set(0, 1.06, 2.45);
+    g.add(blade);
+
+    // Twin blazing LED headlights
+    for (const s of [-1, 1]) {
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.22, 0.2), whiteMat);
+      hl.position.set(s * 0.72, 0.78, 3.82);
+      g.add(hl);
+    }
+  }
+
+  // Side illuminated accent stripes
+  for (const s of [-1, 1]) {
+    const sideGlow = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 3.9), trimMat);
+    sideGlow.position.set(s * 1.32, 0.88, -0.1);
+    g.add(sideGlow);
+    // Bogie wheel housings hugging the rails
+    const bogie = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.65, 1.6), bodyMat);
+    bogie.position.set(s * GAUGE, 0.12, 0);
+    g.add(bogie);
+  }
+
+  // Sleek curved rear seat headrest cowl + red tail light strip
+  const cowl = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.58, 0.55), bodyMat);
+  cowl.position.set(0, 1.38, -1.75);
+  g.add(cowl);
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.14, 0.15), redMat);
+  tail.position.set(0, 1.24, -2.08);
+  g.add(tail);
+
+  return g;
+}
+
+const trainCars = [];
+for (let c = 0; c < 4; c++) {
+  const car = makeCoasterCar(c === 0);
+  scene.add(car);
+  trainCars.push(car);
+}
+
+// First-person cockpit car nose attached cleanly below camera seat sightline
+const fpCar = new THREE.Group();
+(function buildFirstPersonNose(){
+  const bodyMat = new THREE.MeshStandardMaterial({
+    color: 0x071329, metalness: 0.88, roughness: 0.2, emissive: 0x06204c, emissiveIntensity: 0.5
+  });
+  const cowling = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.34, 1.85), bodyMat);
+  cowling.position.set(0, -0.82, -1.45);
+  cowling.rotation.x = 0.24;
+  fpCar.add(cowling);
+
+  const noseTip = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.92, 1.2, 6), bodyMat);
+  noseTip.rotation.x = -Math.PI / 2 + 0.12;
+  noseTip.scale.set(1, 1, 0.36);
+  noseTip.position.set(0, -0.98, -2.62);
+  fpCar.add(noseTip);
+
+  // Twin electric-blue glowing side rails & white nose crest framing the drop!
+  for (const s of [-1, 1]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 2.0), edgeGlowMat);
+    rail.position.set(s * 0.82, -0.66, -1.55);
+    rail.rotation.x = 0.22;
+    rail.rotation.y = -s * 0.08;
+    fpCar.add(rail);
+  }
+  const crest = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.055, 0.14), edgeWhiteMat);
+  crest.position.set(0, -0.86, -2.72);
+  fpCar.add(crest);
+  // Subtle cockpit safety bar rim
+  const bar = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.045, 6, 16, Math.PI), bodyMat);
+  bar.position.set(0, -0.88, -0.92);
+  bar.rotation.x = -0.35;
+  fpCar.add(bar);
+})();
+scene.add(fpCar);
+
+/* =========================================================
+   8. WIND STREAKS & AMBIENT NEON DUST PARTICLES
+   ========================================================= */
+const windLineCount = 190;
+const windPositions = new Float32Array(windLineCount * 6);
+const windSeeds = [];
+for (let i = 0; i < windLineCount; i++) {
+  const ang = rand() * Math.PI * 2;
+  const rad = randRange(3.2, 22);
+  windSeeds.push({ x: Math.cos(ang) * rad, y: Math.sin(ang) * rad, z: randRange(-140, 20), spdMul: randRange(0.75, 1.45) });
+}
+const windGeo = new THREE.BufferGeometry();
+windGeo.setAttribute("position", new THREE.BufferAttribute(windPositions, 3));
+const windMat = new THREE.LineBasicMaterial({
+  color: 0xa6e6ff, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false
+});
+const windLines = new THREE.LineSegments(windGeo, windMat);
+camera.add(windLines);
+
+// Floating glowing neon bokeh sparks drifting around Hustle City
+(function buildCitySparks(){
+  const n = 520;
+  const p = new Float32Array(n * 3);
+  const c = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    p[i*3] = randRange(-650, 650);
+    p[i*3+1] = randRange(12, 260);
+    p[i*3+2] = randRange(-850, 460);
+    const blue = rand() < 0.72;
+    c[i*3]   = blue ? 0.28 : 1.0;
+    c[i*3+1] = blue ? 0.76 : 0.96;
+    c[i*3+2] = 1.0;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(p, 3));
+  geo.setAttribute("color", new THREE.BufferAttribute(c, 3));
+  scene.add(new THREE.Points(geo, new THREE.PointsMaterial({
+    size: 2.2, map: glowBlueTex, vertexColors: true, transparent: true, opacity: 0.65,
+    blending: THREE.AdditiveBlending, depthWrite: false
+  })));
+})();
+
+/* =========================================================
+   9. PROCEDURAL WEBAUDIO ENGINE (ZERO EXTERNAL FILES)
+   ========================================================= */
+const audio = {
+  ctx: null, enabled: true, started: false,
+  windGain: null, windFilter: null,
+  rumbleGain: null, rumbleOsc: null,
+  boostGain: null, boostOsc: null,
+  tunnelGain: null, tunnelOsc: null,
+  clackTimer: 0
+};
+
+function initAudio(){
+  if (audio.started) {
+    if (audio.ctx && audio.ctx.state === "suspended") audio.ctx.resume().catch(() => {});
+    return;
+  }
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    audio.ctx = ctx;
+
+    // Master gain
+    const master = ctx.createGain();
+    master.gain.value = audio.enabled ? 0.75 : 0;
+    master.connect(ctx.destination);
+    audio.master = master;
+
+    // Rushing Wind (2s looping white/pink noise buffer -> bandpass filter)
+    const bufSize = ctx.sampleRate * 2;
+    const noiseBuf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+    const data = noiseBuf.getChannelData(0);
+    let lastOut = 0;
+    for (let i = 0; i < bufSize; i++) {
+      const white = Math.random() * 2 - 1;
+      data[i] = (lastOut + 0.04 * white) / 1.04;
+      lastOut = data[i];
+      data[i] *= 2.8;
+    }
+    const windSrc = ctx.createBufferSource();
+    windSrc.buffer = noiseBuf;
+    windSrc.loop = true;
+    const windFilter = ctx.createBiquadFilter();
+    windFilter.type = "bandpass";
+    windFilter.frequency.value = 320;
+    windFilter.Q.value = 0.85;
+    const windGain = ctx.createGain();
+    windGain.gain.value = 0;
+    windSrc.connect(windFilter).connect(windGain).connect(master);
+    windSrc.start();
+    audio.windFilter = windFilter;
+    audio.windGain = windGain;
+
+    // Low rail rumble
+    const rumbleOsc = ctx.createOscillator();
+    rumbleOsc.type = "sawtooth";
+    rumbleOsc.frequency.value = 46;
+    const rumbleLp = ctx.createBiquadFilter();
+    rumbleLp.type = "lowpass";
+    rumbleLp.frequency.value = 115;
+    const rumbleGain = ctx.createGain();
+    rumbleGain.gain.value = 0;
+    rumbleOsc.connect(rumbleLp).connect(rumbleGain).connect(master);
+    rumbleOsc.start();
+    audio.rumbleOsc = rumbleOsc;
+    audio.rumbleGain = rumbleGain;
+
+    // Boost turbine hum
+    const boostOsc = ctx.createOscillator();
+    boostOsc.type = "triangle";
+    boostOsc.frequency.value = 110;
+    const boostGain = ctx.createGain();
+    boostGain.gain.value = 0;
+    boostOsc.connect(boostGain).connect(master);
+    boostOsc.start();
+    audio.boostOsc = boostOsc;
+    audio.boostGain = boostGain;
+
+    // Tunnel whoosh tone
+    const tunnelOsc = ctx.createOscillator();
+    tunnelOsc.type = "sine";
+    tunnelOsc.frequency.value = 92;
+    const tunnelGain = ctx.createGain();
+    tunnelGain.gain.value = 0;
+    tunnelOsc.connect(tunnelGain).connect(master);
+    tunnelOsc.start();
+    audio.tunnelOsc = tunnelOsc;
+    audio.tunnelGain = tunnelGain;
+
+    audio.started = true;
+  } catch (e) {}
+}
+
+function playLiftClack(){
+  if (!audio.started || !audio.enabled || !audio.ctx) return;
+  const ctx = audio.ctx;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = "square";
+  osc.frequency.setValueAtTime(165, now);
+  osc.frequency.exponentialRampToValueAtTime(62, now + 0.045);
+  gain.gain.setValueAtTime(0.08, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+  osc.connect(gain).connect(audio.master);
+  osc.start(now);
+  osc.stop(now + 0.06);
+}
+
+function updateAudio(dt, speedMs, tag, isBoosting, riding){
+  if (!audio.started || !audio.ctx) return;
+  const now = audio.ctx.currentTime;
+  const masterTarget = (audio.enabled && riding) ? 0.72 : (audio.enabled ? 0.16 : 0);
+  audio.master.gain.setTargetAtTime(masterTarget, now, 0.12);
+
+  const normSpd = clamp(speedMs / 68, 0, 1.45);
+  audio.windFilter.frequency.setTargetAtTime(220 + normSpd * 1150 + (isBoosting ? 420 : 0), now, 0.08);
+  audio.windGain.gain.setTargetAtTime(riding ? (0.04 + normSpd * 0.34) : 0.03, now, 0.08);
+
+  const onLift = tag === 1;
+  const inTunnel = tag === 6 || tag === 7 || tag === 8;
+  audio.rumbleOsc.frequency.setTargetAtTime(34 + normSpd * 68, now, 0.08);
+  audio.rumbleGain.gain.setTargetAtTime(riding ? (onLift ? 0.06 : 0.04 + normSpd * 0.15) : 0.015, now, 0.1);
+
+  audio.boostOsc.frequency.setTargetAtTime(isBoosting ? 150 + normSpd * 95 : 90, now, 0.1);
+  audio.boostGain.gain.setTargetAtTime((riding && isBoosting) ? 0.11 : 0, now, 0.08);
+
+  audio.tunnelOsc.frequency.setTargetAtTime(inTunnel ? 86 + normSpd * 55 : 70, now, 0.1);
+  audio.tunnelGain.gain.setTargetAtTime((riding && inTunnel) ? 0.11 : 0, now, 0.1);
+
+  if (riding && onLift) {
+    audio.clackTimer -= dt * Math.max(0.6, speedMs / 12);
+    if (audio.clackTimer <= 0) {
+      playLiftClack();
+      audio.clackTimer = 0.24;
+    }
+  } else {
+    audio.clackTimer = 0;
+  }
+}
+
+/* =========================================================
+   10. RIDE STATE, CONTROLS & INPUT HANDLING
+   ========================================================= */
+const elHud = document.getElementById("hud");
+const elSpeed = document.getElementById("speed-val");
+const elTimer = document.getElementById("timer-val");
+const elProg = document.getElementById("prog-bar");
+const elControls = document.getElementById("controls");
+const elHint = document.getElementById("hint");
+const elOverlay = document.getElementById("start-overlay");
+const elStartBtn = document.getElementById("start-btn");
+const elBtnView = document.getElementById("btn-view");
+const elBtnBoost = document.getElementById("btn-boost");
+const elBtnSound = document.getElementById("btn-sound");
+const elVignette = document.getElementById("speed-vignette");
+const elTunnelFlash = document.getElementById("tunnel-flash");
+
+const state = {
+  riding: false,
+  viewMode: "front", // "front" | "chase"
+  boosting: false,
+  boostBtnHeld: false,
+  boostKeyHeld: false,
+  sDist: 0,
+  rideTime: 0,
+  speedMs: 16,
+  smoothSpeed: 16,
+  lapDuration: 180,
+  lookYaw: 0,
+  lookPitch: 0,
+  targetYaw: 0,
+  targetPitch: 0,
+  dragging: false,
+  lastX: 0,
+  lastY: 0,
+  lastDragTime: 0,
+  tunnelBlend: 0,
+  crimsonBlend: 0,
+  warpBlend: 0,
+  shake: 0,
+  clockTime: 0,
+  hudTimer: 0
+};
+
+function setViewMode(mode){
+  state.viewMode = mode;
+  elBtnView.textContent = mode === "front" ? "CHASE" : "FRONT";
+  elBtnView.classList.toggle("active", mode === "chase");
+  fpCar.visible = (mode === "front");
+}
+
+function updateBoostVisual(){
+  state.boosting = state.riding && (state.boostBtnHeld || state.boostKeyHeld);
+  elBtnBoost.classList.toggle("boost-on", state.boosting);
+}
+
+function toggleSound(){
+  initAudio();
+  audio.enabled = !audio.enabled;
+  elBtnSound.textContent = audio.enabled ? "SOUND ON" : "SOUND OFF";
+  elBtnSound.classList.toggle("active", audio.enabled);
+}
+
+function startRide(){
+  initAudio();
+  state.riding = true;
+  state.sDist = 0;
+  state.rideTime = 0;
+  state.speedMs = track.speed[0] || 16;
+  state.smoothSpeed = state.speedMs;
+  state.lookYaw = state.lookPitch = state.targetYaw = state.targetPitch = 0;
+  elOverlay.classList.add("hidden");
+  elHud.classList.add("visible");
+  elControls.classList.add("visible");
+  elHint.classList.add("visible");
+  setViewMode("front");
+}
+
+elStartBtn.addEventListener("click", startRide);
+elBtnView.addEventListener("click", function(e){
+  e.stopPropagation();
+  setViewMode(state.viewMode === "front" ? "chase" : "front");
+});
+elBtnSound.addEventListener("click", function(e){
+  e.stopPropagation();
+  toggleSound();
+});
+
+// Boost button: press & hold for touch/mouse
+elBtnBoost.addEventListener("pointerdown", function(e){
+  e.stopPropagation();
+  initAudio();
+  state.boostBtnHeld = true;
+  updateBoostVisual();
+});
+window.addEventListener("pointerup", function(){
+  if (state.boostBtnHeld) {
+    state.boostBtnHeld = false;
+    updateBoostVisual();
+  }
+  state.dragging = false;
+});
+window.addEventListener("pointercancel", function(){
+  state.boostBtnHeld = false;
+  state.dragging = false;
+  updateBoostVisual();
+});
+elBtnBoost.addEventListener("pointerleave", function(){
+  if (state.boostBtnHeld) {
+    state.boostBtnHeld = false;
+    updateBoostVisual();
+  }
+});
+
+// Drag to look around on canvas
+renderer.domElement.addEventListener("pointerdown", function(e){
+  if (!state.riding) return;
+  initAudio();
+  state.dragging = true;
+  state.lastX = e.clientX;
+  state.lastY = e.clientY;
+  state.lastDragTime = state.clockTime;
+});
+window.addEventListener("pointermove", function(e){
+  if (!state.dragging || !state.riding) return;
+  const dx = e.clientX - state.lastX;
+  const dy = e.clientY - state.lastY;
+  state.lastX = e.clientX;
+  state.lastY = e.clientY;
+  state.targetYaw = clamp(state.targetYaw - dx * 0.0052, -1.55, 1.55);
+  state.targetPitch = clamp(state.targetPitch - dy * 0.0045, -0.78, 0.92);
+  state.lastDragTime = state.clockTime;
+});
+
+// Keyboard controls
+window.addEventListener("keydown", function(e){
+  if (e.code === "Space") {
+    if (!state.riding) {
+      startRide();
+      e.preventDefault();
+      return;
+    }
+    state.boostKeyHeld = true;
+    updateBoostVisual();
+    e.preventDefault();
+  } else if (e.key === "v" || e.key === "V") {
+    setViewMode(state.viewMode === "front" ? "chase" : "front");
+  } else if (e.key === "m" || e.key === "M") {
+    toggleSound();
+  } else if (e.key === "r" || e.key === "R") {
+    state.targetYaw = 0;
+    state.targetPitch = 0;
+  }
+});
+window.addEventListener("keyup", function(e){
+  if (e.code === "Space") {
+    state.boostKeyHeld = false;
+    updateBoostVisual();
+  }
+});
+
+// Initial view setup
+setViewMode("front");
+fpCar.visible = false;
+
+/* =========================================================
+   11. RESUSABLE MATH VECTORS & FRAME HELPERS
+   ========================================================= */
+const tmpPos = new THREE.Vector3();
+const tmpT = new THREE.Vector3();
+const tmpN = new THREE.Vector3();
+const tmpB = new THREE.Vector3();
+const tmpNegT = new THREE.Vector3();
+const tmpNegB = new THREE.Vector3();
+const tmpCamPos = new THREE.Vector3();
+const tmpBasis = new THREE.Matrix4();
+const tmpQuat = new THREE.Quaternion();
+const tmpLookQuat = new THREE.Quaternion();
+const tmpEuler = new THREE.Euler(0, 0, 0, "YXZ");
+const tmpFogColor = new THREE.Color();
+const tmpChasePos = new THREE.Vector3();
+const tmpTargetPos = new THREE.Vector3();
+const tmpUpVec = new THREE.Vector3();
+const tmpRightVec = new THREE.Vector3();
+const tmpBackVec = new THREE.Vector3();
+const smoothedCamPos = new THREE.Vector3();
+const smoothedCamQuat = new THREE.Quaternion();
+let camInitialized = false;
+
+function formatTime(sec){
+  const s = Math.max(0, Math.floor(sec));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return m + ":" + (rem < 10 ? "0" : "") + rem;
+}
+
+function updateTrainAndCamera(dt){
+  const leadIdx = sampleTrackAtArc(state.sDist, tmpPos, tmpT, tmpN, tmpB);
+  const tag = track.tags[leadIdx];
+
+  // Position all 4 cars along the exact track spline (no mirroring: det = +1)
+  const carSpacing = 4.65;
+  for (let c = 0; c < trainCars.length; c++) {
+    const car = trainCars[c];
+    const cPos = new THREE.Vector3();
+    const cT = new THREE.Vector3();
+    const cN = new THREE.Vector3();
+    const cB = new THREE.Vector3();
+    sampleTrackAtArc(state.sDist - c * carSpacing, cPos, cT, cN, cB);
+    tmpNegB.copy(cB).negate();
+    tmpBasis.makeBasis(tmpNegB, cN, cT);
+    car.position.copy(cPos);
+    car.quaternion.setFromRotationMatrix(tmpBasis);
+    // Hide lead car mesh only in front cockpit view so it doesn't clip camera
+    car.visible = !(state.riding && state.viewMode === "front" && c === 0);
+  }
+
+  // Headlight point light travels just ahead of the nose
+  headLightSpot.position.copy(tmpPos).addScaledVector(tmpT, 9).addScaledVector(tmpN, 2.2);
+
+  // Relax drag look back toward forward when idle
+  if (!state.dragging && state.clockTime - state.lastDragTime > 1.8) {
+    const returnRate = 1 - Math.exp(-dt * 2.4);
+    state.targetYaw = lerp(state.targetYaw, 0, returnRate);
+    state.targetPitch = lerp(state.targetPitch, 0, returnRate);
+  }
+  const lookSmooth = 1 - Math.exp(-dt * 11);
+  state.lookYaw = lerp(state.lookYaw, state.targetYaw, lookSmooth);
+  state.lookPitch = lerp(state.lookPitch, state.targetPitch, lookSmooth);
+
+  // Subtle realistic track vibration scaled by speed
+  const vibAmp = state.riding ? clamp((state.smoothSpeed - 18) / 80, 0, 1) * (state.boosting ? 0.08 : 0.038) : 0;
+  const vibX = (Math.sin(state.clockTime * 37.3) * 0.6 + Math.sin(state.clockTime * 61.1) * 0.4) * vibAmp;
+  const vibY = (Math.cos(state.clockTime * 43.7) * 0.6 + Math.sin(state.clockTime * 71.9) * 0.4) * vibAmp;
+
+  if (!state.riding) {
+    // Cinematic skyline orbit preview while start overlay is visible
+    const ang = state.clockTime * 0.095;
+    const rad = 290;
+    const cx = Math.sin(ang) * rad;
+    const cz = -160 + Math.cos(ang) * rad;
+    const cy = 128 + Math.sin(state.clockTime * 0.22) * 28;
+    camera.position.set(cx, cy, cz);
+    camera.lookAt(0, 92, -260);
+    fpCar.visible = false;
+    camera.fov = lerp(camera.fov, 64, 1 - Math.exp(-dt * 4));
+    camera.updateProjectionMatrix();
+    camInitialized = false;
+    return leadIdx;
+  }
+
+  // Exact right-handed camera basis aligned with track frame:
+  // Local +X = B (right), Local +Y = N (up, inverts smoothly in loops!), Local -Z = T (forward)
+  tmpNegT.copy(tmpT).negate();
+  tmpBasis.makeBasis(tmpB, tmpN, tmpNegT);
+  tmpQuat.setFromRotationMatrix(tmpBasis);
+
+  if (state.viewMode === "front") {
+    // Rider eye position above lead car seat
+    tmpCamPos.copy(tmpPos)
+      .addScaledVector(tmpN, 2.02 + vibY)
+      .addScaledVector(tmpB, vibX)
+      .addScaledVector(tmpT, 0.72);
+
+    // Bolt cockpit nose strictly to track frame (never turns with head-look)
+    fpCar.visible = true;
+    fpCar.position.copy(tmpPos).addScaledVector(tmpN, 2.02).addScaledVector(tmpT, 0.72);
+    fpCar.quaternion.copy(tmpQuat);
+
+    // Apply rider head-look relative to track frame
+    tmpEuler.set(state.lookPitch, state.lookYaw, 0, "YXZ");
+    tmpLookQuat.setFromEuler(tmpEuler);
+    tmpQuat.multiply(tmpLookQuat);
+
+    if (!camInitialized) {
+      smoothedCamPos.copy(tmpCamPos);
+      smoothedCamQuat.copy(tmpQuat);
+      camInitialized = true;
+    } else {
+      smoothedCamPos.lerp(tmpCamPos, 1 - Math.exp(-dt * 24));
+      smoothedCamQuat.slerp(tmpQuat, 1 - Math.exp(-dt * 20));
+    }
+    camera.position.copy(smoothedCamPos);
+    camera.quaternion.copy(smoothedCamQuat);
+  } else {
+    // Dynamic elevated chase camera following train with matching roll through loops!
+    fpCar.visible = false;
+    sampleTrackAtArc(state.sDist - 17.5, tmpChasePos, tmpRightVec, tmpUpVec, tmpBackVec);
+    // Keep camera smoothly behind train in its exact track frame
+    tmpCamPos.copy(tmpChasePos).addScaledVector(tmpUpVec, 5.4).addScaledVector(tmpB, vibX * 2);
+    tmpTargetPos.copy(tmpPos).addScaledVector(tmpN, 1.8).addScaledVector(tmpT, 6);
+
+    // Build roll-preserving chase basis using track normal as up vector
+    const zAxis = tmpCamPos.clone().sub(tmpTargetPos).normalize();
+    const xAxis = new THREE.Vector3().crossVectors(tmpN, zAxis).normalize();
+    if (xAxis.lengthSq() < 1e-4) xAxis.copy(tmpB);
+    const yAxis = new THREE.Vector3().crossVectors(zAxis, xAxis).normalize();
+    tmpBasis.makeBasis(xAxis, yAxis, zAxis);
+    tmpQuat.setFromRotationMatrix(tmpBasis);
+
+    tmpEuler.set(state.lookPitch * 0.65, state.lookYaw * 0.85, 0, "YXZ");
+    tmpLookQuat.setFromEuler(tmpEuler);
+    tmpQuat.multiply(tmpLookQuat);
+
+    if (!camInitialized) {
+      smoothedCamPos.copy(tmpCamPos);
+      smoothedCamQuat.copy(tmpQuat);
+      camInitialized = true;
+    } else {
+      smoothedCamPos.lerp(tmpCamPos, 1 - Math.exp(-dt * 8.5));
+      smoothedCamQuat.slerp(tmpQuat, 1 - Math.exp(-dt * 10));
+    }
+    camera.position.copy(smoothedCamPos);
+    camera.quaternion.copy(smoothedCamQuat);
+  }
+
+  // Dynamic FOV rush based on speed + boost + tunnel warp!
+  const speedFrac = clamp((state.smoothSpeed - 15) / 60, 0, 1.25);
+  const inTunnel = tag === 6 || tag === 7 || tag === 8;
+  const targetFov = 70 + speedFrac * 18 + (state.boosting ? 9 : 0) + (inTunnel ? 4 : 0);
+  if (Math.abs(camera.fov - targetFov) > 0.05) {
+    camera.fov = lerp(camera.fov, targetFov, 1 - Math.exp(-dt * 6));
+    camera.updateProjectionMatrix();
+  }
+
+  return leadIdx;
+}
+
+function updateAtmosphereAndEffects(dt, tag){
+  const t1 = tag === 6 ? 1 : 0;
+  const t2 = tag === 7 ? 1 : 0;
+  const t3 = tag === 8 ? 1 : 0;
+  const blendRate = 1 - Math.exp(-dt * 6.5);
+  state.tunnelBlend = lerp(state.tunnelBlend, t1, blendRate);
+  state.crimsonBlend = lerp(state.crimsonBlend, t2, blendRate);
+  state.warpBlend = lerp(state.warpBlend, t3, blendRate);
+
+  tmpFogColor.copy(BASE_FOG_COLOR);
+  if (state.tunnelBlend > 0.005) tmpFogColor.lerp(TUNNEL1_FOG, state.tunnelBlend);
+  if (state.crimsonBlend > 0.005) tmpFogColor.lerp(TUNNEL2_FOG, state.crimsonBlend);
+  if (state.warpBlend > 0.005) tmpFogColor.lerp(TUNNEL3_FOG, state.warpBlend);
+  scene.fog.color.copy(tmpFogColor);
+  scene.fog.density = BASE_FOG_DENSITY + (state.tunnelBlend + state.crimsonBlend + state.warpBlend) * 0.0018;
+
+  // Screen overlays
+  const vig = state.riding
+    ? clamp((state.smoothSpeed - 34) / 52, 0, 0.72) + (state.boosting ? 0.25 : 0)
+    : 0;
+  elVignette.style.opacity = clamp(vig, 0, 0.92).toFixed(3);
+  elTunnelFlash.style.opacity = (state.riding ? state.crimsonBlend * 0.85 : 0).toFixed(3);
+
+  // Wind streaks rushing past camera
+  const activeSpeed = state.riding ? state.smoothSpeed : 18;
+  const streakLen = clamp(activeSpeed * 0.16 * (state.boosting ? 1.55 : 1), 1.4, 22);
+  windMat.opacity = state.riding
+    ? clamp((activeSpeed - 22) / 52, 0.06, 0.62) + (state.boosting ? 0.22 : 0)
+    : 0.05;
+  for (let i = 0; i < windLineCount; i++) {
+    const s = windSeeds[i];
+    s.z += activeSpeed * s.spdMul * dt * (state.boosting ? 2.4 : 1.75);
+    if (s.z > 16) s.z = -140 - Math.random() * 40;
+    const base = i * 6;
+    windPositions[base]     = s.x;
+    windPositions[base + 1] = s.y;
+    windPositions[base + 2] = s.z;
+    windPositions[base + 3] = s.x;
+    windPositions[base + 4] = s.y;
+    windPositions[base + 5] = s.z - streakLen;
+  }
+  windGeo.attributes.position.needsUpdate = true;
+
+  // Pulsing red/blue aircraft beacons on skyscrapers
+  const pulseBase = 0.78 + Math.sin(state.clockTime * 3.2) * 0.22;
+  for (let i = 0; i < pulsingBeacons.length; i++) {
+    const sp = pulsingBeacons[i];
+    const p = 0.62 + 0.38 * Math.sin(state.clockTime * 2.8 + i * 1.7);
+    sp.material.opacity = p * pulseBase;
+  }
+
+  // Animated chain-lift chase lights
+  for (let i = 0; i < liftLights.length; i++) {
+    const l = liftLights[i];
+    const wave = 0.35 + 0.65 * Math.pow(0.5 + 0.5 * Math.sin(state.clockTime * 11 - l.phase), 3);
+    l.mesh.material.opacity = wave;
+  }
+}
+
+/* =========================================================
+   12. RESIZE & MAIN ANIMATION LOOP
+   ========================================================= */
+window.addEventListener("resize", function(){
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+});
+
+let lastFrameTime = performance.now();
+
+function animate(now){
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) * 0.001));
+  lastFrameTime = now;
+  state.clockTime += dt;
+
+  // Look up target speed from pre-calibrated energy-physics profile (~180s lap)
+  const curIdx = sampleTrackAtArc(state.sDist, null, null, null, null);
+  const tag = track.tags[curIdx];
+  const baseSpd = track.speed[curIdx] || 22;
+
+  if (state.riding) {
+    const targetSpd = baseSpd * (state.boosting ? 1.52 : 1.0);
+    state.smoothSpeed = lerp(state.smoothSpeed, targetSpd, 1 - Math.exp(-dt * (state.boosting ? 4.5 : 2.8)));
+    state.speedMs = state.smoothSpeed;
+    state.sDist += state.speedMs * dt;
+    state.rideTime += dt;
+
+    // Seamless continuous loop after 1 full lap
+    if (state.sDist >= track.totalLen) {
+      state.sDist -= track.totalLen;
+      state.rideTime = 0;
+    }
+  } else {
+    // Gentle ghost train cruising around the neon skyline on the start screen
+    state.smoothSpeed = lerp(state.smoothSpeed, baseSpd * 0.85, 1 - Math.exp(-dt * 2));
+    state.speedMs = state.smoothSpeed;
+    state.sDist = (state.sDist + state.speedMs * dt) % track.totalLen;
+  }
+
+  // Update traffic, coaster train, camera, atmosphere & procedural audio
+  if (typeof carSystem === "function") carSystem(dt);
+  const leadIdx = updateTrainAndCamera(dt);
+  updateAtmosphereAndEffects(dt, track.tags[leadIdx]);
+  updateAudio(dt, state.smoothSpeed, track.tags[leadIdx], state.boosting, state.riding);
+
+  // Throttled HUD updates for crisp zero-jank display
+  if (state.riding) {
+    state.hudTimer += dt;
+    if (state.hudTimer >= 0.06) {
+      state.hudTimer = 0;
+      const kmh = Math.round(state.smoothSpeed * 3.1);
+      elSpeed.textContent = kmh;
+      elTimer.textContent = formatTime(state.rideTime) + " / 3:00";
+      const pct = clamp((state.sDist / track.totalLen) * 100, 0, 100);
+      elProg.style.width = pct.toFixed(1) + "%";
+    }
+  }
+
+  renderer.render(scene, camera);
+}
+
+requestAnimationFrame(animate);
+})();
+</script>
+</body>
+</html>
