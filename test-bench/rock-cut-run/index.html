@@ -1,0 +1,186 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏁</text></svg>">
+<title>The Rock Cut Run — Real Road Racing | J-Dawgs</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font-family:Arial,Helvetica,sans-serif}
+#stage{position:fixed;inset:0;overflow:hidden;background:#000;touch-action:none}
+#vid{position:absolute;inset:-7% -9%;width:118%;height:114%;object-fit:cover;will-change:transform}
+#vignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(transparent 58%,rgba(0,0,0,.55));box-shadow:inset 0 -90px 80px rgba(0,0,0,.55)}
+#hood{position:absolute;left:50%;bottom:-58px;width:min(72vw,760px);height:150px;transform:translateX(-50%);pointer-events:none;background:linear-gradient(180deg,#3a4350 0,#11161d 18%,#05070a 70%);clip-path:polygon(18% 18%,82% 18%,100% 100%,0 100%);filter:drop-shadow(0 -3px 8px rgba(80,180,255,.35))}
+#hood:after{content:"J";position:absolute;left:50%;top:28px;transform:translateX(-50%);font-size:42px;font-weight:900;font-style:italic;background:linear-gradient(#fff,#7e8b99 55%,#e8f2ff);-webkit-background-clip:text;color:transparent}
+a#back{position:fixed;z-index:60;top:calc(10px + env(safe-area-inset-top));left:10px;color:#fff;text-decoration:none;font-weight:800;background:rgba(0,8,20,.78);border:2px solid #35b6ff;border-radius:999px;padding:9px 15px;box-shadow:0 2px 14px #000}
+#hud{position:absolute;inset:0;pointer-events:none;z-index:10}
+.panel{background:rgba(0,6,16,.72);border:1px solid rgba(90,200,255,.75);border-radius:16px;backdrop-filter:blur(3px);box-shadow:0 4px 20px rgba(0,0,0,.5)}
+#top{position:absolute;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);text-align:center;padding:7px 18px;min-width:210px}
+#section{font-weight:900;letter-spacing:.14em;font-size:15px;color:#bfeaff}#time{font-size:25px;font-weight:900;font-variant-numeric:tabular-nums}
+#score{position:absolute;top:calc(10px + env(safe-area-inset-top));right:10px;padding:8px 13px;text-align:right;font-weight:800;font-size:14px;line-height:1.35}
+#score b{color:#54c8ff;font-size:19px}
+#speedo{position:absolute;right:14px;bottom:132px;width:150px;padding:8px 12px;text-align:center}
+#mph{font-size:58px;line-height:.9;font-weight:900;font-style:italic;font-variant-numeric:tabular-nums;text-shadow:0 0 14px rgba(50,180,255,.8)}
+#speedo small{letter-spacing:.25em;color:#a9dfff;font-weight:800}#gear{font-size:24px;font-weight:900;color:#ff3348}
+#rpmwrap{height:10px;background:#16202c;border-radius:9px;overflow:hidden;margin-top:6px}#rpm{height:100%;width:20%;background:linear-gradient(90deg,#18a8ff,#bfeaff 65%,#ff2233)}
+#progress{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;width:min(46vw,520px);height:9px;background:rgba(0,0,0,.7);border:1px solid #3db9ff;border-radius:9px;overflow:hidden}
+#prog{height:100%;width:0;background:linear-gradient(90deg,#087fc4,#62d4ff)}
+#gate{position:absolute;width:150px;height:190px;border:7px solid #38c6ff;border-bottom:0;border-radius:90px 90px 0 0;box-shadow:0 0 24px #19aaff,inset 0 0 24px rgba(30,170,255,.7);transform:translate(-50%,-100%);display:none;pointer-events:none}
+#gate:after{content:"J";position:absolute;top:-38px;left:50%;transform:translateX(-50%);font-size:34px;font-weight:900;font-style:italic;color:#dff4ff;text-shadow:0 0 12px #19aaff}
+#msg{position:absolute;left:50%;top:24%;transform:translate(-50%,-50%);font-size:clamp(28px,7vw,72px);font-weight:900;font-style:italic;letter-spacing:.04em;text-align:center;text-shadow:0 3px 0 #063b5c,0 0 26px rgba(40,180,255,.9);white-space:nowrap}
+#wheel{position:absolute;left:18px;bottom:18px;width:150px;height:150px;border:15px solid #111821;border-radius:50%;box-shadow:0 0 0 3px #8d9aa8,0 10px 25px #000,inset 0 0 0 3px #465363;pointer-events:none}
+#wheel:before,#wheel:after{content:"";position:absolute;background:linear-gradient(#d7e2ee,#596675);left:50%;top:50%}
+#wheel:before{width:118px;height:13px;transform:translate(-50%,-50%)}
+#wheel:after{width:13px;height:66px;transform:translate(-50%,0)}
+#hub{position:absolute;inset:48px;background:radial-gradient(circle at 35% 30%,#394655,#070a0e 70%);border:2px solid #9fb0c2;border-radius:50%;display:grid;place-items:center;font-size:28px;font-weight:900;font-style:italic;z-index:2}
+.pedal{position:absolute;z-index:20;bottom:16px;width:82px;height:104px;border-radius:16px;border:2px solid #7d8b9b;background:linear-gradient(160deg,rgba(70,84,102,.9),rgba(5,8,12,.92));color:#fff;font-weight:900;letter-spacing:.08em;touch-action:none}
+.pedal.on{transform:translateY(5px) scale(.97);border-color:#54c8ff;box-shadow:0 0 22px rgba(50,180,255,.8)}
+#brake{right:112px;color:#ff8290}#gas{right:14px;height:122px;color:#9fe3ff}
+#mute{position:fixed;z-index:60;left:10px;top:calc(62px + env(safe-area-inset-top));width:44px;height:44px;border-radius:50%;border:2px solid #35b6ff;background:rgba(0,8,20,.8);color:#fff;font-size:19px}
+#screen{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:18px;background:linear-gradient(180deg,rgba(0,0,0,.28),rgba(0,3,10,.82))}
+.card{max-width:650px;width:100%;max-height:94vh;overflow:auto;text-align:center;padding:24px 26px;background:rgba(0,7,18,.86);border:2px solid #35b6ff;border-radius:24px;box-shadow:0 20px 70px #000}
+h1{margin:0;font-size:clamp(36px,8vw,68px);line-height:.92;font-style:italic;letter-spacing:-.02em}
+h1 span{color:#42c2ff}.sub{letter-spacing:.28em;font-weight:900;color:#bfeaff;margin:10px 0}
+p{line-height:1.45;color:#e3eef7}.how{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:15px 0}
+.how div{background:#0a1826;border:1px solid #245a78;border-radius:13px;padding:9px 12px;font-size:14px}
+#startBtn{font-size:24px;font-weight:900;letter-spacing:.08em;color:#fff;background:linear-gradient(180deg,#159ee8,#075d91);border:2px solid #bfeaff;border-radius:999px;padding:15px 42px;box-shadow:0 8px 28px rgba(0,140,220,.55);cursor:pointer}
+#startBtn:disabled{opacity:.55}.credits{font-size:11px;color:#9db2c5;margin-top:16px;line-height:1.4}
+#result{display:none;font-size:20px;font-weight:800;line-height:1.6}
+@media(max-width:650px){#top{min-width:165px;padding:5px 10px}#time{font-size:20px}#section{font-size:11px}#score{font-size:11px;padding:6px 8px}#speedo{bottom:142px;width:116px;right:8px}#mph{font-size:44px}#wheel{width:118px;height:118px;left:10px;bottom:24px}#hub{inset:37px}.pedal{width:70px}#brake{right:92px}#progress{width:34vw;bottom:8px}a#back{padding:7px 11px;font-size:14px}}
+@media(max-height:500px){#speedo{bottom:128px;transform:scale(.82);transform-origin:bottom right}.card{padding:10px 18px}h1{font-size:34px}.sub{margin:4px 0;font-size:12px}p{margin:5px 0;font-size:14px}.how{margin:8px 0}.how div{padding:6px 9px;font-size:12px}#startBtn{font-size:19px;padding:10px 32px}.credits{margin-top:8px;font-size:10px}#result{font-size:16px;line-height:1.4}}
+@media(max-aspect-ratio:3/4){
+ #vid{top:-2%;bottom:auto;height:74%}
+ #stage{background:linear-gradient(180deg,#000 70%,#0a1119 74%,#05080d)}
+ #hood{display:none}
+ #msg{top:19%}
+ #speedo{bottom:150px}
+ #startBtn{font-size:20px;padding:14px 26px;white-space:nowrap}
+}
+</style></head><body>
+<div id="stage">
+ <video id="vid" src="assets/track.mp4" preload="auto" muted playsinline></video>
+ <div id="vignette"></div><div id="gate"></div><div id="hood"></div>
+ <div id="hud">
+  <div id="top" class="panel"><div id="section">THE ROCK CUT RUN</div><div id="time">0:00.0</div></div>
+  <div id="score" class="panel">GATES <b id="gates">0/16</b><br>SCORE <b id="pts">0</b></div>
+  <div id="msg"></div>
+  <div id="wheel"><div id="hub">J</div></div>
+  <div id="speedo" class="panel"><div id="mph">0</div><small>MPH</small> <span id="gear">1</span><div id="rpmwrap"><div id="rpm"></div></div></div>
+  <div id="progress"><div id="prog"></div></div>
+ </div>
+ <button class="pedal" id="brake">BRAKE</button><button class="pedal" id="gas">GAS</button>
+</div>
+<a id="back" href="https://digitaldollarstore.org/arcade/inside.html">← Arcade</a>
+<button id="mute" aria-label="Sound on or off">🔊</button>
+<div id="screen"><div class="card">
+ <div class="sub">J-DAWGS · REAL ROAD RACING</div><h1>THE <span>ROCK CUT</span><br>RUN</h1>
+ <p id="intro">Joshua's real drive, shot slow and raced fast. Out of town, through the limestone rock cut, up the winding hills and home on the finish straight. His music stays in.</p>
+ <div id="result"></div>
+ <div class="how"><div>👆 <b>Drag</b> to steer</div><div>🦶 <b>GAS / BRAKE</b></div><div>⌨️ Arrows or WASD</div><div>🔵 Hit the chrome gates</div></div>
+ <button id="startBtn" disabled>LOADING ROAD…</button>
+ <div class="credits">Real footage © J-Dawgs Industries LLC · Joshua's original car audio/music, normal tempo under the fast picture<br>
+ “Shadow Trap Anthem” by BudgetPixel AI (budgetpixel.com/background-music/shadow-trap-anthem-b5d14807) — CC BY 4.0, looped<br>
+ Real car sounds: Joseph Sardin, Dorian Clair, DenisChardonnet (BigSoundBank, CC0) · TheLittleCrow (Freesound, CC0)</div>
+</div></div>
+<script>
+const $=id=>document.getElementById(id),vid=$('vid');
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const sections=[[0,'OUT OF TOWN'],[30,'OPEN STRAIGHT'],[60,'⛰ THE ROCK CUT'],[105,'TREE STRAIGHT'],[135,'WINDING HILLS'],[180,'HIGH HILLS'],[215,'FINISH STRAIGHT']];
+const gateLanes=[0,-.62,.62,0,.62,-.62,0,-.62,.62,.62,-.62,0,.62,-.62,0,0];
+const gates=gateLanes.map((lane,i)=>({t:14+i*14.5,lane,done:false}));
+let state='menu',lane=0,steer=0,speed=0,gear=1,score=0,hit=0,raceT=0,last=performance.now(),countT=0,msgT=0,squealCool=0,muted=false,sectionName='';
+const keys={},pedals={gas:false,brake:false};
+function A(src,vol,loop){const a=new Audio(src);a.volume=vol;a.loop=!!loop;a.preload='auto';return a}
+const his=A('assets/his-music.mp3',.9,true),shadow=A('assets/shadow.mp3',.34,true),engine=A('assets/engine.mp3',.30,true);
+const sfx={shift:A('assets/shift.mp3',.55),s1:A('assets/squeal1.mp3',.7),s2:A('assets/squeal2.mp3',.7),skid:A('assets/skid.mp3',.7),launch:A('assets/launch.mp3',.75)};
+function play(a,rate=1){if(muted)return;try{a.currentTime=0;a.playbackRate=rate;a.play()}catch(e){}}
+function msg(t,sec=1.2){$('msg').textContent=t;msgT=sec}
+function fmt(t){return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')+'.'+Math.floor(t%1*10)}
+vid.addEventListener('canplay',()=>{const b=$('startBtn');b.disabled=false;b.textContent='🏁 START ENGINE'});
+vid.addEventListener('error',()=>{$('startBtn').textContent='ROAD FAILED TO LOAD — RELOAD'});
+// seek a handsome menu frame in the rock cut, paused only for menu; race is moving footage
+vid.addEventListener('loadedmetadata',()=>{if(state==='menu')vid.currentTime=102});
+function start(){
+ gates.forEach(g=>g.done=false);lane=steer=score=hit=raceT=0;speed=0;gear=1;sectionName='';
+ vid.currentTime=0;vid.playbackRate=.35;vid.play();
+ [his,shadow,engine].forEach(a=>{a.currentTime=0;if(!muted)a.play().catch(()=>{})});
+ play(sfx.launch);$('screen').style.display='none';state='count';countT=3.0;
+}
+$('startBtn').onclick=start;
+$('mute').onclick=e=>{e.stopPropagation();muted=!muted;$('mute').textContent=muted?'🔇':'🔊';
+ [his,shadow,engine,...Object.values(sfx)].forEach(a=>a.muted=muted);
+ if(!muted&&(state==='race'||state==='count'))[his,shadow,engine].forEach(a=>a.play().catch(()=>{}))};
+// steering: drag anywhere on road
+let drag=null;
+$('stage').addEventListener('pointerdown',e=>{if(e.target.classList.contains('pedal'))return;drag={id:e.pointerId,x:e.clientX,lane}});
+addEventListener('pointermove',e=>{if(drag&&e.pointerId===drag.id){const target=clamp(drag.lane+(e.clientX-drag.x)/(innerWidth*.28),-1,1);steer=clamp((target-lane)*3,-1,1);lane+=(target-lane)*.55}});
+addEventListener('pointerup',e=>{if(drag&&e.pointerId===drag.id){drag=null;steer=0}});
+addEventListener('pointercancel',()=>{drag=null;steer=0});
+for(const n of ['gas','brake']){const el=$(n);
+ const on=e=>{e.preventDefault();e.stopPropagation();pedals[n]=true;el.classList.add('on');el.setPointerCapture?.(e.pointerId)};
+ const off=e=>{pedals[n]=false;el.classList.remove('on')};
+ el.addEventListener('pointerdown',on);el.addEventListener('pointerup',off);el.addEventListener('pointercancel',off)}
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if([' ','arrowup','arrowdown'].includes(e.key.toLowerCase()))e.preventDefault()});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+function finish(){
+ state='done';vid.pause();engine.pause();
+ const bonus=Math.max(0,Math.round((210-raceT)*25));score+=bonus;
+ const best=Math.min(+localStorage.getItem('rockcut-best')||1e9,raceT);localStorage.setItem('rockcut-best',best);
+ $('intro').style.display='none';const r=$('result');r.style.display='block';
+ r.innerHTML=`🏁 FINISH!<br>Time <b>${fmt(raceT)}</b> · Gates <b>${hit}/16</b><br>Score <b>${score.toLocaleString()}</b><br><small>Best ${fmt(best)}</small>`;
+ $('pts').textContent=score.toLocaleString();$('msg').textContent='';$('startBtn').textContent='↻ RUN IT AGAIN';$('screen').style.display='grid';
+}
+function frame(now){
+ requestAnimationFrame(frame);let dt=Math.min(.05,(now-last)/1000);last=now;
+ if(msgT>0){msgT-=dt;if(msgT<=0)$('msg').textContent=''}
+ if(state==='count'){
+   countT-=dt;const n=Math.ceil(countT);$('msg').textContent=countT>0.2?n:'GO!';
+   speed=Math.min(18,speed+dt*8);
+   if(countT<=0){state='race';msg('GO!',.8)}
+ }
+ if(state==='race'||state==='count'){
+   if(state==='race')raceT+=dt;
+   const left=keys.arrowleft||keys.a,right=keys.arrowright||keys.d;
+   if(left||right){steer=right?1:-1;lane=clamp(lane+steer*dt*1.7,-1,1)}else if(!drag)steer*=.82;
+   const gas=pedals.gas||keys.arrowup||keys.w,brake=pedals.brake||keys.arrowdown||keys.s||keys[' '];
+   if(state==='race'){
+     if(gas)speed+=(speed<60?34:speed<105?22:12)*dt;
+     else speed+=(speed<58?9:-7)*dt; // cruising pull, gas is where the race is
+     if(brake){speed-=58*dt;if(speed>55&&squealCool<=0){play(sfx.skid);squealCool=1.4}}
+     if(Math.abs(steer)>.62&&speed>62){speed-=10*dt;if(squealCool<=0){play(Math.random()<.5?sfx.s1:sfx.s2);squealCool=1.1}}
+     if(Math.abs(lane)>.94&&speed>70)speed-=14*dt; // rumble edge scrub
+     speed=clamp(speed,12,146);
+   }
+   squealCool-=dt;
+   {const pr=clamp(speed/56,.3,2.62);if(Math.abs(vid.playbackRate-pr)>.015)vid.playbackRate=pr}
+   if(vid.paused&&state!=='done')vid.play().catch(()=>{});
+   const gears=[0,30,52,78,104,128];let g=1;gears.forEach((t,i)=>{if(speed>=t)g=i+1});g=clamp(g,1,6);
+   if(g!==gear){const up=g>gear;gear=g;if(state==='race')play(sfx.shift,up?1.15:.85)}
+   const lo=gears[gear-1],hi=gears[gear]||150,rpm=clamp((speed-lo)/(hi-lo),.08,1);
+   {const er=.75+rpm*.75;if(Math.abs(engine.playbackRate-er)>.02)engine.playbackRate=er}engine.volume=muted?0:.18+rpm*.2+(gas?.08:0);
+   // gates
+   const t=vid.currentTime,next=gates.find(g=>!g.done);
+   const ge=$('gate');
+   if(next&&next.t-t<6&&next.t-t>0&&state==='race'){
+     const p=1-(next.t-t)/6;ge.style.display='block';
+     ge.style.left=(50+(next.lane-lane)*22)+'%';{const port=innerHeight>innerWidth*1.2;ge.style.top=((port?37:52)+p*(port?33:38))+'%'}
+     ge.style.transform=`translate(-50%,-100%) scale(${.18+p*p*1.55})`;ge.style.opacity=.35+p*.65;
+   }else ge.style.display='none';
+   if(next&&t>=next.t&&state==='race'){next.done=true;
+     if(Math.abs(lane-next.lane)<.42){hit++;const p=500+Math.round(speed*6);score+=p;msg('GATE +'+p,.9)}
+     else msg('MISSED GATE',.8)}
+   let sec=sections[0][1];sections.forEach(s=>{if(t>=s[0])sec=s[1]});
+   if(sec!==sectionName){sectionName=sec;if(state==='race'&&t>2)msg(sec,1.4)}
+   $('section').textContent=sec;$('time').textContent=fmt(raceT);
+   $('gates').textContent=hit+'/16';$('pts').textContent=score.toLocaleString();
+   $('mph').textContent=Math.round(speed);$('gear').textContent=gear;$('rpm').style.width=(rpm*100)+'%';
+   $('prog').style.width=(t/(vid.duration||250)*100)+'%';
+   if(t>=(vid.duration||250)-.4&&state==='race')finish();
+ }
+ // view: real pan/lean with lane + speed shake
+ const shake=state==='race'&&speed>105?(Math.random()-.5)*2.2:0;
+ vid.style.transform=`translate(${-lane*4.2}%,${shake}px) rotate(${-steer*1.1}deg) scale(${1.02+clamp(speed,0,146)/146*.06})`;
+ $('hood').style.transform=`translateX(calc(-50% + ${lane*46}px)) rotate(${steer*1.2}deg)`;
+ $('wheel').style.transform=`rotate(${steer*95+lane*22}deg)`;
+}
+requestAnimationFrame(frame);
+window.__game={get state(){return state},get speed(){return speed},get lane(){return lane},get gear(){return gear},get hit(){return hit},get score(){return score},vid,start,
+ seek:t=>{vid.currentTime=t},setSpeed:v=>speed=v};
+</script></body></html>
