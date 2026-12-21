@@ -8746,8 +8746,8 @@ function ri(){
       }
     } else {
       ((u.wait = lt(0, u.wait - a)), (Cn.train.position.x = -22 * (u.wait / 2.4) ** 2), u.wait || (u.doors = jt(1, u.doors + a * 1.68)));
-      let b = Ut.active ? Ut.x : +!!kt.d - !!kt.a,
-        y = Ut.active ? Ut.y : +!!kt.w - !!kt.s;
+      let b = Dt((Ut.active ? Ut.x : 0) + (+!!kt.d - !!kt.a), -1, 1),
+        y = Dt((Ut.active ? Ut.y : 0) + (+!!kt.w - !!kt.s), -1, 1);
       (Ht.lerp(new Sn(b, 0, -y).multiplyScalar(2.88 / lt(1, Hi(b, y))), 1 - Math.exp(-14 * a)),
         (g.x = Dt(g.x + Ht.x * a, -3.45, 3.45)),
         (g.z = Dt(g.z + Ht.z * a, -0.85, 3.32)),
@@ -9281,7 +9281,7 @@ function ri(){
       g = +!!kt.w - !!kt.s,
       b = Mn(),
       y = Ut.active;
-    if ((y && ((u = Ut.x), (g = Ut.y)), ie)) return dp(a, u, g, b);
+    if ((y && ((u = Dt(u + Ut.x, -1, 1)), (g = Dt(g + Ut.y, -1, 1))), ie)) return dp(a, u, g, b);
     let L = y ? 7.5 : (kt.shift ? 7.5 : 3.6) / lt(1, Hi(u, g)),
       I = (u * wt(rt) - g * ze(rt)) * L,
       C = (-u * ze(rt) - g * wt(rt)) * L,
@@ -9552,9 +9552,10 @@ function ri(){
     }
   }
   ((onkeydown = (a) => {
+    [" ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(a.key) && a.preventDefault();
     a.repeat || La(controlKey(a));
   }),
-    (onkeyup = (a) => (kt[controlKey(a)] = !1)));
+    (onkeyup = (a) => { a.key === " " && a.preventDefault(); kt[controlKey(a)] = !1; }));
   let Ni = pe("stick"),
     Kh = pe("cap"),
     Ut = { id: null, active: !1, x: 0, y: 0 },
@@ -9909,7 +9910,7 @@ function previewStore(shop,wing){
     V0 = { id: a.pointerId, x: a.clientX, y: a.clientY, t: a.timeStamp };
   }),
     Ni.addEventListener("pointermove", (a) => {
-      V0?.id === a.pointerId && Hi(V0.x - a.clientX, V0.y - a.clientY) > 11 && ((V0 = null), (ps = -1e3));
+      V0?.id === a.pointerId && Hi(V0.x - a.clientX, V0.y - a.clientY) > 20 && ((V0 = null), (ps = -1e3));
     }),
     Ni.addEventListener("pointercancel", () => {
       ((V0 = null), (ps = -1e3));
@@ -9917,11 +9918,11 @@ function previewStore(shop,wing){
     Ni.addEventListener("pointerup", (a) => {
       let u = V0;
       if (!u || u.id !== a.pointerId) return;
-      if (((V0 = null), ie || W || a.timeStamp - u.t > 300 || Hi(u.x - a.clientX, u.y - a.clientY) > 11)) {
+      if (((V0 = null), ie || W || a.timeStamp - u.t > 480 || Hi(u.x - a.clientX, u.y - a.clientY) > 20)) {
         ps = -1e3;
         return;
       }
-      let g = a.timeStamp - ps <= 398;
+      let g = a.timeStamp - ps <= 680;
       ((ps = g ? -1e3 : a.timeStamp), g && Na());
     }),
     (pe("auto").onpointerdown = null),
@@ -10397,8 +10398,8 @@ function previewStore(shop,wing){
       return;
     }
     let u = ee.position,
-      g = Ut.active ? Ut.x : +!!kt.d - !!kt.a,
-      b = Ut.active ? Ut.y : +!!kt.w - !!kt.s,
+      g = Dt((Ut.active ? Ut.x : 0) + (+!!kt.d - !!kt.a), -1, 1),
+      b = Dt((Ut.active ? Ut.y : 0) + (+!!kt.w - !!kt.s), -1, 1),
       y = (Ut.active ? 4.8 : 3.6) / lt(1, Hi(g, b));
     Ht.lerp(Ci((g * wt(rt) - b * ze(rt)) * y, 0, (-g * ze(rt) - b * wt(rt)) * y), 1 - Math.exp(-14 * a));
     let L = u.clone();
@@ -14657,7 +14658,7 @@ function streetBudget(){
   };
   right.onpointerup=ev=>{
     if(stick2.id!==ev.pointerId)return;
-    let tapped=!stick2.moved&&ev.timeStamp-stick2.time<310&&Hi(ev.clientX-stick2.sx,ev.clientY-stick2.sy)<10;
+    let tapped=!stick2.moved&&ev.timeStamp-stick2.time<520&&Hi(ev.clientX-stick2.sx,ev.clientY-stick2.sy)<18;
     releaseLook();if(tapped)shootTap()
   };
   right.onpointercancel=right.onlostpointercapture=ev=>{if(stick2.id===ev.pointerId)releaseLook()};
