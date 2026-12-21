@@ -89,7 +89,7 @@ h1,h2,h3,p{margin:0}h1,h2,h3{font-family:Title,Georgia;letter-spacing:-.6px}h2{f
 <path fill="#ffc862" d="M98 185l5 -5 5 5 -5 5zM311 185l5 -5 5 5 -5 5z"/></svg></div>
 <div id="start"></div></div>
 <div id="hud"></div><div id="snack" hidden role="status"></div>
-<nav id="top"><a class="pill" id="back" href="https://digitaldollarstore.org/arcade/inside.html"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4l7-7M4 12l7 7"/></svg>Back</a><div class="space"></div><span id="stats"></span><button class="pill icon" id="menu" aria-label="Menu"></button></nav>
+<nav id="top"><button class="pill" id="back" hidden aria-label="Back to the beginning of the game"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4l7-7M4 12l7 7"/></svg>Back</button><a class="pill" id="arcade" href="https://digitaldollarstore.org/arcade/inside.html"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4l7-7M4 12l7 7"/></svg>Arcade</a><div class="space"></div><span id="stats"></span><button class="pill icon" id="menu" aria-label="Menu"></button></nav>
 </div><div id="modal" hidden></div>
 <script>/*
 alfa-slab-one
@@ -6107,13 +6107,13 @@ function save(){
 }
 function toast(msg){let o=$('snack');o.textContent=msg;o.hidden=false;clearTimeout(toastTask);toastTask=setTimeout(()=>o.hidden=true,1850)}
 function startScreen(){
- savedData=restore();$('home').hidden=false;$('stats').innerHTML='';$('stats').className='';$('hud').innerHTML='';
+ savedData=restore();$('home').hidden=false;$('back').hidden=true;$('arcade').hidden=false;$('stats').innerHTML='';$('stats').className='';$('hud').innerHTML='';
  $('start').innerHTML=(savedData?'<div class="saveNote">Your game is saved<br><b>'+saveSummary(savedData)+'</b></div><button data-do="continue" class="btn">Continue '+icon('right',24)+'</button><button class="small" data-do="reset">Start over</button>':'<button class="btn" data-do="new">'+icon('axe',24)+' Start carving</button>')+'<footer>Chrome J · J-Dawgs Industries LLC<br><small>Real recorded sounds — credits under Sound &amp; vibration</small></footer>';
  $('menu').innerHTML=icon('menu',22)
 }
 function startGame(useSave){
  closeDialog();if(!useSave){explicitWipe=true;saveBlocked=false}state=useSave&&savedData?savedData:initialState();autoRoute=[];started=true;job=null;mode=state.phase;
- $('home').hidden=true;sawForce=0;swing=-1;fallTime=0;windUp=false;pickupTime=0;sawing=false;
+ $('home').hidden=true;$('back').hidden=false;$('arcade').hidden=true;sawForce=0;swing=-1;fallTime=0;windUp=false;pickupTime=0;sawing=false;
  if(mode==='fall'){mode=state.phase='buck';state.sawn=0}
  if(mode==='pickup'){mode=state.phase='walk';state.carrying=true}
  resetBucks();setScene();cutNotch(state.hits);
@@ -6123,6 +6123,22 @@ function startGame(useSave){
  if(mode==='select'){previewId=0;angle=0;showPreview(previewId,state.wood)}
  refreshHUD();save();if(!persist)toast('Browser storage blocked · this session only')
 }
+/* Back, Joshua 2026-12-21: "When you go back from the first screen it takes you to
+   the arcade go back to the beginning of the game." In-game Back always returns to
+   this game's own start screen (saving first, so Continue picks up exactly where
+   you were); the Arcade exit lives on the start screen only, so nobody is trapped. */
+function goHome(){
+ if(!started)return;
+ stopInputs();closeDialog();
+ state.phase=mode;save();
+ started=false;mode='home';job=null;autoRoute=[];
+ swing=-1;sawForce=0;sawing=false;fallTime=0;pickupTime=0;windUp=false;hewSwing=-1;hewQueued=false;cameraHold=false;
+ hewAxe.visible=false;hewBlock.visible=false;chalkGroup.visible=false;
+ resetBucks();standing.visible=true;canopy.visible=true;for(let b of buckLogs)b.visible=false;
+ treePivot.rotation.z=0;jack.position.set(-.68,0,10);jack.rotation.y=1.19;cutNotch(0);
+ startScreen();renderer.shadowMap.needsUpdate=true
+}
+$('back').onclick=goHome;
 function updateStats(){
  let lev=level(),pct=lev===thresholds.length?100:round(100*(state.xp-thresholds[lev-1])/(thresholds[lev]-thresholds[lev-1]));
  $('stats').className='pill';$('stats').innerHTML='<span class="lev"><span>Lv '+lev+'</span><i><b style="width:'+pct+'%"></b></i></span><span class="money">'+coin+state.coins+'</span>'
