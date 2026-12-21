@@ -37,17 +37,17 @@ body { font-family: var(--f); color: var(--ink); }
 /* HUD */
 #hud { inset: 0; pointer-events: none; opacity: 0; transition: opacity .5s; }
 body.riding #hud { opacity: 1; }
-#pos { position: absolute; top: calc(12px + var(--st)); left: 50%; transform: translateX(-50%); text-align: center; line-height: 1; }
+#pos { position: absolute; top: calc(12px + var(--st)); left: 50%; transform: translateX(-50%); text-align: center; line-height: 1; padding: 8px 20px 10px; border-radius: 16px; background: linear-gradient(180deg, rgba(10,22,48,.62), rgba(2,5,14,.42)); border: 1px solid rgba(110,180,255,.32); box-shadow: inset 0 1px 0 rgba(255,255,255,.2); }
 #posN { font-size: 40px; font-weight: 900; color: #fff; text-shadow: 0 0 16px var(--red), 0 0 34px var(--red); }
 #pos.lead #posN { text-shadow: 0 0 16px var(--blue), 0 0 34px var(--blue); }
 #pos .of { font-size: 14px; font-weight: 700; opacity: .7; margin-left: 4px; }
 #gap { margin-top: 6px; font-size: 11px; letter-spacing: 0.22em; color: #cfe3ff; }
 #rtime { margin-top: 5px; font-size: 13px; letter-spacing: 0.16em; font-variant-numeric: tabular-nums; opacity: .85; }
-#speed { position: absolute; left: calc(18px + var(--sl)); bottom: calc(24px + var(--sb)); line-height: 1; text-shadow: 0 0 18px rgba(47, 134, 255, .8); }
+#speed { position: absolute; left: calc(14px + var(--sl)); bottom: calc(20px + var(--sb)); line-height: 1; text-shadow: 0 0 18px rgba(47, 134, 255, .8); padding: 10px 16px 12px; border-radius: 16px; background: linear-gradient(160deg, rgba(10,22,48,.72), rgba(2,5,14,.55)); border: 1px solid rgba(110,180,255,.45); box-shadow: 0 6px 24px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.25), inset 0 0 18px rgba(47,134,255,.12); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 #spdNum { font-size: 54px; font-weight: 900; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; min-width: 2.2em;
   background: linear-gradient(180deg, #fff 0%, #cfe0f5 46%, #5f7387 52%, #fff 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 #spdUnit { font-size: 12px; letter-spacing: 0.35em; color: var(--blue2); margin-top: 4px; }
-#boost { width: 120px; height: 4px; margin-top: 10px; background: rgba(255, 255, 255, 0.14); border-radius: 2px; overflow: hidden; }
+#boost { width: 128px; height: 7px; border: 1px solid rgba(255,207,74,.35); margin-top: 10px; background: rgba(255, 255, 255, 0.14); border-radius: 2px; overflow: hidden; }
 #boostFill { display: block; height: 100%; width: 100%; transform-origin: 0 50%; transform: scaleX(0); background: linear-gradient(90deg, #ffcf4a, #fff); box-shadow: 0 0 10px #ffcf4a; }
 #prog { position: absolute; left: calc(18px + var(--sl)); right: calc(18px + var(--sr)); bottom: calc(10px + var(--sb)); height: 3px; background: rgba(255, 255, 255, 0.14); border-radius: 2px; }
 #prog i { position: absolute; top: -4px; width: 11px; height: 11px; margin-left: -5px; border-radius: 50%; }
@@ -2350,8 +2350,29 @@ void main(){
     col += vec3(0.08, 0.36, 1.25) * (ls * 0.55 + lx * 0.7) * (0.35 + 0.65 * fade);
     // centre dashes
     col += vec3(0.7, 0.85, 1.6) * line(abs(x), 0.09) * step(0.45, fract(s / 8.0)) * 0.9;
-    // bright edge strips
+    // wet asphalt: aggregate grain, polished tyre lanes, panel seams, repairs
+    float grain = h21(floor(vec2(s * 7.0, x * 7.0)));
+    float grain2 = h21(floor(vec2(s * 1.3, x * 1.3)) + 7.0);
+    col += (grain - 0.5) * 0.018 * fade + (grain2 - 0.5) * 0.012;
+    float lanes = exp(-pow((abs(x) - 1.7) / 0.75, 2.0)) + exp(-pow((abs(x) - 4.1) / 0.75, 2.0));
+    col *= 1.0 - lanes * 0.22;
+    col += vec3(0.10, 0.18, 0.42) * lanes * fres * 0.8;              // wet sheen in the wheel tracks
+    col -= vec3(0.012) * line(abs(fract(s / 24.0) - 0.5) * 24.0, 0.07); // expansion joints
+    float patch = step(0.86, h21(vec2(floor(s / 37.0), floor((x + 6.0) / 4.0))));
+    col *= 1.0 - patch * 0.18 * fade;
+    // reflective road studs down both lane lines
+    float stud = line(abs(abs(x) - 3.0), 0.09) * line(abs(fract(s / 6.0) - 0.5) * 6.0, 0.14);
+    col += vec3(0.8, 1.1, 2.2) * stud * fade;
+    // painted chevron arrows every 120 m, worn
+    float az = fract(s / 120.0) * 120.0;
+    float arrow = step(abs(az - 60.0 - abs(x) * 1.6), 0.35) * step(abs(x), 2.2) * step(0.35, grain2);
+    col += vec3(0.10, 0.28, 0.75) * arrow * fade;
+    // smeared neon reflections bleeding in from the edges (wet deck)
+    float streak = pow(smoothstep(6.0, 2.2, abs(x)), 2.0) * (0.35 + 0.65 * h21(vec2(floor(s / 3.0), sign(x) * 3.0)));
+    col += mix(vec3(0.02, 0.10, 0.34), vec3(0.30, 0.05, 0.16), step(0.7, h21(vec2(floor(s / 46.0), sign(x))))) * streak * (0.25 + fres * 1.4);
+    // bright edge strips with a white-hot core
     col += vec3(0.5, 0.85, 2.6) * smoothstep(5.62, 5.78, abs(x));
+    col += vec3(1.4, 1.7, 2.6) * smoothstep(5.86, 5.95, abs(x));
     // start and finish: checker bands
     float sl = step(abs(s - uSS), 1.5), fl = step(abs(s - uSF), 2.5);
     float chk = mod(floor(s * 1.0) + floor((x + 6.0) * 1.0), 2.0);
@@ -2360,7 +2381,11 @@ void main(){
     // curbs: streaming light dashes (they rush past at speed)
     float dash = step(0.5, fract(s / 4.0));
     float red = step(0.86, fract(s / 60.0));
-    col = vec3(0.02, 0.03, 0.06) + mix(vec3(0.25, 0.65, 2.1), vec3(2.4, 0.2, 0.25), red) * (0.25 + 0.75 * dash) * (vI.w > 0.5 ? 1.0 : 0.75);
+    float seg = line(abs(fract(s / 4.0) - 0.5) * 4.0, 0.05);
+    col = vec3(0.03, 0.04, 0.075) + (h21(floor(vec2(s * 5.0, vI.w * 9.0))) - 0.5) * 0.02
+      + mix(vec3(0.25, 0.65, 2.1), vec3(2.4, 0.2, 0.25), red) * (0.25 + 0.75 * dash) * (vI.w > 0.5 ? 1.0 : 0.75)
+      + vec3(0.6, 0.8, 1.4) * line(abs(vI.w - 0.55), 0.025);
+    col *= 1.0 - seg * 0.55;
   } else {
     col = vec3(0.012, 0.016, 0.03) + vec3(0.04, 0.12, 0.4) * line(abs(vI.w + 0.1), 0.03);
   }
@@ -2395,21 +2420,310 @@ function bar(a, b, w, h) {
 }
 
 // ---------- materials ----------
-function makeBikeBodyMaterial(rim) {
+// ---------- detail materials: real paint / carbon / chrome / suit / rubber / glass ----------
+function makeDetailMaterial(rim, base, gloss = 1, weave = 0) {
   return new THREE.ShaderMaterial({
-    uniforms: { ...U_SHARED, uRim: { value: new THREE.Vector3(...rim) } },
-    vertexShader: `varying vec3 vW; varying vec3 vN; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
+    uniforms: { ...U_SHARED, uRim: { value: new THREE.Vector3(...rim) }, uBase: { value: new THREE.Vector3(...base) }, uGloss: { value: gloss }, uWeave: { value: weave } },
+    vertexShader: `varying vec3 vW; varying vec3 vN; varying vec3 vL; void main(){ vL = position; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */`
 ${GLSL_COMMON}
-uniform vec3 uRim; varying vec3 vW; varying vec3 vN;
+uniform vec3 uRim; uniform vec3 uBase; uniform float uGloss; uniform float uWeave;
+varying vec3 vW; varying vec3 vN; varying vec3 vL;
 void main(){
   vec3 n = normalize(vN); vec3 V = normalize(uCam - vW);
-  float fres = pow(max(0.0, 1.0 - abs(dot(n, V))), 2.5);
-  vec3 col = vec3(0.018, 0.022, 0.035) + vec3(0.05, 0.07, 0.12) * (0.5 + 0.5 * n.y) + uRim * fres * 0.22;
+  if (dot(n, V) < 0.0) n = -n;
+  vec3 L1 = normalize(vec3(-0.45, 0.85, 0.35));            // moon / key light
+  vec3 L2 = normalize(vec3(0.8, 0.25, -0.5));              // city fill
+  float dif = max(dot(n, L1), 0.0), dif2 = max(dot(n, L2), 0.0);
+  float fres = pow(1.0 - max(dot(n, V), 0.0), 3.0);
+  vec3 H = normalize(L1 + V);
+  float spec = pow(max(dot(n, H), 0.0), mix(14.0, 110.0, uGloss)) * uGloss;
+  float spec2 = pow(max(dot(n, normalize(L2 + V)), 0.0), 40.0) * uGloss;
+  vec3 base = uBase;
+  // carbon-fibre weave / suit texture, in local space so it rides with the part
+  float wv = sin((vL.x + vL.z) * 260.0) * sin((vL.y - vL.z) * 260.0);
+  base *= 1.0 + wv * uWeave;
+  vec3 col = base * (0.38 + 1.05 * dif)                       // key
+           + base * vec3(0.6, 0.8, 1.3) * dif2 * 0.55         // blue city bounce
+           + base * vec3(0.2, 0.28, 0.55) * (0.5 + 0.5 * n.y) // sky ambient
+           + vec3(0.04, 0.07, 0.16) * pow(max(-n.y, 0.0), 2.0) * 0.7  // wet-road bounce from below
+           + vec3(0.8, 0.85, 1.0) * spec * 0.85
+           + vec3(0.2, 0.35, 0.8) * spec2 * 0.5
+           + uRim * fres * (0.045 + 0.10 * uGloss);
   gl_FragColor = vec4(fogMix(col, vW), 1.0);
 }`,
   });
 }
+function makeBikeBodyMaterial(rim) { return makeDetailMaterial(rim, [0.03, 0.04, 0.07], 0.7, 0.15); }
+let _radialTex = null;
+function radialTex() {
+  if (_radialTex) return _radialTex;
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d'); const g = x.createRadialGradient(64, 64, 2, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.55, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  return (_radialTex = new THREE.CanvasTexture(c));
+}
+// rounded limb / pipe between two points
+function limb(a, b, r, seg = 10) {
+  const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L = Math.max(0.01, d.length());
+  const g = new THREE.CapsuleGeometry(r, Math.max(0.01, L - r * 0.6), 4, seg);
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize());
+  M.compose(Vp.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), q, Vs.set(1, 1, 1)); g.applyMatrix4(M);
+  return g;
+}
+function tube(a, b, r, seg = 12) {
+  const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L = d.length();
+  const g = new THREE.CylinderGeometry(r, r, L, seg);
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize());
+  M.compose(Vp.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), q, Vs.set(1, 1, 1)); g.applyMatrix4(M);
+  return g;
+}
+
+// ---------- an original neon superbike with its rider, built part by part ----------
+// (x right, y up, z forward; origin on the road) Paint, carbon, chrome, suit, rubber,
+// glass and light are separate materials so every panel reads at chase distance.
+function buildBike(col) {
+  const paint = [], carbon = [], chrome = [], suit = [], rubber = [], glass = [], glow = [], dim = [], white = [];
+  const B = (a, x, y, z, w, h, d, rx = 0, ry = 0, rz = 0) => a.push(place(new THREE.BoxGeometry(w, h, d), x, y, z, rx, ry, rz));
+  const S = (a, x, y, z, r, sx = 1, sy = 1, sz = 1, rx = 0) => a.push(place(new THREE.SphereGeometry(r, 18, 13), x, y, z, rx, 0, 0, sx, sy, sz));
+
+  // ===== main fairing shell (side profile, extruded, bevelled) =====
+  const sh = new THREE.Shape();
+  const prof = [[-1.3, 0.8], [-1.05, 0.98], [-0.55, 0.95], [-0.25, 1.07], [0.25, 1.12], [0.62, 1.02], [0.98, 0.78], [1.18, 0.6], [1.05, 0.48], [0.62, 0.4], [0.2, 0.31], [-0.5, 0.34], [-0.95, 0.5], [-1.25, 0.62]];
+  sh.moveTo(prof[0][0], prof[0][1]); for (let i = 1; i < prof.length; i++) sh.lineTo(prof[i][0], prof[i][1]); sh.closePath();
+  const fair = new THREE.ExtrudeGeometry(sh, { depth: 0.30, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.06, bevelSegments: 3, curveSegments: 1 });
+  fair.rotateY(-Math.PI / 2); fair.translate(0.15, 0, 0); fair.computeVertexNormals();
+  paint.push(fair);
+
+  // ===== nose, intakes, headlights =====
+  S(paint, 0, 0.66, 1.12, 0.17, 1.15, 0.72, 1.5);                       // rounded nose cone
+  B(carbon, 0, 0.60, 1.30, 0.16, 0.10, 0.10, 0.3);                      // centre ram-air mouth
+  for (const sd of [-1, 1]) {
+    B(carbon, sd * 0.17, 0.66, 1.20, 0.15, 0.09, 0.16, 0.25, sd * 0.35); // headlight housings
+    S(white, sd * 0.175, 0.67, 1.27, 0.052, 1.25, 0.62, 0.5);            // projector lenses
+    S(white, sd * 0.10, 0.70, 1.28, 0.030, 1, 0.7, 0.5);                 // inner lamps
+    glow.push(bar([sd * 0.05, 0.755, 1.24], [sd * 0.26, 0.71, 1.10], 0.018, 0.028)); // angry DRL slash
+    B(paint, sd * 0.30, 0.78, 0.92, 0.20, 0.018, 0.30, 0.12, 0, sd * -0.28);          // aero winglets
+    B(carbon, sd * 0.245, 0.52, 0.86, 0.05, 0.20, 0.34, 0.2);            // side intake scoops
+    glow.push(bar([sd * 0.27, 0.43, 1.0], [sd * 0.27, 0.60, 0.72], 0.016, 0.024));    // intake lip light
+  }
+  // windscreen: tinted bubble + edge trim + fasteners
+  S(glass, 0, 1.06, 0.78, 0.20, 0.85, 0.62, 1.25, -0.55);
+  for (const sd of [-1, 1]) { carbon.push(bar([sd * 0.155, 0.98, 0.98], [sd * 0.13, 1.20, 0.60], 0.022, 0.022));
+    for (let k = 0; k < 3; k++) S(chrome, sd * 0.15, 1.0 + k * 0.09, 0.94 - k * 0.15, 0.012); }
+
+  // ===== tank, seat, tail =====
+  S(paint, 0, 1.08, 0.12, 0.20, 0.95, 0.55, 1.9);                       // fuel tank hump
+  { const cap = new THREE.CylinderGeometry(0.055, 0.055, 0.018, 18); chrome.push(place(cap, 0, 1.185, 0.28, 0.18)); }
+  glow.push(bar([0, 1.20, 0.42], [0, 1.17, -0.18], 0.028, 0.014));       // tank spine light
+  B(rubber, 0, 1.02, -0.42, 0.26, 0.07, 0.46, 0.10);                    // seat pad
+  for (let k = 0; k < 5; k++) B(carbon, 0, 1.062 + k * 0.004, -0.26 - k * 0.085, 0.24, 0.008, 0.018, 0.10); // seat stitch ribs
+  S(paint, 0, 0.97, -0.92, 0.17, 0.85, 0.55, 1.9, 0.16);                // tail cowl
+  B(carbon, 0, 0.86, -1.06, 0.20, 0.05, 0.44, 0.22);                    // undertail
+  for (const sd of [-1, 1]) {
+    B(paint, sd * 0.16, 0.96, -1.02, 0.016, 0.13, 0.42, 0.18, sd * 0.15); // tail fins
+    glow.push(bar([sd * 0.17, 1.02, -0.82], [sd * 0.15, 0.94, -1.24], 0.014, 0.022));
+  }
+  B(carbon, 0, 0.86, -1.30, 0.30, 0.10, 0.05, 0.2);                     // tail light housing
+  B(glow, 0, 0.87, -1.335, 0.27, 0.045, 0.02, 0.2);                     // full-width tail bar
+  B(white, 0, 0.78, -1.30, 0.20, 0.11, 0.012, 0.35);                    // number plate
+  B(carbon, 0, 0.82, -1.24, 0.04, 0.03, 0.16, 0.4);                     // plate bracket
+
+  // ===== side panels, stripes, fasteners =====
+  const top = [[-1.24, 0.86], [-0.55, 0.92], [0.25, 1.06], [0.95, 0.78], [1.14, 0.62]], bel = [[-0.9, 0.5], [-0.4, 0.38], [0.25, 0.36], [0.7, 0.45]];
+  for (const sd of [-1, 1]) {
+    S(paint, sd * 0.20, 0.72, 0.35, 0.20, 0.32, 0.95, 2.2);             // sculpted flank panel
+    S(carbon, sd * 0.21, 0.46, -0.05, 0.17, 0.28, 0.7, 2.0);            // belly pan
+    B(white, sd * 0.238, 0.80, 0.55, 0.012, 0.16, 0.34, -0.15);         // number board
+    for (let i = 0; i < top.length - 1; i++) glow.push(bar([sd * 0.245, top[i][1], top[i][0]], [sd * 0.245, top[i + 1][1], top[i + 1][0]], 0.018, 0.042));
+    for (let i = 0; i < bel.length - 1; i++) dim.push(bar([sd * 0.24, bel[i][1], bel[i][0]], [sd * 0.24, bel[i + 1][1], bel[i + 1][0]], 0.018, 0.03));
+    glow.push(bar([sd * 0.25, 0.92, 0.78], [sd * 0.25, 0.55, 0.18], 0.015, 0.03));   // slash stripe
+    for (const [fy, fz] of [[0.95, 0.7], [0.6, 0.85], [0.45, 0.3], [0.9, -0.2], [0.55, -0.6], [0.95, -0.9]])
+      S(chrome, sd * 0.245, fy, fz, 0.013);                              // Dzus fasteners
+    // cooling vents: five slats
+    for (let k = 0; k < 5; k++) B(carbon, sd * 0.248, 0.66 - k * 0.045, -0.18 + k * 0.02, 0.014, 0.02, 0.26, 0.35);
+  }
+
+  // ===== engine, frame, radiator, exhaust =====
+  B(chrome, 0, 0.44, 0.02, 0.30, 0.34, 0.52);                           // crankcases
+  for (const sd of [-1, 1]) {
+    { const cov = new THREE.CylinderGeometry(0.145, 0.145, 0.05, 20); cov.rotateZ(Math.PI / 2); chrome.push(place(cov, sd * 0.17, 0.44, -0.02)); }
+    { const cov = new THREE.CylinderGeometry(0.09, 0.09, 0.055, 16); cov.rotateZ(Math.PI / 2); carbon.push(place(cov, sd * 0.18, 0.44, -0.02)); }
+    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; S(chrome, sd * 0.20, 0.44 + Math.cos(a) * 0.125, -0.02 + Math.sin(a) * 0.125, 0.011); } // case bolts
+    for (let k = 0; k < 6; k++) B(chrome, sd * 0.13, 0.60 + k * 0.035, 0.30, 0.20, 0.012, 0.20);   // cooling fins
+    carbon.push(bar([sd * 0.15, 0.92, 0.62], [sd * 0.17, 0.55, -0.28], 0.055, 0.11));              // frame spars
+    carbon.push(bar([sd * 0.14, 0.88, -0.30], [sd * 0.12, 0.96, -0.95], 0.035, 0.05));             // subframe
+    carbon.push(bar([sd * 0.14, 0.52, -0.32], [sd * 0.12, 0.92, -0.92], 0.028, 0.04));
+    glow.push(bar([sd * 0.185, 0.90, 0.58], [sd * 0.20, 0.57, -0.24], 0.012, 0.02));               // frame light
+  }
+  B(carbon, 0, 0.58, 0.62, 0.34, 0.34, 0.06, 0.25);                     // radiator
+  for (let k = 0; k < 9; k++) B(chrome, 0, 0.45 + k * 0.035, 0.665 - k * 0.009, 0.32, 0.008, 0.012, 0.25); // radiator core rows
+  // exhaust: headers sweeping back to a titanium silencer each side
+  for (const sd of [-1, 1]) {
+    chrome.push(tube([sd * 0.08, 0.52, 0.42], [sd * 0.13, 0.30, 0.28], 0.032));
+    chrome.push(tube([sd * 0.13, 0.30, 0.28], [sd * 0.17, 0.26, -0.18], 0.036));
+    chrome.push(tube([sd * 0.17, 0.26, -0.18], [sd * 0.20, 0.38, -0.62], 0.040));
+    { const m = new THREE.CylinderGeometry(0.055, 0.075, 0.52, 16); chrome.push(place(m, sd * 0.215, 0.47, -0.88, Math.PI / 2 - 0.28)); }
+    { const t = new THREE.CylinderGeometry(0.052, 0.052, 0.03, 16); carbon.push(place(t, sd * 0.215, 0.545, -1.12, Math.PI / 2 - 0.28)); }
+    { const t = new THREE.CylinderGeometry(0.038, 0.038, 0.035, 16); glow.push(place(t, sd * 0.215, 0.55, -1.13, Math.PI / 2 - 0.28)); } // hot exhaust mouth
+    for (let k = 0; k < 3; k++) { const r = new THREE.TorusGeometry(0.072 - k * 0.006, 0.008, 6, 18); carbon.push(place(r, sd * 0.215, 0.40 + k * 0.075, -0.72 - k * 0.20, 0.28)); }
+  }
+  // rear shock with coil spring + linkage
+  chrome.push(tube([0, 0.88, -0.38], [0, 0.52, -0.55], 0.028));
+  for (let k = 0; k < 7; k++) { const r = new THREE.TorusGeometry(0.052, 0.010, 6, 16); paint.push(place(r, 0, 0.84 - k * 0.048, -0.40 - k * 0.022, Math.PI / 2 - 0.42)); }
+  // chain run + sprocket
+  carbon.push(bar([-0.16, 0.50, -0.20], [-0.16, 0.52, -0.86], 0.018, 0.03));
+  carbon.push(bar([-0.16, 0.36, -0.20], [-0.16, 0.35, -0.86], 0.018, 0.03));
+  { const sp = new THREE.CylinderGeometry(0.13, 0.13, 0.018, 24); sp.rotateZ(Math.PI / 2); chrome.push(place(sp, -0.16, 0.43, -0.88)); }
+
+  // ===== front end: forks, clamps, bars, dash, fenders =====
+  for (const sd of [-1, 1]) {
+    chrome.push(tube([sd * 0.13, 1.02, 0.70], [sd * 0.13, 0.72, 0.84], 0.030));   // fork uppers
+    carbon.push(tube([sd * 0.13, 0.74, 0.83], [sd * 0.13, 0.43, 0.92], 0.038));   // fork lowers
+    paint.push(bar([sd * 0.13, 0.58, 0.90], [sd * 0.13, 0.40, 0.80], 0.07, 0.10)); // brake calipers
+    carbon.push(bar([sd * 0.13, 0.50, -0.30], [sd * 0.13, 0.43, -0.88], 0.06, 0.13)); // swingarm
+    glow.push(bar([sd * 0.165, 0.50, -0.34], [sd * 0.165, 0.44, -0.84], 0.012, 0.02));
+    // clip-on bars, grips, levers, bar ends
+    chrome.push(tube([sd * 0.08, 1.06, 0.66], [sd * 0.30, 1.04, 0.52], 0.016));
+    rubber.push(tube([sd * 0.24, 1.045, 0.555], [sd * 0.34, 1.035, 0.49], 0.024));
+    S(chrome, sd * 0.355, 1.033, 0.482, 0.026);
+    chrome.push(bar([sd * 0.22, 1.06, 0.60], [sd * 0.33, 1.09, 0.66], 0.008, 0.014)); // levers
+    B(carbon, sd * 0.20, 1.09, 0.60, 0.07, 0.045, 0.05);                              // master cylinders
+    // rearsets + footpegs + heel guards
+    carbon.push(bar([sd * 0.17, 0.55, -0.18], [sd * 0.22, 0.44, -0.30], 0.03, 0.06));
+    chrome.push(tube([sd * 0.20, 0.44, -0.30], [sd * 0.32, 0.44, -0.30], 0.016));
+    B(carbon, sd * 0.20, 0.56, -0.38, 0.014, 0.16, 0.20, 0.3);
+  }
+  B(chrome, 0, 1.04, 0.68, 0.30, 0.035, 0.10, 0.35);                    // top triple clamp
+  B(carbon, 0, 0.92, 0.75, 0.28, 0.04, 0.08, 0.35);
+  chrome.push(tube([-0.12, 1.10, 0.60], [0.10, 1.12, 0.52], 0.014));    // steering damper
+  B(carbon, 0, 1.12, 0.60, 0.20, 0.13, 0.025, -0.55);                   // dash housing
+  B(glow, 0, 1.125, 0.585, 0.17, 0.10, 0.010, -0.55);                   // lit dash screen
+  // fenders hugging both wheels
+  const fender = (zc, a0, a1, w) => { for (let k = 0; k <= 8; k++) { const a = a0 + (a1 - a0) * k / 8;
+    B(paint, 0, 0.43 + Math.cos(a) * 0.485, zc + Math.sin(a) * 0.485, w, 0.018, 0.14, -a); } };
+  fender(0.92, -0.5, 0.95, 0.20); fender(-0.88, -1.15, -0.15, 0.22);
+  B(carbon, 0, 0.30, -1.22, 0.16, 0.02, 0.30, 0.5);                     // rear hugger / spray guard
+
+  // ===== RIDER: helmet, leathers, armour, gloves, boots =====
+  // torso in a full tuck, with back hump and spine armour
+  suit.push(limb([0, 1.06, -0.52], [0, 1.34, 0.02], 0.175, 14));
+  S(suit, 0, 1.30, -0.10, 0.18, 1.05, 0.78, 1.7, 0.5);                  // chest / shoulders mass
+  S(paint, 0, 1.42, -0.22, 0.11, 0.8, 0.62, 1.6, 0.5);                  // aero back hump
+  for (let k = 0; k < 6; k++) B(carbon, 0, 1.44 - k * 0.055, -0.08 - k * 0.085, 0.11, 0.028, 0.07, 0.55); // spine plates
+  glow.push(bar([0, 1.48, 0.02], [0, 1.20, -0.52], 0.030, 0.014));       // spine light strip
+  S(suit, 0, 1.04, -0.55, 0.16, 1.0, 0.8, 1.1);                         // hips
+  B(carbon, 0, 1.10, -0.50, 0.30, 0.05, 0.10, 0.4);                     // waist belt
+  S(suit, 0, 1.40, 0.10, 0.075, 0.9, 1.0, 0.9);                         // neck
+  // helmet: shell, visor, chin bar, vents, spoiler, stripe
+  S(paint, 0, 1.50, 0.22, 0.165, 0.92, 0.98, 1.14);
+  S(glass, 0, 1.515, 0.30, 0.150, 0.88, 0.62, 0.95, 0.15);              // dark iridium visor
+  glow.push(bar([-0.115, 1.565, 0.35], [0.115, 1.565, 0.35], 0.012, 0.016)); // visor brow light
+  B(carbon, 0, 1.41, 0.37, 0.17, 0.09, 0.10, 0.25);                     // chin bar
+  for (let k = -2; k <= 2; k++) B(chrome, k * 0.032, 1.415, 0.425, 0.014, 0.045, 0.012, 0.25); // chin vents
+  B(carbon, 0, 1.66, 0.16, 0.10, 0.035, 0.16, -0.15);                   // top vent scoop
+  B(paint, 0, 1.56, 0.02, 0.20, 0.014, 0.12, 0.35);                     // rear spoiler
+  glow.push(bar([0, 1.685, 0.30], [0, 1.63, -0.02], 0.045, 0.012));      // centre helmet stripe
+  for (const sd of [-1, 1]) {
+    { const d = new THREE.CylinderGeometry(0.038, 0.038, 0.02, 14); d.rotateZ(Math.PI / 2); chrome.push(place(d, sd * 0.15, 1.50, 0.24)); } // visor pivots
+    glow.push(bar([sd * 0.15, 1.44, 0.36], [sd * 0.145, 1.47, 0.06], 0.012, 0.018)); // jaw light
+  }
+  for (const sd of [-1, 1]) {
+    // arms: shoulder armour, upper arm, elbow slider, forearm, gauntlet, glove on the grip
+    S(paint, sd * 0.20, 1.38, 0.02, 0.095, 0.8, 0.9, 1.1);              // shoulder cups
+    suit.push(limb([sd * 0.20, 1.36, 0.02], [sd * 0.30, 1.16, 0.28], 0.072));
+    S(carbon, sd * 0.315, 1.14, 0.30, 0.062, 0.7, 0.9, 1.0);             // elbow sliders
+    suit.push(limb([sd * 0.30, 1.16, 0.28], [sd * 0.29, 1.06, 0.52], 0.058));
+    suit.push(limb([sd * 0.29, 1.07, 0.46], [sd * 0.30, 1.05, 0.56], 0.066)); // gauntlet cuffs
+    S(rubber, sd * 0.30, 1.05, 0.52, 0.062, 0.85, 0.75, 1.15);           // gloves wrapped on grips
+    for (let k = 0; k < 4; k++) rubber.push(limb([sd * (0.27 + k * 0.022), 1.085, 0.55], [sd * (0.27 + k * 0.022), 1.03, 0.60], 0.013, 6)); // fingers
+    glow.push(bar([sd * 0.235, 1.42, -0.02], [sd * 0.325, 1.20, 0.28], 0.014, 0.02));  // arm piping
+    glow.push(bar([sd * 0.33, 1.18, 0.30], [sd * 0.32, 1.09, 0.50], 0.012, 0.016));
+    // legs: thigh, knee slider, shin, boot with toe/heel/shin plate
+    suit.push(limb([sd * 0.15, 1.04, -0.52], [sd * 0.27, 0.86, 0.02], 0.095, 12));
+    S(paint, sd * 0.285, 0.85, 0.05, 0.082, 0.62, 0.95, 1.05);           // knee sliders
+    suit.push(limb([sd * 0.27, 0.86, 0.02], [sd * 0.25, 0.50, -0.26], 0.070));
+    B(carbon, sd * 0.285, 0.66, -0.10, 0.03, 0.30, 0.10, 0.72);          // shin plates
+    rubber.push(limb([sd * 0.25, 0.54, -0.24], [sd * 0.26, 0.45, -0.30], 0.068)); // boot shafts
+    B(rubber, sd * 0.27, 0.435, -0.20, 0.09, 0.07, 0.30, 0.08);          // boots on the pegs
+    S(chrome, sd * 0.27, 0.44, -0.045, 0.045, 0.9, 0.7, 1.0);            // toe sliders
+    B(carbon, sd * 0.27, 0.42, -0.36, 0.085, 0.09, 0.06);                // heels
+    for (let k = 0; k < 3; k++) B(chrome, sd * 0.30, 0.50 + k * 0.07, -0.27 + k * 0.03, 0.02, 0.018, 0.07, 0.5); // boot buckles
+    glow.push(bar([sd * 0.24, 1.08, -0.48], [sd * 0.33, 0.90, 0.0], 0.015, 0.022));    // thigh piping
+    glow.push(bar([sd * 0.325, 0.82, 0.0], [sd * 0.30, 0.52, -0.24], 0.012, 0.016));
+    // chest / flank suit panels in team colour
+    S(paint, sd * 0.155, 1.28, -0.16, 0.13, 0.35, 0.8, 1.7, 0.5);
+  }
+  const out = { paint: merge(paint), carbon: merge(carbon), chrome: merge(chrome), suit: merge(suit),
+    rubber: merge(rubber), glass: merge(glass), glow: merge(glow), dim: merge(dim), white: merge(white) };
+
+  // ===== wheels: treaded tyre, twin discs, split spokes, hub motor, light rims =====
+  const wheel = (rear) => {
+    const tire = [], metal = [], lit = [], dk = [];
+    const W = rear ? 0.105 : 0.082;
+    const t = new THREE.TorusGeometry(0.43 - W, W, 14, 44); t.rotateY(Math.PI / 2); tire.push(t);
+    for (let k = 0; k < 36; k++) { const a = k / 36 * Math.PI * 2;                       // tread blocks
+      tire.push(place(new THREE.BoxGeometry(W * 1.55, 0.020, 0.052), 0, Math.cos(a) * 0.428, Math.sin(a) * 0.428, -a, 0, (k % 2 ? 0.22 : -0.22))); }
+    for (const sd of [-1, 1]) {
+      const lip = new THREE.TorusGeometry(0.335, 0.016, 6, 44); lip.rotateY(Math.PI / 2); metal.push(place(lip, sd * W * 0.72, 0, 0));
+      const ring = new THREE.TorusGeometry(0.395, 0.013, 6, 52); ring.rotateY(Math.PI / 2); lit.push(place(ring, sd * W * 0.95, 0, 0)); // sidewall light rings
+      const disc = new THREE.CylinderGeometry(rear ? 0.17 : 0.215, rear ? 0.17 : 0.215, 0.014, 28); disc.rotateZ(Math.PI / 2);
+      metal.push(place(disc, sd * 0.085, 0, 0));
+      for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2, rr = rear ? 0.135 : 0.175;  // drilled disc holes
+        const h = new THREE.CylinderGeometry(0.014, 0.014, 0.02, 8); h.rotateZ(Math.PI / 2); dk.push(place(h, sd * 0.085, Math.cos(a) * rr, Math.sin(a) * rr)); }
+    }
+    const hub = new THREE.CylinderGeometry(rear ? 0.115 : 0.075, rear ? 0.115 : 0.075, 0.19, 18); hub.rotateZ(Math.PI / 2); metal.push(hub);
+    const cap = new THREE.CylinderGeometry(0.045, 0.045, 0.22, 12); cap.rotateZ(Math.PI / 2); lit.push(cap);
+    for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2;
+      for (const off of [-0.14, 0.14]) { const a2 = a + off;                              // split five-spokes
+        metal.push(bar([0, Math.cos(a) * 0.07, Math.sin(a) * 0.07], [0, Math.cos(a2) * 0.33, Math.sin(a2) * 0.33], 0.045, 0.055)); }
+      lit.push(bar([0, Math.cos(a) * 0.10, Math.sin(a) * 0.10], [0, Math.cos(a) * 0.32, Math.sin(a) * 0.32], 0.052, 0.018)); // light blades
+    }
+    const rim = new THREE.TorusGeometry(0.335, 0.020, 6, 48); rim.rotateY(Math.PI / 2); lit.push(rim);
+    return { tire: merge(tire), metal: merge(metal), lit: merge(lit), dk: merge(dk) };
+  };
+  out.wheelF = wheel(false); out.wheelR = wheel(true);
+  return out;
+}
+
+// bike object: group placed each frame; wheels spin; lean about z
+function makeBikeObject(geo, col) {
+  const g = new THREE.Group(); g.matrixAutoUpdate = false;
+  const lean = new THREE.Group(); g.add(lean);
+  lean.scale.setScalar(1.27);                       // big, readable superbike on a phone
+  const paintBase = col.map((c) => c * 0.042 + 0.008);
+  const mats = {
+    paint: makeDetailMaterial(col, paintBase, 1.0, 0.03),
+    carbon: makeDetailMaterial(col, [0.022, 0.026, 0.038], 0.85, 0.35),
+    chrome: makeDetailMaterial(col, [0.085, 0.095, 0.12], 1.0, 0),
+    suit: makeDetailMaterial(col, col.map((c) => c * 0.011 + 0.013), 0.45, 0.10),
+    rubber: makeDetailMaterial(col, [0.014, 0.015, 0.020], 0.12, 0.06),
+    glass: makeDetailMaterial(col, [0.018, 0.038, 0.085], 1.0, 0),
+    white: makeDetailMaterial(col, [0.28, 0.31, 0.38], 0.8, 0),
+  };
+  const glowMat = makeGlowMaterial(col, 1), dimMat = makeGlowMaterial(col, 0.45);
+  for (const k of ['paint', 'carbon', 'chrome', 'suit', 'rubber', 'glass', 'white']) lean.add(new THREE.Mesh(geo[k], mats[k]));
+  lean.add(new THREE.Mesh(geo.glow, glowMat), new THREE.Mesh(geo.dim, dimMat));
+  const wheels = [];
+  for (const [z, wg] of [[0.92, geo.wheelF], [-0.88, geo.wheelR]]) {
+    const w = new THREE.Group(); w.position.set(0, 0.43, z);
+    w.add(new THREE.Mesh(wg.tire, mats.rubber), new THREE.Mesh(wg.metal, mats.chrome),
+          new THREE.Mesh(wg.dk, mats.carbon), new THREE.Mesh(wg.lit, glowMat));
+    lean.add(w); wheels.push(w);
+  }
+  // contact shadow + coloured underglow (stay flat on the deck, never lean)
+  const mk = (w, l, color, op, add, y) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l),
+      new THREE.MeshBasicMaterial({ map: radialTex(), color, transparent: true, opacity: op, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending }));
+    m.rotation.x = -Math.PI / 2; m.position.y = y; m.renderOrder = add ? 4 : 3; g.add(m); return m;
+  };
+  mk(1.55, 4.3, 0x000000, 0.82, false, 0.025);
+  mk(1.85, 4.4, new THREE.Color(col[0] / Math.max(...col), col[1] / Math.max(...col), col[2] / Math.max(...col)), 0.24, true, 0.04);
+  g.traverse((o) => { o.frustumCulled = false; });
+  return { group: g, lean, wheels, glowMat, bodyMat: mats.paint, dimMat };
+}
+
 function makeGlowMaterial(col, k = 1) {
   return new THREE.ShaderMaterial({
     uniforms: { ...U_SHARED, uCol: { value: new THREE.Vector3(...col) }, uK: { value: k } },
@@ -2425,68 +2739,6 @@ ${GLSL_COMMON}
 uniform vec3 uCol; uniform float uK; varying vec3 vW;
 void main(){ float d = length(uCam - vW); vec3 c = uCol * uK * exp(-d * uFogDen * 0.5); gl_FragColor = vec4(c, 1.0); }`,
   });
-}
-
-// ---------- an original neon sport bike with its rider (x right, y up, z forward; origin on the road) ----------
-function buildBike(col) {
-  const body = [], glow = [], dim = [];
-  // fairing: side profile extruded across the bike
-  const sh = new THREE.Shape();
-  const prof = [[-1.3, 0.8], [-1.05, 0.98], [-0.55, 0.95], [-0.25, 1.07], [0.25, 1.12], [0.62, 1.02], [0.98, 0.78], [1.18, 0.6], [1.05, 0.48], [0.62, 0.4], [0.2, 0.31], [-0.5, 0.34], [-0.95, 0.5], [-1.25, 0.62]];
-  sh.moveTo(prof[0][0], prof[0][1]); for (let i = 1; i < prof.length; i++) sh.lineTo(prof[i][0], prof[i][1]); sh.closePath();
-  const fair = new THREE.ExtrudeGeometry(sh, { depth: 0.34, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 2, curveSegments: 1 });
-  fair.rotateY(-Math.PI / 2); fair.translate(0.17, 0, 0); fair.computeVertexNormals();
-  body.push(fair);
-  // glowing stripes along both flanks, following the top line and the belly
-  const top = [[-1.24, 0.84], [-0.55, 0.9], [0.25, 1.04], [0.95, 0.76], [1.14, 0.6]], bel = [[-0.9, 0.5], [-0.4, 0.38], [0.25, 0.36], [0.7, 0.45]];
-  for (const sd of [-1, 1]) {
-    for (let i = 0; i < top.length - 1; i++) glow.push(bar([sd * 0.235, top[i][1], top[i][0]], [sd * 0.235, top[i + 1][1], top[i + 1][0]], 0.02, 0.04));
-    for (let i = 0; i < bel.length - 1; i++) dim.push(bar([sd * 0.235, bel[i][1], bel[i][0]], [sd * 0.235, bel[i + 1][1], bel[i + 1][0]], 0.02, 0.03));
-  }
-  glow.push(place(new THREE.BoxGeometry(0.3, 0.07, 0.05), 0, 0.56, 1.2));      // headlight bar
-  glow.push(place(new THREE.BoxGeometry(0.34, 0.08, 0.05), 0, 0.82, -1.33));   // tail bar
-  // windscreen, forks, swingarm
-  body.push(place(new THREE.BoxGeometry(0.3, 0.02, 0.36), 0, 1.13, 0.75, -0.62));
-  for (const sd of [-1, 1]) { body.push(bar([sd * 0.13, 0.75, 0.88], [sd * 0.13, 0.43, 0.93], 0.05, 0.05)); body.push(bar([sd * 0.13, 0.5, -0.3], [sd * 0.13, 0.43, -0.88], 0.05, 0.08)); }
-  // rider: crouched, dark suit, light visor and shoulder lines
-  body.push(place(new THREE.BoxGeometry(0.38, 0.24, 0.62), 0, 1.24, -0.16, 0.55));                 // torso
-  body.push(place(new THREE.SphereGeometry(0.165, 14, 10), 0, 1.47, 0.2, 0, 0, 0, 1, 0.95, 1.12));  // helmet
-  glow.push(place(new THREE.BoxGeometry(0.22, 0.045, 0.06), 0, 1.47, 0.36, 0.25));                // visor line
-  body.push(place(new THREE.BoxGeometry(0.3, 0.2, 0.3), 0, 1.02, -0.55));                          // hips
-  for (const sd of [-1, 1]) {
-    body.push(bar([sd * 0.2, 1.36, 0.04], [sd * 0.27, 1.1, 0.55], 0.1, 0.1));      // arms to the bars
-    body.push(bar([sd * 0.17, 1.02, -0.5], [sd * 0.26, 0.86, 0.05], 0.13, 0.15));   // thighs
-    body.push(bar([sd * 0.26, 0.86, 0.05], [sd * 0.24, 0.48, -0.25], 0.11, 0.12));  // shins
-    glow.push(bar([sd * 0.2, 1.38, -0.42], [sd * 0.2, 1.4, 0.0], 0.03, 0.03));      // shoulder line
-  }
-  const out = { body: merge(body), glow: merge(glow), dim: merge(dim) };
-  // wheels: dark tyre, glowing rim, three light spokes (spin about x)
-  const wheel = () => {
-    const t = new THREE.TorusGeometry(0.36, 0.07, 10, 36); t.rotateY(Math.PI / 2);
-    const hub = new THREE.CylinderGeometry(0.07, 0.07, 0.17, 12); hub.rotateZ(Math.PI / 2);
-    const rim = new THREE.TorusGeometry(0.405, 0.022, 6, 48); rim.rotateY(Math.PI / 2);
-    const rim2 = new THREE.TorusGeometry(0.28, 0.014, 6, 40); rim2.rotateY(Math.PI / 2);
-    const sp = []; for (let k = 0; k < 3; k++) sp.push(place(new THREE.BoxGeometry(0.025, 0.56, 0.035), 0, 0, 0, k * Math.PI / 3));
-    return { dark: merge([t, hub]), lit: merge([rim, rim2, ...sp]) };
-  };
-  out.wheel = wheel();
-  return out;
-}
-
-// bike object: group placed each frame; wheels spin; lean about z
-function makeBikeObject(geo, col) {
-  const g = new THREE.Group(); g.matrixAutoUpdate = false;
-  const lean = new THREE.Group(); g.add(lean);
-  const bodyMat = makeBikeBodyMaterial(col), glowMat = makeGlowMaterial(col, 1), dimMat = makeGlowMaterial(col, 0.45);
-  lean.add(new THREE.Mesh(geo.body, bodyMat), new THREE.Mesh(geo.glow, glowMat), new THREE.Mesh(geo.dim, dimMat));
-  const wheels = [];
-  for (const z of [0.92, -0.88]) {
-    const w = new THREE.Group(); w.position.set(0, 0.43, z);
-    w.add(new THREE.Mesh(geo.wheel.dark, bodyMat), new THREE.Mesh(geo.wheel.lit, glowMat));
-    lean.add(w); wheels.push(w);
-  }
-  g.traverse((o) => { o.frustumCulled = false; });
-  return { group: g, lean, wheels, glowMat, bodyMat, dimMat };
 }
 
 // ---------- light walls (one per rider) ----------
@@ -2517,12 +2769,22 @@ void main(){
   float fade = 1.0 - smoothstep(uLife * 0.55, uLife, vAge);
   float head = smoothstep(0.0, 2.5, uHead - vD);
   float v = clamp(vV, 0.0, 1.0);
-  float edge = pow(v, 14.0) * 2.2 + pow(1.0 - v, 16.0) * 1.1;
-  float scan = 0.8 + 0.2 * sin(vD * 1.7 - uTime * 24.0);
-  vec3 c = uCol * (0.32 + edge) * scan;
+  // glass energy panels: posts every 4 m, rails, hex-ish cells, travelling pulses
+  float post = pow(1.0 - abs(fract(vD / 4.0) - 0.5) * 2.0, 24.0);
+  float railT = pow(v, 18.0), railB = pow(1.0 - v, 20.0);
+  float railM = pow(1.0 - abs(v - 0.55) * 2.0, 30.0) * 0.5 + pow(1.0 - abs(v - 0.22) * 2.0, 36.0) * 0.35;
+  float cell = abs(sin(vD * 2.4 + v * 9.0)) * abs(sin(vD * 2.4 - v * 9.0));
+  float mesh = pow(cell, 6.0) * 0.35;
+  float pulse = pow(0.5 + 0.5 * sin(vD * 0.55 - uTime * 14.0), 6.0) * 1.3;
+  float scan = 0.85 + 0.15 * sin(v * 90.0 - uTime * 8.0);
+  float glassA = 0.16 + 0.20 * pow(1.0 - v, 2.0);            // denser glass near the deck
+  vec3 c = uCol * (0.42 + mesh + railM + post * 1.1 + pulse * (0.25 + railT)) * scan
+         + mix(uCol, vec3(2.2), 0.55) * railT * 2.4           // white-hot top rail
+         + uCol * railB * 1.5;
   float d = length(uCam - vW);
   c *= exp(-d * uFogDen * 0.6);
-  float a = (0.3 + 0.7 * pow(v, 14.0) + 0.3 * pow(1.0 - v, 16.0)) * fade * head * smoothstep(2.5, 7.0, d);
+  float a = (glassA + mesh * 0.5 + post * 0.55 + railT * 0.9 + railB * 0.6 + railM * 0.4 + pulse * 0.12)
+          * fade * head * smoothstep(1.6, 5.0, d);
   gl_FragColor = vec4(c, clamp(a, 0.0, 1.0));
 }`,
       transparent: true, depthWrite: false, side: THREE.DoubleSide,
@@ -2586,6 +2848,31 @@ function buildGates(ride, gates) {
     }
     box(gi, g.x - hw - t, g.x + hw + t, H, H + 0.28, -t, t, 0.25);
     box(gi, g.x - hw, g.x + hw, H - 0.04, H + 0.02, t, t + 0.04, 1);
+    // truss: twin top chords, verticals, stepped diagonals, centre beacon
+    box(gi, g.x - hw - t, g.x + hw + t, H + 0.62, H + 0.76, -t, t, 0.25);
+    for (let k = 0; k <= 8; k++) { const gx = g.x - hw + k * (hw * 2 / 8);
+      box(gi, gx - 0.035, gx + 0.035, H + 0.24, H + 0.66, -0.05, 0.05, k % 2 ? 0.3 : 0.85); }
+    for (let k = 0; k < 8; k++) for (let j = 0; j < 4; j++) {
+      const u = (j + 0.5) / 4, gx = g.x - hw + (k + (k % 2 ? 1 - u : u)) * (hw * 2 / 8);
+      box(gi, gx - 0.045, gx + 0.045, H + 0.26 + u * 0.34, H + 0.36 + u * 0.34, -0.04, 0.04, 0.35); }
+    box(gi, g.x - 0.34, g.x + 0.34, H + 0.76, H + 1.12, -0.09, 0.09, 0.3);       // beacon housing
+    box(gi, g.x - 0.24, g.x + 0.24, H + 0.84, H + 1.04, 0.09, 0.14, 1.4);        // beacon face
+    box(gi, g.x - 0.05, g.x + 0.05, H + 1.12, H + 1.55, -0.03, 0.03, 0.9);       // antenna
+    for (const sd of [-1, 1]) {
+      // pylon feet, equipment pods, ladder rungs, inner light columns
+      box(gi, g.x + sd * hw - 0.42, g.x + sd * hw + 0.42, 0, 0.22, -0.55, 0.55, 0.18);
+      box(gi, g.x + sd * hw - 0.30, g.x + sd * hw + 0.30, 0.22, 0.34, -0.42, 0.42, 0.75);
+      box(gi, g.x + sd * (hw + 0.30) - 0.16, g.x + sd * (hw + 0.30) + 0.16, 0.35, 1.25, -0.22, 0.22, 0.22);
+      box(gi, g.x + sd * (hw + 0.30) - 0.12, g.x + sd * (hw + 0.30) + 0.12, 0.95, 1.15, 0.22, 0.27, 1.1);
+      for (let k = 0; k < 7; k++) box(gi, g.x + sd * hw - 0.16, g.x + sd * hw + 0.16, 0.5 + k * 0.42, 0.56 + k * 0.42, -t - 0.10, -t - 0.04, 0.4);
+      for (let k = 0; k < 5; k++) box(gi, g.x + sd * (hw - 0.10) - 0.035, g.x + sd * (hw - 0.10) + 0.035, 0.35 + k * 0.62, 0.72 + k * 0.62, t, t + 0.05, 1.25);
+      // angled brace from foot to post, stepped
+      for (let k = 0; k < 6; k++) { const u = k / 5;
+        box(gi, g.x + sd * (hw + 0.75 * (1 - u)) - 0.05, g.x + sd * (hw + 0.75 * (1 - u)) + 0.05, u * 1.7, u * 1.7 + 0.34, -0.05, 0.05, 0.3); }
+    }
+    // hanging chevron lights under the beam
+    for (let k = -2; k <= 2; k++) { box(gi, g.x + k * 0.72 - 0.20, g.x + k * 0.72 + 0.20, H - 0.30, H - 0.06, -0.04, 0.04, 0.3);
+      box(gi, g.x + k * 0.72 - 0.14, g.x + k * 0.72 + 0.14, H - 0.26, H - 0.12, 0.04, 0.09, 1.3); }
     // chevrons on the deck leading into the gate
     for (let k = 0; k < 3; k++) for (const sd of [-1, 1]) {
       const l0 = -16 + k * 4.2;
@@ -3380,7 +3667,7 @@ function baseFov() {
   const asp = camera.aspect;
   const hfov = 100 * Math.PI / 180;
   let v = 2 * Math.atan(Math.tan(hfov / 2) / asp) * 180 / Math.PI;
-  return clamp(v, 58, 92);
+  return clamp(v, 58, 86);
 }
 const wob = (t, a, b, c) => Math.sin(t * a) * 0.5 + Math.sin(t * b + 1.7) * 0.3 + Math.sin(t * c + 4.1) * 0.2;
 
@@ -3494,7 +3781,8 @@ function chaseCamera(dt, snap) {
   const r = race.riders[0];
   const bp = riderBase(0, TMP);
   const spd = clamp((r.v - 35) / 55, 0, 1), bo = clamp(r.boost / 30, 0, 1);
-  const back = 6.3 + spd * 1.4 + bo * 1.0, up = 2.85 - bo * 0.15;
+  const port = camera.aspect < 0.85;
+  const back = (port ? 6.0 : 6.1) + spd * 1.0 + bo * 0.7, up = (port ? 2.9 : 2.7) - bo * 0.15;
   const ox = -pose.t[0] * back + pose.u[0] * up - pose.r[0] * r.vx * 0.07;
   const oy = -pose.t[1] * back + pose.u[1] * up - pose.r[1] * r.vx * 0.07;
   const oz = -pose.t[2] * back + pose.u[2] * up - pose.r[2] * r.vx * 0.07;
@@ -3505,9 +3793,10 @@ function chaseCamera(dt, snap) {
   const tt = S.time;
   camera.position.set(bp[0] + camOff.x + wob(tt, 37, 53, 71) * sh, bp[1] + camOff.y + wob(tt + 2, 41, 59, 67) * sh, bp[2] + camOff.z + wob(tt + 5, 31, 47, 79) * sh);
   camera.up.copy(camUp);
-  camLook.set(bp[0] + pose.t[0] * 16 + pose.u[0] * 1.3, bp[1] + pose.t[1] * 16 + pose.u[1] * 1.3, bp[2] + pose.t[2] * 16 + pose.u[2] * 1.3);
+  const lkA = port ? 12.0 : 14.0;
+  camLook.set(bp[0] + pose.t[0] * lkA + pose.u[0] * 1.25, bp[1] + pose.t[1] * lkA + pose.u[1] * 1.25, bp[2] + pose.t[2] * lkA + pose.u[2] * 1.25);
   camera.lookAt(camLook);
-  setFov(dt, baseFov() + 9 * spd + 9 * bo, snap);
+  setFov(dt, baseFov() + 7 * spd + 7 * bo, snap);
 }
 function povCamera(dt, snap) {
   const r = race.riders[0];
@@ -3516,7 +3805,7 @@ function povCamera(dt, snap) {
   const ux = pose.u[0] * c + pose.r[0] * s, uy = pose.u[1] * c + pose.r[1] * s, uz = pose.u[2] * c + pose.r[2] * s;
   const sh = 0.004 + 0.012 * clamp((r.v - 35) / 55, 0, 1) + (r.crashT > 0 ? 0.08 : 0);
   const tt = S.time;
-  camera.position.set(bp[0] + ux * 1.5 + pose.t[0] * 0.3 + wob(tt, 37, 53, 71) * sh, bp[1] + uy * 1.5 + pose.t[1] * 0.3 + wob(tt + 2, 41, 59, 67) * sh, bp[2] + uz * 1.5 + pose.t[2] * 0.3);
+  camera.position.set(bp[0] + ux * 2.05 + pose.t[0] * 0.3 + wob(tt, 37, 53, 71) * sh, bp[1] + uy * 2.05 + pose.t[1] * 0.3 + wob(tt + 2, 41, 59, 67) * sh, bp[2] + uz * 2.05 + pose.t[2] * 0.3);
   camera.up.set(ux, uy, uz);
   camLook.set(bp[0] + pose.t[0] * 30 + ux * 1.1, bp[1] + pose.t[1] * 30 + uy * 1.1, bp[2] + pose.t[2] * 30 + uz * 1.1);
   camera.lookAt(camLook);
@@ -3534,7 +3823,7 @@ function countdownCamera(dt) {
   ride.pose(race.riders[0].s, pose);
   const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
   const f = { p: [mid[0] + pose.t[0] * 5.5 + pose.u[0] * 1.5 + pose.r[0] * 6.5, mid[1] + pose.t[1] * 5.5 + pose.u[1] * 1.5 + pose.r[1] * 6.5, mid[2] + pose.t[2] * 5.5 + pose.u[2] * 1.5 + pose.r[2] * 6.5] };
-  const ch = [a[0] - pose.t[0] * 6.3 + pose.u[0] * 2.85, a[1] - pose.t[1] * 6.3 + pose.u[1] * 2.85, a[2] - pose.t[2] * 6.3 + pose.u[2] * 2.85];
+  const ch = [a[0] - pose.t[0] * 5.1 + pose.u[0] * 2.25, a[1] - pose.t[1] * 5.1 + pose.u[1] * 2.25, a[2] - pose.t[2] * 5.1 + pose.u[2] * 2.25];
   const arc = Math.sin(Math.PI * e) * 2.2;
   camera.position.set(lerp(f.p[0], ch[0], e) + pose.u[0] * arc, lerp(f.p[1], ch[1], e) + pose.u[1] * arc, lerp(f.p[2], ch[2], e) + pose.u[2] * arc);
   camera.up.fromArray(pose.u);
