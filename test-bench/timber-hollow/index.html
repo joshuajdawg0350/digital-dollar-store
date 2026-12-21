@@ -53,6 +53,24 @@ h1,h2,h3,p{margin:0}h1,h2,h3{font-family:Title,Georgia;letter-spacing:-.6px}h2{f
 @media(min-aspect-ratio:6/5){.quest.carve{left:var(--pad);transform:none;width:min(360px,40vw);top:calc(var(--top) + 50px)}.carvebar{width:min(470px,60vw)}}
 @media(max-height:540px) and (orientation:landscape){.quest.carve{top:calc(var(--top) + 46px);left:var(--pad);transform:none}.quest.carve p{display:none}.toolrow button{height:42px;font-size:9px}.toolrow button span{display:none}.opts .pill{height:34px;min-width:34px}.seg{height:34px}.seg button{height:26px}}
 
+
+/* Coach + pinned pattern (Joshua 2026-12-21) */
+#coach{margin-top:5px;background:#ffca6222;border-left:3px solid #ffca62;border-radius:8px;padding:6px 9px 7px;font-size:12px;line-height:1.38;color:#fff3d4}
+#coach .cstep{display:block;color:#ffce6f;font-size:10.5px;letter-spacing:1.4px;text-transform:uppercase;margin-bottom:1px}
+#coach b{color:#ffe1a0}
+.quest.carve p{min-height:0}
+.quest.carve p:empty{display:none}
+#patCard{position:absolute;right:6px;top:50%;transform:translateY(-46%);width:92px;padding:5px 5px 4px;background:linear-gradient(160deg,#fff3d2,#ecd3a0);border:1px solid #b98d54;border-radius:10px;box-shadow:0 5px 14px #140f06aa;z-index:9;pointer-events:auto;text-align:center;color:#4a3013;touch-action:manipulation}
+#patCard:before{content:"";position:absolute;top:-6px;left:50%;width:13px;height:13px;margin-left:-6px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff8a6a,#b62c17 65%,#7c1a0e);box-shadow:0 2px 3px #0008}
+#patCard .pk{font-size:8.5px;font-weight:900;letter-spacing:1.6px;color:#8a6a3e}
+#patCard .pn{font-family:Title,Georgia;font-size:14px;line-height:1.05;color:#3d2710;white-space:nowrap;overflow:hidden}
+#patCv{width:100%;height:auto;display:block;margin:0}
+#patCard.big{width:min(232px,62vw);z-index:14}
+#patCard.big .pn{font-size:20px}
+@keyframes recPulse{0%,100%{box-shadow:0 0 0 2px #ffca62,0 0 6px #ffca6266}50%{box-shadow:0 0 0 3px #ffd98a,0 0 16px #ffca62cc}}
+.toolrow button.rec{animation:recPulse 1.15s ease-in-out infinite;color:#ffe1a0;position:relative}
+.toolrow button.recOn{box-shadow:0 0 0 2px #ffca62,inset 0 -2px #d9a650}
+@media(max-height:540px) and (orientation:landscape){#patCard{width:76px}#coach{font-size:11px}}
 </style></head><body>
 <canvas id="view" aria-label="Timber Hollow 3D landscape"></canvas><div id="shade"></div>
 <div id="screen">
@@ -4074,12 +4092,12 @@ three/build/three.module.js:
 </script>
 <script>
 /* REAL recordings only (trimmed/normalized, never synthesized) - see sounds/LICENSES.md and the Sound screen credits.
-   Relative paths so the whole folder can move. footstep stays empty on purpose: no real recording matched. */
+   Relative paths so the whole folder can move. footsteps are real wet-leaf forest steps (tball74, public domain). */
 window.TIMBER_AUDIO = {
  axe:['sounds/axe-1.mp3','sounds/axe-2.mp3','sounds/axe-3.mp3','sounds/axe-4.mp3'],
  treeCreak:['sounds/tree-creak.mp3'], treeFall:['sounds/tree-fall.mp3'],
  chainsaw:['sounds/chainsaw-loop.mp3'],
- logDrop:['sounds/log-drop-1.mp3','sounds/log-drop-2.mp3'], footstep:[],
+ logDrop:['sounds/log-drop-1.mp3','sounds/log-drop-2.mp3'], footstep:['sounds/footstep-1.mp3','sounds/footstep-2.mp3','sounds/footstep-3.mp3','sounds/footstep-4.mp3'],
  roughCut:['sounds/rough-cut-1.mp3','sounds/rough-cut-2.mp3','sounds/rough-cut-3.mp3'],
  whittle:['sounds/whittle-1.mp3','sounds/whittle-2.mp3','sounds/whittle-3.mp3','sounds/whittle-4.mp3'],
  chisel:['sounds/chisel-1.mp3','sounds/chisel-2.mp3','sounds/chisel-3.mp3'],
@@ -4253,8 +4271,9 @@ log(stump,0,.235,0,.47,.412);
 for(let i=0;i<9;i++)beam(stump,bark,[cos(i*2.4)*.73,.01,sin(i*2.4)*.73],[0,.41,0],.094,.21,7);
 shade(stump,0,.02,0,2.5,2.2);
 const bole=group(standing);
-const rawBark=painted(barkTex.clone(),0xad7357);rawBark.map.repeat.set(1,1.4);rawBark.map.needsUpdate=true;
-const trunkBase=log(bole,0,.99,0,1.98,.399,rawBark),trunkTop=log(bole,0,3.99,0,4.02,.38,rawBark);
+const rawBark=painted(barkTex.clone(),0xad7357);rawBark.map.repeat.set(3,2.4);rawBark.map.needsUpdate=true;
+const trunkBase=log(bole,0,.99,0,1.98,.399,rawBark),trunkTop=log(bole,0,3.94,0,4.02,.38,rawBark);
+trunkBase.children[2].visible=false;trunkTop.children[1].visible=false;stump.children[0].children[2].visible=false;
 let canopy=group(standing,0,6,0);
 log(canopy,0,1.77,0,3.54,.321);
 branches(canopy,1.84,-1.35,5.8,9,pinePalette[0]);
@@ -4704,9 +4723,9 @@ function makeLog(wood,seed){
  return {seed,wood,pith:[mix(-.035,.035,r()),mix(-.035,.035,r())],spiral:mix(-.07,.07,r()),knots}
 }
 function barkRidge(kind,th,y,seed){ // 1 = top of a bark plate, 0 = bottom of a fissure (geometry and shader share this)
- if(kind===0){let f1=abs(sin(th*8+1.1*sin(y*1.6+th*2+seed))),f2=abs(sin(y*6.5+2.2*sin(th*5+seed)+th*1.3));return clamp((f1-.12)/.33)*clamp((f2-.08)/.3)}
- if(kind===1)return pow(abs(sin(th*11+.45*sin(y*3.1+th+seed))),.55);
- return clamp(max(abs(sin(th*8+y*3.6+seed)),abs(sin(th*8-y*3.6-seed)))*1.15-.15)
+ if(kind===0){let w=1.6*sin(th*3+y*2.2+seed)+.9*sin(th*7-y*3.1),f1=abs(sin(th*23+w+1.2*sin(y*4.5+seed))),f2=abs(sin(y*6.5+3.6*sin(th*11+seed)+2.2*sin(th*23+w)+seed));return clamp((f1-.08)/.28)*clamp((f2-.03)/.22)}
+ if(kind===1)return pow(abs(sin(th*29+1.4*sin(th*4+y*2.6+seed)+.6*sin(y*6+seed))),.55)*clamp((abs(sin(y*11+th*4+seed))-.05)/.4);
+ return clamp(max(abs(sin(th*24+y*9+1.3*sin(th*3+seed))),abs(sin(th*24-y*9-seed)))*1.15-.15)
 }
 function blankInto(F,log){
  const sp=species[log.wood],kind=sp.kind,fd=sp.furrow;
@@ -5060,10 +5079,10 @@ vec3 woodColor(vec3 p,vec3 ln){
    col=mix(col,kc,inside);col*=1.-.16*(1.-smoothstep(1.,2.2,kd))*(1.-inside);}}
  gEnd=abs(ln.y);col*=mix(1.,.78,gEnd*gEnd);
  gBark=smoothstep(uMisc.z-.003,uMisc.z+.003,r0);
- if(gBark>0.){float th0=atan(p.z,p.x),sd=uSeed2,n1=vn(vec3(th0*9.,p.y*10.,uSeed)),n2=vn(vec3(th0*34.,p.y*40.,uSeed+3.)),ridge;
-  if(uKind<.5){float f1=abs(sin(th0*8.+1.1*sin(p.y*1.6+th0*2.+sd))),f2=abs(sin(p.y*6.5+2.2*sin(th0*5.+sd)+th0*1.3));ridge=clamp((f1-.12)/.33,0.,1.)*clamp((f2-.08)/.3,0.,1.);}
-  else if(uKind<1.5)ridge=pow(abs(sin(th0*11.+.45*sin(p.y*3.1+th0+sd))),.55);
-  else ridge=clamp(max(abs(sin(th0*8.+p.y*3.6+sd)),abs(sin(th0*8.-p.y*3.6-sd)))*1.15-.15,0.,1.);
+ if(gBark>0.){float th0=atan(p.z,p.x),sd=uSeed2,n1=vn(vec3(th0*26.,p.y*30.,uSeed)),n2=vn(vec3(th0*90.,p.y*120.,uSeed+3.)),ridge;
+  if(uKind<.5){float w=1.6*sin(th0*3.+p.y*2.2+sd)+.9*sin(th0*7.-p.y*3.1),f1=abs(sin(th0*23.+w+1.2*sin(p.y*4.5+sd))),f2=abs(sin(p.y*6.5+3.6*sin(th0*11.+sd)+2.2*sin(th0*23.+w)+sd));ridge=clamp((f1-.08)/.28,0.,1.)*clamp((f2-.03)/.22,0.,1.);}
+  else if(uKind<1.5)ridge=pow(abs(sin(th0*29.+1.4*sin(th0*4.+p.y*2.6+sd)+.6*sin(p.y*6.+sd))),.55)*clamp((abs(sin(p.y*11.+th0*4.+sd))-.05)/.4,0.,1.);
+  else ridge=clamp(max(abs(sin(th0*24.+p.y*9.+1.3*sin(th0*3.+sd))),abs(sin(th0*24.-p.y*9.-sd)))*1.15-.15,0.,1.);
   float plate=smoothstep(.18,.55,ridge),flake=smoothstep(.55,.8,n2)*plate;
   vec3 bc=mix(uBark2*(.7+.5*n1),uBark1*(.82+.3*n1),plate)*(.86+.24*n2);
   bc=mix(bc,uBark1*1.25,flake*.35);
@@ -5196,31 +5215,325 @@ function growShave(Qw,nw,tw,width,add,col,curl){
 }
 function dropShave(){if(!liveShave)return;const s=liveShave;liveShave=null;if(s.len<.012){fx.remove(s.mesh);s.mesh.geometry.dispose();return}
  fx.remove(s.mesh);addFallingMesh(s.mesh,V(rand(-.5,.5),rand(.3,1),rand(.1,.7)),V(rand(-5,5),rand(-5,5),rand(-5,5)))}
-// ---------- Tools in hand ----------
+// ---------- Tools in hand: the carver's real hands, sleeves and tools ----------
+// Joshua 2026-12-21: "I want to see the hands using the tools on the log."
+// Every tool is gripped by a modelled hand (curled fingers with knuckles and
+// nails, thumb opposite, palm, wrist, forearm, rolled red-plaid sleeve to match
+// the lumberjack). The tool tip stays exactly on the real cut point the SDF
+// stroke is cutting; the hands are never raycast (picking is pure SDF), so they
+// can never block a touch. Mallet work is two-handed: one hand holds the chisel
+// on the wood, the other swings the mallet. A steadying hand holds the log.
 const toolRig=group(world),toolModels={};
+const skinTex=texture(256,256,(g)=>{
+ g.fillStyle='#efa06c';g.fillRect(0,0,256,256);
+ for(let i=0;i<900;i++){let x=R()*256,y=R()*256,r=2+R()*13;
+  g.fillStyle=R()>.5?'rgba(255,190,145,'+(.03+R()*.06)+')':'rgba(160,90,55,'+(.02+R()*.05)+')';
+  g.beginPath();g.ellipse(x,y,r,r*.62,R()*3,0,tau);g.fill()}
+ for(let i=0;i<2400;i++){g.fillStyle='rgba(140,80,50,'+(.03+R()*.07)+')';g.fillRect(R()*256,R()*256,1.2,1.2)}
+ for(let i=0;i<130;i++){let x=R()*256,y=R()*256;g.strokeStyle='rgba(150,88,55,.18)';g.lineWidth=.8;
+  g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+6-R()*12,y+8,x+10-R()*20,y+16+R()*14);g.stroke()}
+},true);
+const skinMat=new T.MeshStandardMaterial({map:skinTex,roughness:.62,metalness:0}),
+ skinDark=new T.MeshStandardMaterial({map:skinTex,color:0xd8b096,roughness:.7,metalness:0}),
+ nailMat=std(0xf2cdb4,.38,0),sleeveMat=plaid,cuffMat=std(0x7c2119,.85,0);
+function cap(p,m,a,b,r,r2){ // capsule limb/finger segment a->b
+ const A=V(...a),B=V(...b),d=A.distanceTo(B);
+ if(r2&&abs(r2-r)>.004){let o=beam(p,m,a,b,r,r2,12);oval(p,m,...a,r,r,r,12);oval(p,m,...b,r2,r2,r2,12);return o}
+ let o=mesh(p,cached('cap'+r.toFixed(3)+'_'+d.toFixed(3),()=>new T.CapsuleGeometry(r,max(.004,d),4,12)),m);
+ o.position.copy(A).lerp(B,.5);o.quaternion.setFromUnitVectors(V(0,1,0),B.clone().sub(A).normalize());return o}
+function nail(p,x,y,z,w,l,rx=0,rz=0){let o=oval(p,nailMat,x,y,z,w,l*.32,l,12);o.rotation.x=rx;o.rotation.z=rz;return o}
+// Forearm + rolled flannel sleeve running from wrist point a along direction d
+function forearm(p,a,d,s=1){
+ const A=V(...a),D=V(...d).normalize(),pt=n=>A.clone().addScaledVector(D,n).toArray();
+ cap(p,skinMat,pt(-.02),pt(.1),.046,.058);                        // wrist into a working forearm
+ oval(p,skinMat,...pt(.14),.064,.07,.064,16);                     // forearm muscle
+ cap(p,skinMat,pt(.1),pt(.24),.06,.056);
+ const cuff=beam(p,cuffMat,pt(.225),pt(.285),.066,.07,16);        // rolled cuff
+ beam(p,sleeveMat,pt(.27),pt(.4),.068,.076,16);
+ beam(p,sleeveMat,pt(.39),pt(.68),.076,.09,16);                   // plaid sleeve out of frame
+ oval(p,cuffMat,...pt(.23),.067,.067,.067,16);
+ for(let i=0;i<2;i++){let q=pt(.252+i*.028);let o=ring(p,cuffMat,...q,.068,.009,18);
+  o.quaternion.setFromUnitVectors(V(0,0,1),D)}                    // roll ridges
+ return cuff}
+// A fist gripping a handle that runs along +Y through the origin. c = grip centre,
+// s = +1 wrist to +X (right hand on screen), -1 wrist to -X. Fingers wrap the
+// front (+Z) of the handle, thumb crosses opposite near the blade.
+function gripHand(p,c,s=1,armDir=null,hr=.027){
+ const g=group(p),X=v=>v*s;
+ const ys=[c-.078,c-.026,c+.026,c+.076],rs=[.024,.025,.024,.0205]; // index..pinky
+ for(let f=0;f<4;f++){
+  const y=ys[f],r=rs[f],Rr=hr+r*.72,short=f===3?.82:1;
+  // knuckle -> over the front -> tip tucked on the far side
+  const ang=[92,58,18,-24,-66,-104],rad=[Rr+.016,Rr+.008,Rr,Rr,Rr-.002,Rr-.006];
+  const pts=ang.map((a,i)=>{let q=a*PI/180;return [X(rad[i]*sin(q)),y+(i>3?(i-3)*.006:0),rad[i]*cos(q)]});
+  if(short<1)pts[5]=pts[4].map((v,i)=>mix(v,pts[5][i],.55));
+  for(let i=0;i<5;i++)cap(g,skinMat,pts[i],pts[i+1],r*(1-i*.07),r*(1-(i+1)*.07));
+  oval(g,skinMat,...pts[0],r*1.08,r*1.04,r*1.08,14);              // knuckle
+  {let cr=ring(g,skinDark,...pts[2],r*.96,.0035,14);cr.rotation.y=PI/2} // knuckle crease
+  const tp=pts[5];nail(g,tp[0]-X(.006),tp[1]+.004,tp[2]+.008,.0135,.017,-.7,s*.5);
+ }
+ // back of hand / palm behind the knuckles, thumb mound
+ let palm=box(g,skinMat,X(.096),c+.004,.006,.108,.21,.132,.046);palm.rotation.y=s*.12;palm.rotation.z=s*-.06;
+ oval(g,skinMat,X(.1),c-.02,.055,.07,.09,.045,16);               // back of the hand
+ oval(g,skinMat,X(.058),c-.078,.032,.05,.062,.048,14);             // thenar mound
+ oval(g,skinMat,X(.07),c+.082,-.012,.046,.052,.05,14);             // heel of hand
+ // thumb: out of the mound, across the front of the handle, nail up
+ const th=[[X(.078),c-.095,.04],[X(.042),c-.122,.066],[X(.002),c-.115,.07],[X(-.034),c-.086,.054]];
+ for(let i=0;i<3;i++)cap(g,skinMat,th[i],th[i+1],.027-i*.003,.024-i*.003);
+ oval(g,skinMat,...th[1],.025,.024,.025,12);
+ nail(g,th[3][0]+X(.004),th[3][1]-.002,th[3][2]+.014,.016,.021,-.35,s*-.4);
+ forearm(g,[X(.14),c+.012,0],armDir||[s*.95,.18,.2],s);
+ g.traverse(o=>{o.castShadow=false});return g}
+// An open hand pressed down: +Y is out of the wood, fingers point -Z (up the log),
+// s=+1 right hand (thumb -X, wrist down-right), s=-1 left. lift = palm height.
+function flatHand(p,s=1,lift=.1,curl=.05,spread=1,lenS=1){
+ const g=group(p);
+ let palm=box(g,skinMat,0,lift,.035,.19,.068,.19,.03);palm.rotation.x=.1;
+ oval(g,skinMat,-s*.062,lift-.012,.055,.052,.04,.075,14);          // thumb mound
+ oval(g,skinMat,s*.01,lift+.018,.1,.075,.038,.06,14);              // back of hand
+ const xs=[-s*.072,-s*.024,s*.024,s*.07],lens=[.15,.166,.156,.12],rs=[.0225,.0235,.0225,.019];
+ for(let f=0;f<4;f++){
+  const x=xs[f]*spread,L=lens[f]*lenS,r=rs[f],fan=(f-1.5)*.014*spread;
+  const pts=[[x,lift+.006,-.035],[x+fan*.4,lift+.012,-.035-L*.42],
+             [x+fan*.8,lift+.004-curl*.35,-.035-L*.78],[x+fan,lift-curl,-.035-L]];
+  for(let i=0;i<3;i++)cap(g,skinMat,pts[i],pts[i+1],r*(1-i*.1),r*(.92-i*.1));
+  oval(g,skinMat,...pts[0],r*1.16,r*1.05,r*1.16,12);              // knuckle
+  oval(g,skinMat,...pts[1],r*1.05,r*.95,r*1.05,12);
+  let n=oval(g,nailMat,pts[3][0],pts[3][1]+r*.82,pts[3][2]+.012,.0135,.005,.018,12);n.rotation.x=.55;
+ }
+ const th=[[-s*.075,lift-.01,.045],[-s*.112,lift-.018,-.012],[-s*.118,lift-.032-curl*.4,-.075]];
+ for(let i=0;i<2;i++)cap(g,skinMat,th[i],th[i+1],.0225-i*.003,.02-i*.003);
+ oval(g,skinMat,...th[1],.024,.022,.024,12);
+ let tn=oval(g,nailMat,th[2][0],th[2][1]+.016,th[2][2]+.01,.015,.005,.019,12);tn.rotation.x=.5;tn.rotation.z=s*.3;
+ forearm(g,[s*.035,lift+.02,.13],[s*.52,.2,.95],s);
+ g.traverse(o=>{o.castShadow=false});return g}
+let steadyHand=null;
 {
- const handle=(p,y0,y1,r=.024,m=cedar)=>beam(p,m,[0,y0,0],[0,y1,0],r,r*.85,10);
- let k=toolModels.knife=group(toolRig);handle(k,.16,.42,.022,timber);beam(k,gold,[0,.15,0],[0,.175,0],.026,.026,10);
- let bl=box(k,steel,0,.075,0,.008,.15,.034);bl.position.z=.006;box(k,0xf2f6f0,0,.075,-.012,.006,.15,.008);
- let g=toolModels.gouge=group(toolRig);handle(g,.2,.46);beam(g,gold,[0,.19,0],[0,.215,0],.03,.03,10);
- let gg=new T.CylinderGeometry(.026,.022,.19,12,1,true,0,PI);let gm=mesh(g,gg,std(0xa9bac1,.35,.35),0,.095,0);gm.material.side=T.DoubleSide;
- let c=toolModels.chisel=group(toolRig);handle(c,.2,.46);beam(c,gold,[0,.19,0],[0,.215,0],.03,.03,10);box(c,steel,0,.1,0,.075,.19,.012);box(c,0xf2f6f0,0,.004,0,.075,.012,.013);
- let ml=toolModels.mallet=group(toolRig);let mc=group(ml);handle(mc,.2,.46);beam(mc,gold,[0,.19,0],[0,.215,0],.03,.03,10);box(mc,steel,0,.1,0,.08,.19,.012);
- let head=group(ml,0,.62,0);box(head,honey,0,0,0,.2,.13,.13,.02);beam(head,pine,[0,0,0],[.32,.06,0],.02,.022,8);toolModels.malletHead=head;
- let r=toolModels.rasp=group(toolRig);handle(r,.3,.52);box(r,blackIron,0,.15,0,.05,.3,.012);for(let i=0;i<14;i++)box(r,steel,0,.02+i*.02,.007,.05,.005,.004);
- let s=toolModels.sand=group(toolRig);box(s,0xd4b37a,0,.03,0,.13,.06,.09,.008);box(s,0xb8925a,0,.002,0,.14,.006,.1);
- let o=toolModels.oil=group(toolRig);oval(o,0xc98a2e,0,.03,0,.075,.04,.06,10);oval(o,0xe0a640,.02,.055,.01,.05,.03,.04,8);
- for(let m of Object.values(toolModels))m.visible=false;toolRig.visible=false
+ const handle=(p,y0,y1,r=.027,m=cedar)=>{beam(p,m,[0,y0,0],[0,y1,0],r,r*.88,14);
+   oval(p,m,0,y1,0,r*.88,r*.7,r*.88,12);beam(p,ebony,[0,y0+.012,0],[0,y0+.03,0],r*1.02,r*1.02,14)};
+ // Knife — real whittling blade, flat to the camera, edge bright
+ let k=toolModels.knife=group(toolRig);handle(k,.2,.5,.028,timber);
+ beam(k,gold,[0,.185,0],[0,.21,0],.031,.031,14);
+ const bs=new T.Shape();bs.moveTo(-.004,0);bs.quadraticCurveTo(.03,.035,.032,.12);bs.lineTo(.029,.205);
+ bs.lineTo(-.023,.205);bs.quadraticCurveTo(-.018,.08,-.004,0);
+ let bl=mesh(k,new T.ExtrudeGeometry(bs,{depth:.007,bevelEnabled:true,bevelSegments:1,steps:1,bevelSize:.002,bevelThickness:.002}),steel,0,0,-.0045);
+ beam(k,std(0xf4f8f2,.18,.6),[.004,.012,.002],[.027,.17,.002],.0035,.0035,6); // cutting edge
+ gripHand(k,.335,1);
+ // Gouge — U channel
+ let g=toolModels.gouge=group(toolRig);handle(g,.25,.57,.029);
+ beam(g,gold,[0,.235,0],[0,.265,0],.033,.033,14);
+ let gg=new T.CylinderGeometry(.03,.026,.23,16,1,true,0,PI);
+ let gm=mesh(g,gg,std(0xb4c3ca,.3,.45),0,.115,0);gm.material.side=T.DoubleSide;gm.rotation.y=PI/2;
+ beam(g,steel,[0,.2,0],[0,.245,0],.016,.02,10);
+ gripHand(g,.4,1);
+ // Chisel — flat blade, bevel at the tip
+ let c=toolModels.chisel=group(toolRig);handle(c,.25,.57,.029);
+ beam(c,gold,[0,.235,0],[0,.265,0],.033,.033,14);
+ box(c,steel,0,.12,0,.082,.23,.014);let bv=box(c,std(0xd7e0e4,.22,.5),0,.012,.004,.082,.03,.012);bv.rotation.x=.5;
+ beam(c,steel,[0,.21,0],[0,.25,0],.017,.021,10);
+ gripHand(c,.4,1);
+ // Mallet + chisel — TWO hands: left holds the chisel on the wood, right swings
+ let ml=toolModels.mallet=group(toolRig);let mc=group(ml);handle(mc,.25,.55,.029);
+ beam(mc,gold,[0,.235,0],[0,.265,0],.033,.033,14);
+ box(mc,steel,0,.12,0,.088,.23,.015);let mb=box(mc,std(0xd7e0e4,.22,.5),0,.012,.004,.088,.03,.013);mb.rotation.x=.5;
+ gripHand(mc,.385,-1,[-.95,.12,.3]);
+ let head=group(ml,0,.7,0);
+ cyl(head,honey,0,0,0,.082,.088,.175,20);                          // barrel head, face down the chisel
+ disk(head,cedar,0,-.082,0,.086,.016,20);disk(head,cedar,0,.082,0,.08,.016,20);
+ for(let y of[-.045,.045]){let o=ring(head,ebony,0,y,0,.087,.006,22);o.rotation.x=PI/2}
+ const hdir=V(.94,.3,.06).normalize();
+ beam(head,pine,[.03,.01,0],hdir.clone().multiplyScalar(.5).toArray(),.021,.018,12);
+ let mh=group(head);mh.quaternion.setFromUnitVectors(V(0,1,0),hdir);
+ gripHand(mh,.37,-1,null,.019);
+ toolModels.malletHead=head;
+ // Rasp — coarse teeth
+ let r=toolModels.rasp=group(toolRig);handle(r,.3,.58,.028);
+ beam(r,gold,[0,.285,0],[0,.31,0],.031,.031,14);
+ box(r,blackIron,0,.145,0,.078,.29,.016);
+ for(let i=0;i<15;i++)for(let j=0;j<3;j++)box(r,steel,-.018+j*.018+(i%2)*.006,.015+i*.019,.009,.009,.006,.006);
+ gripHand(r,.435,1);
+ // Sandpaper block under a pressing hand
+ let s=toolModels.sand=group(toolRig);
+ box(s,std(0x5d3a22,.95,0),0,.004,0,.315,.012,.24);                   // grit sheet, wider than the hand
+ box(s,std(0xdcbc84,.8,0),0,.042,0,.295,.07,.225,.016);                         // cork/wood block
+ box(s,std(0xc9a468,.95,0),0,.08,0,.26,.008,.19);
+ flatHand(s,1,.118,.095,1,.62);
+ // Oil brush — wood handle, steel ferrule, wet bristles splayed on the wood
+ let o=toolModels.oil=group(toolRig);handle(o,.24,.58,.026,pine);
+ box(o,std(0xb9c4ca,.28,.55),0,.185,0,.105,.1,.03,.006);           // ferrule
+ for(let i=0;i<3;i++)box(o,std(0x8d9aa2,.35,.5),0,.15+i*.032,.016,.105,.006,.004);
+ for(let i=0;i<26;i++){const x=-.046+i*.0037,sw=(i%5-2)*.004;
+  beam(o,std(i%3?0x6e4a22:0x8a5f2c,.55,0),[x,.14,(i%3-1)*.007],[x*1.18+sw,.004,(i%4-1.5)*.009],.0032,.0022,5)} // bristles
+ oval(o,std(0x9a6a24,.3,0),0,.03,0,.052,.032,.018,12);             // oil loaded in the brush
+ gripHand(o,.41,1);
+ // The other hand, steadying the log
+ steadyHand=group(toolRig);flatHand(steadyHand,-1,.058,.062,1.02);steadyHand.scale.setScalar(1.08);
+ for(let m of Object.values(toolModels))m.visible=false;toolRig.visible=false;steadyHand.visible=false
+}
+// Pose state: the hand chases the cut point, dips under pressure, and settles
+// back to a ready hover when the finger lifts — never vanishes at the bench.
+const handPose={p:V(),n:V(0,0,1),tw:V(0,-1,0),name:'knife',lean:.55,strike:1,valid:false,speed:0,lastT:0,strikeAt:-9,hover:0};
+const _hr=V(),_hu=V(),_hx=V(),_hy=V(),_hz=V();
+function applyHandPose(){
+ const name=handPose.name,m=toolModels[name];if(!m)return;m.scale.setScalar(1.18);
+ for(let [k2,m2] of Object.entries(toolModels))if(k2!=='malletHead')m2.visible=k2===name;
+ toolRig.visible=true;toolModels.malletHead.visible=true;
+ let nw=handPose.n;const tw=handPose.tw;
+ {const toCam=cam.position.clone().sub(handPose.p).normalize();
+  nw=nw.clone().multiplyScalar(.32).addScaledVector(toCam,.68).normalize()} // a wild hole normal never puts the hand behind the log
+ _hr.setFromMatrixColumn(cam.matrixWorld,0);_hu.setFromMatrixColumn(cam.matrixWorld,1);
+ const dip=stroke&&stroke.tool===name?-.004*(1+ (typeof pressure!=='undefined'?pressure:1))+(name==='rasp'||name==='sand'?sin(t*17)*.0025:0):0;
+ const Pw=handPose.p.clone().addScaledVector(nw,dip+handPose.hover);
+ if(name==='sand'){
+  _hy.copy(nw);
+  _hx.copy(_hr).addScaledVector(_hy,-_hr.dot(_hy));
+  if(_hx.lengthSq()<1e-6)_hx.set(1,0,0);_hx.normalize();
+  _hz.crossVectors(_hx,_hy).normalize();_hx.crossVectors(_hy,_hz);
+  // rock the pressing hand a little with the rub direction
+  _m4.makeBasis(_hx,_hy,_hz);m.quaternion.setFromRotationMatrix(_m4);
+  m.rotateX(clamp(tw.dot(_hz),-1,1)*.13);m.rotateZ(clamp(-tw.dot(_hx),-1,1)*.1);
+  m.position.copy(Pw);return}
+ // Tool axis: out of the wood, back against the stroke, and off to the carver's
+ // side so the hand and sleeve come in from the right and never bury the log.
+ const lean=clamp(handPose.lean-clamp(handPose.speed*.12,0,.14),.22,.85);
+ _hy.copy(nw).multiplyScalar(.48+lean*.18).addScaledVector(_hu,.52).addScaledVector(_hr,name==='mallet'?.1:.32).addScaledVector(tw,-.3*(1-lean+.4));
+ if(_hy.lengthSq()<1e-6)_hy.copy(nw);_hy.normalize();
+ _hz.copy(nw).addScaledVector(_hy,-nw.dot(_hy));
+ if(_hz.lengthSq()<.02)_hz.copy(_hu).addScaledVector(_hy,-_hu.dot(_hy));
+ _hz.normalize();_hx.crossVectors(_hy,_hz).normalize();_hz.crossVectors(_hx,_hy);
+ _m4.makeBasis(_hx,_hy,_hz);m.quaternion.setFromRotationMatrix(_m4);
+ const working=stroke&&stroke.tool===name;
+ m.rotateY(clamp(tw.dot(_hr),-1,1)*.09+(working?sin(t*(name==='rasp'?13:6))*(name==='rasp'?.05:.09):sin(t*1.7)*.025)); // wrist roll
+ if(working&&(name==='rasp'||name==='gouge'))m.rotateX(sin(t*11)*.045);
+ m.position.copy(Pw);
+ if(name==='mallet'){
+  let st=handPose.strike;
+  const since=t-handPose.strikeAt;
+  if(since>=0&&since<.9)st=since<.09?0:clamp((since-.09)/.5)*.85;   // hit, then lift back up
+  toolModels.malletHead.position.set(.02*st,.7+.2*st,-.03*st);
+  toolModels.malletHead.rotation.z=-.34*st;toolModels.malletHead.rotation.x=.1*st}
 }
 function placeTool(name,Pw,nw,tw,lean=.55,strike=0){
- for(let [k,m] of Object.entries(toolModels))if(k!=='malletHead')m.visible=k===name;toolRig.visible=true;
- const m=toolModels[name];if(!m)return;
- if(name==='sand'||name==='oil'){_b.crossVectors(nw,tw).normalize();_m4.makeBasis(_b,nw,tw);m.quaternion.setFromRotationMatrix(_m4);m.position.copy(Pw);return}
- _w.copy(nw).multiplyScalar(lean).addScaledVector(tw,-(1-lean)).normalize();_b.crossVectors(_w,tw).normalize();_t.crossVectors(_b,_w);
- _m4.makeBasis(_b,_w,_t);m.quaternion.setFromRotationMatrix(_m4);m.position.copy(Pw);
- if(name==='mallet')toolModels.malletHead.position.set(.05,.62+.22*strike,-.05)
-}
-function hideTools(){toolRig.visible=false}
+ const now=t,dt=max(.008,now-handPose.lastT);
+ if(handPose.valid&&handPose.name===name)handPose.speed=mix(handPose.speed,handPose.p.distanceTo(Pw)/dt,.45);
+ handPose.lastT=now;handPose.name=name;handPose.lean=lean;handPose.hover=0;
+ if(name==='mallet'){if(strike===0&&handPose.strike!==0)handPose.strikeAt=t;handPose.strike=strike}
+ handPose.p.copy(Pw);handPose.n.copy(nw).normalize();
+ handPose.tw.copy(tw);handPose.tw.addScaledVector(handPose.n,-handPose.tw.dot(handPose.n));
+ if(handPose.tw.lengthSq()<1e-8)handPose.tw.set(0,-1,0);handPose.tw.normalize();
+ handPose.valid=true;applyHandPose()}
+function hideTools(){toolRig.visible=false;if(steadyHand)steadyHand.visible=false;handPose.valid=false}
+// Idle / steadying hand, run every bench frame. Picking is the game's own SDF
+// ray, throttled; the pose itself eases every frame.
+let handPickT=0,handIdle=null,steadyPose=null;
+function screenDownTangent(nw){_hu.setFromMatrixColumn(cam.matrixWorld,1);
+ const d=_hu.clone().multiplyScalar(-1);d.addScaledVector(nw,-d.dot(nw));
+ return d.lengthSq()<1e-6?V(0,-1,0):d.normalize()}
+function pickScreen(fx,fy){
+ for(let [ox,oy] of [[0,0],[.08,0],[-.08,0],[0,.1],[0,-.1],[.14,.08],[-.14,.08],[0,.2]]){
+  const P=pickWood(field,clamp(fx+ox,.03,.97)*freeRight,freeTop+clamp(fy+oy,.05,.95)*(freeBot-freeTop));
+  if(P){const n=gradF(field,P.x,P.y,P.z,V());return {p:toWorld(P),n:dirWorld(n).normalize()}}}
+ return null}
+function updateHands(dt){
+ if(mode!=='carve'||!job){if(toolRig.visible&&mode!=='carve')hideTools();return}
+ handPickT-=dt;
+ if(handPickT<=0){handPickT=.14;
+  handIdle=pickScreen(.52,.68)||handIdle;
+  steadyPose=pickScreen(.2,.84)||steadyPose}
+ // steadying hand (the mallet already uses both hands)
+ if(steadyHand){
+  const show=steadyPose&&tool!=='mallet'&&!peek;
+  steadyHand.visible=!!show;
+  if(show){
+   _hy.copy(steadyPose.n);_hr.setFromMatrixColumn(cam.matrixWorld,0);
+   _hx.copy(_hr).addScaledVector(_hy,-_hr.dot(_hy));
+   if(_hx.lengthSq()<1e-6)_hx.set(1,0,0);_hx.normalize();
+   _hz.crossVectors(_hx,_hy).normalize();_hx.crossVectors(_hy,_hz);
+   _m4.makeBasis(_hx,_hy,_hz);
+   const q=new T.Quaternion().setFromRotationMatrix(_m4);
+   if(steadyHand.userData.set){steadyHand.quaternion.slerp(q,min(1,dt*7));
+    steadyHand.position.lerp(steadyPose.p,min(1,dt*7))}
+   else{steadyHand.quaternion.copy(q);steadyHand.position.copy(steadyPose.p);steadyHand.userData.set=true}}}
+ if(stroke){applyHandPose();return}
+ if(t-handPose.strikeAt<.55&&handPose.name==='mallet'&&tool==='mallet'){applyHandPose();return}
+ if(!handIdle)return;
+ const target=handIdle,tw=screenDownTangent(target.n);
+ if(!handPose.valid||handPose.name!==tool&&false){handPose.p.copy(target.p);handPose.n.copy(target.n);handPose.tw.copy(tw);handPose.valid=true}
+ handPose.name=tool;handPose.lean=tool==='knife'?.42:tool==='chisel'?.32:tool==='mallet'?.52:.55;
+ if(tool==='mallet')handPose.strike=1;
+ const k=min(1,dt*5.5);
+ handPose.p.lerp(target.p,k);handPose.n.lerp(target.n,k).normalize();
+ handPose.tw.lerp(tw,k);handPose.tw.addScaledVector(handPose.n,-handPose.tw.dot(handPose.n));
+ if(handPose.tw.lengthSq()>1e-8)handPose.tw.normalize();
+ handPose.hover=mix(handPose.hover,.038+sin(t*1.7)*.006,min(1,dt*4)); // ready hover, breathing
+ handPose.speed=mix(handPose.speed,0,min(1,dt*6));
+ applyHandPose()}
+
+// ---------- Coach: which tool now, in plain words, from the real progress ----------
+// Joshua 2026-12-21: helpful instructions on which tool to use, and the pattern
+// you're carving visible off to the side. One short line that moves with the
+// actual rough / shape / smooth / oil numbers; the right tool pulses below.
+// It never blocks a choice — pick a different tool and it just says so gently.
+function coachInfo(){
+ const m=lastMetrics,rough=m.rough||0,shape=m.shape||0,smooth=m.smooth||0,oil=m.oil||0;
+ if(rough<42)return {rec:'mallet',ok:['mallet','gouge','chisel'],step:'Step 1 · Rough it out',
+  txt:'<b>Mallet</b> first: touch the bark, drag the way the chip should fly, let go. Big waste off first.'};
+ if(rough<78)return {rec:'gouge',ok:['gouge','mallet','chisel','knife'],step:'Step 2 · Find the shape',
+  txt:'<b>Gouge</b>: long drags down the log until the '+figures[job.id].toLowerCase()+' stands out. Turn the log often.'};
+ if(shape<74)return {rec:'knife',ok:['knife','gouge','chisel'],step:'Step 3 · Cut the detail',
+  txt:'<b>Knife</b>, Light or Med: short slices downhill with the grain. Hold the eye to see the pattern on the wood.'};
+ if(smooth<42)return {rec:'rasp',ok:['rasp','sand','knife'],step:'Step 4 · Level it',
+  txt:'<b>Rasp</b>: rub back and forth over the rough spots until the shape flows.'};
+ if(smooth<80){const gr=smooth<56?'80':smooth<70?'180':'320';
+  return {rec:'sand',ok:['sand','rasp'],step:'Step 5 · Sand it smooth',
+   txt:'<b>Sandpaper '+gr+'</b>: rub with the grain, all over. Then the next grit up.'}}
+ if(oil<72)return {rec:'oil',ok:['oil','sand'],step:'Step 6 · Oil it last',
+  txt:'<b>Oil</b> brush: rub every side until the grain wakes up.'};
+ return {rec:'oil',ok:TOOLS,step:'Done when you say so',
+  txt:'Shape '+round(shape)+' · Smooth '+round(smooth)+' · Oil '+round(oil)+'. Touch up anything you do not like, then hit <b>Finish</b> up top.'}}
+function updateCoach(){
+ const el=$('coach');if(!el||!job)return;
+ const c=coachInfo(),wrong=!c.ok.includes(tool);
+ el.innerHTML='<b class="cstep">'+c.step+'</b><span>'+(wrong?
+  'Easier with the lit-up <b>'+toolInfo[c.rec].name+'</b>. '+c.txt:c.txt)+'</span>';
+ document.querySelectorAll('.toolrow button').forEach((b,i)=>{
+  b.classList.toggle('rec',TOOLS[i]===c.rec&&TOOLS[i]!==tool);
+  b.classList.toggle('recOn',TOOLS[i]===c.rec&&TOOLS[i]===tool)})}
+// ---------- Pattern card: the real target figure, pinned beside the log ----------
+// Drawn straight from the game's own pattern field (the exact shape being
+// judged), front and side, depth-shaded like a shop drawing. Tap to enlarge.
+function patternView(F,side){
+ const cv2=document.createElement('canvas');cv2.width=N;cv2.height=M;
+ const g=cv2.getContext('2d'),img=g.createImageData(N,M),dep=new Float32Array(N*M).fill(-9);
+ for(let y=0;y<M;y++)for(let a=0;a<N;a++){
+  for(let b=N-1;b>=0;b--){const x=side?b:a,z=side?a:b;
+   if(F[x+z*N+y*N2]<0){dep[a+(M-1-y)*N]=side?(x-H)*unit:(z-H)*unit;break}}}
+ for(let y=0;y<M;y++)for(let a=0;a<N;a++){
+  const i=a+y*N,d=dep[i];if(d<-8)continue;
+  const edge=a===0||a===N-1||y===0||y===M-1||dep[i-1]<-8||dep[i+1]<-8||dep[i-N]<-8||dep[i+N]<-8;
+  const slope=(dep[min(N*M-1,i+1)]>-8?dep[i+1]:d)-(dep[max(0,i-1)]>-8?dep[i-1]:d);
+  const up=(dep[max(0,i-N)]>-8?dep[i-N]:d)-d;
+  let l=clamp(.62+d*.55-slope*2.6+up*1.4,.24,1.12);
+  const o=i*4;
+  if(edge){img.data[o]=74;img.data[o+1]=44;img.data[o+2]=24}
+  else{img.data[o]=min(255,222*l);img.data[o+1]=min(255,164*l);img.data[o+2]=min(255,102*l)}
+  img.data[o+3]=255}
+ g.putImageData(img,0,0);return cv2}
+function drawPatternCard(){
+ const cv2=$('patCv');if(!cv2||!job)return;
+ const g=cv2.getContext('2d');g.clearRect(0,0,cv2.width,cv2.height);
+ g.imageSmoothingEnabled=true;
+ const front=patternView(job.ideal,false),side=patternView(job.ideal,true);
+ // shop-paper guide lines behind the figure
+ g.strokeStyle='rgba(120,84,48,.28)';g.lineWidth=1;g.setLineDash([4,4]);
+ g.beginPath();g.moveTo(88,4);g.lineTo(88,212);g.moveTo(6,212);g.lineTo(170,212);g.stroke();g.setLineDash([]);
+ g.drawImage(front,4,2,168,210);                                    // front, big
+ g.fillStyle='rgba(255,244,214,.92)';g.fillRect(108,216,66,82);     // side, pinned under
+ g.strokeStyle='rgba(120,84,48,.5)';g.strokeRect(108.5,216.5,66,82);
+ g.drawImage(side,114,218,54,68);
+ g.fillStyle='#6b4a26';g.font='900 13px Trail,sans-serif';g.textAlign='left';
+ g.fillText('FRONT',6,232);g.fillStyle='#8a6a3e';g.font='700 12px Trail,sans-serif';g.fillText('tap to',6,256);g.fillText('enlarge',6,272);
+ g.fillStyle='#6b4a26';g.font='900 11px Trail,sans-serif';g.textAlign='center';g.fillText('SIDE',141,295);g.textAlign='left'}
 
 // ---------- Carving session: tools, strokes, grain, mistakes ----------
 const TOOLS=['knife','gouge','chisel','mallet','rasp','sand','oil'];
@@ -5259,11 +5572,15 @@ function startStroke(id,x,y,P){
  stroke={id,tool,F,cutting,x,y,sx:x,sy:y,P:P.clone(),P0:P.clone(),target:P.clone(),n0:n.clone(),blade:n.clone(),tau:null,len:0,engaged:true,removed:0,tears:0,stress:0,
  g:{with:0,across:0,against:0,end:0,knot:0},bx:[1e9,-1e9,1e9,-1e9,1e9,-1e9],moved:0,strikeT:-1};
  touchReset();
- if(tool==='mallet'){placeTool('mallet',toWorld(P),dirWorld(n),dirWorld(_tau.set(0,-1,0).addScaledVector(n,-(-n.y)).normalize()),.75,1)}
+ {const nw0=dirWorld(n);placeTool(tool,toWorld(P),nw0,screenDownTangent(nw0),tool==='knife'?.42:tool==='chisel'?.3:tool==='mallet'?.52:.55,tool==='mallet'?1:0)}
 }
 function moveStroke(x,y){
  const s=stroke;s.moved+=hypot(x-s.x,y-s.y);s.x=x;s.y=y;
- if(s.tool==='mallet')return;
+ if(s.tool==='mallet'){const dx=x-s.sx,dy=y-s.sy;
+  if(hypot(dx,dy)>8){const r2=V().setFromMatrixColumn(cam.matrixWorld,0),u2=V().setFromMatrixColumn(cam.matrixWorld,1);
+   const aim=r2.multiplyScalar(dx).addScaledVector(u2,-dy),nw2=dirWorld(s.n0);
+   aim.addScaledVector(nw2,-aim.dot(nw2));if(aim.lengthSq()>1e-6)placeTool('mallet',toWorld(s.P0),nw2,aim.normalize(),.52,1)}
+  return}
  const P=pickWood(s.F,x,y);
  if(!P){s.engaged=false;s.target=null;dropShave();return}
  if(!s.engaged){s.engaged=true;s.P.copy(P);s.P0.copy(P);s.len=0;gradF(s.F,P.x,P.y,P.z,s.blade);s.n0.copy(s.blade);snapPlane(s)}
@@ -5399,7 +5716,6 @@ function endStroke(){
  const s=stroke;if(!s)return;stroke=null;
  if(s.tool==='mallet'&&s.engaged)malletStrike(s);
  touchFlush();dropShave();
- setTimeout(()=>{if(!stroke)hideTools()},s.tool==='mallet'?260:120);
  let broke=[];
  if(s.cutting&&s.removed>0)broke=checkBreaks(s);
  if(s.cutting&&s.removed>0&&!s.tears&&s.tool!=='mallet')state.piece.clean++;
@@ -5447,6 +5763,7 @@ function measureFree(){
  let top=0,bot=h,right=w;
  for(let el of document.querySelectorAll('#hud .quest,#hud .ribbon,#top'))if(el.offsetParent!==null||el.id==='top'){const b=el.getBoundingClientRect();if(b.width>0&&b.bottom<h*.5)top=max(top,b.bottom)}
  for(let el of document.querySelectorAll('#hud .carvebar,#hud .select,#hud .result'))if(el.offsetParent!==null){const b=el.getBoundingClientRect();if(ratio>1.19&&b.left>w*.45)right=min(right,b.left-8);else if(b.top>h*.35)bot=min(bot,b.top)}
+ if(mode==='carve')right=min(right,w-(w<520?102:112));
  freeTop=top+6;freeBot=max(freeTop+120,bot-6);freeRight=right
 }
 function benchCamera(m){
@@ -5489,7 +5806,7 @@ function computeMetrics(fast){
  const sh=judgeShape(field,job.ideal,fast),fin=judgeFinish(field,fast),rough=roughProgress();
  // Shape: roughing the waste away earns the first 30 points as it happens, so early work always shows;
  // once the untouched deviation judge passes 30 it is the whole score, so any decent or fine finish scores exactly as before.
- lastMetrics={shape:round(max(sh.shape,30*rough)),rough:round(100*rough),scale:sh.scale,smooth:round(100*fin.smooth*(1-fin.torn)),oil:round(100*fin.oil),bark:fin.bark,torn:fin.torn};return lastMetrics
+ lastMetrics={shape:max(sh.shape,30*rough),rough:100*rough,scale:sh.scale,smooth:100*fin.smooth*(1-fin.torn),oil:100*fin.oil,bark:fin.bark,torn:fin.torn};return lastMetrics
 }
 function quality(m=lastMetrics){return clamp(round(min(.7*m.shape+.18*m.smooth+.12*m.oil,m.shape+12)),0,100)}
 function finishPiece(){
@@ -5536,9 +5853,9 @@ let state=initialState(),started=false,mode='home',persist=true,dialog='',savedD
 const bank=window.TIMBER_AUDIO,loadedAudio={},lastPlayed={},activeVoices={},loopVoices={};
 /* Per-slot mix: g=gain trim, gap=minimum seconds between starts (stroke slots are called every few frames while
    dragging, so this is what stops pileup), max=voices at once, single=never overlap itself, loop=held sound. */
-const SOUND_CFG={axe:{max:2},treeCreak:{single:1},treeFall:{single:1},chainsaw:{g:.5,loop:1},logDrop:{max:2},
- roughCut:{g:.9,gap:.28,max:2},whittle:{g:1.5,gap:.3,max:2},chisel:{g:1.15,gap:.3,max:2},mallet:{max:2},
- sand:{g:.9,gap:.32,max:2},oil:{g:.8,gap:.38,max:2},birds:{single:1},shopCreak:{g:.8,single:1,gap:1.2}};
+const SOUND_CFG={axe:{max:2},treeCreak:{single:1},treeFall:{single:1},chainsaw:{g:1,loop:1},logDrop:{max:2},
+ roughCut:{g:1,gap:.28,max:2},whittle:{g:1,gap:.3,max:2},chisel:{g:1,gap:.3,max:2},mallet:{max:2},
+ sand:{g:1,gap:.32,max:2},oil:{g:1,gap:.38,max:2},birds:{single:1},footstep:{max:2},shopCreak:{g:1,single:1,gap:1.2}};
 let audioContext=null,masterGain=null;
 function applyMute(){if(masterGain)masterGain.gain.value=state.muted?0:.95}
 function unlockSound(){if(audioContext){if(audioContext.state==='suspended')audioContext.resume().catch(()=>{});return}
@@ -5625,22 +5942,23 @@ function refreshHUD(){
  }
  if(mode==='carve'){
  const ti=toolInfo[tool],opts=tool==='sand'?GRITS.map((g,i)=>act(g,'gr'+i,grit===i?'on':'')).join(''):tool==='oil'?'':PRESS.map((p,i)=>act(p,'pr'+i,pressure===i?'on':'')).join('');
- html='<section class="quest carve"><div class="row"><div class="kicker">'+figures[job.id]+'  ·  '+stock[job.wood].name+'</div>'+act(icon('check',16)+'Finish','finish','pill fin')+'</div><h2>'+icon(toolGlyph[tool],19)+' '+ti.name+'</h2><p id="fb"></p><div class="meters"><span>Rough <b id="mRough">–</b></span><span>Shape <b id="mShape">–</b></span><span>Smooth <b id="mSmooth">–</b></span><span>Oil <b id="mOil">–</b></span><span id="mFlaw"></span></div></section>'+
+ html='<section class="quest carve"><div class="row"><div class="kicker">'+figures[job.id]+'  ·  '+stock[job.wood].name+'</div>'+act(icon('check',16)+'Finish','finish','pill fin')+'</div><h2>'+icon(toolGlyph[tool],19)+' '+ti.name+'</h2><div id="coach"></div><p id="fb"></p><div class="meters"><span>Rough <b id="mRough">–</b></span><span>Shape <b id="mShape">–</b></span><span>Smooth <b id="mSmooth">–</b></span><span>Oil <b id="mOil">–</b></span><span id="mFlaw"></span></div></section>'+
  '<div class="carvebar"><div class="opts">'+act(icon('spin',20,true),'ccw','pill icon','aria-label="Turn left"')+(opts?'<div class="seg">'+opts+'</div>':'')+act(icon('eye',19),'peek','pill icon'+(peek?' on':''),'aria-label="Hold to see the pattern"')+act(icon('marks',18),'marks','pill icon'+(marks?' on':''),'aria-label="Layout marks"')+act(icon('spin',20),'cw','pill icon','aria-label="Turn right"')+'</div>'+
- '<div class="toolrow">'+TOOLS.map((k,i)=>act(icon(toolGlyph[k],20)+'<span>'+toolInfo[k].name.replace('Sandpaper','Sand')+'</span>','tl'+i,tool===k?'on':'')).join('')+'</div></div>'
+ '<div class="toolrow">'+TOOLS.map((k,i)=>act(icon(toolGlyph[k],20)+'<span>'+toolInfo[k].name.replace('Sandpaper','Sand')+'</span>','tl'+i,tool===k?'on':'')).join('')+'</div></div>'+
+ '<div id="patCard" data-do="pattern" aria-label="Pattern, tap to enlarge"><div class="pk">PATTERN</div><div class="pn">'+figures[job.id]+'</div><canvas id="patCv" width="176" height="300"></canvas></div>'
  }
  if(mode==='result'){
  let a=s.result,l=level(),promoted=a.before<l;
  html='<div class="ribbon"><div class="kicker">'+(promoted?'Level up  ·  Level '+l:'Finished  ·  '+stock[a.wood].name)+'</div><h2>'+figures[a.id]+'</h2></div><section class="panel result"><div class="kicker">Quality  ·  '+a.score+' / 100</div><h2>'+grade(a.score)+' <span class="grade">+'+a.xp+' XP</span></h2><p>Shape '+(a.shape??'–')+'  ·  Smooth '+(a.smooth??'–')+'  ·  Oil '+(a.oil??'–')+'</p><p>'+a.clean+' clean cuts  ·  '+(a.tears||0)+' tear-outs  ·  '+(a.breaks||0)+' broken off</p>'+(promoted?'<p class="grade">Unlocked '+unlocks(l)+'</p>':'')+'<div class="row">'+act('Sell '+coin+a.price,'sell')+act(icon('shelf',18)+'Display','display','btn secondary',s.shelf.length>=capacity()?'disabled':'')+'</div>'+(s.shelf.length>=capacity()?'<p>Shelves full. Sell a piece in the menu.</p>':'')+'</section>'
  }
  $('hud').innerHTML=html;
- if(mode==='carve')updateBenchHUD();
+ if(mode==='carve'){updateBenchHUD();drawPatternCard()}
  measureFree()
 }
 function updateBenchHUD(){
- if(!$('fb')||!state.piece)return;$('fb').textContent=feedback||toolInfo[tool].hint;
- const m=lastMetrics;if($('mRough'))$('mRough').textContent=(m.rough||0)+'%';$('mShape').textContent=m.shape+'%';$('mSmooth').textContent=m.smooth+'%';$('mOil').textContent=m.oil+'%';
- const p=state.piece,fl=[];if(p.tears)fl.push(p.tears+' tear-out'+(p.tears>1?'s':''));if(p.breaks)fl.push(p.breaks+' broken off');$('mFlaw').textContent=fl.join(' · ')
+ if(!$('fb')||!state.piece)return;$('fb').textContent=feedback&&feedback!==toolInfo[tool].hint?feedback:'';
+ const m=lastMetrics,fp=v=>{v=v||0;return (v>0&&v<0.995?max(v,.01).toFixed(2):v>0&&v<9.95?v.toFixed(1):String(round(v)))+'%'};if($('mRough'))$('mRough').textContent=fp(m.rough);$('mShape').textContent=fp(m.shape);$('mSmooth').textContent=fp(m.smooth);$('mOil').textContent=fp(m.oil);
+ const p=state.piece,fl=[];if(p.tears)fl.push(p.tears+' tear-out'+(p.tears>1?'s':''));if(p.breaks)fl.push(p.breaks+' broken off');$('mFlaw').textContent=fl.join(' · ');updateCoach()
 }
 const sumLogs=()=>state.logs.reduce((a,b)=>a+b,0),capacity=()=>state.bench?12:6;
 function grade(q){return q>=95?'Masterwork':q>=85?'Fine work':q>=70?'Good work':'Rustic'}
@@ -5690,7 +6008,7 @@ function openDialog(name){
  title='How to play';html='<p><b>Forest</b> · Tap the tree or press Space six times. Hold the saw button or Space through both cuts, then lift the log. Haul to shop walks the route for you.</p><p><b>Walking</b> · Move with the stick or WASD. Drag to look, or use the arrow keys. Press E or Space to use the main action. Walk through the open door to enter or leave.</p><p><b>Carving</b> · This is real whittling: wherever a tool touches the log, wood comes off and stays off. Drag on the wood to cut. Drag off the wood to turn and tilt, pinch to zoom, two fingers to slide the view.</p><p><b>Tools</b> · Knife slices shavings and leaves flat facets. Gouge scoops round channels. Chisel pares flat planes. Mallet drives the chisel to pop chips — drag before letting go to aim. Rasp rounds fast but rough. Sandpaper rounds off facets: 80 grit, then 180, then 320. Oil brings the grain up.</p><p><b>Grain</b> · Fibres run up and down the log. Cut downhill, from thick toward thin, and they part cleanly; cut uphill and they tear out ahead of the blade. Across the grain is slower and fuzzy, end grain is crumbly, knots are hard. Thin parts snap under heavy cuts or the mallet. There is no undo — work around mistakes.</p><p><b>Quality</b> · Rough is the waste wood you have actually taken off. Shape credits that roughing-out first, then is judged on the finished shape against the pattern (a slightly smaller but true carving still scores well), how smooth it is and how well it is oiled. Hold Pattern to see the target; Marks pencils the waste wood.</p><p><b>Trade</b> · Sell for coins or display a piece and sell it later. A spare pine offcut is free when you cannot afford a log. Earn XP for finishing and for clean work.</p>'+full('Got it','close','')
  }else if(name==='audio'){
  title='Sound & vibration';let available=Object.keys(bank).filter(k=>bank[k].length);
- html='<p>'+(available.length?'Every sound in this shop is a real recording — nothing synthesized.':'No recordings are loaded in this build. Vibration works on supported devices.')+'</p>'+full(s.muted?'Turn on':'Mute sound & vibration','mute')+full('Done','close','')+'<p><small><b>Sound credits.</b> Woodworking recordings: Work With Sounds / Museum of Municipal Engineering and La Fonderie, CC BY 4.0, via Wikimedia Commons (trimmed). Honest labels: the knife strokes are a wheelwright carving a spoke and the chisel is a luthier shaving wood — no whittling-knife recording was available, so none was faked; the rasp uses strong block-sanding, the oil cloth a real brush on wood. Axe, chainsaw, falling tree, brush and creaking door: Joseph Sardin / BigSoundBank, CC0. Birds, wood thuds and shop creak: nille and stephan, public domain, via Wikimedia Commons. Footsteps are left silent — no real recording matched.</small></p>'
+ html='<p>'+(available.length?'Every sound in this shop is a real recording — nothing synthesized.':'No recordings are loaded in this build. Vibration works on supported devices.')+'</p>'+full(s.muted?'Turn on':'Mute sound & vibration','mute')+full('Done','close','')+'<p><small><b>Sound credits.</b> Woodworking recordings: Work With Sounds / Museum of Municipal Engineering and La Fonderie, CC BY 4.0, via Wikimedia Commons (trimmed). Honest labels: no whittling-knife or wood-rasp recording was available without a login, so none was faked — knife strokes are a luthier chisel slicing wood, the rasp a chisel removing material fast, the mallet a wooden gavel, log drops a stake driven outdoors, and the falling tree creak is real oak timber crossfaded into the actual trunk cracking. Axe, chainsaw, falling tree, brush, thuds and creaking door: Joseph Sardin / BigSoundBank, CC0. Birdsong: stephan; footsteps on wet leaves: tball74 — public domain, via Wikimedia Commons.</small></p>'
  }else if(name==='reset'||name==='discard'){
  let reset=name==='reset';title=reset?'Start over?':'Discard carving?';html='<p>'+(reset?'This replaces your saved game, including your levels, tools and shelves.':'The wood used for this piece will be lost.')+'</p>'+full('Cancel','close','')+full(reset?'Start over':'Discard',reset?'new':'drop')
  }else if(name==='shop'||name==='stock'){
@@ -5735,6 +6053,7 @@ function command(c){
  case 'finishok':closeDialog();if(mode==='carve'&&state.piece)finishPiece();break;
  case 'marks':marks=!marks;if(job)pieceMat.userData.u.uMarks.value=marks?1:0;refreshHUD();break;
  case 'peek':break;
+ case 'pattern':$('patCard')?.classList.toggle('big');break;
  case 'display':case 'sell':transact(c==='display');break;
  case 'leave':case 'drop':s.piece=null;closeDialog();goWalk();break;
  case 'choose':chooseStock();break;
@@ -6025,7 +6344,7 @@ function frameLoop(now){
  if(metricsDue&&t>metricsDue&&!stroke){metricsDue=0;computeMetrics(true);updateBenchHUD()}
  wet=max(0,wet-delta*.045);pieceMat.userData.u.uWet.value=wet;
  }else if(!rotationDrag)angle+=delta*(mode==='select'?.157:.341);
- benchCamera(mode)
+ benchCamera(mode);if(mode==='carve')updateHands(delta)
  }else if(mode==='walk'){walk(delta);cam.updateProjectionMatrix();if(t-lastSave>2.5){lastSave=t;save()}}
  else{treeAction(delta);cam.updateProjectionMatrix()}
  if(t>musicTimer&&!dialog){sound(inside()?'shopCreak':'birds',inside()?.37:.56);musicTimer=t+rand(5.2,12)}
