@@ -5236,7 +5236,7 @@ const PRESS=['Light','Med','Heavy'],GRITS=[80,180,320];
 const knifeP=[{hw:.032,d:.013},{hw:.05,d:.027},{hw:.075,d:.055}],gougeP=[{r:.034,d:.026},{r:.05,d:.04},{r:.068,d:.056}],chiselP=[{hw:.055,d:.011},{hw:.08,d:.021},{hw:.1,d:.034}],
  malletP=[{hw:.065,L:.1,d:.035},{hw:.1,L:.17,d:.07},{hw:.135,L:.24,d:.11}],raspP=[{r:.075,d:.004},{r:.09,d:.0075},{r:.105,d:.012}],gritP=[{lam:.4,floor:72,wear:.06},{lam:.24,floor:34,wear:.1},{lam:.12,floor:10,wear:.13}];
 const speedBase={knife:2.4,gouge:2,chisel:1.9,rasp:2.6,sand:3.2,oil:4.2};
-let tool='knife',pressure=1,grit=0,stroke=null,orbit=null,pinch=null,peek=false,marks=false,feedback='',metricsDue=0,wet=0,saveTimer=0,lastMetrics={shape:0,smooth:0,oil:0},modelScale=.72,angle=0;
+let tool='knife',pressure=1,grit=0,stroke=null,orbit=null,pinch=null,peek=false,marks=false,feedback='',metricsDue=0,wet=0,saveTimer=0,lastMetrics={shape:0,rough:0,smooth:0,oil:0},modelScale=.72,angle=0;
 let viewPitch=.2,viewZoom=1,viewPanX=0,viewPanY=0,freeTop=0,freeBot=0,freeRight=0;
 const carvePtrs=new Map(),ray=new T.Raycaster(),_inv=new T.Matrix4(),_ro=V(),_rd=V(),_ndc=new T.Vector2(),_hitN=V(),_q1=V(),_d=V(),_tau=V(),_tmpN=V();
 let job=null,previewId=0;
@@ -5478,9 +5478,18 @@ function showPreview(id,n){
  setStock(n);clearChunks();const log=makeLog(n,1000+id);usePieceMaterial(n,log);
  previewMesh.geometry.dispose();previewMesh.geometry=geoFrom(meshWhole(pattern(id),1,false,[190,30,200]));previewMesh.visible=true;ghost.visible=false;pieceMat.userData.u.uMarks.value=0;pieceMat.userData.u.uWet.value=0
 }
+function roughProgress(){ // waste wood (bark included) actually gone, discounted by figure wood cut away: 0 on a fresh log, 1 only when every bit of waste is off and the figure is whole
+ if(!job.roughBase){const blank=zeros();blankInto(blank,job.log);const w=[],k=[];for(let i=0;i<total;i++){if(blank[i]<0){if(job.ideal[i]>=0)w.push(i);else k.push(i)}}job.roughBase={w,k}}
+ const {w,k}=job.roughBase;let gone=0,dam=0;
+ for(let i of w)if(field[i]>=0)gone++;
+ for(let i of k)if(field[i]>=0)dam++;
+ return clamp(gone/max(1,w.length)*(1-dam/max(1,k.length)))
+}
 function computeMetrics(fast){
- const sh=judgeShape(field,job.ideal,fast),fin=judgeFinish(field,fast);
- lastMetrics={shape:round(sh.shape),scale:sh.scale,smooth:round(100*fin.smooth*(1-fin.torn)),oil:round(100*fin.oil),bark:fin.bark,torn:fin.torn};return lastMetrics
+ const sh=judgeShape(field,job.ideal,fast),fin=judgeFinish(field,fast),rough=roughProgress();
+ // Shape: roughing the waste away earns the first 30 points as it happens, so early work always shows;
+ // once the untouched deviation judge passes 30 it is the whole score, so any decent or fine finish scores exactly as before.
+ lastMetrics={shape:round(max(sh.shape,30*rough)),rough:round(100*rough),scale:sh.scale,smooth:round(100*fin.smooth*(1-fin.torn)),oil:round(100*fin.oil),bark:fin.bark,torn:fin.torn};return lastMetrics
 }
 function quality(m=lastMetrics){return clamp(round(min(.7*m.shape+.18*m.smooth+.12*m.oil,m.shape+12)),0,100)}
 function finishPiece(){
@@ -5616,7 +5625,7 @@ function refreshHUD(){
  }
  if(mode==='carve'){
  const ti=toolInfo[tool],opts=tool==='sand'?GRITS.map((g,i)=>act(g,'gr'+i,grit===i?'on':'')).join(''):tool==='oil'?'':PRESS.map((p,i)=>act(p,'pr'+i,pressure===i?'on':'')).join('');
- html='<section class="quest carve"><div class="row"><div class="kicker">'+figures[job.id]+'  ·  '+stock[job.wood].name+'</div>'+act(icon('check',16)+'Finish','finish','pill fin')+'</div><h2>'+icon(toolGlyph[tool],19)+' '+ti.name+'</h2><p id="fb"></p><div class="meters"><span>Shape <b id="mShape">–</b></span><span>Smooth <b id="mSmooth">–</b></span><span>Oil <b id="mOil">–</b></span><span id="mFlaw"></span></div></section>'+
+ html='<section class="quest carve"><div class="row"><div class="kicker">'+figures[job.id]+'  ·  '+stock[job.wood].name+'</div>'+act(icon('check',16)+'Finish','finish','pill fin')+'</div><h2>'+icon(toolGlyph[tool],19)+' '+ti.name+'</h2><p id="fb"></p><div class="meters"><span>Rough <b id="mRough">–</b></span><span>Shape <b id="mShape">–</b></span><span>Smooth <b id="mSmooth">–</b></span><span>Oil <b id="mOil">–</b></span><span id="mFlaw"></span></div></section>'+
  '<div class="carvebar"><div class="opts">'+act(icon('spin',20,true),'ccw','pill icon','aria-label="Turn left"')+(opts?'<div class="seg">'+opts+'</div>':'')+act(icon('eye',19),'peek','pill icon'+(peek?' on':''),'aria-label="Hold to see the pattern"')+act(icon('marks',18),'marks','pill icon'+(marks?' on':''),'aria-label="Layout marks"')+act(icon('spin',20),'cw','pill icon','aria-label="Turn right"')+'</div>'+
  '<div class="toolrow">'+TOOLS.map((k,i)=>act(icon(toolGlyph[k],20)+'<span>'+toolInfo[k].name.replace('Sandpaper','Sand')+'</span>','tl'+i,tool===k?'on':'')).join('')+'</div></div>'
  }
@@ -5630,7 +5639,7 @@ function refreshHUD(){
 }
 function updateBenchHUD(){
  if(!$('fb')||!state.piece)return;$('fb').textContent=feedback||toolInfo[tool].hint;
- const m=lastMetrics;$('mShape').textContent=m.shape+'%';$('mSmooth').textContent=m.smooth+'%';$('mOil').textContent=m.oil+'%';
+ const m=lastMetrics;if($('mRough'))$('mRough').textContent=(m.rough||0)+'%';$('mShape').textContent=m.shape+'%';$('mSmooth').textContent=m.smooth+'%';$('mOil').textContent=m.oil+'%';
  const p=state.piece,fl=[];if(p.tears)fl.push(p.tears+' tear-out'+(p.tears>1?'s':''));if(p.breaks)fl.push(p.breaks+' broken off');$('mFlaw').textContent=fl.join(' · ')
 }
 const sumLogs=()=>state.logs.reduce((a,b)=>a+b,0),capacity=()=>state.bench?12:6;
@@ -5678,7 +5687,7 @@ function openDialog(name){
  if(started)html+=full('Start over','reset');
  html+='<p>'+(persist?'Autosaves in this browser on this device.':'Storage is blocked. Progress lasts for this session.')+'</p><small>Chrome J · J-Dawgs Industries LLC</small>'
  }else if(name==='help'){
- title='How to play';html='<p><b>Forest</b> · Tap the tree or press Space six times. Hold the saw button or Space through both cuts, then lift the log. Haul to shop walks the route for you.</p><p><b>Walking</b> · Move with the stick or WASD. Drag to look, or use the arrow keys. Press E or Space to use the main action. Walk through the open door to enter or leave.</p><p><b>Carving</b> · This is real whittling: wherever a tool touches the log, wood comes off and stays off. Drag on the wood to cut. Drag off the wood to turn and tilt, pinch to zoom, two fingers to slide the view.</p><p><b>Tools</b> · Knife slices shavings and leaves flat facets. Gouge scoops round channels. Chisel pares flat planes. Mallet drives the chisel to pop chips — drag before letting go to aim. Rasp rounds fast but rough. Sandpaper rounds off facets: 80 grit, then 180, then 320. Oil brings the grain up.</p><p><b>Grain</b> · Fibres run up and down the log. Cut downhill, from thick toward thin, and they part cleanly; cut uphill and they tear out ahead of the blade. Across the grain is slower and fuzzy, end grain is crumbly, knots are hard. Thin parts snap under heavy cuts or the mallet. There is no undo — work around mistakes.</p><p><b>Quality</b> · Judged on the finished shape against the pattern (a slightly smaller but true carving still scores well), how smooth it is and how well it is oiled. Hold Pattern to see the target; Marks pencils the waste wood.</p><p><b>Trade</b> · Sell for coins or display a piece and sell it later. A spare pine offcut is free when you cannot afford a log. Earn XP for finishing and for clean work.</p>'+full('Got it','close','')
+ title='How to play';html='<p><b>Forest</b> · Tap the tree or press Space six times. Hold the saw button or Space through both cuts, then lift the log. Haul to shop walks the route for you.</p><p><b>Walking</b> · Move with the stick or WASD. Drag to look, or use the arrow keys. Press E or Space to use the main action. Walk through the open door to enter or leave.</p><p><b>Carving</b> · This is real whittling: wherever a tool touches the log, wood comes off and stays off. Drag on the wood to cut. Drag off the wood to turn and tilt, pinch to zoom, two fingers to slide the view.</p><p><b>Tools</b> · Knife slices shavings and leaves flat facets. Gouge scoops round channels. Chisel pares flat planes. Mallet drives the chisel to pop chips — drag before letting go to aim. Rasp rounds fast but rough. Sandpaper rounds off facets: 80 grit, then 180, then 320. Oil brings the grain up.</p><p><b>Grain</b> · Fibres run up and down the log. Cut downhill, from thick toward thin, and they part cleanly; cut uphill and they tear out ahead of the blade. Across the grain is slower and fuzzy, end grain is crumbly, knots are hard. Thin parts snap under heavy cuts or the mallet. There is no undo — work around mistakes.</p><p><b>Quality</b> · Rough is the waste wood you have actually taken off. Shape credits that roughing-out first, then is judged on the finished shape against the pattern (a slightly smaller but true carving still scores well), how smooth it is and how well it is oiled. Hold Pattern to see the target; Marks pencils the waste wood.</p><p><b>Trade</b> · Sell for coins or display a piece and sell it later. A spare pine offcut is free when you cannot afford a log. Earn XP for finishing and for clean work.</p>'+full('Got it','close','')
  }else if(name==='audio'){
  title='Sound & vibration';let available=Object.keys(bank).filter(k=>bank[k].length);
  html='<p>'+(available.length?'Every sound in this shop is a real recording — nothing synthesized.':'No recordings are loaded in this build. Vibration works on supported devices.')+'</p>'+full(s.muted?'Turn on':'Mute sound & vibration','mute')+full('Done','close','')+'<p><small><b>Sound credits.</b> Woodworking recordings: Work With Sounds / Museum of Municipal Engineering and La Fonderie, CC BY 4.0, via Wikimedia Commons (trimmed). Honest labels: the knife strokes are a wheelwright carving a spoke and the chisel is a luthier shaving wood — no whittling-knife recording was available, so none was faked; the rasp uses strong block-sanding, the oil cloth a real brush on wood. Axe, chainsaw, falling tree, brush and creaking door: Joseph Sardin / BigSoundBank, CC0. Birds, wood thuds and shop creak: nille and stephan, public domain, via Wikimedia Commons. Footsteps are left silent — no real recording matched.</small></p>'
