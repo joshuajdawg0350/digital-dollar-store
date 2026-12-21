@@ -71,6 +71,7 @@ h1,h2,h3,p{margin:0}h1,h2,h3{font-family:Title,Georgia;letter-spacing:-.6px}h2{f
 .toolrow button.rec{animation:recPulse 1.15s ease-in-out infinite;color:#ffe1a0;position:relative}
 .toolrow button.recOn{box-shadow:0 0 0 2px #ffca62,inset 0 -2px #d9a650}
 @media(max-height:540px) and (orientation:landscape){#patCard{width:76px}#coach{font-size:11px}}
+.saveNote{background:#102d28d9;border:1px solid #fff4cc54;border-radius:14px;padding:7px 14px;font-size:12px;color:#e3e7d1;text-align:center;line-height:1.4}.saveNote b{color:#ffce6f;font-size:13px}
 </style></head><body>
 <canvas id="view" aria-label="Timber Hollow 3D landscape"></canvas><div id="shade"></div>
 <div id="screen">
@@ -5469,6 +5470,172 @@ function updateHands(dt){
  handPose.speed=mix(handPose.speed,0,min(1,dt*6));
  applyHandPose()}
 
+
+// ---------- Axe hewing: hack the big log down to the proper-size chunk ----------
+// Joshua 2026-12-21: "on that big old chunk of wood you're trying to carve a
+// little ass spoon out of let's hack that up with your axe before we carve a
+// spoon out of it. Let's make it the proper size chunk of wood."
+// Real wood, same SDF: chalk lines are drawn on the log from the figure's own
+// profile (the cap of the mushroom stays, the spoon comes out a little
+// billet), every swing takes the actual slab off and it flies, and what is
+// left is exactly what goes to the bench — visibly small in the hands for a
+// spoon, big for a bear. The chalk always leaves a fat margin around the
+// figure, so a swing can never ruin the piece.
+const FIGSCALE=[.70,.66,.78,.86,1,1.04,1.06,1.12,1.15]; // mushroom..dragon, real size on the bench
+const HEWSIZE=['mushroom size','spoon size','owl size','boot size','bear size','eagle size','lumberjack size','totem size','dragon size'];
+const HEWCHUNK=['a short fat chunk','a little billet','a small chunk','a handy chunk','a big solid chunk','a big chunk with shoulders','a tall solid chunk','a tall heavy chunk','the biggest chunk of the lot'];
+let hewCuts=[],hewSwing=-1,hewHit=false,hewAngle=0,hewFinishAt=0,hewQueued=false;
+const hewBlock=group(workBase,0,0,0);hewBlock.visible=false;
+{const b=cyl(hewBlock,bark,0,.07,0,.60,.66,.14,26);b.castShadow=true;
+ const top=disk(hewBlock,heart,0,.142,0,.585,.006,26);top.receiveShadow=true;
+ for(let i=0;i<7;i++){const a=i/7*tau+.4;const s=box(hewBlock,cedar,cos(a)*.47,.148,sin(a)*.47,.16,.005,.018);s.rotation.y=-a} // old axe scars
+}
+const chalkMat=unlit(0xfff3cf),chalkGroup=group(modelRoot);chalkGroup.visible=false;
+// The axe in both hands: his plaid sleeves, his grip, a real felling axe.
+const hewAxe=group(world);hewAxe.visible=false;
+const axePivot=group(hewAxe);
+{const a=group(axePivot);
+ beam(a,pine,[0,-.66,0],[.012,.44,0],.027,.023,14);                    // hickory handle, slight swell
+ oval(a,pine,0,-.665,0,.034,.045,.034,12);                              // knob
+ beam(a,timber,[.004,.30,0],[.012,.44,0],.0255,.023,12);                // darkened eye wood
+ const sh=new T.Shape();                                                // head: poll -> flared blade
+ sh.moveTo(.085,.285);sh.lineTo(.09,.425);sh.quadraticCurveTo(-.02,.455,-.14,.475);
+ sh.quadraticCurveTo(-.245,.495,-.262,.455);sh.quadraticCurveTo(-.275,.355,-.262,.255);
+ sh.quadraticCurveTo(-.245,.215,-.14,.235);sh.quadraticCurveTo(-.02,.255,.085,.285);
+ let head=mesh(a,new T.ExtrudeGeometry(sh,{depth:.034,bevelEnabled:true,bevelSegments:1,steps:1,bevelSize:.006,bevelThickness:.006}),std(0x64737c,.38,.6),0,0,-.017);
+ head.castShadow=true;
+ box(a,blackIron,.055,.355,0,.075,.145,.058,.012);                       // poll
+ const es=new T.Shape();es.moveTo(-.262,.455);es.quadraticCurveTo(-.278,.355,-.262,.255);
+ es.quadraticCurveTo(-.238,.30,-.238,.355);es.quadraticCurveTo(-.238,.41,-.262,.455);
+ mesh(a,new T.ExtrudeGeometry(es,{depth:.02,bevelEnabled:false,steps:1}),std(0xe8f1f4,.16,.7),0,0,-.01); // bright edge
+ oval(a,ebony,.008,.452,0,.026,.012,.026,10);                            // wedge
+ gripHand(a,-.52,1,[.72,-.38,.55],.027);                                 // low hand, arm down to the body
+ gripHand(a,-.10,1,[1.0,-.02,.42],.026);                                 // high hand under the head
+ a.traverse(o=>{if(o.isMesh)o.castShadow=true});
+ axePivot.scale.setScalar(1.16)}
+function hewProfile(ideal,dx,dz){
+ const sup=new Float32Array(M).fill(-9);let yTop=0;
+ for(let i=0;i<total;i++)if(ideal[i]<0){const r=floor(i/N2),d=dx*baseX[i]+dz*baseZ[i];
+  if(d>sup[r])sup[r]=d;if(baseY[i]>yTop)yTop=baseY[i]}
+ const c=new Float32Array(M);
+ for(let r=0;r<M;r++){let m=-9;for(let k=max(0,r-6);k<=min(M-1,r+6);k++)m=max(m,sup[k]);
+  c[r]=m<-5?2:m+.115} // fat margin: the axe can never reach the figure
+ return {c,yTop}}
+function hewPlan(id){
+ const ideal=pattern(id),cuts=[];
+ const D=[['front',0,1],['right',1,0],['back',0,-1],['left',-1,0]];
+ const G=[['front-right',.7071,.7071],['back-right',.7071,-.7071],['back-left',-.7071,-.7071],['front-left',-.7071,.7071]];
+ let yTop=1.9;
+ const add=(name,dx,dz,diag)=>{
+  const {c,yTop:yt}=hewProfile(ideal,dx,dz);yTop=yt;
+  let mn=9;for(let r=0;r<M;r++)if(c[r]<2)mn=min(mn,c[r]);
+  if(mn>.74)return; // no real waste that way
+  if(id===1&&!diag&&mn<.40)cuts.push({name,dx,dz,c,off:.26,part:'the thick of it'}); // spoon slabs come off in two
+  cuts.push({name,dx,dz,c,off:0,diag})};
+ D.forEach(d=>add(d[0],d[1],d[2],false));
+ if(id!==1)G.forEach(d=>add(d[0],d[1],d[2],true)); // a spoon blank stays a square billet
+ if(yTop<1.885)cuts.push({name:'top',top:yTop+.06});
+ return cuts.slice(0,10)}
+function hewCurrent(){return hewCuts[state.piece?.hew||0]||null}
+function drawChalk(){
+ while(chalkGroup.children.length)chalkGroup.remove(chalkGroup.children[0]);
+ const cut=hewCurrent();chalkGroup.visible=mode==='hew'&&!!cut;if(!cut)return;
+ const dash=(x,y,z)=>{const o=oval(chalkGroup,chalkMat,x,y,z,.014,.03,.014,8);o.castShadow=o.receiveShadow=false};
+ if(cut.top!==undefined){
+  for(let k=0;k<44;k++){const a=k/44*tau,dx=cos(a),dz=sin(a);let r=.82;
+   while(r>.05&&sampleF(field,dx*r,cut.top,dz*r)>=0)r-=.02;
+   if(r>.06&&k%2===0)dash(dx*(r+.012),cut.top,dz*(r+.012))}
+  return}
+ const {dx,dz}=cut,px=-dz,pz=dx;
+ for(let y=.04;y<1.98;y+=.052){
+  const r=clamp(round(y/unit)+Y0,0,M-1),c=cut.c[r]+cut.off;if(c>.80)continue;
+  let prev=null;
+  for(let s=-.84;s<=.84;s+=.028){
+   const x=dx*c+px*s,z=dz*c+pz*s,f=sampleF(field,x,y,z);
+   if(prev!==null&&(prev<0)!==(f<0))dash(dx*(c+.006)+px*(s-.014),y,dz*(c+.006)+pz*(s-.014));
+   prev=f}}
+ // chalk X on the slab that is coming off
+ let bestY=.95,best=9;for(let r=4;r<M-4;r++){const yy=(r-Y0)*unit;if(yy<.45||yy>1.55)continue;if(cut.c[r]+abs(yy-1)*.18<best){best=cut.c[r]+abs(yy-1)*.18;bestY=yy}}
+ let rr=.84;while(rr>.05&&sampleF(field,dx*rr,bestY,dz*rr)>=0)rr-=.015;
+ if(rr>best+.05){const cx=dx*(rr+.015),cz=dz*(rr+.015),L=.15;
+  for(const sgn of[1,-1]){const o=beam(chalkGroup,chalkMat,
+   [cx-px*L,bestY-sgn*L,cz-pz*L],[cx+px*L,bestY+sgn*L,cz+pz*L],.011,.011,6);o.castShadow=o.receiveShadow=false}}}
+function hewSetup(){
+ hewCuts=hewPlan(state.piece.id);hewSwing=-1;hewHit=false;hewFinishAt=0;hewQueued=false;
+ hewBlock.visible=true;hewAxe.visible=true;hideTools();
+ const cut=hewCurrent();
+ if(cut&&cut.top===undefined)hewAngle=-Math.atan2(cut.dx,cut.dz);else hewAngle=angle;
+ angle=hewAngle;drawChalk()}
+function swingHew(){
+ if(mode!=='hew'||hewFinishAt)return;
+ if(hewSwing>=0){hewQueued=true;return}
+ if(!hewCurrent()){finishHew();return}
+ hewSwing=0;hewHit=false;unlockSound()}
+function applyHewCut(){
+ const cut=hewCurrent();if(!cut)return;
+ tmpB.set(field);
+ if(cut.top!==undefined){
+  for(let i=0;i<total;i++){const d=baseY[i]-cut.top+.012*sin(baseX[i]*13+baseZ[i]*9);
+   if(d>field[i])field[i]=d;
+   if(field[i]<0&&d>-.07){chFresh[i]=255;chRough[i]=215;chSand[i]=0;chOil[i]=0}}
+ }else{
+  const {dx,dz}=cut,ph=dx*3.1+dz*5.7;
+  for(let i=0;i<total;i++){
+   const r=floor(i/N2),c=cut.c[r]+cut.off;if(c>=2)continue;
+   const y=baseY[i],perp=-dz*baseX[i]+dx*baseZ[i];
+   // axe facets, never a sawn plane — and the margin swallows every wobble
+   const d=dx*baseX[i]+dz*baseZ[i]-c+.015*sin(y*20+ph+2.2*sin(perp*7))+.009*sin(perp*11+y*4+ph);
+   if(d>field[i])field[i]=d;
+   if(field[i]<0&&d>-.07){chFresh[i]=255;chRough[i]=220;chSand[i]=0;chOil[i]=0}}}
+ markAllDirty();
+ const slab=captureChunk([1,N-2,1,M-2,1,N-2],i=>max(tmpB[i],-field[i]),2);
+ if(slab){slab.userData.hew=true;
+  addFallingMesh(slab,V(rand(1.2,2.0),rand(1.1,1.8),rand(.35,.85)),V(rand(-4,4),rand(-3,3),rand(-5,-2)));
+  fxList[fxList.length-1].h=.05;
+  const old=fxList.filter(a=>a.o.userData.hew);
+  if(old.length>4){const a=old[0];fx.remove(a.o);a.o.geometry?.dispose();fxList.splice(fxList.indexOf(a),1)}}
+ const C=workBase.getWorldPosition(V()),pw=C.clone().add(V(rand(-.1,.15),.14+1.05*modelScale,.55*modelScale));
+ const col=woodTint(pieceLog,0,1,.4);
+ for(let k=0;k<16;k++)spawnChip(pw,col,rand(.015,.045),V(rand(-.4,2.2),rand(.4,2.4),rand(.2,1.4)));
+ spawnDust(pw,col,14,.09,.5);
+ sound('axe',.98,.02);vibrate(46);
+ state.piece.hew=(state.piece.hew||0)+1;
+ const next=hewCurrent();
+ if(next&&next.top===undefined)hewAngle=-Math.atan2(next.dx,next.dz);
+ drawChalk();refreshHUD();save(); // every swing saved, blank and all
+ if(!next)hewFinishAt=t+1.15}
+function finishHew(){
+ if(mode!=='hew')return;
+ hewFinishAt=0;hewAxe.visible=false;hewBlock.visible=false;chalkGroup.visible=false;
+ for(let i=fxList.length-1;i>=0;i--)if(fxList[i].o.userData.hew){fx.remove(fxList[i].o);fxList[i].o.geometry?.dispose();fxList.splice(i,1)} // slabs swept up before the bench
+ mode=state.phase='carve';tool='knife';pressure=1;angle=0;resetView();
+ modelScale=.718*stock[state.piece.wood].h*FIGSCALE[state.piece.id];modelRoot.scale.setScalar(modelScale);
+ feedback='Proper size chunk, hacked off the big log. Now carve it.';metricsDue=t+.15;
+ refreshHUD();save();toast(HEWSIZE[state.piece.id][0].toUpperCase()+HEWSIZE[state.piece.id].slice(1)+' — to the bench')}
+function updateHewPoseOnly(){}
+function updateHew(dt){
+ flushChunks(14);
+ let d=hewAngle-angle;while(d>PI)d-=tau;while(d<-PI)d+=tau;
+ angle+=d*min(1,dt*3.4);
+ if(hewFinishAt&&t>hewFinishAt){finishHew();return}
+ let u=hewSwing;
+ if(u>=0){hewSwing+=dt/.82;u=hewSwing;
+  if(u>=.56&&!hewHit){hewHit=true;applyHewCut()}
+  if(u>=1){hewSwing=-1;u=-1;if(hewQueued){hewQueued=false;swingHew()}}}
+ // pose: cocked back over the right shoulder, down hard onto the chalk, recover
+ let rz=-.68+sin(t*1.6)*.035,lift=sin(t*1.6)*.012;
+ if(u>=0){
+  if(u<.30){const k=ease(u/.30);rz=mix(-.68,-.98,k);lift=.10*k}
+  else if(u<.56){const k=(u-.30)/.26;rz=mix(-.98,.50,k*k*(2-k));lift=mix(.10,-.02,k)}
+  else if(u<.68){rz=.54;lift=-.02}
+  else{const k=ease((u-.68)/.32);rz=mix(.54,-.68,k);lift=mix(-.02,0,k)}}
+ const C=workBase.getWorldPosition(V()),s=modelScale;
+ const cut=hewCurrent(),topCut=cut&&cut.top!==undefined;
+ const impactY=.14+(topCut?cut.top:1.28)*s;
+ hewAxe.position.set(C.x+.40,C.y+impactY-.36+lift,C.z+.58*s+.20);
+ axePivot.rotation.set(-.10,-.30,rz);
+ hewAxe.visible=mode==='hew'}
+
 // ---------- Coach: which tool now, in plain words, from the real progress ----------
 // Joshua 2026-12-21: helpful instructions on which tool to use, and the pattern
 // you're carving visible off to the side. One short line that moves with the
@@ -5653,10 +5820,10 @@ function tearOut(s,q,tv,dEff,sp){
 }
 // Mallet: the chisel is driven in and a real chunk of the piece pops off.
 const tmpF=new Float32Array(total).fill(.5),tmpB=new Float32Array(total),mark8=new Uint8Array(total);
-function captureChunk(box,fill){ // fill(i) returns the chunk field value at voxel i; meshes it and returns a Mesh in piece-local coordinates
+function captureChunk(box,fill,st=1){ // fill(i) returns the chunk field value at voxel i; meshes it and returns a Mesh in piece-local coordinates
  const [x0,x1,y0,y1,z0,z1]=box;
  for(let y=y0;y<=y1;y++)for(let z=z0;z<=z1;z++)for(let x=x0,i=x+z*N+y*N2;x<=x1;x++,i++)tmpF[i]=fill(i);
- const o=meshWhole(tmpF,1,true,null,[max(1,x0-1),max(1,y0-1),max(1,z0-1),min(N-2,x1+1),min(M-2,y1+1),min(N-2,z1+1)]);
+ const o=meshWhole(tmpF,st,true,null,[max(1,x0-1),max(1,y0-1),max(1,z0-1),min(N-2,x1+1),min(M-2,y1+1),min(N-2,z1+1)]);
  for(let y=y0;y<=y1;y++)for(let z=z0;z<=z1;z++)for(let x=x0,i=x+z*N+y*N2;x<=x1;x++,i++)tmpF[i]=.5;
  if(!o.i.length)return null;
  const g=geoFrom(o),m=new T.Mesh(g,pieceMat);g.computeBoundingBox();const c=g.boundingBox.getCenter(V());g.translate(-c.x,-c.y,-c.z);
@@ -5734,7 +5901,7 @@ function endStroke(){
  else feedback='Clean cut with the grain — the shaving curled right off.';
  metricsDue=t+.5;saveSoon();updateBenchHUD()
 }
-function saveSoon(){clearTimeout(saveTimer);saveTimer=setTimeout(()=>{if(mode==='carve')save()},1400)}
+function saveSoon(){clearTimeout(saveTimer);saveTimer=setTimeout(()=>{if(mode==='carve')save()},600)}
 // ---------- View: orbit with one finger off the wood, pinch to zoom, two fingers to pan ----------
 function carveDown(e){
  const id=e.pointerId,x=e.clientX,y=e.clientY;carvePtrs.set(id,{x,y});
@@ -5762,13 +5929,14 @@ function resetView(){viewPitch=.2;viewZoom=1;viewPanX=0;viewPanY=0}
 function measureFree(){
  let top=0,bot=h,right=w;
  for(let el of document.querySelectorAll('#hud .quest,#hud .ribbon,#top'))if(el.offsetParent!==null||el.id==='top'){const b=el.getBoundingClientRect();if(b.width>0&&b.bottom<h*.5)top=max(top,b.bottom)}
- for(let el of document.querySelectorAll('#hud .carvebar,#hud .select,#hud .result'))if(el.offsetParent!==null){const b=el.getBoundingClientRect();if(ratio>1.19&&b.left>w*.45)right=min(right,b.left-8);else if(b.top>h*.35)bot=min(bot,b.top)}
+ for(let el of document.querySelectorAll('#hud .carvebar,#hud .select,#hud .result,#hud .bottom'))if(el.offsetParent!==null){const b=el.getBoundingClientRect();if(ratio>1.19&&b.left>w*.45)right=min(right,b.left-8);else if(b.top>h*.35)bot=min(bot,b.top)}
  if(mode==='carve')right=min(right,w-(w<520?102:112));
  freeTop=top+6;freeBot=max(freeTop+120,bot-6);freeRight=right
 }
 function benchCamera(m){
  const s=modelScale,fov=36,tn=Math.tan(fov*PI/360),fh=max(120,freeBot-freeTop),fw=max(140,freeRight);
- let dist=max(2.12*s*h/(2*tn*fh*.84),1.72*s*h/(2*tn*fw*.84));if(m==='carve')dist/=viewZoom;
+ const sD=m==='carve'?max(s,.86*.718*stock[job?job.wood:state.wood].h):m==='hew'?s*1.24:s;
+ let dist=max(2.12*sD*h/(2*tn*fh*.84),1.72*sD*h/(2*tn*fw*.84));if(m==='carve')dist/=viewZoom;
  const pitch=m==='carve'?viewPitch:.2,target=workBase.getWorldPosition(V()).add(V(0,1.0*s,0));
  if(m==='carve'){target.y+=viewPanY;target.x+=viewPanX}
  cam.fov=fov;cam.position.copy(target).add(V(0,sin(pitch)*dist,cos(pitch)*dist));cam.lookAt(target);
@@ -5784,7 +5952,7 @@ function loadJob(){
  if(!plan.seed)plan.seed=1+floor(Math.random()*1e6);
  plan.clean=plan.clean||0;plan.tears=plan.tears||0;plan.breaks=plan.breaks||0;
  const log=makeLog(plan.wood,plan.seed),ideal=pattern(plan.id);
- job={id:plan.id,wood:plan.wood,log,ideal};setStock(plan.wood);usePieceMaterial(plan.wood,log);
+ job={id:plan.id,wood:plan.wood,log,ideal};setStock(plan.wood);if(plan.hew!==undefined&&mode!=='hew'){modelScale*=FIGSCALE[plan.id];modelRoot.scale.setScalar(modelScale)}usePieceMaterial(plan.wood,log);
  clearChunks();pieceLog=log;pieceWood=plan.wood;
  if(plan.data){try{decodePiece(plan.data)}catch(err){resetPiece(log)}}else resetPiece(log);
  setTarget(ideal);ghost.geometry.dispose();const o=meshWhole(ideal,2,false,[0,0,0]);ghost.geometry=geoFrom(o);
@@ -5812,12 +5980,12 @@ function quality(m=lastMetrics){return clamp(round(min(.7*m.shape+.18*m.smooth+.
 function finishPiece(){
  const p=state.piece,m=computeMetrics(false),score=quality(m),before=level();
  const xp=round((37+score*.35+min(10,p.clean)*.85+unlock[p.id]*5+4*p.wood)*(state.bench?1.15:1)),price=round(figureRewards[p.id]*stock[p.wood].price*(.34+.0066*score));
- state.result={id:p.id,wood:p.wood,seed:p.seed,clean:p.clean,tears:p.tears||0,breaks:p.breaks||0,dents:[],score,shape:m.shape,smooth:m.smooth,oil:m.oil,before,xp,price,half:encodeHalf()};
+ state.result={id:p.id,wood:p.wood,seed:p.seed,clean:p.clean,tears:p.tears||0,breaks:p.breaks||0,dents:[],score,shape:m.shape,smooth:m.smooth,oil:m.oil,before,xp,price,hewn:p.hew!==undefined,half:encodeHalf()};
  state.count++;state.best=max(score,state.best);state.xp+=xp;state.piece=null;mode=state.phase='result';
  stroke=null;hideTools();ghost.visible=false;peek=false;pieceMat.userData.u.uMarks.value=0;angle=.06;refreshHUD();save()
 }
 function showStoredPiece(v){ // result stand after a reload
- setStock(v.wood);const log=makeLog(v.wood,v.seed||1);usePieceMaterial(v.wood,log);clearChunks();
+ setStock(v.wood);if(v.hewn){modelScale*=FIGSCALE[v.id];modelRoot.scale.setScalar(modelScale)}const log=makeLog(v.wood,v.seed||1);usePieceMaterial(v.wood,log);clearChunks();
  if(v.half){decodeHalf(v.half,field)}else field.set(legacyField(v));
  pieceLog=log;pieceWood=v.wood;chFresh.fill(200);chRough.fill(round(255*(1-(v.smooth??70)/100)));chOil.fill(round(255*(v.oil??80)/100));chSand.fill(0);markAllDirty();flushChunks(1e9);showChunks(true);previewMesh.visible=false
 }
@@ -5890,26 +6058,67 @@ window.TIMBER_SOUND={play:sound,unlock:unlockSound,loaded:loadedAudio,bank,activ
 function vibrate(ms){try{if(!state.muted&&navigator.vibrate)navigator.vibrate(ms)}catch{}}
 document.addEventListener('pointerdown',unlockSound,{passive:true});document.addEventListener('keydown',unlockSound);
 const level=(xp=state.xp)=>thresholds.filter(k=>k<=xp).length;
-function restore(){try{let data=JSON.parse(localStorage.getItem(storeKey));if(data?.version===1&&Array.isArray(data.logs)&&data.shelf)return data}catch{persist=false}return null}
+/* Save hardening, Joshua 2026-12-21 ("Started over from the beginning"):
+   - tolerant restore: an older or slightly-off save is repaired, never rejected;
+   - a backup copy, so one bad write can never eat the game;
+   - a stale tab can never overwrite a newer game: every save carries the tab
+     that wrote it and when, and a tab holding an older game stops saving the
+     moment it sees a newer one (the classic phone way progress dies — an old
+     tab wakes up and its pagehide save stomps the real game);
+   - only a confirmed Start over may wipe. */
+const saveSid=Math.random().toString(36).slice(2);let saveKnownT=0,saveBlocked=false,explicitWipe=false;
+function cleanSave(d){
+ if(!d||typeof d!=='object'||Array.isArray(d))return null;
+ let s={...initialState(),...d};s.version=1;
+ if(!Array.isArray(s.logs))s.logs=[0,0,0];s.logs=[0,1,2].map(i=>max(0,s.logs[i]|0));
+ if(!Array.isArray(s.shelf))s.shelf=[];
+ if(!['chop','fall','buck','lift','pickup','walk','select','hew','carve','result'].includes(s.phase))s.phase=s.piece?'carve':'chop';
+ if((s.phase==='carve'||s.phase==='hew')&&!s.piece)s.phase='walk';
+ if(s.phase==='result'&&!s.result)s.phase='walk';
+ if(s.piece&&(typeof s.piece.id!=='number'||s.piece.id<0||s.piece.id>8)){s.piece=null;if(s.phase==='carve'||s.phase==='hew')s.phase='walk'}
+ return s}
+function readSave(key){try{return cleanSave(JSON.parse(localStorage.getItem(key)))}catch{return null}}
+function restore(){
+ let data=readSave(storeKey)||readSave(storeKey+':bak');
+ if(data)saveKnownT=data._t||0;
+ return data}
+function saveSummary(d){
+ if(!d)return '';
+ let where=d.phase==='hew'&&d.piece?figures[d.piece.id]+' on the chopping block':
+  d.phase==='carve'&&d.piece?figures[d.piece.id]+' at the bench':
+  d.phase==='result'&&d.result?figures[d.result.id]+', just finished':
+  d.phase==='select'?'picking a pattern':d.phase==='walk'?(d.carrying?'hauling a log':'in the hollow'):
+  d.phase==='chop'?'felling the pine · '+d.hits+' of 6 swings':'in the clearing';
+ return where+'  ·  Level '+thresholds.filter(k=>k<=(d.xp||0)).length+(d.shelf?.length?'  ·  '+d.shelf.length+' on the shelf':'')}
+addEventListener('pageshow',e=>{if(e.persisted){let d=readSave(storeKey);if(d&&(d._t||0)>saveKnownT)location.reload()}});
 function save(){
- if(!started)return;
- if(state.piece&&job&&mode==='carve'){if(savedVersion!==fieldVersion){state.piece.data=encodePiece();savedVersion=fieldVersion}state.piece.angle=angle;delete state.piece.paint;delete state.piece.stage}
- try{localStorage.setItem(storeKey,JSON.stringify(state));persist=true}
- catch{if(persist)toast('Saving is unavailable in this browser');persist=false}
+ if(!started||saveBlocked)return;
+ if(!explicitWipe){let cur=null;try{cur=JSON.parse(localStorage.getItem(storeKey))}catch{}
+  if(cur&&cur._sid&&cur._sid!==saveSid&&(cur._t||0)>saveKnownT){
+   saveBlocked=true;toast('A newer game is saved in another tab — reload this one to keep it');return}}
+ if(state.piece&&job&&(mode==='carve'||mode==='hew')){if(savedVersion!==fieldVersion){state.piece.data=encodePiece();savedVersion=fieldVersion}state.piece.angle=angle;delete state.piece.paint;delete state.piece.stage}
+ state._t=Date.now();state._sid=saveSid;saveKnownT=state._t;
+ const body=JSON.stringify(state);
+ try{localStorage.setItem(storeKey,body);persist=true;
+  try{localStorage.setItem(storeKey+':bak',body)}catch{}}
+ catch{try{localStorage.removeItem(storeKey+':bak');localStorage.setItem(storeKey,body);persist=true}
+  catch{if(persist)toast('Saving is unavailable in this browser');persist=false}}
+ explicitWipe=false
 }
 function toast(msg){let o=$('snack');o.textContent=msg;o.hidden=false;clearTimeout(toastTask);toastTask=setTimeout(()=>o.hidden=true,1850)}
 function startScreen(){
  savedData=restore();$('home').hidden=false;$('stats').innerHTML='';$('stats').className='';$('hud').innerHTML='';
- $('start').innerHTML=(savedData?'<button data-do="continue" class="btn">Continue '+icon('right',24)+'</button><button class="small" data-do="reset">Start over</button>':'<button class="btn" data-do="new">'+icon('axe',24)+' Start carving</button>')+'<footer>Chrome J · J-Dawgs Industries LLC<br><small>Real recorded sounds — credits under Sound &amp; vibration</small></footer>';
+ $('start').innerHTML=(savedData?'<div class="saveNote">Your game is saved<br><b>'+saveSummary(savedData)+'</b></div><button data-do="continue" class="btn">Continue '+icon('right',24)+'</button><button class="small" data-do="reset">Start over</button>':'<button class="btn" data-do="new">'+icon('axe',24)+' Start carving</button>')+'<footer>Chrome J · J-Dawgs Industries LLC<br><small>Real recorded sounds — credits under Sound &amp; vibration</small></footer>';
  $('menu').innerHTML=icon('menu',22)
 }
 function startGame(useSave){
- closeDialog();state=useSave&&savedData?savedData:initialState();autoRoute=[];started=true;job=null;mode=state.phase;
+ closeDialog();if(!useSave){explicitWipe=true;saveBlocked=false}state=useSave&&savedData?savedData:initialState();autoRoute=[];started=true;job=null;mode=state.phase;
  $('home').hidden=true;sawForce=0;swing=-1;fallTime=0;windUp=false;pickupTime=0;sawing=false;
  if(mode==='fall'){mode=state.phase='buck';state.sawn=0}
  if(mode==='pickup'){mode=state.phase='walk';state.carrying=true}
  resetBucks();setScene();cutNotch(state.hits);
  if(mode==='carve'){loadJob();savedVersion=fieldVersion}
+ if(mode==='hew'){loadJob();savedVersion=fieldVersion;hewSetup();if(!hewCurrent()){mode=state.phase='carve';hewAxe.visible=hewBlock.visible=chalkGroup.visible=false;modelScale=.718*stock[state.piece.wood].h*FIGSCALE[state.piece.id];modelRoot.scale.setScalar(modelScale)}}
  if(mode==='result'){angle=.06;showStoredPiece(state.result)}
  if(mode==='select'){previewId=0;angle=0;showPreview(previewId,state.wood)}
  refreshHUD();save();if(!persist)toast('Browser storage blocked · this session only')
@@ -5935,6 +6144,15 @@ function refreshHUD(){
  hudName=go;
  html=quest(inside()?'Woodshop':'Timber Hollow',carry?(near?'You made it to the bench':'Bring the log to the bench'):near?'Carving bench':'Explore the hollow',autoRoute.length?'Drag to look around. Move to take over.':near?(carry?'Set it down to pick your first pattern.':'Work at the bench or browse supplies.'):'Move with the stick or WASD. Drag to look.')+
  '<div id="stick"><div id="knob"></div></div><div class="walk">'+(carry?'':'<div class="row">'+act(icon('shelf',18),'shelf','pill icon','aria-label="Shelves"')+act(icon('bag',18)+' Supplies','shop','pill')+'</div>')+act(go+icon('right',18),'go')+'</div>';
+ }
+ if(mode==='hew'&&state.piece){
+ let id=state.piece.id,cut=hewCurrent(),n=state.piece.hew||0,total2=max(hewCuts.length,n);
+ let what=!cut?'That is the chunk.':cut.top!==undefined?'Last one: hack the top down to the chalk ring.':
+  'Swing at the X: the '+(cut.part?cut.name+' slab, '+cut.part:cut.name+' slab')+' comes off.';
+ html=quest('Chopping block  ·  '+figures[id],'Hack it down to '+HEWSIZE[id],
+  'Way more wood than this '+figures[id].toLowerCase()+' needs. Chalk is marked for '+HEWCHUNK[id]+' — you cannot ruin it. '+what,
+  '<div id="chops">'+Array.from({length:total2},(_,i)=>'<i class="'+(i<n?'ok':'')+'"></i>').join('')+'</div><p style="margin-top:5px"><b>'+max(0,total2-n)+'</b> slab'+(total2-n===1?'':'s')+' to go</p>')
+  +bigAction('Swing axe','hew','axe','Tap the log or press Space');
  }
  if(mode==='select'){
  let id=previewId,allowed=level()>=unlock[id];
@@ -5970,7 +6188,7 @@ function buildShelves(){
  let row=floor(i/3)%2,col=i%3,x=(i<6?-1:1)*(3.64+(col-1)*.61);
  if(v.half)decodeHalf(v.half,shelfField);else shelfField.set(legacyField(v));
  const wear=[200,round(255*(1-(v.smooth??70)/100)),round(255*(v.oil??85)/100)];
- let o=mesh(shelves,geoFrom(meshWhole(shelfField,2,false,wear)),woodMaterial(v.wood,makeLog(v.wood,v.seed||(7+i))),x,1.588+row*.84,-.617,.343,.343,.343);o.rotation.y=PI
+ let o=mesh(shelves,geoFrom(meshWhole(shelfField,2,false,wear)),woodMaterial(v.wood,makeLog(v.wood,v.seed||(7+i))),x,1.588+row*.84,-.617,...Array(3).fill(.343*(v.hewn?FIGSCALE[v.id]:1)));o.rotation.y=PI
  });
  upgrade.visible=!!state.bench
 }
@@ -5987,7 +6205,7 @@ function selectFigure(n){
 }
 function beginPiece(){
  if(mode!=='select'||level()<unlock[previewId]||state.logs[state.wood]<=0)return;
- state.logs[state.wood]--;state.piece={wood:state.wood,id:previewId,seed:1+floor(Math.random()*1e6),clean:0,tears:0,breaks:0,angle:0};mode=state.phase='carve';tool='knife';pressure=1;clearFX();loadJob();refreshHUD();save()
+ state.logs[state.wood]--;state.piece={wood:state.wood,id:previewId,seed:1+floor(Math.random()*1e6),clean:0,tears:0,breaks:0,angle:0,hew:0};mode=state.phase='hew';tool='knife';pressure=1;clearFX();loadJob();hewSetup();refreshHUD();save()
 }
 function openDialog(name){
  stopInputs();dialog=name;let html='',title='',l=level(),s=state;
@@ -5997,9 +6215,9 @@ function openDialog(name){
  title=started?'Carver’s journal':'Timber Hollow';
  if(started){html='<p>Level '+l+'  ·  '+s.xp+(l<thresholds.length?' / '+thresholds[l]:'')+' XP  ·  '+s.coins+' coins</p><p>'+s.count+' finished  ·  Best quality '+s.best+' / 100</p>';
  if(l<6)html+='<p>Next up  ·  '+unlocks(l+1)+'</p>';html+=full('Resume','close','');
- if(['select','walk','carve','result'].includes(mode))html+=full('Supplies & upgrades','shop')+full('Display shelves','shelf');
+ if(['select','walk','carve','result','hew'].includes(mode))html+=full('Supplies & upgrades','shop')+full('Display shelves','shelf');
  if(mode==='select')html+=full('Leave the bench','leave');
- if(mode==='carve')html+=full('Discard this carving','discard');
+ if(mode==='carve'||mode==='hew')html+=full('Discard this carving','discard');
  }
  html+=full('How to play','help')+full('Sound & vibration','audio');
  if(started)html+=full('Start over','reset');
@@ -6045,6 +6263,7 @@ function command(c){
  case 'close':closeDialog();break;
  case 'mute':s.muted=!s.muted;applyMute();save();openDialog('audio');break;
  case 'chop':swingAxe();break;
+ case 'hew':swingHew();break;
  case 'lift':break;
  case 'go':walkAction();break;
  case 'prev':case 'next':k=(previewId+(c==='prev'?8:1))%9;chooseDesign(k);break;
@@ -6055,7 +6274,7 @@ function command(c){
  case 'peek':break;
  case 'pattern':$('patCard')?.classList.toggle('big');break;
  case 'display':case 'sell':transact(c==='display');break;
- case 'leave':case 'drop':s.piece=null;closeDialog();goWalk();break;
+ case 'leave':case 'drop':s.piece=null;hewAxe.visible=hewBlock.visible=chalkGroup.visible=false;closeDialog();goWalk();break;
  case 'choose':chooseStock();break;
  case 'tools':case 'bench':{
  let cost=c==='tools'?22:72;if(!s[c]&&s.coins>=cost&&level()>=(c==='tools'?2:3)){
@@ -6084,7 +6303,7 @@ const carryDisplay=log(world,0,0,0,1.15,.158);carryDisplay.visible=false;
 let moving=0,walking=false,lastFootstep=0,slotEffect=-1,aim=V(),cutDelay=0,dustClock=0,pauseFrames=0;
 const inside=()=>state.z<.4&&state.z>-9.05&&abs(state.x+1)<5,atBench=()=>inside()&&state.z< -3.4&&abs(state.x+1)<4.3;
 function setScene(){
- buildShelves();workBase.visible=['carve','select','result'].includes(mode);cutDelay=0;
+ buildShelves();workBase.visible=['carve','select','result','hew'].includes(mode);cutDelay=0;if(mode!=='hew'){hewAxe.visible=false;hewBlock.visible=false;chalkGroup.visible=false}
  if(mode==="buck"&&state.sawn===1){sawAnim=1;trunkBase.position.y=.909}
  if(mode==='walk')jack.position.set(state.x,0,state.z);
  else jack.position.set(-.68,0,10);
@@ -6233,7 +6452,7 @@ function stopInputs(){keys={};sawing=false;lookTouch=null;walkStick=null;spinTou
  if(stroke)endStroke();carvePtrs.clear();orbit=null;pinch=null
 }
 function mainAction(){
- if(mode==='chop')swingAxe();else if(mode==='lift')liftLog();else if(mode==='walk')walkAction();else if(mode==='home')startGame(!!savedData);else if(mode==='select')beginPiece()
+ if(mode==='hew')swingHew();else if(mode==='chop')swingAxe();else if(mode==='lift')liftLog();else if(mode==='walk')walkAction();else if(mode==='home')startGame(!!savedData);else if(mode==='select')beginPiece()
 }
 function updateStick(e){
  let el=$('stick');if(!el)return;let b=el.getBoundingClientRect(),x=(e.clientX-b.x-b.width/2)/(b.width*.34),y=(e.clientY-b.y-b.height/2)/(b.height*.34),m=max(1,hypot(x,y));walkStick.dx=x/m;walkStick.dy=y/m;
@@ -6254,6 +6473,7 @@ document.addEventListener('pointerdown',e=>{
  if(mode==='lift'){liftLog();return}
  if(mode==='buck'){sawing=id;return}
  if(mode==='carve'){carveDown(e);return}
+ if(mode==='hew'){swingHew();return}
  if(mode==='select'||mode==='result')rotationDrag={id,x,y}
 });
 document.addEventListener('pointermove',e=>{
@@ -6332,7 +6552,7 @@ function frameLoop(now){
  let elapsed=last?(now-last)/1000:.016;last=now;delta=min(.105,elapsed);
  if(dialog||document.hidden)delta=0;
  t+=delta;frame++;
- let benchMode=['carve','select','result'].includes(mode);
+ let benchMode=['carve','select','result','hew'].includes(mode);modelRoot.position.y=mode==='hew'?.145:0;
  setRenderMode(benchMode);
  if(cam.view?.enabled&&!benchMode)cam.clearViewOffset();
  carryDisplay.visible=false;jack.visible=underJack.visible=mode!=='walk'&&!benchMode;workBase.visible=benchMode;
@@ -6343,8 +6563,9 @@ function frameLoop(now){
  const c0=performance.now();strokeTick(delta);flushChunks(stroke?7:12);perfCarve.push(performance.now()-c0);if(perfCarve.length>240)perfCarve.shift();
  if(metricsDue&&t>metricsDue&&!stroke){metricsDue=0;computeMetrics(true);updateBenchHUD()}
  wet=max(0,wet-delta*.045);pieceMat.userData.u.uWet.value=wet;
- }else if(!rotationDrag)angle+=delta*(mode==='select'?.157:.341);
- benchCamera(mode);if(mode==='carve')updateHands(delta)
+ }else if(mode==='hew')updateHew(delta);
+ else if(!rotationDrag)angle+=delta*(mode==='select'?.157:.341);
+ benchCamera(mode);if(mode==='carve')updateHands(delta);if(mode==='hew')updateHewPoseOnly()
  }else if(mode==='walk'){walk(delta);cam.updateProjectionMatrix();if(t-lastSave>2.5){lastSave=t;save()}}
  else{treeAction(delta);cam.updateProjectionMatrix()}
  if(t>musicTimer&&!dialog){sound(inside()?'shopCreak':'birds',inside()?.37:.56);musicTimer=t+rand(5.2,12)}
