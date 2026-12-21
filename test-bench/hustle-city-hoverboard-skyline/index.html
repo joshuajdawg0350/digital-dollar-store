@@ -316,7 +316,7 @@ function land(){
 function inRider(x,y){
  // A finger-sized margin follows the moving torso, arms, legs and actual deck.
  const p=lastRider;
- const h=p.h,pad=clamp(h*.113,17,34);
+ const h=p.h/riderScale,pad=clamp(h*.113,17,34);
  const toScreen=node=>project(node.getWorldPosition(V()));
  function close(a,b,r){
   let u=b.x-a.x,v=b.y-a.y;
@@ -788,6 +788,14 @@ function outlineUV(s){
  if(points[0].distanceTo(points[points.length-1])<.1)points.pop();
  return points
 }
+// A board travels along -Z of the local road frame. +Z is the tail.
+// Source nose, deck centre, lateral scale, jet position, photo slope and skew.
+const mount=[
+ [1,.006,2.02,1.29,.021,-.08], [1,.060,1.92,1.25,-.033,.16], [1,.005,1.97,1.27,.009,-.13],
+ [1,.008,2.06,1.22,.033,-.14], [-1,.025,2.24,1.27,.063,-.28], [1,.025,2.18,1.30,.062,-.20],
+ [1,.040,1.79,1.41,-.077,.47], [1,.043,1.80,1.32,-.046,.34], [1,.030,2.02,1.34,-.021,.22], [1,.010,2.12,1.34,-.021,.15]
+];
+const riderScale=.90,boardScale=.73;
 function makeDeck(id){
  const d=group(deck),im=bag['b'+id+'thumb'],map=tex(im);
  map.anisotropy=Math.min(gl.capabilities.getMaxAnisotropy(),8);
@@ -808,23 +816,21 @@ function makeDeck(id){
  }
  for(let f of base)split(...f);
  const shell=[],uv=[],lower=[],thickness=.022;
- const dir=-.284,seat=.079,ax=.846;
+ const [endSign,center,girth,jet,slope,skew]=mount[id],seat=.079;
  for(let p of points){
    const dx=p.x-cx,dy=p.y-cy;
    const u=(dx*cos(angle)+dy*sin(angle))*sc,v=(-dx*sin(angle)+dy*cos(angle))*sc;
-   let U=u*cos(dir)-v*sin(dir),Vv=u*sin(dir)+v*cos(dir);
+   // Lift the foreshortened deck into its own longitudinal frame. Both
+   // axes turn together so logos remain unmirrored. UVs stay on source pixels.
+   const w=v-center-slope*u;
+   const side= Math.max(0, w-.224);
+   let X=-endSign*girth*(w-.78*side+.32*Math.max(0,-.25-w));
+   let Z=endSign*(u-skew*clamp(w,-.3,.35));
    const end=Math.max(0,abs(u)-.83);
-   let dh=.10*end*end-.016*end-Math.max(0,v-front*sc)*.84+Math.max(0,-v-rear*sc)*.34;
-   if(id===6)dh+=.23*smooth(.57,1.03,u)*(1-smooth(-.04,.22,v));
-   if(id===1)dh+=.09*smooth(.6,1.13,u)*(1-smooth(-.2,.15,v));
-   if(id===3||id===9)dh+=.065*end;
-   // Inverse capture projection in the deck's local frame. The model then
-   // follows the same animated transform through carves, rotations and flips.
-   const D=5.49,h=2.345;
-   let z=D*(Vv+dh)/(h+Vv);
-   z=clamp(z,-1.64,1.31);
-   let x=U*(1-z/D),y=seat+h*z/D-Vv*(1-z/D);
-   let X=cos(ax)*x+sin(ax)*z,Z=cos(ax)*z-sin(ax)*x;
+   let y=seat+.054*end*end-Math.max(0,w-.23)*.57*smooth(.20,.32,w)+.16*Math.max(0,-v-rear*sc);
+   if(id===6)y+=.125*smooth(.58,1.04,u)*(1-smooth(-.12,.31,v))*(1-.80*smooth(1.24,1.74,u));
+   if(id===1)y+=.10*smooth(.6,1.13,u)*(1-smooth(-.2,.15,v));
+   if(id===3||id===9)y+=.06*end;
    shell.push(X,y,Z);
    lower.push(X*.973,y-thickness,Z*.975);
    uv.push(p.x/im.width,1-p.y/im.height)
@@ -852,9 +858,9 @@ function makeDeck(id){
  mesh(rim,tx,border,0xe0e5f5);
  d.userData.art=boards[id];return d
 }
-let decks=[],riderPivot;
+let decks=[],riderPivot,boardFrame;
 function initPilot(){
- riderPivot=group(scene);player=group(riderPivot);foil=group(player);activePilot=group(foil);deck=group(foil,0,-.94,0);tip=group(deck,0,0,1.24);beacon=group(foil,0,.12,0);
+ riderPivot=group(scene);player=group(riderPivot);boardFrame=group(player);foil=group(boardFrame);activePilot=group(foil);deck=group(boardFrame,0,-.94,0);deck.scale.setScalar(boardScale);tip=group(deck,0,0,1.24);beacon=group(foil,0,.12,0);
  let shadow=paint(128,128,c=>{
   let g=c.createRadialGradient(64,64,2,64,64,63);g.addColorStop(0,'#000416fa');g.addColorStop(.56,'#00091ec7');g.addColorStop(1,'#00031600');c.fillStyle=g;c.fillRect(0,0,128,128)
  });
@@ -872,21 +878,21 @@ function refreshPilot(){
  rigCache[rider]??=buildSuit(rider);decks[board]??=makeDeck(board);
  rigCache.forEach((r,i)=>r.suit.visible=i===rider);
  decks.forEach((m,i)=>m.visible=i===board);
- poses=rigCache[rider];flame.material.color.set(colors[board])
+ poses=rigCache[rider];flame.material.color.set(colors[board]);tip.position.set(0,.015,mount[board][3])
 }
 function animatePilot(a0,scale,offset){
  const {spine,chest,head,limbs,pony}=poses,t=S.t,s=S.s,turn=S.lean,grab=S.grab;
  let f=S.air?S.rot:0,a=(f*f*(3-2*f)*.65+f*.35)*tau,move=S.trick,jump=S.air?sin(f*pi):0;
  let crouch=.039*sin(t*5)+S.tuck*.33+S.squash*.29+grab*.334+jump*.19+S.grind*.118;
  crouch=clamp(crouch,-.04,.45);
- const pitch=0,yaw=0,lift=.315+.044*sin(t*4.7)+S.lift;
+ const pitch=0,yaw=0,lift=(.315+.044*sin(t*4.7)+S.lift)/riderScale;
  const tilt=.846+.058*sin(2*t)-turn*.29+.56*S.grind,crash=S.bail/.8;
  riderPivot.position.copy(at(a0,offset,.027));
- riderPivot.quaternion.setFromRotationMatrix(axes(a0));riderPivot.scale.setScalar(scale);
+ riderPivot.quaternion.setFromRotationMatrix(axes(a0));riderPivot.scale.setScalar(scale*riderScale);
  player.position.set(0,lift+.94,0);
  player.rotation.order='YXZ';player.rotation.set(pitch+(move==='Frontflip'?-a:move==='Backflip'?a:0)+(move==='Ollie'||move==='High ollie'||move==='Ramp air'?.32*jump:0),yaw+(move==='360 spin'||move==='720 spin'?S.dir*a*(move==='720 spin'?2:1):0)-turn*.15,-turn*.29+S.wall*1.07+crash*sin(t*28)*.67);
- foil.rotation.order='YXZ';foil.rotation.y=-tilt+.055*sin(t*2.1);foil.rotation.x=.43*S.manual;foil.rotation.z=S.bail?crash*.72:0;
- deck.rotation.z=(move==='Kickflip'?a:move==='Heelflip'?-a:0);deck.position.y=-.94-.097*jump;deck.rotation.x=.042*sin(t*3.1)+.06*S.tuck;
+ foil.rotation.order='YXZ';foil.rotation.y=-tilt+.055*sin(t*2.1);boardFrame.rotation.set(.43*S.manual,0,S.bail?crash*.72:0,'YXZ');
+ deck.rotation.z=(move==='Kickflip'?a:move==='Heelflip'?-a:0);deck.position.y=-.94+.079*(1-boardScale)-.097*jump;deck.rotation.x=.042*sin(t*3.1)+.06*S.tuck;
  let hip=V(.015+turn*.095+.07*grab,-.015-crouch-.28*crash,.098*S.manual);
  spine.position.copy(hip);chest.rotation.order='YXZ';chest.rotation.set(-.14-crouch*.68-.34*grab,1.008+.11*sin(4*t)-.17*turn,turn*-.16-.14*grab+.21*crash);
  head.rotation.set(.098+crouch*.37,-.64-turn*.22,-turn*.12);
@@ -894,10 +900,12 @@ function animatePilot(a0,scale,offset){
  spine.updateMatrixWorld(true);
  for(let limb of limbs){
   let {k,leg,shin,upper,lower,knee,elbow,palm,shoe}=limb;
-  let h=hip.clone().add(V(-k*.077,0,k*.149)),foot=V(k*.029,-.861+.109*jump-.018*k*sin(3.1*t),k*.639);
-  let joint=V(-.208-crouch*.31+.083*turn,foot.y+.415+.08*jump,k*(.516+crouch*.31)+.12*S.manual);
+  let h=hip.clone().add(V(-k*.077,0,k*.149));
+  const footZ=k*(board===6?.397:.443)-(board===6?.07:0);
+  let foot=V(-k*.118,-.861+.109*jump-footZ*sin(deck.rotation.x),footZ).applyAxisAngle(Yaxis,-foil.rotation.y);
+  let joint=V(.52*foot.x-.161-crouch*.29+.074*turn,foot.y+.416+.09*jump,.58*foot.z+k*(.185+crouch*.18)+.12*S.manual);
   knee.position.copy(joint);bone(leg,h,joint);bone(shin,joint,foot.clone().add(V(0,.121,0)));
-  shoe.position.copy(foot);shoe.rotation.y=1.22-k*.29;
+  shoe.position.copy(foot);shoe.rotation.y=.74+k*.21-foil.rotation.y;
   let shoulder=V(-k*.302,.49,0).applyMatrix4(chest.matrix).add(hip);
   let bob=.077*sin(t*4+k*3)+turn*k*.24,hand=shoulder.clone().add(V(-k*.242-.149,-.263+bob+.15*S.manual+.33*jump+.27*S.grind,k*(.42+.101*jump)));
   if(k===1)hand.lerp(V(-.34,-.875,.14),grab);
@@ -908,8 +916,8 @@ function animatePilot(a0,scale,offset){
  for(let m of [shade,flame]){
    m.visible=true;
    m.position.copy(at(a0,offset,m===flame?.052:.044));
-   m.quaternion.copy(riderPivot.quaternion);m.rotateY(-tilt);m.rotateX(-pi/2);
-   m.scale.setScalar(scale)
+   m.quaternion.copy(riderPivot.quaternion);m.rotateX(-pi/2);
+   m.scale.setScalar(scale*riderScale*boardScale)
  }
  shade.material.opacity=.95/(1+S.lift*.36);flame.material.opacity=.6/(1+S.lift*.9)
 }
@@ -983,11 +991,11 @@ function bloom(x,y,size,hue,amount=1){
 }
 function detailFX(dt,focal){
  ctx.clearRect(0,0,W,H);ctx.save();ctx.globalCompositeOperation='lighter';
- let h=lastRider.h,feet=project(tip.getWorldPosition(V())),intense=S.boost>0||S.hold==='Accelerate';
+ let h=lastRider.h,intense=S.boost>0||S.hold==='Accelerate';
  if(!S.air&&S.bail===0){
   let tail=lastRider.h*(intense?.97:.54);
   for(let j of [-1,1]){
-   let x=feet.x+j*h*.105,y=feet.y,drop=tail*(1+.1*sin(52*S.t+j));
+   const nozzle=project(deck.localToWorld(V(j*.218,.04,tip.position.z)));let x=nozzle.x,y=nozzle.y,drop=tail*(1+.1*sin(52*S.t+j));
    let m=ctx.createLinearGradient(x,y,x,y+drop);m.addColorStop(0,colors[board]);m.addColorStop(1,colors[board]+'00');
    let z=x+(j*.155-S.lean*.5)*drop;
    ctx.globalAlpha=.52;ctx.fillStyle=m;ctx.beginPath();ctx.moveTo(x-.056*h,y);ctx.lineTo(x+.056*h,y);ctx.lineTo(z,y+drop);ctx.fill();
@@ -1057,12 +1065,12 @@ function drawScene(dt){
  cam.fov=360/pi*Math.atan(.5/fy);cam.updateProjectionMatrix();cam.updateMatrixWorld();
  let actorSize=menuMode?(handset?Math.min(.46,(board===6?.351:.383)*W/renderH):.506):SH;
  animatePilot(a,actorSize,offset);
- if(menuMode){foil.rotation.y+=.13*sin(1.75*demoClock);player.rotation.y+=.22*sin(.96*demoClock)}
+ if(menuMode){player.rotation.y+=.13*sin(1.75*demoClock)+.22*sin(.96*demoClock)}
  drawRings();for(let {mesh,a,b} of edgeFx)mesh.visible=S.dist>=a-92&&S.dist<=b+5;
  traffic(t);
  drawCity(t);
  const focal=renderH*fy;
- const center=project(beacon.getWorldPosition(V())),h=focal*actorSize*2.5/(arm+.05);
+ const center=project(beacon.getWorldPosition(V())),h=focal*actorSize*riderScale*2.5/(arm+.05);
  lastRider={x:center.x,y:center.y,w:h*1.07,h};
  if(mode==='running')detailFX(dt,focal);
  if(mode==='running'&&dt>0){
@@ -1328,7 +1336,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 -->
-
 <audio id="shadow-beat" src="shadow.mp3" loop preload="auto"></audio>
 <div id="music-credit" style="position:fixed;left:50%;transform:translateX(-50%);bottom:2px;z-index:9999;font:9px/1.2 system-ui,sans-serif;color:#cfe9ff;background:rgba(0,0,10,.55);padding:2px 7px;border-radius:8px;white-space:nowrap;pointer-events:auto">Music: &ldquo;Shadow Trap Anthem&rdquo; by <a href="https://budgetpixel.com/background-music/shadow-trap-anthem-b5d14807" target="_blank" rel="noopener" style="color:#8fd8ff">BudgetPixel AI</a> &mdash; CC BY 4.0 (looped)</div>
 <script>
