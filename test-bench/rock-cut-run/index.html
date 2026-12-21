@@ -8,6 +8,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#04060a;color:#fff;fon
 #vid{position:absolute;object-fit:cover;object-position:50% 40%;will-change:transform;background:#000}
 #sheen{position:absolute;pointer-events:none;background:linear-gradient(112deg,transparent 18%,rgba(190,225,255,.10) 34%,rgba(255,255,255,.16) 40%,rgba(160,210,255,.05) 48%,transparent 62%),linear-gradient(180deg,rgba(180,220,255,.10),transparent 22%,transparent 82%,rgba(0,0,0,.18))}
 #topcover{position:absolute;left:0;right:0;top:0;background:linear-gradient(180deg,#05070a,#0b0f15);pointer-events:none}
+#hood{position:absolute;pointer-events:none;will-change:transform;filter:brightness(.92) saturate(1.02) drop-shadow(0 4px 6px rgba(0,0,0,.45))}
 #cockpit{position:absolute;pointer-events:none;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55))}
 .screen{position:absolute;overflow:hidden;background:radial-gradient(130% 160% at 50% 0%,#0a2c4d 0%,#041426 48%,#02070f 100%);box-shadow:inset 0 0 0 1px rgba(90,200,255,.35),inset 0 0 22px rgba(0,120,220,.35);pointer-events:none}
 #cluster{border-radius:6% 6% 4% 4%/14% 14% 10% 10%;display:flex;flex-direction:column;padding:.30em .20em .10em}
@@ -72,7 +73,7 @@ p{line-height:1.45;color:#e3eef7}.how{display:flex;gap:8px;justify-content:cente
 </style></head><body>
 <div id="stage">
  <video id="vid" src="assets/track.mp4" preload="auto" muted playsinline></video>
- <div id="gate"></div><div id="sheen"></div><div id="topcover"></div>
+ <img id="hood" src="assets/hood.webp" alt=""><div id="gate"></div><div id="sheen"></div><div id="topcover"></div>
  <img id="cockpit" src="assets/cockpit.webp" alt="">
  <div id="cluster" class="screen">
     <div id="rpmwrap"><div id="rpm"></div></div>
@@ -166,8 +167,10 @@ function layout(){
  else{L.s=Math.max(W/2048,H/1152)*1.10;L.x=(W-2048*L.s)/2-40*L.s;L.y=-70*L.s;if(L.y+1152*L.s<H)L.y=H-1152*L.s}
  place('cockpit',0,0,2048,1152);$('topcover').style.height=Math.max(0,L.y+2)+'px';
  // road behind glass: box runs behind headliner+dash so the art masks it clean
- const v=$('vid');v.style.left=IX(34)+'px';v.style.top=IY(-232)+'px';v.style.width=1980*L.s+'px';v.style.height=(1980/2.586)*L.s+'px';
+ const v=$('vid');v.style.left=IX(34)+'px';v.style.top=IY(-302)+'px';v.style.width=1980*L.s+'px';v.style.height=(1980/2.586)*L.s+'px';
  place('sheen',120,90,1830,470);
+ // black hood + raised center scoop over the dash, dash art masks its near edge
+ place('hood',116,420,1816,152);
  // live screens, measured off the art pixels
  const cl=place('cluster',428,542,368,134); cl.style.fontSize=(134*L.s*.52)+'px';
  
@@ -243,6 +246,8 @@ requestAnimationFrame(frame);let dt=Math.min(.05,(now-last)/1000);last=now;
  // view: real pan/lean with lane + speed shake
  const shake=state==='race'&&speed>105?(Math.random()-.5)*2.2:0;
  vid.style.transform=`translate(${-lane*58*L.s}px,${shake}px) rotate(${-steer*.7}deg) scale(${1.03+clamp(speed,0,146)/146*.05})`;
+ {const sp=clamp(speed,0,146)/146, vib=state==='race'?Math.sin(now/28)*1.6*sp+Math.sin(now/91)*2.2*sp:0;
+  $('hood').style.transform=`translate(${-steer*7*L.s}px,${(vib+sp*3)*L.s}px) rotate(${steer*.18}deg)`}
  $('wheel').style.transform=`rotate(${steer*92+lane*20}deg)`;
 }
 requestAnimationFrame(frame);
