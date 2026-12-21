@@ -158,6 +158,14 @@
   .proofband p{color:var(--body);margin:.3rem 0;line-height:1.6}
   .proofband a{color:var(--eb-bright);font-weight:700}
   footer{margin-top:3rem;border-top:1px solid var(--line);padding:1.6rem 1.1rem 2.4rem;text-align:center;color:var(--muted)}
+
+  /* ---------- cart-bar clearance (2026-12-21) ----------
+     The shared cart bar (#dds-cart-bar, ../assets/cart.css) is position:fixed
+     at the bottom of the screen. Give the page enough bottom room that every
+     card and PLAY button can always be scrolled fully clear of it, and make
+     anchor jumps (#passPanel) land clear of it too. */
+  body{padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))}
+  html{scroll-padding-bottom:132px}
   footer .visit{color:#fff;font-weight:800;font-size:1.05rem}
   footer a{color:var(--eb-bright)}
 </style>
@@ -266,7 +274,7 @@
     </article>
 
     <article class="cab">
-      <img class="cover" src="assets/golf-clubhouse-cover.webp" alt="Hustle City Mini Golf — the game's title screen" width="780" height="272" loading="lazy">
+      <img class="cover" src="assets/golf-cover-wide.webp" alt="Hustle City Mini Golf — title art over the Hustle City skyline" width="780" height="272" loading="lazy">
       <div class="body"><h3>Hustle City Mini Golf</h3>
       <p>3D mini golf under the Hustle City skyline. Nine holes, ten Hustle City obstacles, aim a full 360&deg;, and tap SKIP to skip the walk between holes. Playable here with the day pass, not sold on its own.</p>
       <div class="doors">
