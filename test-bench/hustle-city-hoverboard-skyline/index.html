@@ -165,12 +165,12 @@ const gestures=[
  ['M2 12h20M7 7l-5 5 5 5M17 7l5 5-5 5','Carve','Drag left or right. Release to cruise.'],
  ['M12 22V3m-6 6 6-6 6 6','Accelerate','Drag up and keep holding.'],
  ['M12 2v15m-6-6 6 6 6-6M5 21h14','Charge','Drag down and hold. Release to launch.'],
- ['M12 21v-8m-5 4 5-5 5 5M5 8l7-5 7 5','Ollie','Tap or give a short upward flick.'],
- ['M20 20 4 4m0 11V4h11','Kickflip','Flick diagonally up-left.'],
- ['M4 20 20 4M9 4h11v11','Heelflip','Flick diagonally up-right.'],
+ ['M12 21v-8m-5 4 5-5 5 5M5 8l7-5 7 5','Jump','Lift your finger up fast.'],
+ ['M20 20 4 4m0 11V4h11','Trick','Tap the rider.'],
+ ['M4 20 20 4M9 4h11v11','Link tricks','Tap again in the air for the next trick.'],
  ['M2 12h20m-7-6 7 6-7 6','360 spin','Flick quickly sideways and release.'],
  ['M20 9a8.5 8.5 0 1 0 0 7m-6-7h6V3','720 spin','Draw one quick circle in either direction.'],
- ['M12 22V3m-6 5 6-6 6 6M6 15l6-6 6 6','Frontflip','Flick straight up, far and fast.'],
+ ['M12 22V3m-6 5 6-6 6 6M6 15l6-6 6 6','High jump','Flick up far and fast.'],
  ['M12 2v19M6 9l6 6 6-6M6 16l6 6 6-6','Backflip','Flick straight down and release.'],
  ['M4 19 21 8M7 12l4-7 3 6 5 1','Manual','Hold still on the rider while cruising.'],
  ['M7 4v8m3-10v9m4-7v7m3-5v9c0 8-8 7-10 4L3 12l4 2','Grab','Jump, then press and hold the rider in the air.'],
@@ -205,7 +205,7 @@ function beginRun(){
  if(!ready||mode==='running')return;
  mode='running';mouse=null;panel(true);view.style.cursor='default';
  try{ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume().catch(()=>{})}catch{}
- initState();refreshPilot();fit();feedback('Touch the rider','DRAG TO CARVE   /   TAP TO JUMP',2.75);prev=performance.now();
+ initState();refreshPilot();fit();feedback('Touch the rider','FLICK UP TO JUMP   /   TAP TO TRICK',2.75);prev=performance.now();
  drawScene(0);showHud()
 }
 function endRun(){
@@ -227,7 +227,7 @@ function showHud(){
 }
 let demoClock=0;
 function update(now){
- let dt=clamp((now-prev)/1000,0,.28);
+ let dt=clamp((now-prev)/1000,0,.1);
  if(mode==='menu'&&dt<1/31){frameId=requestAnimationFrame(update);return}
  prev=now;
  if(mode==='running'){
@@ -282,7 +282,7 @@ function reward(points){
 }
 function burst(type,n){
  for(let k=0;k<n;k++){
-  let a=Math.random()*tau,v=(.4+Math.random()*.9);
+  let a=Math.random()*tau,v=(.4+Math.random()*.9)*(type==='ring'?2.1:1);
   S.dust.push({type,t:0,x:lastRider.x,y:lastRider.y+lastRider.h*(type==='ring'?.1:.44),vx:cos(a)*v,vy:sin(a)*v,life:.25+Math.random()*.35})
  }
 }
@@ -369,11 +369,21 @@ view.addEventListener('pointerup',e=>{
  if(loop&&dt<2.65){S.aim=p.base;jump('720 spin',loop);return}
  if(dt>.36&&(held==='Grind'||held==='Wall ride'))return;
  if(y>22*unit&&dy>0&&y>x*.8&&dt>=.37&&!p.wasAir){jump('High ollie',1,Math.max(.38,charge));return}
- if(dt<.32&&p.len<20*unit&&!p.wasAir){jump('Ollie');return}
+ if(dt<.35&&p.len<22*unit){
+  // Joshua's controls: TAP = trick. Tap again in the air to link the next trick.
+  const moves=['Kickflip','360 spin','Heelflip','720 spin'];
+  S.tapN=(S.tapN||0)+1;if(S.air)S.trick='';
+  jump(moves[(S.tapN-1)%moves.length],S.tapN%2?1:-1);
+  S.period=Math.min(S.period,.62);S.aim=p.base;return
+ }
  if(p.len<20*unit)return;
- if(dt>.36&&!(dt<.54&&dy<-18*unit&&x>19*unit&&y>x*.37&&x>y*.34))return;
- if(dy<-18*unit&&x>19*unit&&y>x*.37&&x>y*.34)jump(dx<0?'Kickflip':'Heelflip');
- else if(y>=x*.85&&y>20*unit)jump(dy>0?'Backflip':y>76*unit?'Frontflip':'Ollie');
+ if(dy<-20*unit&&y>=x*.55){
+  // Lift your finger up = jump (holding up accelerates; letting go jumps).
+  if(!S.air)jump(y>95*unit?'High ollie':'Ollie');
+  S.aim=p.base;return
+ }
+ if(dt>.4)return;
+ if(y>=x*.85&&y>20*unit&&dy>0)jump('Backflip');
  else if(x>=35*unit&&dt<.33)jump('360 spin',sgn(dx));
  else{S.aim=clamp(p.base+dx*1.62/Math.min(W*.65,H*.66),-MAXX,MAXX);return}
  S.aim=p.base
@@ -387,7 +397,7 @@ function step(dt){
  let still=active&&x<17&&abs(up)<18;
  if(active&&x<=10&&p.len>10)S.aim=p.base;
  if(carve)S.aim=clamp(p.base+p.dx*1.62/Math.min(W*.65,H*.66),-MAXX,MAXX);
- const target=(S.bail?.62:1)+(full?.16:0)+(S.boost>0?.116:0)-(down?.095:0)+(speedStat-7)*.009;
+ const target=(S.bail?.62:1.22)+(full?.22:0)+(S.boost>0?.38:0)-(down?.095:0)+(speedStat-7)*.009;
  S.drive=decay(S.drive,target,3.8,dt);
  const old=S.dist;
  S.pathT=Math.min(span,S.pathT+dt*S.drive);S.dist=anchor(S.pathT).dist;S.s=S.dist-firstD;
@@ -426,11 +436,11 @@ function step(dt){
  }
  if(!S.bail){
   S.score+=(S.dist-old)*1.16;
-  while(S.idx<circles.length&&circles[S.idx].d<S.dist-1)S.idx++;
-  for(let j=S.idx;j<circles.length&&circles[j].d<S.dist+1.12;j++){
-   let c=circles[j];if(c.hit||abs(S.x-c.x)>.372||abs(S.lift*SH+.55-c.y)>.61)continue;
+  while(S.idx<circles.length&&circles[S.idx].d<S.dist-.3)S.idx++;
+  for(let j=S.idx;j<circles.length&&circles[j].d<S.dist+2.4;j++){
+   let c=circles[j];if(c.hit||abs(S.x-c.x)>.40||abs(S.lift*SH+.55-c.y)>.65)continue;
    c.hit=true;S.count++;S.chain++;S.lastRing=t;S.score+=(35+Math.min(S.chain,12)*5)*S.combo;S.flash=1;ping();burst('ring',10);
-   if(S.chain%5===0){S.boost=2.24;reward(125);tone(316,1250,.35,.06,0,'triangle');if(S.notice<t+.18&&!S.air)feedback('Ring rush',S.chain+' IN A ROW  /  SPEED UP',.8)}
+   if(S.chain%5===0){S.boost=3;reward(125);tone(316,1250,.35,.06,0,'triangle');if(S.notice<t+.18&&!S.air)feedback('TURBO BOOST',S.chain+' RINGS IN A ROW',.95)}
   }
  }
 }
@@ -942,12 +952,12 @@ function drawRings(){
  if(mode==='running')for(let i=Math.max(S.idx,0);i<circles.length;i++){
   let c=circles[i],d=c.d-S.dist;
   if(d>105)break;
-  if(c.hit||d<-1)continue;
+  if(c.hit||d<-.25)continue;
   let angle=2.25*S.t+.61*c.spin;
   // Ease through face-on views while spinning around the local vertical.
   itemPlacement.position.copy(at(c.a,c.x,c.y+.031*sin(4*S.t+c.spin)));
   itemPlacement.quaternion.setFromRotationMatrix(axes(c.a));itemPlacement.rotateY(angle-.24*sin(2*angle));
-  itemPlacement.scale.setScalar((mode==='running'?.382:.26)*smooth(105,64,d)*smooth(-1,.01,d));
+  itemPlacement.scale.setScalar((mode==='running'?.382:.26)*smooth(105,64,d)*smooth(-.25,.01,d));
   itemPlacement.updateMatrix();
   for(let {mesh,z,rev} of hoops){
    localRot.makeTranslation(0,0,z);if(rev)localRot.multiply(new T.Matrix4().makeRotationY(pi));
@@ -1056,7 +1066,7 @@ function drawScene(dt){
  let offset=menuMode?0:S.x;
  const q=anchor(a.dist-arm,14);
  let lift=SH*S.lift;
- cam.position.copy(at(q,offset*(portrait?.52:.22),1.37+.016*sin(t*3.25)+.57*lift));
+ cam.position.copy(at(q,offset*(portrait?.52:.22),1.37+.007*sin(t*3.25)+.57*lift));
  let aiming=a.f.clone().lerp(q.f,.66).normalize();
  let ref=menuMode?(handset?-.267-36/renderH:-.05):portrait?.048:-.012;
  forward.lerp(aiming,.65).addScaledVector(a.u,ref-.025*lift);
@@ -1075,7 +1085,7 @@ function drawScene(dt){
  if(mode==='running')detailFX(dt,focal);
  if(mode==='running'&&dt>0){
   slow+=dt>.043?1:dt<.026?-1:0;slow=clamp(slow,0,32);
-  if(slow>=30&&detail>.72){detail-=.14;slow=0;fit()}
+  if(slow>=18&&detail>.68){detail-=.12;slow=0;fit()}
  }
 }
 // Lossless transport. Reassemble the original, interleaved city bytes before loadCity.
