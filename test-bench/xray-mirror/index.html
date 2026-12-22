@@ -26,7 +26,7 @@
     font-size: 14px; min-height: 22px; text-align: center; }
   #controls { max-width: 760px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 10px;
     justify-content: center; padding: 10px 12px 4px; }
-  button { flex: 1 1 100px; max-width: 220px; min-height: 52px; font-size: 16px; font-weight: 700;
+  button { flex: 1 1 90px; max-width: 220px; min-height: 52px; font-size: 15px; font-weight: 700;
     color: #fff; background: #101826; border: 2px solid #2f7bff; border-radius: 10px; cursor: pointer; }
   button.on { background: #2f7bff; }
   button:disabled { opacity: 0.45; cursor: default; }
@@ -49,6 +49,7 @@
 <div id="controls">
   <button id="btnCam">START CAMERA</button>
   <button id="btnLabels" class="on">LABELS: ON</button>
+  <button id="btnSplit">SPLIT: OFF</button>
   <button id="btnSnap" disabled>SNAPSHOT</button>
 </div>
 <p id="privacy">Everything runs right on this device — your camera pictures never leave it.</p>
@@ -69,17 +70,20 @@
   var idleMsg = document.getElementById('idleMsg');
   var btnCam = document.getElementById('btnCam');
   var btnLabels = document.getElementById('btnLabels');
+  var btnSplit = document.getElementById('btnSplit');
   var btnSnap = document.getElementById('btnSnap');
 
   var running = false, stream = null;
   var showLabels = true;
+  var splitView = false;
   var framesProcessed = 0, faceFrames = 0, handFrames = 0;
   var trackersReady = false, trackersLoading = false, trackersFailed = false;
   var faceLandmarker = null, handLandmarker = null;
+  var CONN = null; // {tess, contours} connection lists from the tasks-vision module
   var lastVideoTime = -1;
   var lastDetectAt = 0, detectInterval = 90, lastDetectMs = 0, maxDetectMs = 0, lastDetectError = '';
 
-  var faceState = null;        // smoothed {cx,cy,theta,fw,fh,alpha,lastSeen}
+  var faceState = null;        // {lms: smoothed normalized landmarks, alpha, lastSeen}
   var handStates = {};         // hand index -> smoothed landmarks array
   var labelAnchors = [];       // assembled each render: {x,y,text} in raw image coords
   var handLabelAnchors = [];   // filled by the hand result handler each detection
@@ -95,143 +99,408 @@
     return { x: (x / idxs.length) * w, y: (y / idxs.length) * h };
   }
   function lerp(a, b, t) { return a + (b - a) * t; }
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
 
-  // ---------- skull drawing (unit space: x -0.5..0.5 across temples, y -0.5 forehead top .. 0.5 chin) ----------
-  function drawSkull(g, fs) {
-    g.save();
-    g.globalAlpha = fs.alpha;
-    g.translate(fs.cx, fs.cy);
-    g.rotate(fs.theta);
-    g.scale(fs.fw, fs.fh);
+  // ordered face-oval loop (MediaPipe canonical order)
+  var OVAL = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378,
+    400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109];
+  var LIP_UP = [61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291];
+  var LIP_LO = [291, 375, 321, 405, 314, 17, 84, 181, 91, 146, 61];
+  var JAW = [288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58];
 
-    var grad = g.createLinearGradient(0, -0.55, 0, 0.5);
-    grad.addColorStop(0, 'rgba(130,205,255,0.20)');
-    grad.addColorStop(0.55, 'rgba(60,140,255,0.12)');
-    grad.addColorStop(1, 'rgba(30,90,220,0.10)');
+  // ---------- face geometry ----------
+  function computeGeo(lms, w, h) {
+    var pts = lms.map(function (lm) { return P(lm, w, h); });
+    var eyeNegC = avg(lms, [33, 133, 159, 145], w, h);   // eye on the -r side of the frame
+    var eyePosC = avg(lms, [362, 263, 386, 374], w, h);  // eye on the +r side
+    if (lms.length > 473) { eyeNegC = P(lms[468], w, h); eyePosC = P(lms[473], w, h); }
+    var top = pts[10], chin = pts[152];
+    var O = { x: (top.x + chin.x) / 2, y: (top.y + chin.y) / 2 };
+    var rv = { x: eyePosC.x - eyeNegC.x, y: eyePosC.y - eyeNegC.y };
+    var rl = Math.sqrt(rv.x * rv.x + rv.y * rv.y) || 1;
+    var r = { x: rv.x / rl, y: rv.y / rl };
+    var d = { x: -r.y, y: r.x };
+    if ((chin.x - top.x) * d.x + (chin.y - top.y) * d.y < 0) { d = { x: -d.x, y: -d.y }; }
+    var fw = dist(pts[234], pts[454]) || rl * 2.4;
+    var fh = dist(top, chin) || rl * 3.4;
+    var geo = {
+      pts: pts, O: O, r: r, d: d, fw: fw, fh: fh, theta: Math.atan2(r.y, r.x),
+      eyeNeg: { c: eyeNegC, w: dist(pts[33], pts[133]) },
+      eyePos: { c: eyePosC, w: dist(pts[362], pts[263]) },
+      mouthW: dist(pts[61], pts[291]),
+      noseBridge: pts[168], noseTip: pts[1]
+    };
+    geo.localOf = function (p) {
+      return { u: ((p.x - O.x) * r.x + (p.y - O.y) * r.y) / fw,
+               v: ((p.x - O.x) * d.x + (p.y - O.y) * d.y) / fh };
+    };
+    geo.toPx = function (u, v) {
+      return { x: O.x + r.x * u * fw + d.x * v * fh, y: O.y + r.y * u * fw + d.y * v * fh };
+    };
+    // skull outline: face oval pushed out into a cranium (domed crown, slightly narrow jaw)
+    geo.skull = OVAL.map(function (idx) {
+      var l = geo.localOf(pts[idx]);
+      var su = l.u * 1.17, sv;
+      if (l.v < -0.28) sv = -0.28 + (l.v + 0.28) * 1.72;
+      else sv = l.v * 1.03;
+      if (l.v > 0.25) su *= (1 - (l.v - 0.25) * 0.22);
+      return geo.toPx(su, sv);
+    });
+    // mouth openness 0..1 (inner lip gap relative to mouth width)
+    geo.open = clamp(dist(pts[13], pts[14]) / (geo.mouthW * 0.38), 0, 1);
+    return geo;
+  }
+
+  function smoothPath(g, pts, close) {
+    var n = pts.length, i, mx, my;
+    if (close) {
+      var last = pts[n - 1], first = pts[0];
+      g.moveTo((last.x + first.x) / 2, (last.y + first.y) / 2);
+      for (i = 0; i < n; i++) {
+        var p = pts[i], q = pts[(i + 1) % n];
+        g.quadraticCurveTo(p.x, p.y, (p.x + q.x) / 2, (p.y + q.y) / 2);
+      }
+    } else {
+      g.moveTo(pts[0].x, pts[0].y);
+      for (i = 1; i < n - 1; i++) {
+        mx = (pts[i].x + pts[i + 1].x) / 2; my = (pts[i].y + pts[i + 1].y) / 2;
+        g.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+      }
+      g.lineTo(pts[n - 1].x, pts[n - 1].y);
+    }
+  }
+
+  // ---------- face rendering ----------
+  function drawDomeMesh(g, geo) {
+    // wireframe dome over the cranium: latitude arcs + meridian arcs in skull-local space
+    var A = 0.585, VC = -0.07, B = 0.59;
+    function suMax(sv) {
+      var t = (sv - VC) / B;
+      return A * Math.sqrt(Math.max(0, 1 - t * t));
+    }
+    g.strokeStyle = 'rgba(140,205,255,0.30)';
+    g.lineWidth = 0.9;
+    [-0.615, -0.525, -0.435, -0.35, -0.28].forEach(function (sv) {
+      var m = suMax(sv);
+      if (m < 0.05) return;
+      var a = geo.toPx(-m, sv), b = geo.toPx(m, sv), c = geo.toPx(0, sv + 0.03);
+      g.beginPath(); g.moveTo(a.x, a.y); g.quadraticCurveTo(c.x, c.y, b.x, b.y); g.stroke();
+    });
+    [-0.48, -0.36, -0.24, -0.12, 0.12, 0.24, 0.36, 0.48].forEach(function (su) {
+      var a = geo.toPx(su * 0.85, -0.26), c = geo.toPx(su * 1.15, -0.54), b = geo.toPx(su * 0.30, -0.648);
+      g.beginPath(); g.moveTo(a.x, a.y); g.quadraticCurveTo(c.x, c.y, b.x, b.y); g.stroke();
+    });
+    // radial webbing in the band between the face oval and the skull crown
+    g.strokeStyle = 'rgba(140,205,255,0.20)';
+    OVAL.forEach(function (idx, i) {
+      var l = geo.localOf(geo.pts[idx]);
+      if (l.v >= -0.26) return;
+      var a = geo.pts[idx], b = geo.skull[i];
+      g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+    });
+    // coronal + sagittal sutures (jagged, brighter)
+    g.strokeStyle = 'rgba(200,240,255,0.75)';
+    g.lineWidth = 1.1;
     g.beginPath();
-    g.moveTo(-0.42, -0.10);
-    g.bezierCurveTo(-0.45, -0.42, -0.23, -0.56, 0, -0.56);
-    g.bezierCurveTo(0.23, -0.56, 0.45, -0.42, 0.42, -0.10);
-    g.bezierCurveTo(0.415, 0.02, 0.405, 0.06, 0.40, 0.11);
-    g.bezierCurveTo(0.33, 0.20, 0.29, 0.22, 0.265, 0.27);
-    g.bezierCurveTo(0.25, 0.33, 0.245, 0.37, 0.235, 0.40);
-    g.bezierCurveTo(0.16, 0.50, 0.08, 0.515, 0, 0.515);
-    g.bezierCurveTo(-0.08, 0.515, -0.16, 0.50, -0.235, 0.40);
-    g.bezierCurveTo(-0.245, 0.37, -0.25, 0.33, -0.265, 0.27);
-    g.bezierCurveTo(-0.29, 0.22, -0.33, 0.20, -0.40, 0.11);
-    g.bezierCurveTo(-0.405, 0.06, -0.415, 0.02, -0.42, -0.10);
-    g.closePath();
+    for (var i = 0; i <= 20; i++) {
+      var su = -0.52 + i * 0.052;
+      var p = geo.toPx(su, -0.50 + (i % 2 ? 0.012 : -0.012));
+      if (i === 0) g.moveTo(p.x, p.y); else g.lineTo(p.x, p.y);
+    }
+    g.stroke();
+    g.beginPath();
+    for (var j = 0; j <= 10; j++) {
+      var sv = -0.648 + j * 0.018;
+      var q = geo.toPx((j % 2 ? 0.010 : -0.010), sv);
+      if (j === 0) g.moveTo(q.x, q.y); else g.lineTo(q.x, q.y);
+    }
+    g.stroke();
+  }
+
+  function drawEyeUnit(g, geo, eye, isNeg) {
+    var c = eye.c, ew = eye.w || geo.fw * 0.16;
+    // orbit socket
+    g.beginPath();
+    g.ellipse(c.x, c.y, ew * 0.60, ew * 0.50, geo.theta, 0, Math.PI * 2);
+    g.fillStyle = 'rgba(3,12,30,0.34)';
+    g.fill();
+    g.strokeStyle = 'rgba(175,228,255,0.85)';
+    g.lineWidth = 1.4;
+    g.stroke();
+    // eyeball: shaded sphere + wireframe globe lines
+    var r = ew * 0.36;
+    var grad = g.createRadialGradient(c.x - r * 0.3, c.y - r * 0.35, r * 0.1, c.x, c.y, r);
+    grad.addColorStop(0, 'rgba(228,248,255,0.95)');
+    grad.addColorStop(0.55, 'rgba(150,205,255,0.55)');
+    grad.addColorStop(1, 'rgba(70,140,255,0.25)');
+    g.beginPath();
+    g.arc(c.x, c.y, r, 0, Math.PI * 2);
+    g.fillStyle = grad;
+    g.fill();
+    g.strokeStyle = 'rgba(200,240,255,0.8)';
+    g.lineWidth = 1;
+    g.beginPath(); g.ellipse(c.x, c.y, r, r * 0.36, geo.theta, 0, Math.PI * 2); g.stroke();
+    g.beginPath(); g.ellipse(c.x, c.y, r * 0.36, r, geo.theta, 0, Math.PI * 2); g.stroke();
+    g.beginPath(); g.ellipse(c.x, c.y, r * 0.72, r, geo.theta + 0.6, 0, Math.PI * 2); g.stroke();
+    g.beginPath();
+    g.arc(c.x, c.y, r * 0.30, 0, Math.PI * 2);
+    g.fillStyle = 'rgba(110,190,255,0.85)';
+    g.fill();
+    g.beginPath();
+    g.arc(c.x, c.y, r * 0.13, 0, Math.PI * 2);
+    g.fillStyle = 'rgba(4,16,36,0.95)';
+    g.fill();
+    return c;
+  }
+
+  function resample(pts, n) {
+    var total = 0, seg = [0], i;
+    for (i = 1; i < pts.length; i++) { total += dist(pts[i - 1], pts[i]); seg.push(total); }
+    var out = [], step = total / n, s = 0, k = 1;
+    out.push(pts[0]);
+    for (i = 1; i < n; i++) {
+      s = step * i;
+      while (k < seg.length - 1 && seg[k] < s) k++;
+      var t = (s - seg[k - 1]) / ((seg[k] - seg[k - 1]) || 1);
+      out.push({ x: lerp(pts[k - 1].x, pts[k].x, t), y: lerp(pts[k - 1].y, pts[k].y, t) });
+    }
+    out.push(pts[pts.length - 1]);
+    return out;
+  }
+
+  function drawTeethRow(g, curvePts, dirSign, toothH, dropPx, geo) {
+    var n = 8, rs = resample(curvePts, n), i, d = geo.d;
+    function off(p, amt) { return { x: p.x + d.x * amt, y: p.y + d.y * amt }; }
+    for (i = 0; i < n; i++) {
+      var lenF = 1 - 0.30 * Math.abs(i - 3.5) / 3.5;
+      var h = toothH * lenF;
+      var t0 = off(rs[i], dropPx), t1 = off(rs[i + 1], dropPx);
+      var b0 = off(rs[i], dropPx + dirSign * h), b1 = off(rs[i + 1], dropPx + dirSign * h);
+      var cx = (t0.x + t1.x + b0.x + b1.x) / 4, cy = (t0.y + t1.y + b0.y + b1.y) / 4;
+      function inset(p) { return { x: p.x + (cx - p.x) * 0.09, y: p.y + (cy - p.y) * 0.09 }; }
+      var s0 = inset(t0), s1 = inset(t1), e1 = inset(b1), e0 = inset(b0);
+      g.beginPath();
+      g.moveTo(s0.x, s0.y);
+      g.lineTo(s1.x, s1.y);
+      g.lineTo(e1.x, e1.y);
+      g.lineTo(e0.x, e0.y);
+      g.closePath();
+      g.fillStyle = 'rgba(205,238,255,0.34)';
+      g.fill();
+      g.strokeStyle = 'rgba(200,240,255,0.85)';
+      g.lineWidth = 1;
+      g.stroke();
+    }
+  }
+
+  function drawFace(g, geo, alpha) {
+    var pts = geo.pts;
+    g.save();
+    // ---- split clip: keep the u<=0 half of the skull ----
+    if (splitView) {
+      var BIG = Math.max(canvas.width, canvas.height) * 1.6;
+      var O = geo.O, r = geo.r, dn = geo.d;
+      g.beginPath();
+      g.moveTo(O.x - dn.x * BIG, O.y - dn.y * BIG);
+      g.lineTo(O.x + dn.x * BIG, O.y + dn.y * BIG);
+      g.lineTo(O.x + dn.x * BIG - r.x * BIG, O.y + dn.y * BIG - r.y * BIG);
+      g.lineTo(O.x - dn.x * BIG - r.x * BIG, O.y - dn.y * BIG - r.y * BIG);
+      g.closePath();
+      g.clip();
+    }
+    g.globalAlpha = alpha;
+
+    // ---- skull form ----
+    g.beginPath();
+    smoothPath(g, geo.skull, true);
+    var grad = g.createLinearGradient(0, geo.O.y - geo.fh * 0.95, 0, geo.O.y + geo.fh * 0.6);
+    grad.addColorStop(0, 'rgba(140,210,255,0.20)');
+    grad.addColorStop(0.55, 'rgba(70,150,255,0.11)');
+    grad.addColorStop(1, 'rgba(35,95,225,0.10)');
     g.fillStyle = grad;
     g.fill();
     g.shadowColor = 'rgba(80,180,255,0.9)';
-    g.shadowBlur = 0.028 * fs.fw;
-    g.strokeStyle = 'rgba(170,225,255,0.95)';
-    g.lineWidth = 0.0075;
+    g.shadowBlur = 0.02 * geo.fw;
+    g.strokeStyle = 'rgba(175,228,255,0.95)';
+    g.lineWidth = Math.max(1.4, geo.fw * 0.005);
     g.stroke();
     g.shadowBlur = 0;
 
-    // brow ridge
-    g.beginPath();
-    g.moveTo(-0.335, -0.155);
-    g.quadraticCurveTo(0, -0.115, 0.335, -0.155);
-    g.strokeStyle = 'rgba(160,220,255,0.55)';
-    g.lineWidth = 0.005;
-    g.stroke();
-
-    // eye sockets
-    [-1, 1].forEach(function (s) {
-      g.beginPath();
-      g.ellipse(s * 0.185, -0.075, 0.105, 0.088, 0, 0, Math.PI * 2);
-      g.fillStyle = 'rgba(2,10,30,0.60)';
-      g.fill();
-      g.strokeStyle = 'rgba(170,225,255,0.85)';
-      g.lineWidth = 0.005;
-      g.stroke();
-    });
-
-    // nasal cavity
-    g.beginPath();
-    g.moveTo(-0.052, -0.005);
-    g.lineTo(0.052, -0.005);
-    g.lineTo(0.02, 0.145);
-    g.quadraticCurveTo(0, 0.185, -0.02, 0.145);
-    g.closePath();
-    g.fillStyle = 'rgba(2,10,30,0.60)';
-    g.fill();
-    g.strokeStyle = 'rgba(170,225,255,0.8)';
-    g.lineWidth = 0.0045;
-    g.stroke();
-
-    // cheekbone arcs
-    [-1, 1].forEach(function (s) {
-      g.beginPath();
-      g.moveTo(s * 0.40, 0.055);
-      g.quadraticCurveTo(s * 0.315, 0.165, s * 0.175, 0.15);
-      g.strokeStyle = 'rgba(160,220,255,0.6)';
-      g.lineWidth = 0.005;
-      g.stroke();
-    });
-
-    // teeth
+    // ---- wireframe: dome + full face-mesh tessellation, clipped inside the skull ----
     g.save();
     g.beginPath();
-    g.rect(-0.155, 0.29, 0.31, 0.135);
+    smoothPath(g, geo.skull, true);
     g.clip();
-    g.strokeStyle = 'rgba(195,235,255,0.85)';
-    g.lineWidth = 0.004;
-    var i, x;
-    for (i = 0; i <= 8; i++) {
-      x = -0.155 + i * (0.31 / 8);
-      g.beginPath(); g.moveTo(x, 0.29); g.lineTo(x, 0.425); g.stroke();
+    drawDomeMesh(g, geo);
+    if (CONN && CONN.tess) {
+      g.beginPath();
+      g.strokeStyle = 'rgba(145,208,255,0.27)';
+      g.lineWidth = 0.8;
+      var i, c, a, b;
+      for (i = 0; i < CONN.tess.length; i++) {
+        c = CONN.tess[i];
+        a = pts[c.start]; b = pts[c.end];
+        if (!a || !b) continue;
+        g.moveTo(a.x, a.y); g.lineTo(b.x, b.y);
+      }
+      g.stroke();
+      // contours (oval, lips, eyes, brows) a touch brighter for structure
+      g.beginPath();
+      g.strokeStyle = 'rgba(185,232,255,0.55)';
+      g.lineWidth = 1.1;
+      for (i = 0; i < CONN.contours.length; i++) {
+        c = CONN.contours[i];
+        a = pts[c.start]; b = pts[c.end];
+        if (!a || !b) continue;
+        g.moveTo(a.x, a.y); g.lineTo(b.x, b.y);
+      }
+      g.stroke();
     }
-    g.beginPath(); g.moveTo(-0.155, 0.357); g.lineTo(0.155, 0.357); g.stroke();
     g.restore();
+
+    // ---- orbits + eyeballs ----
+    var eyeNegC = drawEyeUnit(g, geo, geo.eyeNeg, true);
+    var eyePosC = drawEyeUnit(g, geo, geo.eyePos, false);
+
+    // ---- nasal cavity: a fitted aperture (bridge -> nostril base), not a mask ----
+    (function () {
+      var nbFull = pts[6], nbot = pts[94], nl = pts[98], nr = pts[327];
+      var nb = { x: lerp(nbFull.x, nbot.x, 0.30), y: lerp(nbFull.y, nbot.y, 0.30) };
+      var wN = dist(nl, nr) * 0.21;
+      var ax = { x: nbot.x - nb.x, y: nbot.y - nb.y };
+      var al = Math.sqrt(ax.x * ax.x + ax.y * ax.y) || 1;
+      var px = -ax.y / al, py = ax.x / al;
+      function at(t, off) {
+        return { x: nb.x + ax.x * t + px * off, y: nb.y + ax.y * t + py * off };
+      }
+      var poly = [at(0, 0), at(0.35, -wN * 0.50), at(0.72, -wN), at(0.97, -wN * 0.40),
+        at(1, 0), at(0.97, wN * 0.40), at(0.72, wN), at(0.35, wN * 0.50)];
+      g.beginPath();
+      smoothPath(g, poly, true);
+      g.fillStyle = 'rgba(3,12,30,0.34)';
+      g.fill();
+      g.strokeStyle = 'rgba(175,228,255,0.8)';
+      g.lineWidth = 1.1;
+      g.stroke();
+      [pts[141], pts[370]].forEach(function (np) {
+        g.beginPath();
+        g.ellipse(np.x, np.y, geo.fw * 0.016, geo.fw * 0.010, geo.theta, 0, Math.PI * 2);
+        g.fillStyle = 'rgba(3,12,30,0.5)';
+        g.fill();
+      });
+    })();
+
+    // ---- cheekbone (zygomatic) arcs ----
+    g.strokeStyle = 'rgba(185,232,255,0.75)';
+    g.lineWidth = Math.max(1.8, geo.fw * 0.007);
+    [[234, 116], [454, 345]].forEach(function (pair) {
+      var a = pts[pair[0]], b = pts[pair[1]];
+      var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      var out = { x: mx + (mx - geo.O.x) * 0.10, y: my + geo.fh * 0.03 };
+      g.beginPath(); g.moveTo(a.x, a.y); g.quadraticCurveTo(out.x, out.y, b.x, b.y); g.stroke();
+    });
+
+    // ---- teeth: two rows of individual teeth following the lips; jaw drops as the mouth opens ----
+    var openPx = geo.open * geo.mouthW * 0.45;
+    var upCurve = LIP_UP.map(function (i) { return pts[i]; });
+    // lower teeth hug the mouth line when closed, drop with the jaw when open
+    var loCurve = LIP_LO.map(function (idx, i) {
+      var p = pts[idx], up = upCurve[upCurve.length - 1 - i] || p;
+      var pull = (1 - geo.open) * 0.42;
+      return { x: lerp(p.x, up.x, pull), y: lerp(p.y, up.y, pull) };
+    });
+    drawTeethRow(g, upCurve, 1, geo.mouthW * 0.145, 0, geo);
+    drawTeethRow(g, loCurve, -1, geo.mouthW * (0.055 + geo.open * 0.055), openPx, geo);
+    // mandible line, dropping with the jaw
     g.beginPath();
-    if (g.roundRect) g.roundRect(-0.155, 0.29, 0.31, 0.135, 0.03); else g.rect(-0.155, 0.29, 0.31, 0.135);
-    g.strokeStyle = 'rgba(170,225,255,0.75)';
-    g.lineWidth = 0.005;
+    JAW.forEach(function (idx, i) {
+      var p = pts[idx];
+      var x = p.x + geo.d.x * openPx * 0.8, y = p.y + geo.d.y * openPx * 0.8;
+      if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+    });
+    g.strokeStyle = 'rgba(175,228,255,0.35)';
+    g.lineWidth = 1.4;
     g.stroke();
 
-    // jaw joints
+    // ---- muscle hints: temporalis fans + masseter shading ----
+    g.strokeStyle = 'rgba(150,210,255,0.35)';
+    g.lineWidth = 1;
     [-1, 1].forEach(function (s) {
+      for (var k = 0; k < 4; k++) {
+        var a = geo.toPx(s * 0.475, -0.02 - k * 0.015);
+        var b = geo.toPx(s * (0.40 - k * 0.045), -0.36);
+        var c = geo.toPx(s * (0.455 - k * 0.02), -0.20);
+        g.beginPath(); g.moveTo(a.x, a.y); g.quadraticCurveTo(c.x, c.y, b.x, b.y); g.stroke();
+      }
+      var q = [geo.toPx(s * 0.335, 0.20), geo.toPx(s * 0.435, 0.28), geo.toPx(s * 0.40, 0.455), geo.toPx(s * 0.295, 0.385)];
       g.beginPath();
-      g.arc(s * 0.285, 0.245, 0.02, 0, Math.PI * 2);
-      g.strokeStyle = 'rgba(160,220,255,0.6)';
-      g.lineWidth = 0.004;
+      g.moveTo(q[0].x, q[0].y); g.lineTo(q[1].x, q[1].y); g.lineTo(q[2].x, q[2].y); g.lineTo(q[3].x, q[3].y);
+      g.closePath();
+      g.fillStyle = 'rgba(120,190,255,0.10)';
+      g.fill();
+      g.strokeStyle = 'rgba(150,210,255,0.4)';
       g.stroke();
     });
+
+    g.globalAlpha = 1;
     g.restore();
+
+    // ---- label anchors ----
+    var anchors = [];
+    function A(u, v, text) { var p = geo.toPx(u, v); anchors.push({ x: p.x, y: p.y, text: text, u: u }); }
+    function AP(p, text, u) { anchors.push({ x: p.x, y: p.y, text: text, u: u }); }
+    A(0.30, -0.625, 'Frontal bone');
+    A(-0.51, -0.515, 'Parietal bone');
+    AP(pts[454], 'Temporal bone', 0.56);
+    AP(pts[234], 'Occipital bone', -0.56);
+    AP(geo.noseBridge, 'Nasal bone', 0.02);
+    AP(pts[345], 'Zygomatic bone', 0.42);
+    A(0.215, 0.295, 'Maxilla');
+    A(-0.255, 0.465, 'Mandible');
+    A(-0.295, -0.44, 'Frontalis');
+    A(-0.465, -0.28, 'Temporalis');
+    AP({ x: eyeNegC.x, y: eyeNegC.y - geo.eyeNeg.w * 0.56 }, 'Orbicularis oculi', -0.37);
+    AP(eyePosC, 'Eyeball', 0.37);
+    AP({ x: (pts[116].x + pts[61].x) / 2, y: (pts[116].y + pts[61].y) / 2 }, 'Zygomaticus major', -0.33);
+    AP(pts[397], 'Masseter', 0.40);
+    A(0.165, -0.53, 'Frontal lobe');
+    A(-0.335, -0.39, 'Parietal lobe');
+    A(0.335, -0.015, 'Temporal lobe');
+    A(-0.375, 0.135, 'Cerebellum');
+    A(0.0, 0.055, 'Pons');
+    A(0.0, 0.165, 'Medulla oblongata');
+    anchors.forEach(function (a) {
+      if (splitView && a.u > 0.05) return; // that half of the skull is hidden in split view
+      labelAnchors.push({ x: a.x, y: a.y, text: a.text });
+    });
   }
 
-  function skullPoint(fs, ux, uy) {
-    var c = Math.cos(fs.theta), s = Math.sin(fs.theta);
-    var lx = ux * fs.fw, ly = uy * fs.fh;
-    return { x: fs.cx + lx * c - ly * s, y: fs.cy + lx * s + ly * c };
-  }
-
-  // ---------- hand bones ----------
+  // ---------- hand bones: shaped bones + chunky carpals ----------
   var CONNECTIONS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],
     [9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
   function boneHalfWidth(child, palm) {
-    if (child === 1 || child === 5 || child === 9 || child === 13 || child === 17) return palm * 0.052;
-    if (child === 2 || child === 6 || child === 10 || child === 14 || child === 18) return palm * 0.044;
-    if (child === 3 || child === 7 || child === 11 || child === 15 || child === 19) return palm * 0.037;
-    return palm * 0.030;
+    if (child === 1 || child === 5 || child === 9 || child === 13 || child === 17) return palm * 0.040;
+    if (child === 2 || child === 6 || child === 10 || child === 14 || child === 18) return palm * 0.034;
+    if (child === 3 || child === 7 || child === 11 || child === 15 || child === 19) return palm * 0.029;
+    return palm * 0.024;
   }
   function drawBone(g, a, b, wA, wB) {
+    // a real bone silhouette: knobby ends, narrower shaft — not a stick line
     var dx = b.x - a.x, dy = b.y - a.y;
     var len = Math.sqrt(dx * dx + dy * dy) || 1;
-    var nx = -dy / len, ny = dx / len;
+    var ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
+    function pt(t, off) { return { x: a.x + ux * len * t + nx * off, y: a.y + uy * len * t + ny * off }; }
+    var p = [
+      pt(0, wA * 0.92), pt(0.10, wA * 1.05), pt(0.30, wA * 0.76), pt(0.70, wB * 0.76),
+      pt(0.90, wB * 1.05), pt(1, wB * 0.92), pt(1, -wB * 0.92), pt(0.90, -wB * 1.05),
+      pt(0.70, -wB * 0.76), pt(0.30, -wA * 0.76), pt(0.10, -wA * 1.05), pt(0, -wA * 0.92)
+    ];
     g.beginPath();
-    g.moveTo(a.x + nx * wA, a.y + ny * wA);
-    g.lineTo(b.x + nx * wB, b.y + ny * wB);
-    g.lineTo(b.x - nx * wB, b.y - ny * wB);
-    g.lineTo(a.x - nx * wA, a.y - ny * wA);
-    g.closePath();
-    g.fillStyle = 'rgba(150,205,255,0.38)';
+    smoothPath(g, p, true);
+    g.fillStyle = 'rgba(160,215,255,0.42)';
     g.fill();
-    g.strokeStyle = 'rgba(185,230,255,0.85)';
-    g.lineWidth = 1.4;
+    g.strokeStyle = 'rgba(190,235,255,0.9)';
+    g.lineWidth = 1.3;
     g.stroke();
   }
   function drawHand(g, lms, w, h) {
@@ -243,27 +512,49 @@
       if (i === 0) g.moveTo(pts[idx].x, pts[idx].y); else g.lineTo(pts[idx].x, pts[idx].y);
     });
     g.closePath();
-    g.fillStyle = 'rgba(50,130,255,0.10)';
+    g.fillStyle = 'rgba(50,130,255,0.09)';
     g.fill();
+    // carpals: 8 chunky rounded bones in two arcs between wrist and metacarpal bases
+    var bases = [5, 9, 13, 17];
+    var wrist = pts[0];
+    var cents = bases.map(function (bi) { return pts[bi]; });
+    var cent = { x: (cents[0].x + cents[3].x) / 2, y: (cents[0].y + cents[3].y) / 2 };
+    var axis = Math.atan2(cent.y - wrist.y, cent.x - wrist.x);
     g.shadowColor = 'rgba(80,180,255,0.8)';
-    g.shadowBlur = 10;
+    g.shadowBlur = 8;
+    [0.30, 0.56].forEach(function (t, row) {
+      bases.forEach(function (bi) {
+        var base = pts[bi];
+        var px = lerp(wrist.x, base.x, t), py = lerp(wrist.y, base.y, t);
+        px = lerp(px, cent.x, 0.22); py = lerp(py, cent.y, 0.22);
+        var rr = palm * (row === 0 ? 0.046 : 0.041);
+        g.beginPath();
+        g.ellipse(px, py, rr * 1.18, rr * 0.86, axis, 0, Math.PI * 2);
+        g.fillStyle = 'rgba(185,228,255,0.55)';
+        g.fill();
+        g.strokeStyle = 'rgba(205,242,255,0.9)';
+        g.lineWidth = 1.2;
+        g.stroke();
+      });
+    });
     CONNECTIONS.forEach(function (c) {
       var wB = boneHalfWidth(c[1], palm);
-      var wA = (c[0] === 0) ? palm * 0.058 : boneHalfWidth(c[0], palm) * 1.05;
+      var wA = (c[0] === 0) ? palm * 0.044 : boneHalfWidth(c[0], palm) * 1.05;
       drawBone(g, pts[c[0]], pts[c[1]], wA, wB);
     });
     g.shadowBlur = 0;
     pts.forEach(function (p, i) {
-      var r = (i === 0) ? palm * 0.058 : boneHalfWidth(i, palm) * 1.12;
+      if (i === 0) return; // wrist is covered by the carpal cluster
+      var r = boneHalfWidth(i, palm) * 0.98;
       g.beginPath();
       g.arc(p.x, p.y, r, 0, Math.PI * 2);
-      g.fillStyle = 'rgba(215,240,255,0.9)';
+      g.fillStyle = 'rgba(218,244,255,0.85)';
       g.fill();
     });
     return pts;
   }
 
-  // ---------- labels (drawn unmirrored) ----------
+  // ---------- labels: fine text + thin leader lines, no chips ----------
   var lastLabelTexts = [];
   function drawLabels(g, w, h) {
     lastLabelTexts = labelAnchors.map(function (a) { return a.text; });
@@ -273,39 +564,35 @@
       var fx = w - a.x;
       (fx < w / 2 ? left : right).push({ x: fx, y: a.y, text: a.text });
     });
+    g.font = '500 11.5px -apple-system, "Segoe UI", Roboto, sans-serif';
     [left, right].forEach(function (col, ci) {
       if (!col.length) return;
       col.sort(function (a, b) { return a.y - b.y; });
-      var margin = 10;
-      g.font = '600 12px -apple-system, "Segoe UI", Roboto, sans-serif';
-      var items = col.map(function (a) {
+      var ys = [], y = 14, i;
+      for (i = 0; i < col.length; i++) { y = Math.max(y, col[i].y); ys.push(y); y += 15.5; }
+      var over = ys[ys.length - 1] - (h - 8);
+      if (over > 0) for (i = 0; i < ys.length; i++) ys[i] -= over;
+      col.forEach(function (a, k) {
+        var ly = ys[k];
         var tw = g.measureText(a.text).width;
-        return { a: a, w: tw + 14 };
-      });
-      var maxW = Math.max.apply(null, items.map(function (i) { return i.w; }));
-      var x0 = (ci === 0) ? margin : (w - margin - maxW);
-      var y = 14;
-      items.forEach(function (it) {
-        var ly = Math.max(y, Math.min(it.a.y, h - 18));
-        y = ly + 20;
+        var tx = (ci === 0) ? 7 : (w - 7 - tw);
+        var lineEnd = (ci === 0) ? (tx + tw + 5) : (tx - 5);
         g.beginPath();
-        g.moveTo(it.a.x, it.a.y);
-        g.lineTo(ci === 0 ? x0 + it.w : x0, ly - 4);
-        g.strokeStyle = 'rgba(150,205,255,0.65)';
-        g.lineWidth = 1;
+        g.moveTo(a.x, a.y);
+        g.lineTo(lineEnd, ly - 3.5);
+        g.strokeStyle = 'rgba(150,205,255,0.6)';
+        g.lineWidth = 0.8;
         g.stroke();
         g.beginPath();
-        g.arc(it.a.x, it.a.y, 2.6, 0, Math.PI * 2);
-        g.fillStyle = 'rgba(190,230,255,0.95)';
+        g.arc(a.x, a.y, 2.1, 0, Math.PI * 2);
+        g.fillStyle = 'rgba(195,232,255,0.95)';
         g.fill();
-        g.beginPath();
-        if (g.roundRect) g.roundRect(x0, ly - 15, it.w, 19, 4); else g.rect(x0, ly - 15, it.w, 19);
-        g.fillStyle = 'rgba(3,12,26,0.78)';
-        g.fill();
-        g.strokeStyle = 'rgba(47,123,255,0.8)';
-        g.stroke();
-        g.fillStyle = '#dff1ff';
-        g.fillText(it.a.text, x0 + 7, ly - 1.5);
+        g.save();
+        g.shadowColor = 'rgba(0,0,0,0.95)';
+        g.shadowBlur = 4;
+        g.fillStyle = '#d9efff';
+        g.fillText(a.text, tx, ly);
+        g.restore();
       });
     });
   }
@@ -313,32 +600,18 @@
   // ---------- result handlers (fed by tasks-vision, or by the test hook) ----------
   function onFaceResults(res) {
     faceFrames++;
-    var w = canvas.width, h = canvas.height;
     if (res.multiFaceLandmarks && res.multiFaceLandmarks.length) {
       var lms = res.multiFaceLandmarks[0];
-      var e1 = avg(lms, [33, 133, 159, 145], w, h);
-      var e2 = avg(lms, [362, 263, 386, 374], w, h);
-      var top = P(lms[10], w, h), chin = P(lms[152], w, h);
-      var raw = {
-        cx: (top.x + chin.x) / 2, cy: (top.y + chin.y) / 2,
-        theta: Math.atan2(e2.y - e1.y, e2.x - e1.x),
-        fw: dist(P(lms[234], w, h), P(lms[454], w, h)) * 1.04,
-        fh: dist(top, chin) * 1.02,
-        alpha: 1, lastSeen: performance.now()
-      };
-      if (!faceState) { faceState = raw; }
-      else {
-        var t = 0.45;
-        faceState.cx = lerp(faceState.cx, raw.cx, t);
-        faceState.cy = lerp(faceState.cy, raw.cy, t);
-        var d = raw.theta - faceState.theta;
-        while (d > Math.PI) d -= Math.PI * 2;
-        while (d < -Math.PI) d += Math.PI * 2;
-        faceState.theta += d * t;
-        faceState.fw = lerp(faceState.fw, raw.fw, t);
-        faceState.fh = lerp(faceState.fh, raw.fh, t);
+      if (!faceState || !faceState.lms || faceState.lms.length !== lms.length) {
+        faceState = { lms: lms.map(function (lm) { return { x: lm.x, y: lm.y, z: lm.z }; }),
+          alpha: 1, lastSeen: performance.now() };
+      } else {
+        lms.forEach(function (lm, j) {
+          faceState.lms[j].x = lerp(faceState.lms[j].x, lm.x, 0.5);
+          faceState.lms[j].y = lerp(faceState.lms[j].y, lm.y, 0.5);
+        });
         faceState.alpha = Math.min(1, faceState.alpha + 0.2);
-        faceState.lastSeen = raw.lastSeen;
+        faceState.lastSeen = performance.now();
       }
     }
   }
@@ -387,17 +660,8 @@
       if (performance.now() - faceState.lastSeen > 350) faceState.alpha -= 0.08;
       if (faceState.alpha <= 0) faceState = null;
       else {
-        drawSkull(ctx, faceState);
-        var f = faceState;
-        labelAnchors.push({ pt: skullPoint(f, 0.27, -0.44), text: 'Frontal bone' });
-        labelAnchors.push({ pt: skullPoint(f, -0.185, -0.075), text: 'Orbit' });
-        labelAnchors.push({ pt: skullPoint(f, 0.045, 0.05), text: 'Nasal bone' });
-        labelAnchors.push({ pt: skullPoint(f, 0.415, 0.10), text: 'Zygomatic bone' });
-        labelAnchors.push({ pt: skullPoint(f, -0.13, 0.315), text: 'Maxilla (teeth)' });
-        labelAnchors.push({ pt: skullPoint(f, -0.20, 0.44), text: 'Mandible' });
-        labelAnchors = labelAnchors.map(function (a) {
-          return a.pt ? { x: a.pt.x, y: a.pt.y, text: a.text } : a;
-        });
+        var geo = computeGeo(faceState.lms, w, h);
+        drawFace(ctx, geo, faceState.alpha);
       }
     }
     Object.keys(handStates).forEach(function (k) { drawHand(ctx, handStates[k], w, h); });
@@ -445,6 +709,10 @@
     if (trackersReady || trackersLoading) return;
     trackersLoading = true;
     import(MODULE_URL).then(function (vision) {
+      CONN = {
+        tess: vision.FaceLandmarker.FACE_LANDMARKS_TESSELATION,
+        contours: vision.FaceLandmarker.FACE_LANDMARKS_CONTOURS
+      };
       return vision.FilesetResolver.forVisionTasks(WASM_URL).then(function (fileset) {
         function make(delegate) {
           var faceOpts = {
@@ -528,6 +796,12 @@
     btnLabels.textContent = showLabels ? 'LABELS: ON' : 'LABELS: OFF';
     btnLabels.classList.toggle('on', showLabels);
   });
+  btnSplit.addEventListener('click', function () {
+    splitView = !splitView;
+    btnSplit.textContent = splitView ? 'SPLIT: ON' : 'SPLIT: OFF';
+    btnSplit.classList.toggle('on', splitView);
+    if (running) renderFrame();
+  });
   btnSnap.addEventListener('click', function () {
     renderFrame();
     if (canvas.toBlob) {
@@ -551,11 +825,15 @@
     renderFrame: renderFrame,
     initTrackers: initTrackers,
     detectOnce: function () { return (trackersReady && video.readyState >= 2) ? runDetection() : false; },
+    setSplit: function (v) { splitView = !!v; },
+    isSplit: function () { return splitView; },
+    connReady: function () { return !!(CONN && CONN.tess && CONN.tess.length); },
     labelTexts: function () { return lastLabelTexts.slice(); },
     stats: function () {
       return { framesProcessed: framesProcessed, faceFrames: faceFrames, handFrames: handFrames,
         faceLocked: !!faceState, handsLocked: Object.keys(handStates).length,
         running: running, trackersReady: trackersReady, trackersFailed: trackersFailed,
+        splitView: splitView,
         lastDetectMs: Math.round(lastDetectMs), maxDetectMs: Math.round(maxDetectMs),
         detectInterval: Math.round(detectInterval), lastDetectError: lastDetectError,
         videoReadyState: video.readyState, videoTime: Math.round(video.currentTime * 10) / 10 };
