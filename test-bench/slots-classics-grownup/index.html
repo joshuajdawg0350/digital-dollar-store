@@ -52,12 +52,6 @@ body{font-family:"Avenir Next","Segoe UI",system-ui,Arial,sans-serif;color:#fff;
  filter:drop-shadow(0 2px 0 #062a5e) drop-shadow(0 3px 3px #000) drop-shadow(0 0 12px rgba(0,140,255,.65))}
 #title .cc{display:inline-block;margin-top:2px;font-size:clamp(10px,3vw,13px);font-weight:900;letter-spacing:.52em;text-indent:.52em;color:#5dff9d;
  text-shadow:0 0 8px rgba(0,255,130,.95),0 0 22px rgba(0,255,130,.6),0 2px 2px #000}
-.bulb{position:absolute;width:11px;height:11px;margin:-5.5px;border-radius:50%;z-index:4;
- background:radial-gradient(circle at 35% 30%,#fff,#ffe9b0 35%,#b98a2e 72%,#4a3508);
- box-shadow:0 0 9px 2px rgba(255,205,90,.85),0 1px 2px #000,inset 0 -1px 2px rgba(0,0,0,.5);transition:opacity .08s}
-.bulb.b{ background:radial-gradient(circle at 35% 30%,#fff,#bfe0ff 35%,#1476e8 72%,#04294f);box-shadow:0 0 9px 2px rgba(40,150,255,.9),0 1px 2px #000}
-.bulb.r{ background:radial-gradient(circle at 35% 30%,#fff,#ffc4cc 35%,#e8122e 72%,#4d020c);box-shadow:0 0 9px 2px rgba(255,40,70,.85),0 1px 2px #000}
-.bulb.off{opacity:.22;box-shadow:0 1px 2px #000}
 /* feature strip */
 #featureStrip{flex:0 0 25px;display:flex;gap:6px;margin:7px 6px 0}
 .lamp{flex:1;border-radius:7px;text-align:center;font-size:9.5px;font-weight:900;letter-spacing:.14em;line-height:25px;color:#5d6a7d;
@@ -275,11 +269,6 @@ body{background:#02040a}
  linear-gradient(108deg,rgba(255,255,255,.5) 0%,rgba(255,255,255,.14) 18%,rgba(255,255,255,.02) 30%,transparent 40%,transparent 74%,rgba(150,200,255,.13) 90%,transparent),
  linear-gradient(180deg,rgba(255,255,255,.13),transparent 22%,transparent 60%,rgba(0,0,0,.7)),
  radial-gradient(80% 90% at 50% 38%,transparent 55%,rgba(0,0,0,.55))}
-.bulb{width:13px;height:13px;margin:-6.5px;
- box-shadow:0 0 12px 3px rgba(255,210,100,.95),0 0 34px 9px rgba(255,190,70,.45),0 2px 3px #000,inset 0 -2px 3px rgba(0,0,0,.5)}
-.bulb.b{box-shadow:0 0 12px 3px rgba(50,160,255,1),0 0 34px 9px rgba(0,130,255,.55),0 2px 3px #000}
-.bulb.r{box-shadow:0 0 12px 3px rgba(255,50,80,.95),0 0 34px 9px rgba(255,20,60,.45),0 2px 3px #000}
-.bulb.off{opacity:.26;box-shadow:0 1px 2px #000,inset 0 1px 2px rgba(255,255,255,.35)}
 .lamp{box-shadow:inset 0 3px 8px #000,inset 0 0 0 1px #333f52,inset 0 -6px 10px rgba(0,0,0,.8),0 1px 0 rgba(255,255,255,.2)}
 .lamp.on{text-shadow:0 0 9px rgba(255,255,255,.95),0 1px 2px rgba(0,0,0,.6)}
 /* ---- reel window: thick chrome bezel, deep black recess, real glass ---- */
@@ -430,8 +419,6 @@ body{background:#02040a}
 .meter label{font-size:8px;letter-spacing:.18em;text-indent:.18em;white-space:nowrap}
 #roomLights{animation-duration:3.2s}
 </style><style>
-/* Joshua 2026-12-19: no bulb/chase lights anywhere — clean chrome + glass */
-.bulb{display:none!important}
 #roomLights{display:none!important}
 #marquee{inset:4px;border:1px solid #d7e4f2;
  box-shadow:0 0 0 2px #39465a,0 0 0 4px #aebdcf,0 0 0 6px #202a3a,0 0 0 7px #070a11,
@@ -675,7 +662,7 @@ const AU={ctx:null,roll:null,ambOn:false,music:null,lastTick:0,lastBounce:0,
   this.tone(311*p,305*p,0.22,'triangle',0.05*v,0.01);
   this.hit({white:1,type:'bandpass',freq:1500,q:6,dur:0.02,vol:0.13*v,when:0.075}); /* bounce settle */
   this.tone(96*p,52*p,0.14,'sine',0.28*v,0.075);
-  if(navigator.vibrate)navigator.vibrate(hard?30:13)},
+  },
  click(){ /* lit plastic button: clack down, spring back */
   this.hit({white:1,type:'bandpass',freq:1350,q:2.4,dur:0.03,vol:0.34});
   this.tone(165,95,0.07,'triangle',0.30);
@@ -717,7 +704,7 @@ const AU={ctx:null,roll:null,ambOn:false,music:null,lastTick:0,lastBounce:0,
   for(let i=0;i<Math.floor(dur*7);i++)this.bell(392*Math.pow(2,i/12),i/7,0.055)},
  pop(){this.tone(240,980,0.16,'sine',0.5);this.hit({white:1,type:'highpass',freq:3800,dur:0.24,vol:0.16,when:0.02});
   this.bell(1568,0.03,0.12);this.coinCascade(7,0.35,0.07);
-  if(navigator.vibrate)navigator.vibrate([20,30,45])},
+  },
  fanfare(big){ /* bonuses / intros: bell fanfare with a guitar stab under it */
   const n=big?[261.6,329.6,392,523.3,659.3,784,1046.5]:[392,523.3,659.3,784];
   n.forEach((f,i)=>{this.bell(f*2,i*0.1,0.10);this.tone(f,f,0.5,'triangle',0.13,i*0.1);
@@ -1289,7 +1276,7 @@ async function winShow(word,amount,jackpot,msOverride,tier){
  chaseBurst(ms+600);shakeCab(tier>=2);
  const cab=$('cabinet').getBoundingClientRect();
  burstAt(cab.width/2,cab.height*0.4,jackpot?'#ffd84d':'#2eff8f',tier>=3?90:56);
- if(navigator.vibrate)navigator.vibrate(tier>=3?[40,60,40,60,90]:[35,50,60]);
+ 
  /* the room answers: bells and a far cascade across the casino */
  setTimeout(()=>{try{AU.ambEvent('bells')}catch(e){}},700);
  if(tier>=3)setTimeout(()=>{try{AU.ambEvent('coins');AU.ambEvent('siren')}catch(e){}},1600);
@@ -1504,7 +1491,7 @@ async function vaultBonus(bet,boost){
    const rev=btn.querySelector('.reveal');
    if(d.skull){
     rev.innerHTML=`<div class="rart" style="${bonusBG(2,0)}"></div><div class="amt bad">SKULL</div>`;
-    AU.sting();if(navigator.vibrate)navigator.vibrate([60,40,90]);
+    AU.sting();
     const c=$('cabinet');c.classList.remove('shake');void c.offsetWidth;c.classList.add('shake');
     readout();await sleep(900);
     end('THE SKULL GOT YOU. YOU KEEP EVERYTHING YOU COLLECTED — THE REST STAYS LOCKED.');
@@ -1558,7 +1545,7 @@ async function chaseBonus(bet,boost){
   AU.ratchet();
   if(o.k==='block'){
    strikes++;rev.innerHTML=`<div class="rart" style="${bonusBG(2,0)};filter:hue-rotate(160deg)"></div><div class="amt bad">ROADBLOCK!</div>`;
-   AU.sting();if(navigator.vibrate)navigator.vibrate([50,30,70]);
+   AU.sting();
    const c=$('cabinet');c.classList.remove('shake');void c.offsetWidth;c.classList.add('shake');
    $('ovSub').innerHTML=strikes>=2?'BOXED IN!':'ROADBLOCK — YOU SLIPPED THE FIRST ONE. ONE MORE ENDS THE CHASE.';
    if(strikes>=2){over=true;note='BOXED IN AT BLOCK '+(stage+1)+'. THE CASH IN THE TRUNK IS STILL YOURS.'}
@@ -1873,4 +1860,104 @@ window.__test={
 };
 init();
 
-</script></body></html>
+</script><style>
+#realCeleb{position:fixed;inset:0;z-index:99990;display:none;align-items:center;justify-content:center;background:rgba(0,0,10,.55)}
+#realCeleb.on{display:flex}
+#realCeleb video{width:min(92vw,430px);max-height:86vh;border-radius:18px;box-shadow:0 0 60px rgba(60,160,255,.55),0 24px 60px rgba(0,0,0,.85)}
+</style>
+<div id="realCeleb" aria-hidden="true"><video id="realCelebVid" src="assets/celeb.mp4" playsinline muted preload="none"></video></div>
+
+<script>
+/* ==== REALFX layer (Midas, 2026-12-21): real recorded sounds + real video
+   celebrations in, synthetic rumble/synth tones out.
+   - navigator.vibrate is disabled: no phone rumble anywhere.
+   - SFX plays bundled recorded audio files (assets/sfx/*.mp3 are the house
+     recorded set; assets/media/* are credited real recordings, see
+     assets/CREDITS.txt). No WebAudio synthesis is used by this layer.
+   - The casino ambience is a looped excerpt of a real slot-machine
+     recording (CC0), started on first touch, and it follows the game's
+     own sound switch through window.__sndOn. */
+(function(){
+  try{ navigator.vibrate=function(){return false;}; }catch(e){}
+  var BASE='assets/sfx/', MBASE='assets/media/';
+  var pool={};
+  function au(name,vol,loop){
+    var a=pool[name];
+    if(!a){ a=new Audio(); a.preload='auto';
+      a.src=(name.charAt(0)==='@'?MBASE+name.slice(1)+'.mp3':BASE+name+'.mp3');
+      pool[name]=a; }
+    if(vol!=null)a.volume=vol; a.loop=!!loop; return a;
+  }
+  if(!window.__sndOn) window.__sndOn=function(){ return true; };
+  window.SFX={
+    play:function(name,vol){ if(!window.__sndOn())return;
+      try{ var a=au(name,vol==null?.9:vol,false); a.currentTime=0;
+        var p=a.play(); if(p&&p.catch)p.catch(function(){}); }catch(e){} },
+    loop:function(name,vol){ if(!window.__sndOn())return null;
+      try{ var a=au(name,vol==null?.8:vol,true);
+        if(a.paused){ var p=a.play(); if(p&&p.catch)p.catch(function(){}); }
+        return a; }catch(e){ return null; } },
+    stop:function(name){ try{ var a=pool[name];
+      if(a){ a.pause(); a.currentTime=0; } }catch(e){} },
+    amb:function(){ this.loop('@amb-casino',.14); },
+    ambStop:function(){ this.stop('@amb-casino'); }
+  };
+  var ambWanted=false;
+  addEventListener('pointerdown',function(){ ambWanted=true;
+    if(window.__sndOn())SFX.amb(); },{passive:true});
+  setInterval(function(){ if(!ambWanted)return;
+    if(window.__sndOn())SFX.amb(); else SFX.ambStop(); },1200);
+  /* real video celebration overlay */
+  var ov=document.getElementById('realCeleb'),
+      vid=document.getElementById('realCelebVid');
+  window.__videoCeleb=function(){ if(!ov||!vid)return;
+    try{ ov.classList.add('on'); vid.currentTime=0;
+      var p=vid.play(); if(p&&p.catch)p.catch(function(){}); }catch(e){} };
+  if(vid) vid.addEventListener('ended',function(){ ov.classList.remove('on'); });
+  if(ov) ov.addEventListener('click',function(){ try{vid.pause();}catch(e){}
+    ov.classList.remove('on'); });
+})();
+
+</script>
+
+<script>
+/* Casino Classics — real recorded sounds (Midas, 2026-12-21).
+   AU's synth methods are replaced here, before any play: the reel roll
+   (with its brown-noise rumble bed and 58 Hz hum), the crowd-murmur
+   ambience, the rock-band celebration music and every bell/coin/tick
+   now play bundled recordings through SFX. */
+window.__sndOn=function(){ try{ return !!S.sound; }catch(e){ return true; } };
+AU.startAmbience=function(){ this.ambOn=true; SFX.amb(); };
+AU.ambEvent=function(){ if(Math.random()<.55)SFX.play('coin',.10);
+  else SFX.play('bell',.08); };
+AU.startRoll=function(){ SFX.loop('reel-roll',.85); };
+AU.stopRoll=function(){ SFX.stop('reel-roll'); };
+AU.rollSpeed=function(){};
+AU.reelTick=function(){};
+AU.tick=function(){ SFX.play('count-tick',.20); };
+AU.ratchet=function(){ SFX.play('count-tick',.35); };
+AU.click=function(){ SFX.play('click',.6); };
+AU.pop=function(){ SFX.play('click',.55); };
+AU.coin=function(){ SFX.play('coin',.7); };
+AU.coinPing=function(){ SFX.play('coin',.5); };
+AU.coinBounce=function(){ SFX.play('coin',.4); };
+AU.coinCascade=function(){ SFX.play('@coins-tray',.85); };
+AU.bell=function(){ SFX.play('bell',.7); };
+AU.bells=function(){ SFX.play('bell',.8); };
+AU.slam=function(){ SFX.play('thunk',.9); };
+AU.spring=function(){ SFX.play('lever',.7); };
+AU.door=function(){ SFX.play('garage-door',.7); };
+AU.riser=function(){ SFX.play('tension',.5); };
+AU.tone=function(){ SFX.play('tension',.25); };
+AU.sting=function(){ SFX.play('win-small',.8); };
+AU.stab=function(){ SFX.play('win-med',.75); };
+AU.fanfare=function(){ SFX.play('fanfare',.9); __videoCeleb(); };
+AU.crowd=function(){ SFX.play('@applause',.55); };
+AU.rock=function(tier){ tier=tier||1;
+  SFX.play(tier>=3?'win-big':tier>=2?'win-med':'win-small',.95);
+  if(tier>=2){ setTimeout(function(){ SFX.play('@applause',.5); },300);
+    __videoCeleb(); } };
+AU.duck=function(){};
+AU.stopMusic=function(){};
+</script>
+</body></html>

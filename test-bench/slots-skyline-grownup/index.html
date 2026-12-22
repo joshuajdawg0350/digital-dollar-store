@@ -31,14 +31,7 @@ body{font-family:"Segoe UI",system-ui,Arial,sans-serif;color:#fff;
  border:3px solid #6f87a5;box-shadow:0 6px 18px rgba(0,0,0,.8),inset 0 0 0 2px #02050c,inset 0 -30px 40px rgba(0,0,0,.55),0 0 26px rgba(20,110,255,.35);
  background-size:cover;background-position:center 38%}
 #marquee:after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.20) 0%,rgba(255,255,255,.04) 28%,transparent 45%),radial-gradient(70% 90% at 50% 55%,transparent 40%,rgba(0,2,10,.55));pointer-events:none}
-.bulbs{position:absolute;left:6px;right:6px;display:flex;justify-content:space-between;z-index:3;pointer-events:none}
-.bulbs.top{top:5px}.bulbs.bot{bottom:5px}
-.bulb{width:9px;height:9px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#bfe6ff 35%,#1c8cff 70%,#063a78);
- box-shadow:0 0 9px 2px rgba(40,150,255,.9),inset 0 -1px 2px #032a55;animation:chase .7s infinite alternate}
-.bulb.r{background:radial-gradient(circle at 35% 30%,#fff,#ffc4c4 35%,#ff2c3e 70%,#6e0510);box-shadow:0 0 9px 2px rgba(255,40,60,.8)}
-.bulb:nth-child(even){animation-delay:.35s}
 @keyframes chase{from{filter:brightness(.45)}to{filter:brightness(1.5)}}
-body.celebrate .bulb{animation-duration:.16s}
 #title{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:12px 8px}
 #title .kick{font-size:10px;letter-spacing:5px;font-weight:900;color:#bfe4ff;text-shadow:0 0 10px #1288ff,0 2px 3px #000}
 #title h1{margin:0;line-height:.92;font-family:"Arial Black","Segoe UI",Arial;font-weight:900;font-style:italic;font-size:clamp(30px,9.5vw,48px);letter-spacing:.5px;
@@ -317,9 +310,6 @@ body.celebrate #cab:before{box-shadow:0 30px 55px rgba(0,0,0,.94),0 0 90px rgba(
  radial-gradient(80% 46% at 50% 0%,rgba(200,238,255,.34),transparent 72%),
  radial-gradient(74% 92% at 50% 55%,transparent 38%,rgba(0,2,10,.66));
  box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 -3px 7px rgba(120,200,255,.4)}
-.bulb{width:11px;height:11px;
- box-shadow:0 0 6px 2px rgba(90,200,255,1),0 0 18px 7px rgba(30,145,255,.72),0 0 34px 12px rgba(16,100,235,.34),inset 0 -1px 2px #032a55}
-.bulb.r{box-shadow:0 0 6px 2px rgba(255,140,155,1),0 0 18px 7px rgba(255,40,70,.75),0 0 34px 12px rgba(220,20,55,.36)}
 @keyframes chase{from{filter:brightness(.32) saturate(.8)}to{filter:brightness(1.75)}}
 #title h1{filter:drop-shadow(0 2px 0 #04101f) drop-shadow(0 0 16px rgba(25,145,255,1)) drop-shadow(0 0 38px rgba(16,110,255,.7)) drop-shadow(0 6px 7px rgba(0,0,0,.9))}
 #title .sub{text-shadow:0 0 6px #ff8a96,0 0 16px #ff2238,0 0 34px #ff2238,0 0 58px rgba(255,20,50,.8),0 2px 2px #000}
@@ -520,7 +510,6 @@ body.celebrate #cab:after{animation:columnParty .24s steps(2) infinite}
 #marquee{flex:0 0 13.8dvh;min-height:100px;max-height:146px;margin-top:24px}
 #title h1{font-size:clamp(29px,9vw,46px)}
 @keyframes chase{from{filter:brightness(.62) saturate(.9)}to{filter:brightness(1.8)}}
-body.celebrate .bulb{animation-duration:.13s}
 #features{margin-top:6px}.feat{padding:3px 6px}.fArt{width:34px;height:38px;flex-basis:34px}
 #banner{flex-basis:31px;margin-top:6px}
 #meters{margin-top:5px}.led{font-size:20px}
@@ -635,8 +624,6 @@ body.celebrate #spinBtn{animation:spinGlow .18s infinite alternate}
 <style>
 #title{z-index:4}
 #title .kick{color:#dff3ff;text-shadow:0 0 10px #1288ff,0 2px 4px #000,0 0 4px #000}
-.bulb{width:10px;height:10px;box-shadow:0 0 5px 2px rgba(90,200,255,1),0 0 14px 5px rgba(30,145,255,.65),0 0 26px 9px rgba(16,100,235,.28),inset 0 -1px 2px #032a55}
-.bulb.r{box-shadow:0 0 5px 2px rgba(255,140,155,1),0 0 14px 5px rgba(255,40,70,.68),0 0 26px 9px rgba(220,20,55,.3)}
 .tag{font-size:8px;letter-spacing:.4px;padding:2px 4px;max-width:96%}
 .brand{font-size:9.5px;letter-spacing:1.7px;white-space:nowrap}
 #cab:after{
@@ -651,8 +638,6 @@ body.celebrate #spinBtn{animation:spinGlow .18s infinite alternate}
 <style>#title h1{font-size:clamp(25px,min(9vw,5.1dvh),42px);line-height:.94}#title{padding:10px 8px}#title .sub{font-size:clamp(11px,min(4vw,2.2dvh),18px)}</style>
 <style>#backBtn{width:auto;padding:0 9px;font-size:10.5px;letter-spacing:1px;white-space:nowrap}.topbar{gap:6px}.topbar .iconbtn{flex:0 0 auto}.brand{font-size:8.5px;letter-spacing:.7px;gap:5px;min-width:0}.chromeDollar{width:25px;height:25px;flex:0 0 25px}</style>
 <style>
-/* Joshua 2026-12-19: no bulb/chase lights, no segmented LED columns, no bokeh dots — clean chrome + glass */
-.bulb,.bulbs{display:none!important}
 #casino:before{display:none!important}
 #cab:after{background:
   linear-gradient(180deg,#e8f2fc,#8fa6bf 18%,#334257 50%,#9db4cc 82%,#e8f2fc) left 4px top 70px/4px calc(100% - 96px) no-repeat,
@@ -1388,7 +1373,7 @@ function shakeCab(hard){ const b=document.body;
   b.classList.remove("shake","shakeHard"); void b.offsetWidth;
   b.classList.add(hard?"shakeHard":"shake");
   setTimeout(()=>b.classList.remove("shake","shakeHard"),hard?850:600);
-  if(navigator.vibrate)navigator.vibrate(hard?[40,30,60,30,90]:[25,25,45]); }
+   }
 function burst(x,y,color,n,power){ for(let i=0;i<(n||34);i++){const a=Math.random()*Math.PI*2,v=(1.5+Math.random()*4.5)*(power||1);
   parts.push({kind:"spark",x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-1.4,g:.11,r:1.1+Math.random()*1.9,
   rot:0,vr:0,color:color||"#39ff8a",life:38+Math.random()*30});} fxGo(); }
@@ -1524,12 +1509,12 @@ async function spinReels(finalGrid){
       document.body.classList.add("anti");
       banner(anti[r]==="D"?"ONE MORE DOLLAR…":"ONE MORE MOON…",anti[r]==="D"?"hot":"");
       riser(Math.max(300,dur-T(700))); } },T(650+r*180));
-    setTimeout(()=>st.classList.remove("blur"),Math.max(50,dur-T(340)));
+    setTimeout(()=>st.classList.remove("blur"),Math.max(50,dur-T(170)));
     const anim=st.animate(
-      [{transform:"translateY("+(-dist)+"px)"},
-       {transform:"translateY("+(-dist*0.06)+"px)",offset:.78},
+      [{transform:"translateY("+(-dist)+"px)",easing:"cubic-bezier(.25,.55,.35,1)"},
+       {transform:"translateY("+(-dist*0.07)+"px)",offset:.84,easing:"cubic-bezier(.12,.8,.26,1)"},
        {transform:"translateY(0px)"}],
-      {duration:dur,easing:anti[r]?"cubic-bezier(.12,.55,.08,1)":"cubic-bezier(.15,.65,.12,1)",fill:"forwards"});
+      {duration:dur,fill:"forwards"});
     spinAnims.push(anim);
     try{await anim.finished;}catch(e){}
     reelEls[r].classList.remove("anticipate","green");
@@ -1537,7 +1522,7 @@ async function spinReels(finalGrid){
     appendCol(st,col);
     // slam + mechanical bounce: THUNK, clack, bounce clack, cabinet ring
     reelStop(r,!!anti[r]);
-    if(navigator.vibrate)navigator.vibrate(anti[r]?26:10);
+    
     st.animate([{transform:"translateY(0)"},{transform:"translateY("+(h*.09)+"px)",offset:.35},
       {transform:"translateY("+(-h*.035)+"px)",offset:.68},{transform:"translateY(0)"}],
       {duration:T(300),easing:"ease-out"});
@@ -1709,7 +1694,7 @@ async function skullVault(){
         if(d.skull){
           el.classList.add("skull"); el.style.backgroundImage=""; el.innerHTML='<div class="sk">💀</div>';
           const b=el.getBoundingClientRect(); burst(b.left+b.width/2,b.top+b.height/2,"#ff3348",42,1.2);
-          popSound(); if(navigator.vibrate)navigator.vibrate(120);
+          popSound(); 
           finish("SKULL. The vault slams shut — you keep "+fmt(collected)+".");
         } else {
           opened++; collected+=d.p;
@@ -1810,7 +1795,7 @@ async function searchlightHeist(){
       thud(.9,80);
       const caught=Math.abs(beamX-PAD)<12;
       if(caught){
-        if(navigator.vibrate)navigator.vibrate(160);
+        
         const b=boss.getBoundingClientRect(); burst(b.left+b.width/2,b.top+30,"#ff3348",60,1.4); popSound();
         $("#hMsg").innerHTML='<b style="color:#ff4d61">CAUGHT IN THE LIGHT!</b>';
         await sleep(T(1300));
@@ -2044,5 +2029,98 @@ if(new URLSearchParams(location.search).get("test")==="1"){
       useContext:c=>{AC=c;G=buildGraph(c);_noiseCache=null;ambNodes=null;rollNodes=null;return G;}}};
 }
 
+</script>
+<style>
+#realCeleb{position:fixed;inset:0;z-index:99990;display:none;align-items:center;justify-content:center;background:rgba(0,0,10,.55)}
+#realCeleb.on{display:flex}
+#realCeleb video{width:min(92vw,430px);max-height:86vh;border-radius:18px;box-shadow:0 0 60px rgba(60,160,255,.55),0 24px 60px rgba(0,0,0,.85)}
+</style>
+<div id="realCeleb" aria-hidden="true"><video id="realCelebVid" src="assets/celeb.mp4" playsinline muted preload="none"></video></div>
+
+<script>
+/* ==== REALFX layer (Midas, 2026-12-21): real recorded sounds + real video
+   celebrations in, synthetic rumble/synth tones out.
+   - navigator.vibrate is disabled: no phone rumble anywhere.
+   - SFX plays bundled recorded audio files (assets/sfx/*.mp3 are the house
+     recorded set; assets/media/* are credited real recordings, see
+     assets/CREDITS.txt). No WebAudio synthesis is used by this layer.
+   - The casino ambience is a looped excerpt of a real slot-machine
+     recording (CC0), started on first touch, and it follows the game's
+     own sound switch through window.__sndOn. */
+(function(){
+  try{ navigator.vibrate=function(){return false;}; }catch(e){}
+  var BASE='assets/sfx/', MBASE='assets/media/';
+  var pool={};
+  function au(name,vol,loop){
+    var a=pool[name];
+    if(!a){ a=new Audio(); a.preload='auto';
+      a.src=(name.charAt(0)==='@'?MBASE+name.slice(1)+'.mp3':BASE+name+'.mp3');
+      pool[name]=a; }
+    if(vol!=null)a.volume=vol; a.loop=!!loop; return a;
+  }
+  if(!window.__sndOn) window.__sndOn=function(){ return true; };
+  window.SFX={
+    play:function(name,vol){ if(!window.__sndOn())return;
+      try{ var a=au(name,vol==null?.9:vol,false); a.currentTime=0;
+        var p=a.play(); if(p&&p.catch)p.catch(function(){}); }catch(e){} },
+    loop:function(name,vol){ if(!window.__sndOn())return null;
+      try{ var a=au(name,vol==null?.8:vol,true);
+        if(a.paused){ var p=a.play(); if(p&&p.catch)p.catch(function(){}); }
+        return a; }catch(e){ return null; } },
+    stop:function(name){ try{ var a=pool[name];
+      if(a){ a.pause(); a.currentTime=0; } }catch(e){} },
+    amb:function(){ this.loop('@amb-casino',.14); },
+    ambStop:function(){ this.stop('@amb-casino'); }
+  };
+  var ambWanted=false;
+  addEventListener('pointerdown',function(){ ambWanted=true;
+    if(window.__sndOn())SFX.amb(); },{passive:true});
+  setInterval(function(){ if(!ambWanted)return;
+    if(window.__sndOn())SFX.amb(); else SFX.ambStop(); },1200);
+  /* real video celebration overlay */
+  var ov=document.getElementById('realCeleb'),
+      vid=document.getElementById('realCelebVid');
+  window.__videoCeleb=function(){ if(!ov||!vid)return;
+    try{ ov.classList.add('on'); vid.currentTime=0;
+      var p=vid.play(); if(p&&p.catch)p.catch(function(){}); }catch(e){} };
+  if(vid) vid.addEventListener('ended',function(){ ov.classList.remove('on'); });
+  if(ov) ov.addEventListener('click',function(){ try{vid.pause();}catch(e){}
+    ov.classList.remove('on'); });
+})();
+
+</script>
+
+<script>
+/* Midnight Skyline — real recorded sounds (Midas, 2026-12-21).
+   The global sound functions are reassigned here, before any play:
+   every call the game makes to them now plays a bundled recording
+   through SFX instead of the WebAudio synth versions defined above. */
+window.__sndOn=function(){ try{ return !!S.sound; }catch(e){ return true; } };
+var __ambTimer=null;
+startAmbience=function(){ SFX.amb(); if(__ambTimer)return;
+  var tick=function(){ __ambTimer=setTimeout(function(){ distantEvent(); tick(); },
+    12000+Math.random()*16000); }; tick(); };
+stopAmbience=function(){ SFX.ambStop();
+  if(__ambTimer){ clearTimeout(__ambTimer); __ambTimer=null; } };
+distantEvent=function(){ if(!window.__sndOn())return;
+  if(Math.random()<.55)SFX.play('coin',.10); else SFX.play('bell',.08); };
+startRoll=function(){ SFX.loop('reel-roll',.85); };
+stopRoll=function(){ SFX.stop('reel-roll'); };
+reelStop=function(){ SFX.play('thunk',.9);
+  setTimeout(function(){ SFX.play('click',.45); },70); };
+thud=function(){ SFX.play('thunk',.8); };
+buttonClack=function(){ SFX.play('click',.7); };
+ratchetTick=function(){ SFX.play('count-tick',.22); };
+armSpringSound=function(){ SFX.play('lever',.7); };
+coinPing=function(){ SFX.play('coin',.5); };
+coinCascade=function(){ SFX.play('@coins-tray',.85); };
+popSound=function(){ SFX.play('click',.8); };
+riser=function(){ SFX.play('tension',.5); };
+winJingle=function(level){ level=level||0;
+  SFX.play(level>=3?'win-big':level>=1?'win-med':'win-small',.95);
+  if(level>=2){ setTimeout(function(){ SFX.play('@applause',.5); },350);
+    __videoCeleb(); }
+  return 1400; };
+fanfare=function(big){ return winJingle(big?2:1); };
 </script>
 </body></html>

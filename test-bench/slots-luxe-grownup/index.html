@@ -32,9 +32,6 @@ filter:drop-shadow(0 2px 0 #000) drop-shadow(0 4px 7px #000c) drop-shadow(0 0 13
 #title h1 .lx{background:linear-gradient(180deg,#d6ffe4,#2ee884 45%,#047a3e 55%,#57ffa0);-webkit-background-clip:text;background-clip:text}
 #tag{margin-top:5px;display:inline-block;padding:3px 9px;border-radius:9px;background:#000a;border:1px solid #2ee88488;color:#b9ffd4;font-family:Arial,sans-serif;font-size:9.5px;font-weight:900;letter-spacing:.14em}
 #glass{position:absolute;inset:0;pointer-events:none;background:linear-gradient(112deg,transparent 30%,#ffffff22 42%,#ffffff08 50%,transparent 62%);z-index:3}
-.bulb{position:absolute;width:9px;height:9px;border-radius:50%;z-index:4;background:radial-gradient(circle at 35% 30%,#fff,#8effc0 45%,#00a653 80%,#023d20);box-shadow:0 0 9px #2eff8f,0 0 3px #2eff8f,inset 0 -1px 2px #0008}
-.bulb.off{background:radial-gradient(circle at 35% 30%,#6b7c8e,#1a2530 70%);box-shadow:inset 0 1px 2px #000}
-.bulb.red{background:radial-gradient(circle at 35% 30%,#fff,#ff9aa8 40%,#e01235 78%,#4d0210);box-shadow:0 0 9px #ff2b4d}
 #feats{flex:none;display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:6px}
 .feat{height:72px;border-radius:13px;position:relative;overflow:hidden;border:1px solid #71869e;
 background:linear-gradient(180deg,#0d3a24,#02130a 70%);box-shadow:inset 0 1px 0 #d7e6f5aa,inset 0 -14px 20px #000,0 5px 10px #000a}
@@ -247,11 +244,6 @@ filter:drop-shadow(0 3px 0 #000) drop-shadow(0 0 26px #00ff7a99);animation:celeb
  linear-gradient(180deg,rgba(215,240,255,.34),rgba(215,240,255,.05) 26%,transparent 44%,transparent 82%,rgba(0,0,0,.34)),
  radial-gradient(120% 100% at 50% 40%,transparent 66%,rgba(0,0,0,.5) 100%);
  box-shadow:inset 0 2px 2px rgba(255,255,255,.8),inset 3px 0 6px rgba(200,235,255,.35),inset -3px 0 6px rgba(200,235,255,.22)}
-.bulb{width:11px;height:11px;
- background:radial-gradient(circle at 36% 28%,#fff 0 22%,#d2ffe2 38%,#37ff92 62%,#00914f 84%,#023d20);
- box-shadow:0 0 6px #7dffb8,0 0 16px rgba(46,255,143,.95),0 0 34px rgba(0,255,140,.55),inset 0 -2px 3px rgba(0,0,0,.55),0 2px 3px rgba(0,0,0,.8)}
-.bulb.red{box-shadow:0 0 6px #ffb3c0,0 0 16px rgba(255,43,77,.95),0 0 34px rgba(255,43,77,.6),inset 0 -2px 3px rgba(0,0,0,.55)}
-.bulb.off{box-shadow:inset 0 2px 4px #000,0 1px 1px rgba(255,255,255,.18)}
 
 /* ---------- FEATURE PLAQUES: beveled, backlit, behind glass ---------- */
 #feats{margin-top:8px}
@@ -1515,5 +1507,116 @@ window.__PL={S,STRIPS,PAY,LINES,evaluate,dealGrid,handEval,basicHolds,simulate,d
  sounds:{ac,spinStartSound,startRoll,stopRoll,reelThunk,clack,coinSound,popSound,fanfare,winShow,
   shuffleSound,dealCardsSound,ambEvent,distantJackpot,startAmbience,setSound,floodLight,
   masterGain:()=>BUS?BUS.master.gain.value:null,rockBand,guitarStab,drumRoll,crowdRoar,coinShower,firework,stopRock,celebrate}};
+</script>
+<style>
+#realCeleb{position:fixed;inset:0;z-index:99990;display:none;align-items:center;justify-content:center;background:rgba(0,0,10,.55)}
+#realCeleb.on{display:flex}
+#realCeleb video{width:min(92vw,430px);max-height:86vh;border-radius:18px;box-shadow:0 0 60px rgba(60,160,255,.55),0 24px 60px rgba(0,0,0,.85)}
+</style>
+<div id="realCeleb" aria-hidden="true"><video id="realCelebVid" src="assets/celeb.mp4" playsinline muted preload="none"></video></div>
+
+<style>
+/* Luxe cabinet fixes (Midas, 2026-12-21): the brand line wrapped onto two
+   lines and collided with the marquee; the SPIN button's 20 LINES label
+   sat on top of the word SPIN. */
+#brand{white-space:nowrap!important;font-size:10px!important;letter-spacing:.16em!important;overflow:hidden;min-width:0}
+#top .pill{flex:none}
+#spinBtn{display:flex!important;flex-direction:column;align-items:center;justify-content:center;line-height:1.05!important}
+#spinBtn small{position:static!important;margin:0 0 3px!important;font-weight:900!important;color:#eafff2!important;text-shadow:0 1px 3px #000,0 0 6px rgba(0,40,20,.9)!important}
+</style>
+
+<script>
+/* ==== REALFX layer (Midas, 2026-12-21): real recorded sounds + real video
+   celebrations in, synthetic rumble/synth tones out.
+   - navigator.vibrate is disabled: no phone rumble anywhere.
+   - SFX plays bundled recorded audio files (assets/sfx/*.mp3 are the house
+     recorded set; assets/media/* are credited real recordings, see
+     assets/CREDITS.txt). No WebAudio synthesis is used by this layer.
+   - The casino ambience is a looped excerpt of a real slot-machine
+     recording (CC0), started on first touch, and it follows the game's
+     own sound switch through window.__sndOn. */
+(function(){
+  try{ navigator.vibrate=function(){return false;}; }catch(e){}
+  var BASE='assets/sfx/', MBASE='assets/media/';
+  var pool={};
+  function au(name,vol,loop){
+    var a=pool[name];
+    if(!a){ a=new Audio(); a.preload='auto';
+      a.src=(name.charAt(0)==='@'?MBASE+name.slice(1)+'.mp3':BASE+name+'.mp3');
+      pool[name]=a; }
+    if(vol!=null)a.volume=vol; a.loop=!!loop; return a;
+  }
+  if(!window.__sndOn) window.__sndOn=function(){ return true; };
+  window.SFX={
+    play:function(name,vol){ if(!window.__sndOn())return;
+      try{ var a=au(name,vol==null?.9:vol,false); a.currentTime=0;
+        var p=a.play(); if(p&&p.catch)p.catch(function(){}); }catch(e){} },
+    loop:function(name,vol){ if(!window.__sndOn())return null;
+      try{ var a=au(name,vol==null?.8:vol,true);
+        if(a.paused){ var p=a.play(); if(p&&p.catch)p.catch(function(){}); }
+        return a; }catch(e){ return null; } },
+    stop:function(name){ try{ var a=pool[name];
+      if(a){ a.pause(); a.currentTime=0; } }catch(e){} },
+    amb:function(){ this.loop('@amb-casino',.14); },
+    ambStop:function(){ this.stop('@amb-casino'); }
+  };
+  var ambWanted=false;
+  addEventListener('pointerdown',function(){ ambWanted=true;
+    if(window.__sndOn())SFX.amb(); },{passive:true});
+  setInterval(function(){ if(!ambWanted)return;
+    if(window.__sndOn())SFX.amb(); else SFX.ambStop(); },1200);
+  /* real video celebration overlay */
+  var ov=document.getElementById('realCeleb'),
+      vid=document.getElementById('realCelebVid');
+  window.__videoCeleb=function(){ if(!ov||!vid)return;
+    try{ ov.classList.add('on'); vid.currentTime=0;
+      var p=vid.play(); if(p&&p.catch)p.catch(function(){}); }catch(e){} };
+  if(vid) vid.addEventListener('ended',function(){ ov.classList.remove('on'); });
+  if(ov) ov.addEventListener('click',function(){ try{vid.pause();}catch(e){}
+    ov.classList.remove('on'); });
+})();
+
+</script>
+
+<script>
+/* Poker Luxe — real recorded sounds (Midas, 2026-12-21).
+   The global sound functions are reassigned here, before any play:
+   the reel roll (noise loop + 57 Hz hum), the crowd-murmur ambience,
+   the synth rock-band celebration and every coin/bell/clack now play
+   bundled recordings through SFX. */
+window.__sndOn=function(){ try{ return !!S.sound; }catch(e){ return true; } };
+startAmbience=function(){ try{ AMB.on=true; }catch(e){} SFX.amb(); };
+stopAmbience=function(){ try{ AMB.on=false; }catch(e){} SFX.ambStop(); };
+spinStartSound=function(){ SFX.play('lever',.8);
+  setTimeout(function(){ SFX.play('click',.5); },60); };
+startRoll=function(){ SFX.loop('reel-roll',.85); };
+stopRoll=function(){ SFX.stop('reel-roll'); };
+reelThunk=function(){ SFX.play('thunk',.9);
+  setTimeout(function(){ SFX.play('click',.4); },70); };
+clack=function(){ SFX.play('click',.6); };
+slamSound=function(){ SFX.play('thunk',.9); };
+popSound=function(){ SFX.play('click',.7); };
+coinSound=function(){ SFX.play('coins',.75); };
+bell=function(){ SFX.play('bell',.65); };
+jingle=function(){ SFX.play('bell',.5); };
+shuffleSound=function(){ SFX.play('dice-shake',.35); };
+dealCardsSound=function(){ SFX.play('click',.35); };
+fanfare=function(big){ SFX.play('fanfare',.9);
+  if(big){ setTimeout(function(){ SFX.play('@applause',.5); },300);
+    __videoCeleb(); } };
+rockBand=function(scale){ scale=scale||1;
+  SFX.play(scale>=4?'win-big':scale>=3?'win-med':'win-small',.95);
+  if(scale>=3){ setTimeout(function(){ SFX.play('@applause',.5); },300);
+    __videoCeleb(); } };
+stopRock=function(){};
+duckAmbience=function(){};
+(function(){ var orig=celebrate;
+  if(typeof orig==='function'){
+    celebrate=async function(title,amt,sym,scale){ scale=scale||0;
+      if(scale>=3){ __videoCeleb(); SFX.play('@applause',.45); }
+      else if(scale>=2){ SFX.play('@coins-tray',.7); }
+      return orig(title,amt,sym,scale); };
+  }
+})();
 </script>
 </body></html>

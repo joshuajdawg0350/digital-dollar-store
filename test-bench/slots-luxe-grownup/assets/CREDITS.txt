@@ -1,0 +1,21 @@
+Sound and video credits — Poker Luxe (arcade build)
+
+assets/sfx/*.mp3 — the house recorded slot-sound set, already shipped with
+this game's multi-file build in this same repository
+(test-bench/hustle-city-slots/assets/sfx/).
+
+assets/media/amb-casino.mp3 — excerpt of a real slot-machine recording,
+"Number Station-Slot Machine Sound Sample.ogg" by HAM-Koua, Wikimedia
+Commons, CC0 1.0 (public domain dedication). Trimmed, low-passed and
+loudness-matched with ffmpeg; looped quietly as the casino floor bed.
+
+assets/media/coins-tray.mp3 — "Coins dropped in metallic moneybox.ogg"
+by ezwa, Wikimedia Commons, public domain. Trimmed/faded with ffmpeg.
+
+assets/media/applause.mp3 — "Applause i.ogg", Wikimedia Commons,
+public domain. Trimmed/faded with ffmpeg.
+
+assets/celeb.mp4 — this game's own celebration video, already shipped in
+this repository (test-bench/hustle-city-slots-luxe/assets/celeb-show.mp4),
+recompressed for phone loading, audio track removed (the game plays its
+own recorded win sounds).
