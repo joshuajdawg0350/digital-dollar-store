@@ -43,6 +43,9 @@
   main { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; padding: 8px 14px 10px; }
   .view { display: none; flex: 1 1 auto; flex-direction: column; min-height: 0; }
   .view.active { display: flex; }
+  #viewRec { overflow-y: auto; }
+  #viewRec > * { flex: 0 0 auto; }
+  #viewRec > #transcriptBox { flex: 1 0 auto; }
   .scrollcol { flex: 1 1 auto; overflow-y: auto; min-height: 0; padding-bottom: 6px; }
 
   .banner {
@@ -253,6 +256,9 @@
     <div class="seclabel">Your words <span class="sub">— the transcript. Fix any word; this is what gets translated.</span></div>
     <textarea id="transcriptBox" placeholder="Your spoken words land here as you talk. No microphone? Type or paste your command instead — the Translator works the same."></textarea>
     <p id="sttNote" class="hint"></p>
+    <div class="btnrow" style="margin-top:8px">
+      <button id="dictateBtn" class="chrome-btn" type="button">🎤 Just Dictate — Words Only</button>
+    </div>
     <div class="btnrow" style="margin-top:8px">
       <button id="uploadBtn" class="chrome-btn" type="button">⬆ Upload Audio</button>
       <button id="toFieldsBtn" class="chrome-btn blue" type="button">🧩 Translate My Words →</button>
@@ -523,6 +529,7 @@ function stopMeter() { if (meterRAF) cancelAnimationFrame(meterRAF); meterRAF = 
 function setStatus(txt, cls) { const s = $("status"); s.textContent = txt; s.className = "status" + (cls ? " " + cls : ""); }
 
 async function startRecording() {
+  if (dictOn) stopDictation();
   hideBanner();
   if (!window.MediaRecorder || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     showBanner("⚠ This browser can't record sound. You can still type or paste your words in the box, or upload an audio file — the Translator works the same.", "err", true);
@@ -611,6 +618,11 @@ async function onRecorderStop() {
   }
   it.name = autoName($("transcriptBox").value);
   try { await dbPut(it); } catch (e) {}
+  if (!cleanText($("transcriptBox").value)) {
+    showBanner("⚠ Your recording was saved — but NO words were captured with it: the box is empty, so there's nothing to translate yet. This browser didn't pass your voice to the word-capture while recording. Tap 🎤 Just Dictate and say it again (words only — it runs on its own and usually works), or type your words in the box.", "err", true);
+    setStatus("Recording saved ✓ — but no words came through. Dictate or type your words below", "");
+    return;
+  }
   showBanner("✓ Saved. Now check your words in the box, then tap Translate My Words.", "ok");
   setStatus("Saved ✓ — tap the big button to record another, or translate these words", "");
 }
@@ -630,13 +642,14 @@ function cleanupAfterStop() {
 /* =============== live word capture (browser Web Speech API) =============== */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
 let sr = null, srWanted = false, srBase = "", srFinal = "", srDead = false;
+let srGotWords = false, srSilentRestarts = 0, srCaptureWarned = false;
 function srSupported() { return !!SR; }
 function setSttNote() {
   const n = $("sttNote");
   if (!srSupported()) {
     n.innerHTML = "This browser doesn't offer live word-capture, so the box won't fill itself — <b>type or paste your words</b> (or upload audio and type them). The Translator works exactly the same.";
   } else if (srDead) {
-    n.innerHTML = "Live word-capture stopped in this browser — <b>type or fix your words in the box</b>. The Translator works exactly the same.";
+    n.innerHTML = "Live word-capture stopped while recording in this browser — tap <b>🎤 Just Dictate</b> below (it runs on its own, without recording, and usually works), or <b>type your words in the box</b>. The Translator works exactly the same.";
   } else {
     n.textContent = "Words appear in the box as you talk (your browser's speech service). Fix any word before translating.";
   }
@@ -646,10 +659,12 @@ function startSR() {
   srBase = $("transcriptBox").value.replace(/\s+$/, "");
   srFinal = "";
   srWanted = true;
+  srGotWords = false; srSilentRestarts = 0; srCaptureWarned = false;
   try {
     sr = new SR();
     sr.continuous = true; sr.interimResults = true; sr.lang = navigator.language || "en-US";
     sr.onresult = ev => {
+      srGotWords = true;
       let interim = "";
       for (let i = ev.resultIndex; i < ev.results.length; i++) {
         const r = ev.results[i];
@@ -660,11 +675,26 @@ function startSR() {
       $("transcriptBox").value = joined;
     };
     sr.onerror = ev => {
-      if (ev.error === "not-allowed" || ev.error === "service-not-allowed" || ev.error === "network") {
+      if (ev.error === "not-allowed" || ev.error === "service-not-allowed" || ev.error === "network" || ev.error === "audio-capture") {
         srDead = true; srWanted = false; setSttNote();
+        if (isRecording && !srCaptureWarned) {
+          srCaptureWarned = true;
+          setStatus("⚠ Recording — but your words are NOT coming through in this browser. Keep the take for its sound if you like; for words, stop and use 🎤 Just Dictate.", "paused");
+        }
       }
     };
-    sr.onend = () => { if (srWanted && isRecording && !isPaused) { try { sr.start(); } catch (e) {} } };
+    sr.onend = () => {
+      if (srWanted && isRecording && !isPaused) {
+        if (!srGotWords) {
+          srSilentRestarts++;
+          if (srSilentRestarts >= 3 && !srCaptureWarned) {
+            srCaptureWarned = true;
+            setStatus("⚠ Recording — but no words are coming through yet. If the box stays empty, stop and use 🎤 Just Dictate for your words.", "paused");
+          }
+        }
+        try { sr.start(); } catch (e) {}
+      }
+    };
     sr.start();
   } catch (e) { srDead = true; setSttNote(); }
 }
@@ -675,6 +705,52 @@ function stopSR() {
   if (sr) { try { sr.stop(); } catch (e) {} sr = null; }
   scheduleSaveTranscript();
 }
+/* =============== dictate-only mode — speech capture WITHOUT recording ===============
+   The recorder and the speech service fight over the microphone in some browsers
+   (notably Chrome on Android): the recording saves fine while zero words are ever
+   captured. Dictation alone owns the mic, which is the configuration that works. */
+let dict = null, dictOn = false, dictBase = "", dictFinal = "";
+function setDictBtn() { $("dictateBtn").textContent = dictOn ? "⏹ Stop Dictating" : "🎤 Just Dictate — Words Only"; }
+function stopDictation() {
+  dictOn = false;
+  if (dict) { try { dict.stop(); } catch (e) {} }
+  setDictBtn();
+  scheduleSaveTranscript();
+}
+function toggleDictation() {
+  if (dictOn) { stopDictation(); setStatus("Dictation stopped — check your words, then tap Translate My Words", ""); return; }
+  if (isRecording) { showBanner("Stop the recording first — recording and dictation can't share the microphone in this browser. Your recording is still running.", "err", true); return; }
+  if (!srSupported()) { showBanner("This browser doesn't offer dictation — type or paste your words in the box instead. The Translator works exactly the same.", "err", true); return; }
+  hideBanner();
+  dictBase = $("transcriptBox").value.replace(/\s+$/, "");
+  dictFinal = "";
+  try { dict = new SR(); } catch (e) { showBanner("Dictation couldn't start in this browser — type your words in the box instead.", "err", true); return; }
+  dict.continuous = true; dict.interimResults = true; dict.lang = navigator.language || "en-US";
+  dict.onresult = ev => {
+    let interim = "";
+    for (let i = ev.resultIndex; i < ev.results.length; i++) {
+      const r = ev.results[i];
+      if (r.isFinal) dictFinal += (dictFinal && !/\s$/.test(dictFinal) ? " " : "") + r[0].transcript.trim();
+      else interim += r[0].transcript;
+    }
+    $("transcriptBox").value = [dictBase, dictFinal, interim.trim()].filter(x => x && x.trim()).join(" ");
+  };
+  dict.onerror = ev => {
+    if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
+      dictOn = false; setDictBtn();
+      showBanner("🎙 Dictation was blocked. Allow the microphone for this site in your browser's site settings, then tap Just Dictate again — or type your words in the box.", "err", true);
+    } else if (ev.error === "audio-capture" || ev.error === "network") {
+      dictOn = false; setDictBtn();
+      showBanner("🎙 Dictation couldn't reach the microphone / speech service just now (" + ev.error + "). Tap Just Dictate to try once more, or type your words in the box.", "err", true);
+    }
+  };
+  dict.onend = () => { if (dictOn) { try { dict.start(); } catch (e) {} } };
+  dictOn = true; setDictBtn();
+  setStatus("🎤 Dictating — talk now; your words land in the box. Tap Stop Dictating when you're done", "");
+  try { dict.start(); } catch (e) { dictOn = false; setDictBtn(); showBanner("Dictation couldn't start in this browser — type your words in the box instead.", "err", true); }
+}
+$("dictateBtn").addEventListener("click", toggleDictation);
+
 /* one-shot dictation into an arbitrary input (question answers) */
 function dictateInto(el, btn) {
   if (!srSupported()) return;
@@ -1208,6 +1284,7 @@ $("dlPromptBtn").addEventListener("click", () => {
 $("backToFieldsBtn").addEventListener("click", () => showView("Fields"));
 $("backToRecBtn").addEventListener("click", () => showView("Rec"));
 $("toFieldsBtn").addEventListener("click", async () => {
+  if (dictOn) stopDictation();
   const transcript = $("transcriptBox").value;
   if (!cleanText(transcript)) {
     showBanner("There's nothing to translate yet — record something, type your words in the box, or upload audio and type its words first.", "err", true);
