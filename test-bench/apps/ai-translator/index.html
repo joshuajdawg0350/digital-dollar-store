@@ -8,15 +8,14 @@
 <title>The AI Translator — J-Dawgs Industries LLC</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-  html, body { height: 100%; }
   body {
     background: radial-gradient(120% 90% at 50% 0%, #000000 0%, #07090d 55%, #04060a 100%);
-    color: #e8edf4;
+    color: #e8edf4; min-height: 100dvh;
     font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-    display: flex; flex-direction: column; height: 100dvh; overflow: hidden;
+    display: flex; flex-direction: column;
   }
   header { padding: 12px 16px 6px; text-align: center; flex: 0 0 auto; }
-  header, nav.tabs, main { width: 100%; max-width: 920px; margin-left: auto; margin-right: auto; }
+  header, main { width: 100%; max-width: 760px; margin-left: auto; margin-right: auto; }
   h1 {
     font-size: 24px; letter-spacing: .4px; line-height: 1.15;
     background: linear-gradient(180deg,#ffffff 0%,#c9d4e2 45%,#7f8ea3 55%,#dfe8f2 100%);
@@ -24,29 +23,12 @@
   }
   .tag { color: #9fb4cc; font-size: 13.5px; margin-top: 4px; }
   .tag b { color: #35a9ff; font-weight: 700; }
-
-  nav.tabs { display: flex; gap: 6px; padding: 8px 12px 4px; flex: 0 0 auto; }
-  nav.tabs button {
-    flex: 1; min-height: 44px; border-radius: 12px; cursor: pointer; padding: 0 2px;
-    font-size: 13.5px; font-weight: 700; letter-spacing: .2px; color: #c7d5e6;
-    background: linear-gradient(180deg,#000000 0%,#000000 48%,#000000 52%,#000000 100%);
-    border: 1px solid #3d4f6a;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.28), inset 0 -2px 4px rgba(0,0,0,.6), 0 2px 5px rgba(0,0,0,.5);
+  main { flex: 1 1 auto; padding: 8px 14px 14px; }
+  footer {
+    flex: 0 0 auto; text-align: center; color: #5f738d; font-size: 12px;
+    padding: 8px 10px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid #16202e;
   }
-  nav.tabs button.active {
-    color: #ffffff; border-color: #0096FF;
-    background: linear-gradient(180deg,#000000 0%,#000000 48%,#000000 52%,#000000 100%);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 0 14px rgba(0,150,255,.45), 0 2px 5px rgba(0,0,0,.5);
-  }
-  nav.tabs button:active { transform: translateY(1px); }
-
-  main { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; padding: 8px 14px 10px; }
-  .view { display: none; flex: 1 1 auto; flex-direction: column; min-height: 0; }
-  .view.active { display: flex; }
-  #viewRec { overflow-y: auto; }
-  #viewRec > * { flex: 0 0 auto; }
-  #viewRec > #transcriptBox { flex: 1 0 auto; }
-  .scrollcol { flex: 1 1 auto; overflow-y: auto; min-height: 0; padding-bottom: 6px; }
+  footer b { color: #8499b3; }
 
   .banner {
     display: none; border-radius: 10px; padding: 10px 12px; font-size: 14px; line-height: 1.4;
@@ -56,81 +38,52 @@
   .banner.err { border-color: #8a2b2b; background: #2a0d0d; color: #ffabab; }
   .banner.ok { border-color: #1f6e46; background: #0a2417; color: #9fe8c0; }
 
-  /* ---------- Record view ---------- */
-  .status { text-align: center; font-size: 14.5px; color: #9fb4cc; min-height: 21px; }
+  .seclabel { color: #35a9ff; font-size: 13px; font-weight: 700; letter-spacing: .6px; margin: 12px 2px 6px; text-transform: uppercase; }
+  .seclabel .sub { color: #7e93ad; font-weight: 400; text-transform: none; letter-spacing: 0; }
+  .hint { text-align: center; color: #7e93ad; font-size: 12.5px; margin-top: 8px; line-height: 1.45; padding: 0 8px; }
+  .hint.left { text-align: left; padding: 0 2px; }
+
+  #wordsBox {
+    width: 100%; min-height: 110px; border-radius: 10px; resize: vertical;
+    background: #000000; color: #eef4fb; border: 1px solid #263449; font-size: 16px; line-height: 1.5; padding: 10px 12px;
+    font-family: inherit;
+  }
+  #wordsBox:focus { border-color: #0096FF; outline: none; }
+  .status { text-align: center; font-size: 14px; color: #9fb4cc; min-height: 20px; margin-top: 6px; }
   .status.rec { color: #ff6b6b; font-weight: 700; }
-  .status.paused { color: #ffb84d; font-weight: 700; }
-  .timer {
-    text-align: center; font-size: 40px; font-weight: 800; letter-spacing: 2px; margin: 0;
-    font-variant-numeric: tabular-nums; color: #f2f6fb;
-    text-shadow: 0 2px 0 #39465a, 0 4px 10px rgba(0,0,0,.7);
-  }
-  .meterwrap {
-    height: 16px; border-radius: 8px; background: #0a0e14; border: 1px solid #263449;
-    box-shadow: inset 0 2px 5px rgba(0,0,0,.8); overflow: hidden; margin: 4px 6px 8px;
-  }
-  .meter {
-    height: 100%; width: 0%;
-    background: linear-gradient(90deg,#0a7fe0 0%,#35c4ff 60%,#7fe3ff 85%,#ff5252 100%);
-    transition: width 60ms linear;
-  }
-  .recbtn-wrap { display: flex; justify-content: center; padding: 2px 0 6px; }
-  #recBtn {
-    width: 92px; height: 92px; border-radius: 50%; cursor: pointer; border: 3px solid #5a6d88;
-    background: radial-gradient(circle at 34% 28%, #f4f8fd 0%, #b9c7da 30%, #66788f 58%, #2c3849 82%, #141c28 100%);
-    box-shadow: 0 6px 16px rgba(0,0,0,.65), inset 0 2px 3px rgba(255,255,255,.7), inset 0 -6px 10px rgba(0,0,0,.55);
-    display: flex; align-items: center; justify-content: center;
-  }
-  #recBtn:active { transform: translateY(2px); }
-  #recBtn .dot {
-    width: 38px; height: 38px; border-radius: 50%;
-    background: radial-gradient(circle at 35% 30%, #ff8a8a, #e01b1b 55%, #8f0d0d);
-    box-shadow: 0 0 16px rgba(255,40,40,.55), inset 0 -3px 6px rgba(0,0,0,.4);
-  }
-  #recBtn.recording { border-color: #ff5252; animation: pulse 1.4s infinite; }
-  #recBtn.recording .dot { border-radius: 9px; width: 34px; height: 34px; }
-  @keyframes pulse { 0%{ box-shadow: 0 0 0 0 rgba(255,60,60,.45), 0 6px 16px rgba(0,0,0,.65);} 70%{ box-shadow: 0 0 0 16px rgba(255,60,60,0), 0 6px 16px rgba(0,0,0,.65);} 100%{ box-shadow: 0 0 0 0 rgba(255,60,60,0), 0 6px 16px rgba(0,0,0,.65);} }
-  .btnrow { display: flex; gap: 10px; padding: 2px 2px 0; }
+
+  .btnrow { display: flex; gap: 10px; padding: 8px 0 0; flex-wrap: wrap; }
   .chrome-btn {
-    flex: 1; min-height: 52px; border-radius: 12px; cursor: pointer;
+    flex: 1 1 40%; min-height: 52px; border-radius: 12px; cursor: pointer;
     font-size: 15.5px; font-weight: 700; color: #eaf2fb;
-    background: linear-gradient(180deg,#000000 0%,#000000 48%,#000000 52%,#000000 100%);
-    border: 1px solid #46597a;
+    background: #000000; border: 1px solid #46597a;
     box-shadow: inset 0 1px 0 rgba(255,255,255,.3), inset 0 -2px 4px rgba(0,0,0,.6), 0 3px 6px rgba(0,0,0,.5);
   }
   .chrome-btn.blue {
-    background: linear-gradient(180deg,#000000 0%,#000000 48%,#000000 52%,#000000 100%);
     border-color: #35a9ff; color: #fff;
     box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 0 12px rgba(0,150,255,.35), 0 3px 6px rgba(0,0,0,.5);
   }
   .chrome-btn:disabled { opacity: .38; cursor: default; box-shadow: none; }
   .chrome-btn:active:not(:disabled) { transform: translateY(1px); }
-  .hint { text-align: center; color: #7e93ad; font-size: 12.5px; margin-top: 8px; line-height: 1.45; padding: 0 8px; }
-  .seclabel { color: #35a9ff; font-size: 13px; font-weight: 700; letter-spacing: .6px; margin: 12px 2px 6px; text-transform: uppercase; }
-  .seclabel .sub { color: #7e93ad; font-weight: 400; text-transform: none; letter-spacing: 0; }
-  #transcriptBox {
-    width: 100%; flex: 1 1 auto; min-height: 96px; border-radius: 10px; resize: none;
-    background: #000000; color: #eef4fb; border: 1px solid #263449; font-size: 15.5px; line-height: 1.5; padding: 10px 12px;
-    font-family: inherit;
-  }
-  #transcriptBox:focus { border-color: #0096FF; outline: none; }
+  #makeBtn { flex: 1 1 100%; min-height: 58px; font-size: 18px; }
 
-  /* ---------- Fields view ---------- */
   .kindrow { display: flex; gap: 7px; flex-wrap: wrap; margin: 2px 0 4px; }
   .chip {
     flex: 1 1 30%; min-height: 44px; border-radius: 10px; cursor: pointer; padding: 4px 6px;
     font-size: 14px; font-weight: 700; color: #c7d5e6;
-    background: linear-gradient(180deg,#000000,#000000); border: 1px solid #3d4f6a;
+    background: #000000; border: 1px solid #3d4f6a;
     box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 2px 4px rgba(0,0,0,.45);
   }
   .chip.on {
     color: #fff; border-color: #35a9ff;
-    background: linear-gradient(180deg,#000000,#000000);
     box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 0 10px rgba(0,150,255,.35);
   }
   .chip:active { transform: translateY(1px); }
+  .optchips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .optchips .chip { flex: 0 1 auto; min-height: 38px; font-size: 13px; padding: 4px 12px; }
+
   .field {
-    background: linear-gradient(180deg,#000000,#000000); border: 1px solid #263449;
+    background: #000000; border: 1px solid #263449;
     border-radius: 12px; padding: 10px 12px; margin-bottom: 9px;
   }
   .field.asked { border-color: #8a5a12; }
@@ -150,75 +103,47 @@
   .field textarea { min-height: 56px; resize: vertical; line-height: 1.45; }
   .field input[type="text"]:focus, .field textarea:focus, .field select:focus { border-color: #0096FF; outline: none; }
   .field .frow { display: flex; gap: 7px; margin-top: 8px; }
-  .optchips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
-  .optchips .chip { flex: 0 1 auto; min-height: 38px; font-size: 13px; padding: 4px 12px; }
   .mini {
     flex: 1 1 30%; min-height: 42px; border-radius: 9px; cursor: pointer; font-size: 13.5px; font-weight: 700;
-    color: #dbe7f5; background: linear-gradient(180deg,#000000,#000000);
+    color: #dbe7f5; background: #000000;
     border: 1px solid #3d4f6a; box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 2px 4px rgba(0,0,0,.45);
     padding: 0 4px;
   }
-  .mini.blue { background: linear-gradient(180deg,#000000,#000000); border-color: #35a9ff; color: #fff; }
-  .mini.danger { color: #ff9c9c; border-color: #6e3434; }
-  .mini.armed { background: linear-gradient(180deg,#c22,#7d0d0d); color: #fff; border-color: #ff5252; }
+  .mini.blue { border-color: #35a9ff; color: #fff; }
   .mini:active { transform: translateY(1px); }
 
-  /* ---------- Prompt view ---------- */
-  .ba-label { color: #35a9ff; font-size: 13px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; margin: 10px 2px 6px; }
-  .ba-label:first-child { margin-top: 0; }
-  .ba-box {
-    border-radius: 10px; padding: 10px 12px; font-size: 14.5px; line-height: 1.55;
-    background: #000000; border: 1px solid #263449; color: #c3d2e4; white-space: pre-wrap; word-break: break-word;
-  }
-  .ba-box.prompt { color: #eef4fb; border-color: #0096FF; font-size: 15.5px; }
+  .filledline { color: #7fe3ae; font-size: 13px; line-height: 1.5; margin: 2px 2px 8px; }
+  .filledline b { color: #9fe8c0; }
+  .dialgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0 2px; }
+  .dialgrid .field { margin-bottom: 0; }
+  @media (max-width: 430px) { .dialgrid { grid-template-columns: 1fr; } }
 
-  /* ---------- Library view ---------- */
-  .libtools { display: flex; gap: 8px; margin-bottom: 10px; flex: 0 0 auto; }
-  .libtools .chrome-btn { min-height: 48px; font-size: 13.5px; padding: 0 4px; }
-  .list { flex: 1 1 auto; overflow-y: auto; min-height: 0; padding-bottom: 4px; }
-  .empty { color: #7e93ad; text-align: center; font-size: 15px; line-height: 1.5; padding: 26px 16px; }
-  .item {
-    background: linear-gradient(180deg,#000000,#000000); border: 1px solid #263449;
-    border-radius: 12px; padding: 12px 12px 10px; margin-bottom: 10px;
+  .variant {
+    background: #000000; border: 1px solid #263449; border-radius: 12px;
+    padding: 12px; margin-bottom: 12px;
   }
-  .item .nm { font-size: 16.5px; font-weight: 700; color: #f2f6fb; word-break: break-word; }
-  .item .meta { color: #93a7c0; font-size: 13px; margin-top: 2px; }
-  .item .ba { margin-top: 8px; }
-  .item .ba .cap { color: #35a9ff; font-size: 11.5px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; margin-bottom: 3px; }
-  .item .ba .txt {
-    background: #000000; border: 1px solid #263449; border-radius: 8px; padding: 8px 10px;
-    font-size: 13.5px; line-height: 1.5; color: #c3d2e4; white-space: pre-wrap; word-break: break-word;
-    max-height: 132px; overflow-y: auto;
+  .variant-head h3 { font-size: 17px; color: #f2f6fb; }
+  .variant-head .vtag { color: #7e93ad; font-size: 13px; margin-top: 2px; line-height: 1.4; }
+  .out-text {
+    margin-top: 9px; border: 1px solid #0096FF; border-radius: 10px; padding: 10px 12px;
+    font-size: 15px; line-height: 1.55; color: #eef4fb; white-space: pre-wrap; word-break: break-word;
+    background: #000000;
   }
-  .item .ba .txt.p { color: #eef4fb; }
-  .item .row { display: flex; gap: 7px; margin-top: 10px; flex-wrap: wrap; }
-  .renamebox { display: none; margin-top: 10px; gap: 7px; }
-  .renamebox.show { display: flex; }
-  .renamebox input {
-    flex: 1; min-width: 0; min-height: 42px; border-radius: 9px; border: 1px solid #0096FF;
-    background: #000000; color: #fff; font-size: 15px; padding: 0 10px;
-  }
-  #manifestBox {
-    display: none; width: 100%; min-height: 130px; margin-top: 10px; border-radius: 10px;
-    background: #000000; color: #cfe2f5; border: 1px solid #263449; font-size: 12.5px; padding: 10px;
-    font-family: ui-monospace, Menlo, Consolas, monospace;
-  }
-  #manifestBox.show { display: block; }
+  .out-actions { display: flex; gap: 8px; align-items: center; margin-top: 9px; flex-wrap: wrap; }
+  .out-actions .chrome-btn { min-height: 46px; font-size: 14.5px; flex: 0 1 200px; }
+  .copy-note { font-size: 13px; color: #7e93ad; }
+  .copy-note.ok { color: #7fe3ae; }
+  .copy-note.warn { color: #ffd58a; }
+  #madeAs { color: #9fb4cc; font-size: 14px; margin: 4px 2px 10px; line-height: 1.45; }
+  #madeAs b { color: #f2f6fb; }
 
-  /* ---------- Info view ---------- */
-  .info { flex: 1 1 auto; overflow-y: auto; min-height: 0; padding: 2px 4px 8px; }
-  .info h3 { color: #35a9ff; font-size: 16px; margin: 14px 0 6px; letter-spacing: .3px; }
-  .info h3:first-child { margin-top: 2px; }
-  .info p, .info li { color: #c3d2e4; font-size: 14.5px; line-height: 1.55; }
-  .info ol, .info ul { padding-left: 22px; }
-  .info li { margin-bottom: 5px; }
-  .info b { color: #f2f6fb; }
-
-  footer {
-    flex: 0 0 auto; text-align: center; color: #5f738d; font-size: 12px;
-    padding: 6px 10px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid #16202e;
+  .toast {
+    position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(20px);
+    background: #0a1420; color: #eef4fb; border: 1px solid #35a9ff; border-radius: 999px;
+    padding: 9px 18px; font-size: 14px; font-weight: 700; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+    z-index: 9999; max-width: 92vw; text-align: center;
   }
-  footer b { color: #8499b3; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 </style>
 </head>
 <body>
@@ -229,137 +154,1388 @@
 
 <header>
   <h1>THE AI TRANSLATOR</h1>
-  <p class="tag">Say it rough. <b>Get a prompt your AI can't miss.</b></p>
+  <p class="tag">Our Prompt Generator, with a mouth. <b>Talk — get the prompt.</b></p>
 </header>
-
-<nav class="tabs">
-  <button id="tabRec" class="active" type="button">🎙 Record</button>
-  <button id="tabFields" type="button">🧩 Fields</button>
-  <button id="tabPrompt" type="button">✨ Prompt</button>
-  <button id="tabLib" type="button">🗂 Library</button>
-  <button id="tabInfo" type="button">ℹ️ Info</button>
-</nav>
 
 <main>
   <div id="banner" class="banner" role="alert"></div>
 
-  <!-- RECORD VIEW -->
-  <section id="viewRec" class="view active">
-    <div id="status" class="status">Tap the big button and say what you want to make</div>
-    <div id="timer" class="timer">0:00</div>
-    <div class="meterwrap"><div id="meter" class="meter"></div></div>
-    <div class="recbtn-wrap"><button id="recBtn" type="button" aria-label="Start or stop recording"><span class="dot"></span></button></div>
-    <div class="btnrow">
-      <button id="pauseBtn" class="chrome-btn" type="button" disabled>⏸ Pause</button>
-      <button id="stopBtn" class="chrome-btn blue" type="button" disabled>⏹ Stop &amp; Save</button>
-    </div>
-    <div class="seclabel">Your words <span class="sub">— the transcript. Fix any word; this is what gets translated.</span></div>
-    <textarea id="transcriptBox" placeholder="Your spoken words land here as you talk. No microphone? Type or paste your command instead — the Translator works the same."></textarea>
-    <p id="sttNote" class="hint"></p>
-    <div class="btnrow" style="margin-top:8px">
-      <button id="dictateBtn" class="chrome-btn" type="button">🎤 Just Dictate — Words Only</button>
-    </div>
-    <div class="btnrow" style="margin-top:8px">
-      <button id="uploadBtn" class="chrome-btn" type="button">⬆ Upload Audio</button>
-      <button id="toFieldsBtn" class="chrome-btn blue" type="button">🧩 Translate My Words →</button>
-    </div>
-    <input id="fileInput" type="file" accept="audio/*" style="display:none">
-    <p class="hint">Everything is stored <b>only in this browser, on this device</b> — nothing is uploaded by this app. When you're ready, hand the finished prompt to your AI.</p>
-  </section>
+  <!-- ONE SCREEN: words in, prompt out -->
+  <div class="seclabel">Your words <span class="sub">— type them, or tap Just Dictate and talk</span></div>
+  <textarea id="wordsBox" placeholder="Say what you want to make — “make a video of my buddy launching his boat,” “write an email to my landlord,” “an ad for my shop.” Rough is fine. This is what gets translated."></textarea>
+  <div id="status" class="status"></div>
+  <p id="sttNote" class="hint"></p>
+  <div class="btnrow">
+    <button id="dictateBtn" class="chrome-btn" type="button">🎤 Just Dictate — Words Only</button>
+  </div>
+  <div class="btnrow">
+    <button id="makeBtn" class="chrome-btn blue" type="button">✨ Make My Prompt</button>
+  </div>
 
-  <!-- FIELDS VIEW -->
-  <section id="viewFields" class="view">
-    <div class="scrollcol" id="fieldsScroll">
-      <div class="seclabel" style="margin-top:0">What are we making? <span class="sub">— from your words when you said it; tap to change</span></div>
+  <!-- QUESTIONS (only for what the words didn't say) -->
+  <section id="qSection" hidden>
+    <div class="seclabel">A few quick questions <span class="sub">— only about what your words didn't say. Answer, or Skip.</span></div>
+    <div id="kindBlock">
+      <p class="hint left" id="kindNote"></p>
       <div class="kindrow" id="kindRow"></div>
-      <div id="fieldsWrap"></div>
-      <p class="hint" style="text-align:left;padding:0 2px">Fields marked <b style="color:#7fe3ae">FROM YOUR WORDS</b> were filled with what you actually said — correct any of them. Fields marked <b style="color:#ffd58a">QUESTION</b> are things you didn't mention: answer them, or tap <b>Skip</b> and that field stays out of your prompt. Nothing is ever filled in with a guess.</p>
     </div>
-    <div class="btnrow" style="flex:0 0 auto;padding-top:8px">
-      <button id="backToRecBtn" class="chrome-btn" type="button">← Words</button>
-      <button id="genBtn" class="chrome-btn blue" type="button">✨ Make My Prompt</button>
-    </div>
-  </section>
-
-  <!-- PROMPT VIEW -->
-  <section id="viewPrompt" class="view">
-    <div class="scrollcol">
-      <div class="ba-label">You said</div>
-      <div id="beforeBox" class="ba-box"></div>
-      <div class="ba-label">Your prompt — ready for your AI</div>
-      <div id="afterBox" class="ba-box prompt"></div>
-      <p class="hint" style="text-align:left;padding:6px 2px 0">Saved in your <b>Library</b> with the recording and your words, so the before-and-after always travels together.</p>
-    </div>
-    <div class="btnrow" style="flex:0 0 auto;padding-top:8px">
-      <button id="copyPromptBtn" class="chrome-btn blue" type="button">📋 Copy for Your AI</button>
-      <button id="dlPromptBtn" class="chrome-btn" type="button">⬇ Prompt (.txt)</button>
-    </div>
-    <div class="btnrow" style="flex:0 0 auto;padding-top:8px">
-      <button id="backToFieldsBtn" class="chrome-btn" type="button">← Fix the Fields</button>
+    <p class="filledline" id="filledLine"></p>
+    <div id="qWrap"></div>
+    <div id="dialWrap"></div>
+    <div class="btnrow">
+      <button id="buildBtn" class="chrome-btn blue" type="button">✨ Build My Prompt</button>
     </div>
   </section>
 
-  <!-- LIBRARY VIEW -->
-  <section id="viewLib" class="view">
-    <div class="libtools">
-      <button id="copyAiBtn" class="chrome-btn blue" type="button">📋 Copy for Your AI</button>
-      <button id="jsonBtn" class="chrome-btn" type="button">⬇ JSON</button>
-      <button id="zipBtn" class="chrome-btn" type="button">⬇ All (.zip)</button>
+  <!-- THE PROMPT -->
+  <section id="outSection" hidden>
+    <div class="seclabel">Your prompts <span class="sub">— three takes from the Generator, copy the one you like</span></div>
+    <p id="madeAs"></p>
+    <div id="outWrap"></div>
+    <div class="btnrow">
+      <button id="copyAllBtn2" class="chrome-btn" type="button">📋 Copy All Three</button>
+      <button id="startOverBtn" class="chrome-btn" type="button">↺ Start Over</button>
     </div>
-    <div id="list" class="list"></div>
-    <textarea id="manifestBox" readonly aria-label="Prompt list for your AI"></textarea>
+    <p class="hint">Nothing is saved in this app and nothing is uploaded or downloaded — your words stay on this screen until you copy your prompt. Copy it before you leave the page.</p>
   </section>
 
-  <!-- INFO VIEW -->
-  <section id="viewInfo" class="view">
-    <div class="info">
-      <h3>What this does</h3>
-      <p>You talk the way you naturally talk — rough, quick, half-finished. <b>The AI Translator</b> turns those words into a complete, polished prompt built with the <b>10-Question Prompt Builder</b> method, ready to paste into any AI — Muse, ChatGPT, an image or video maker, any of them. The recording, your exact words, and the finished prompt stay together in your Library, so you can always see the before and the after.</p>
-      <h3>How to use it</h3>
-      <ol>
-        <li>On the <b>Record</b> tab, tap the <b>big round button</b> and just say what you want to make — “make a video of my buddy launching his boat,” “write an email to my landlord,” anything. The first time, your browser asks permission for the microphone — tap <b>Allow</b>.</li>
-        <li>Your words appear in the <b>transcript box</b> as you talk. Tap <b>Stop &amp; Save</b> when you're done. No microphone, or the words didn't come out right? <b>Type or paste</b> your command in the same box — or tap <b>Upload Audio</b> to use a recording you already have — and type the words under it. The Translator works exactly the same.</li>
-        <li>Tap <b>Translate My Words</b>. On the <b>Fields</b> tab you'll see every field the 10-Question Prompt Builder works with — all open, nothing hidden. What you actually said is filled in and marked <b>FROM YOUR WORDS</b>. Check it and fix anything that's wrong.</li>
-        <li>Anything you <b>didn't</b> mention shows up as a <b>QUESTION</b>. Answer it by typing (or tap the mic on that question, where your browser offers one) — or tap <b>Skip</b>, and that field is left out of your prompt entirely. The Translator <b>never</b> fills a field with a guess.</li>
-        <li>Tap <b>Make My Prompt</b>. Your finished prompt appears big and readable. Tap <b>Copy for Your AI</b> and paste it into your AI chat — or download it as a text file.</li>
-      </ol>
-      <h3>Your Library</h3>
-      <ul>
-        <li>Every translation is saved with its <b>recording</b>, your <b>original words</b>, the <b>fields</b>, and the <b>finished prompt</b>.</li>
-        <li><b>Copy for Your AI</b> copies a plain-text list of everything — words and prompts included.</li>
-        <li><b>JSON</b> downloads a machine-readable manifest your AI can read directly.</li>
-        <li><b>All (.zip)</b> packages the sound files, a transcripts-and-prompts file, and the JSON manifest in one download.</li>
-        <li><b>Delete</b> — tap Delete, then tap once more to confirm. Deleted items are gone for good.</li>
-      </ul>
-      <h3>Good to know</h3>
-      <ul>
-        <li>Everything lives <b>only in this browser on this device</b>. If you clear your browser's site data, your library is erased — download anything important first.</li>
-        <li><b>About live word-capture:</b> when your browser offers it, the words in the transcript box are captured by your <b>browser's own speech service</b> (in Chrome, that's Google's) — that's the browser's feature, not this app uploading anything. If you'd rather nothing leave the device at all, type or paste your words instead; the translation step itself runs entirely on your device.</li>
-        <li>The translation is built on-device from your words and the 10-Question Prompt Builder's method — no account, no server, no waiting.</li>
-        <li>Works on phones, tablets, and computers — any modern browser.</li>
-      </ul>
-    </div>
-  </section>
+  <p class="hint" style="margin-top:14px">Under the hood this is the <b>Cross-Platform AI Prompt Generator</b> — the big one — doing the prompt-making, tuned for whichever AI you paste into. The Translator is just how you talk to it.</p>
 </main>
 
 <footer>© 2026 <b>J-Dawgs Industries LLC</b> · The AI Translator™ · A Digital Dollar Store product</footer>
 
-<audio id="player" preload="metadata"></audio>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- ENGINE ROOM — the Cross-Platform AI Prompt Generator's own forms,
+     hidden. The two engine scripts below drive these exact fields,
+     exactly as they do in the big Generator; the Translator's front
+     end fills them from your words. -->
+<div id="engineRoom" hidden aria-hidden="true">
+<section class="plate" aria-label="Choose your engine">
+        <div class="plate-head"><h2>Choose Your Engine</h2></div>
+        <div class="family-grid" id="familyGrid" role="group" aria-label="Prompt families"></div>
+      </section>
+
+      <!-- ============ INPUTS ============ -->
+      <section class="plate" id="plateShot" aria-label="Prompt ingredients">
+        <div class="plate-head">
+          <h2>The Shot</h2>
+          <button type="button" class="btn-ghost" id="surpriseBtn">Surprise me</button>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="subject">Subject</label>
+          <input type="text" id="subject" autocomplete="off" placeholder="e.g. a red fox in fresh snow" />
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="setting">Setting</label>
+          <input type="text" id="setting" autocomplete="off" placeholder="e.g. a quiet forest clearing in morning fog" />
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="mood">Mood</label>
+          <input type="text" id="mood" autocomplete="off" placeholder="e.g. calm and dreamy" />
+          <div class="chips" id="moodChips" role="group" aria-label="Mood quick picks">
+            <button type="button" class="chip" data-mood="cinematic and dramatic">Cinematic</button>
+            <button type="button" class="chip" data-mood="gritty and honest">Gritty</button>
+            <button type="button" class="chip" data-mood="warm golden-hour glow">Golden hour</button>
+            <button type="button" class="chip" data-mood="dark noir, all shadow and suspicion">Noir</button>
+            <button type="button" class="chip" data-mood="joyful and full of life">Joyful</button>
+            <button type="button" class="chip" data-mood="tense, holding its breath">Tense</button>
+            <button type="button" class="chip" data-mood="quiet and melancholy">Melancholy</button>
+            <button type="button" class="chip" data-mood="epic and larger than life">Epic</button>
+            <button type="button" class="chip" data-mood="intimate and close">Intimate</button>
+            <button type="button" class="chip" data-mood="calm, peaceful, unhurried">Calm</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="rFacts">Facts — treat as fact (optional)</label>
+          <input type="text" id="rFacts" autocomplete="off" placeholder="e.g. the car is a black 2008 Charger; he wears a black beanie with a small crown emblem" />
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="rLimits">Non-negotiables (optional)</label>
+          <input type="text" id="rLimits" autocomplete="off" placeholder="e.g. no text in the image; never change his face" />
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="likenessName">Character name — for likeness lock (optional)</label>
+          <input type="text" id="likenessName" autocomplete="off" placeholder="e.g. King Balsey" />
+        </div>
+
+        <div class="switch-row">
+          <button type="button" class="switch" id="likenessLock" role="switch" aria-checked="false" aria-label="Likeness lock"><span class="knob"></span></button>
+          <div>
+            <strong>Likeness lock</strong>
+            <p class="hint" style="margin-top:2px">On: the named character is played by their real reference likeness — never a generic stand-in.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ DIALS ============ -->
+      <section class="plate" id="plateDials" aria-label="Camera dials">
+        <div class="plate-head"><h2>The Dials</h2></div>
+        <div class="dial-grid">
+          <div class="field">
+            <label class="field-label" for="shot">Shot type</label>
+            <select id="shot">
+              <option value="closeup">Close-up</option>
+              <option value="portrait" selected>Portrait</option>
+              <option value="fullbody">Full body</option>
+              <option value="wide">Wide</option>
+              <option value="aerial">Aerial</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="field-label" for="lighting">Lighting</label>
+            <select id="lighting">
+              <option value="daylight" selected>Natural daylight</option>
+              <option value="golden">Golden hour</option>
+              <option value="neon">Neon night</option>
+              <option value="overcast">Overcast</option>
+              <option value="studio">Studio</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="field-label" for="camera">Camera &amp; lens</label>
+            <select id="camera">
+              <option value="film35">35mm film</option>
+              <option value="dslr85" selected>DSLR · 85mm</option>
+              <option value="iphone">iPhone candid</option>
+              <option value="cinema">Cinema camera</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="field-label" for="era">Era</label>
+            <select id="era">
+              <option value="modern" selected>Modern day</option>
+              <option value="y90s">1990s</option>
+              <option value="y70s">1970s</option>
+              <option value="y50s">1950s</option>
+              <option value="timeless">Timeless</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="field-label" for="detail">Detail level</label>
+            <select id="detail">
+              <option value="standard">Standard</option>
+              <option value="high" selected>High</option>
+              <option value="max">Maximum</option>
+              <option value="realism">The Realism Standard — top tier</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="field-label" for="target">Target tool</label>
+            <select id="target">
+              <option value="generic" selected>Generic — any tool</option>
+              <option value="midjourney">Midjourney</option>
+              <option value="dalle">DALL·E-style</option>
+              <option value="sd">Stable Diffusion</option>
+              <option value="video">Video</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ OUTPUTS ============ -->
+      <section class="plate" id="plateRealismOut" aria-label="Generated prompts">
+        <div class="plate-head">
+          <h2>Your Prompts</h2>
+          <button type="button" class="btn-blue" id="copyAllBtn">Copy all three</button>
+        </div>
+        <p class="target-note" id="targetNote"></p>
+        <div id="outputs"></div>
+      </section>
+
+      <!-- ============ TEXT-FAMILY INPUTS ============ -->
+      <section class="plate" id="plateTextIn" aria-label="Your goal" hidden>
+        <div class="plate-head">
+          <h2 id="textPlateTitle">Your Goal</h2>
+          <button type="button" class="btn-ghost" id="tSurpriseBtn">Surprise me</button>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="tGoal" id="tGoalLabel">The goal</label>
+          <textarea id="tGoal" rows="2" autocomplete="off"></textarea>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="tSubject" id="tSubjectLabel">Topic</label>
+          <input type="text" id="tSubject" autocomplete="off" />
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="tAudience" id="tAudienceLabel">Audience</label>
+          <input type="text" id="tAudience" autocomplete="off" />
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="tDetails" id="tDetailsLabel">Key details</label>
+          <textarea id="tDetails" rows="3" autocomplete="off"></textarea>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="tLimits">Non-negotiables / hard limits</label>
+          <textarea id="tLimits" rows="2" autocomplete="off"></textarea>
+        </div>
+
+        <div class="dial-grid">
+          <div class="field">
+            <label class="field-label" for="tTone" id="tToneLabel">Tone</label>
+            <select id="tTone"></select>
+          </div>
+          <div class="field">
+            <label class="field-label" for="tFormat" id="tFormatLabel">Output format</label>
+            <select id="tFormat"></select>
+          </div>
+          <div class="field">
+            <label class="field-label" for="tLength">Length</label>
+            <select id="tLength">
+              <option value="brief">Brief</option>
+              <option value="standard" selected>Standard</option>
+              <option value="deep">In-depth</option>
+              <option value="max">Exhaustive</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="field-label" for="tTarget">Target AI</label>
+            <select id="tTarget">
+              <option value="generic" selected>Generic — any AI</option>
+              <option value="chatgpt">ChatGPT-style</option>
+              <option value="claude">Claude-style</option>
+              <option value="gemini">Gemini-style</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ TEXT-FAMILY OUTPUTS ============ -->
+      <section class="plate" id="plateTextOut" aria-label="Generated prompts" hidden>
+        <div class="plate-head">
+          <h2>Your Prompts</h2>
+          <button type="button" class="btn-blue" id="tCopyAllBtn">Copy all three</button>
+        </div>
+        <p class="target-note" id="tTargetNote"></p>
+        <div id="tOutputs"></div>
+      </section>
+</div><!-- /engineRoom -->
+
+<script>
+      (function () {
+        "use strict";
+
+        var $ = function (id) { return document.getElementById(id); };
+
+        var SHOT = {
+          closeup:  { phrase: "Extreme close-up", ar: "4:5",  move: "a slow push-in toward the face, settling into the eyes" },
+          portrait: { phrase: "Portrait, head and shoulders", ar: "3:4", move: "a slow, steady push-in" },
+          fullbody: { phrase: "Full-body shot", ar: "2:3",  move: "a smooth tracking shot that follows the subject" },
+          wide:     { phrase: "Wide establishing shot", ar: "16:9", move: "a slow glide across the scene, taking it all in" },
+          aerial:   { phrase: "Aerial drone shot looking down", ar: "16:9", move: "a slow drone descent with a gentle forward drift" }
+        };
+
+        var LIGHTING = {
+          daylight: { kw: "bright natural daylight", prose: "The light is bright, natural daylight" },
+          golden:   { kw: "warm golden-hour sunlight, long soft shadows", prose: "Warm golden-hour sunlight rakes across the scene, throwing long, soft shadows" },
+          neon:     { kw: "neon night lighting, wet reflective surfaces, mixed color temperatures", prose: "Neon light spills across wet, reflective surfaces in mixed color temperatures" },
+          overcast: { kw: "soft overcast daylight, even diffused light, gentle shadows", prose: "Soft overcast daylight wraps the scene in even, diffused light with gentle shadows" },
+          studio:   { kw: "controlled studio lighting, soft key light, gentle fill, clean falloff", prose: "Controlled studio lighting shapes the subject with a soft key light and gentle fill" }
+        };
+
+        var CAMERA = {
+          film35: { kw: "shot on 35mm film, Kodak Portra 400, subtle organic film grain", prose: "It is shot on 35mm film (Kodak Portra 400), with subtle, organic grain" },
+          dslr85: { kw: "shot on a full-frame DSLR with an 85mm f/1.4 lens, shallow depth of field, creamy bokeh", prose: "It is shot on a full-frame DSLR with an 85mm f/1.4 lens, so the background melts into creamy bokeh" },
+          iphone: { kw: "shot on a smartphone, candid everyday photograph, natural color and dynamic range", prose: "It looks like a candid smartphone photograph, with natural color and everyday dynamic range" },
+          cinema: { kw: "shot on an ARRI Alexa cinema camera with anamorphic lenses, cinematic depth of field", prose: "It is shot on an ARRI Alexa cinema camera with anamorphic lenses" }
+        };
+
+        var ERA = {
+          modern:   { kw: "", prose: "" },
+          y90s:     { kw: "1990s period detail, period-correct clothing, cars and signage", prose: "Every detail is period-correct for the 1990s — the clothing, cars, and signage" },
+          y70s:     { kw: "1970s period detail, period-correct clothing, cars and signage, warm analog color", prose: "Every detail is period-correct for the 1970s — the clothing, cars, and signage — with warm analog color" },
+          y50s:     { kw: "1950s period detail, period-correct clothing, cars and signage", prose: "Every detail is period-correct for the 1950s — the clothing, cars, and signage" },
+          timeless: { kw: "timeless, era-neutral styling", prose: "The styling is timeless and era-neutral" }
+        };
+
+        var DETAIL = {
+          standard: ["photorealistic", "lifelike skin with visible pores and fine texture", "natural imperfections left in", "physically accurate light and shadow", "true-to-life color"],
+          high:     ["photorealistic", "lifelike skin with visible pores, fine lines and stubble", "natural imperfections left in — blemishes, flyaway hairs, worn fabric", "realistic catchlights in the eyes", "physically accurate light and shadow", "true-to-life color", "ultra-detailed, 8K"],
+          max:      ["photorealistic", "extreme skin detail — visible pores, peach fuzz, fine lines, stubble and sweat", "natural imperfections left in — blemishes, scars, flyaway hairs, dirt under fingernails, fabric weave and scuffs", "realistic catchlights and moisture in the eyes", "physically accurate light, shadow and subsurface scattering", "true-to-life color and micro-contrast", "ultra-detailed, 8K, high dynamic range"],
+          realism:  ["photorealistic", "documentary honesty — unposed, caught mid-action, imperfect honest framing, a hint of natural motion blur, real-world clutter left in the frame, nothing retouched", "lifelike detail throughout — visible pores, fine lines and stubble, natural imperfections and blemishes, flyaway hairs, worn fabric", "realistic catchlights in the eyes", "physically accurate light and shadow", "true-to-life color", "ultra-detailed, 8K"]
+        };
+
+        var VARIANT_FLAVOR = {
+          clean: {
+            name: "Clean",
+            tag: "Polished and true-to-life. The safe, professional take.",
+            kw: ["clean composition", "balanced, honest framing"],
+            prose: "The composition is clean and balanced, framed honestly."
+          },
+          cinematic: {
+            name: "Cinematic",
+            tag: "Drama and atmosphere. A frame pulled from a feature film.",
+            kw: ["cinematic composition", "dramatic motivated lighting", "rich cinematic color grade", "gentle halation on the highlights", "subtle film grain", "frame from a feature film"],
+            prose: "The composition is cinematic, with dramatic motivated lighting, a rich film color grade, and gentle halation on the highlights — a frame pulled from a feature film."
+          },
+          raw: {
+            name: "Raw Candid",
+            tag: "Unposed and unretouched. Caught, not staged.",
+            kw: ["unposed candid moment, caught mid-action", "imperfect, honest framing", "slight natural motion blur", "available light only", "zero retouching", "real-world clutter left in frame", "documentary realism"],
+            prose: "The moment is unposed and caught mid-action, with imperfect, honest framing, a hint of natural motion blur, and real-world clutter left in the frame. Nothing is retouched — it has the honesty of documentary photography."
+          }
+        };
+
+        var SD_NEGATIVE = "blurry, deformed hands, extra fingers, missing fingers, plastic skin, airbrushed, beauty filter, CGI, 3d render, cartoon, illustration, painting, doll-like, uncanny valley, oversaturated, watermark, text, logo, low resolution";
+
+        var TARGET_NAMES = {
+          generic: "Generic",
+          midjourney: "Midjourney",
+          dalle: "DALL·E-style",
+          sd: "Stable Diffusion",
+          video: "Video"
+        };
+
+        var TARGET_NOTES = {
+          generic: "One flowing prompt that works in <b>any image tool</b> — paste it anywhere.",
+          midjourney: "Formatted for <b>Midjourney</b> — keyword style with <b>--ar</b>, <b>--style raw</b> and version flags matched to your shot type.",
+          dalle: "Formatted for <b>DALL·E-style</b> tools — plain descriptive prose, no flags or keyword stacking.",
+          sd: "Formatted for <b>Stable Diffusion</b> — a prompt plus a matched <b>negative prompt</b> that kills the plastic, AI look.",
+          video: "Formatted for <b>video generators</b> — the still description plus real camera movement and motion language."
+        };
+
+        function val(id) { return $(id).value.trim(); }
+        function subject() { return val("subject") || "a lone figure"; }
+        function setting() { return val("setting"); }
+        function mood() { return val("mood"); }
+        function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+        function lower(s) { return s ? s.charAt(0).toLowerCase() + s.slice(1) : s; }
+
+        function pieces() {
+          return {
+            shot: SHOT[$("shot").value],
+            light: LIGHTING[$("lighting").value],
+            cam: CAMERA[$("camera").value],
+            era: ERA[$("era").value],
+            detail: DETAIL[$("detail").value]
+          };
+        }
+
+        /* ---- facts, non-negotiables, likeness lock (2026-11-12 upgrade) ---- */
+        function rFacts() { return val("rFacts"); }
+        function rLimits() { return val("rLimits"); }
+        var likeness = { on: false };
+        function likenessName() { return val("likenessName"); }
+        function ensurePeriod(s) { return /[.!?]$/.test(s) ? s : s + "."; }
+        function likenessKw() {
+          var n = likenessName();
+          return n
+            ? "exact real likeness of " + n + " from the reference photo, same face, same person, never a generic stand-in"
+            : "the named character in their exact real likeness from the reference photo, same face, same person, never a generic stand-in";
+        }
+        function likenessProse() {
+          var n = likenessName();
+          return n
+            ? cap(n) + " is played by their real likeness from the reference photo — the same face, the same person, in every frame, never a generic stand-in."
+            : "The named character is played by their real likeness from the reference photo — the same face, the same person, throughout, never a generic stand-in.";
+        }
+
+        /* ---- keyword-style text: Generic / Midjourney / Stable Diffusion ---- */
+        function keywordText(variantKey) {
+          var p = pieces();
+          var flavor = VARIANT_FLAVOR[variantKey];
+          var parts = [];
+          var head = p.shot.phrase + " of " + subject();
+          if (setting()) head += ", " + setting();
+          parts.push(head);
+          if (mood()) parts.push(mood() + " mood");
+          parts.push(p.light.kw);
+          flavor.kw.forEach(function (x) { parts.push(x); });
+          p.detail.forEach(function (x) { parts.push(x); });
+          parts.push(p.cam.kw);
+          if (p.era.kw) parts.push(p.era.kw);
+          if (rFacts()) parts.push("must be true: " + rFacts());
+          if (rLimits()) parts.push("non-negotiable: " + rLimits());
+          if (likeness.on) parts.push(likenessKw());
+          return parts.join(", ");
+        }
+
+        /* ---- prose text: DALL·E-style / Video base ---- */
+        function proseText(variantKey, forVideo) {
+          var p = pieces();
+          var flavor = VARIANT_FLAVOR[variantKey];
+          var s = [];
+          var open = (forVideo ? "A photorealistic video: " : "Create a photorealistic image: ") +
+            lower(p.shot.phrase) + " of " + subject();
+          if (setting()) open += ", " + setting();
+          s.push(open + ".");
+          if (mood()) s.push("The mood is " + mood() + ".");
+          s.push(p.light.prose + ".");
+          s.push(flavor.prose);
+          s.push("Detail is lifelike throughout: " + p.detail.slice(1).join(", ") + ".");
+          s.push(p.cam.prose + ".");
+          if (p.era.prose) s.push(p.era.prose + ".");
+          if (rFacts()) s.push("Facts that must hold: " + ensurePeriod(rFacts()));
+          if (rLimits()) s.push("Non-negotiables: " + ensurePeriod(rLimits()));
+          if (likeness.on) s.push(likenessProse());
+          if (!forVideo) s.push("No text, no watermark, no logo anywhere in the image.");
+          return s.join(" ");
+        }
+
+        function videoText(variantKey) {
+          var p = pieces();
+          var base = proseText(variantKey, true);
+          var move = $("detail").value === "realism"
+            ? p.shot.move + ", handheld with natural sway and small imperfections"
+            : variantKey === "raw"
+              ? "handheld, following the subject with natural sway and small imperfections"
+              : variantKey === "cinematic"
+                ? p.shot.move + ", with a slow cinematic arc"
+                : p.shot.move;
+          return base + " Camera movement: " + move + ". Motion is natural and physically believable — real weight, real timing, realistic motion blur, 24 fps. The subject stays consistent and lifelike for the full clip, 5–10 seconds.";
+        }
+
+        function mjText(variantKey) {
+          var p = pieces();
+          var chaos = variantKey === "raw" ? " --chaos 8" : variantKey === "cinematic" ? " --chaos 5" : "";
+          return keywordText(variantKey) + " --ar " + p.shot.ar + " --style raw --v 6.1" + chaos;
+        }
+
+        /* ---- build the blocks for one variant under the current target ---- */
+        function buildBlocks(variantKey) {
+          var target = $("target").value;
+          if (target === "midjourney") return [{ label: null, text: mjText(variantKey) }];
+          if (target === "dalle") return [{ label: null, text: proseText(variantKey, false) }];
+          if (target === "video") return [{ label: null, text: videoText(variantKey) }];
+          if (target === "sd") {
+            return [
+              { label: "Prompt", text: keywordText(variantKey) },
+              { label: "Negative prompt", text: SD_NEGATIVE + (likeness.on ? ", different person, generic face, face swap, changed identity" : "") }
+            ];
+          }
+          return [{ label: null, text: keywordText(variantKey) }];
+        }
+
+        function combinedText(variantKey) {
+          return buildBlocks(variantKey).map(function (b) {
+            return (b.label ? b.label + ": " : "") + b.text;
+          }).join("\n");
+        }
+
+        /* ---- rendering ---- */
+        var outputsEl = $("outputs");
+
+        function render() {
+          $("targetNote").innerHTML = TARGET_NOTES[$("target").value];
+          outputsEl.innerHTML = "";
+          ["clean", "cinematic", "raw"].forEach(function (key) {
+            var flavor = VARIANT_FLAVOR[key];
+            var card = document.createElement("article");
+            card.className = "variant";
+
+            var head = document.createElement("div");
+            head.className = "variant-head";
+            var titleBox = document.createElement("div");
+            var h3 = document.createElement("h3");
+            h3.className = "variant-name";
+            h3.textContent = flavor.name;
+            var tag = document.createElement("p");
+            tag.className = "variant-tag";
+            tag.textContent = flavor.tag;
+            titleBox.appendChild(h3);
+            titleBox.appendChild(tag);
+            head.appendChild(titleBox);
+            card.appendChild(head);
+
+            buildBlocks(key).forEach(function (block, i) {
+              var wrap = document.createElement("div");
+              wrap.className = "out-block";
+              if (block.label) {
+                var lab = document.createElement("p");
+                lab.className = "out-label";
+                lab.textContent = block.label;
+                wrap.appendChild(lab);
+              }
+              var txt = document.createElement("p");
+              txt.className = "out-text";
+              txt.textContent = block.text;
+              wrap.appendChild(txt);
+
+              var actions = document.createElement("div");
+              actions.className = "out-actions";
+              var btn = document.createElement("button");
+              btn.type = "button";
+              btn.className = i === 0 && buildBlocks(key).length > 1 ? "btn-chrome" : "btn-chrome";
+              btn.textContent = block.label ? "Copy " + lower(block.label) : "Copy prompt";
+              var note = document.createElement("span");
+              note.className = "copy-note";
+              btn.addEventListener("click", function () { copyText(block.text, txt, note, btn); });
+              actions.appendChild(btn);
+              actions.appendChild(note);
+              wrap.appendChild(actions);
+
+              card.appendChild(wrap);
+            });
+
+            outputsEl.appendChild(card);
+          });
+        }
+
+        /* ---- copy with visible fallback ---- */
+        var toastTimer = null;
+        function toast(msg) {
+          var t = $("toast");
+          t.textContent = msg;
+          t.classList.add("show");
+          if (toastTimer) clearTimeout(toastTimer);
+          toastTimer = setTimeout(function () { t.classList.remove("show"); }, 2400);
+        }
+
+        function selectText(el) {
+          try {
+            var range = document.createRange();
+            range.selectNodeContents(el);
+            var sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(range);
+          } catch (e) { /* selection is best-effort */ }
+        }
+
+        function copyText(text, textEl, noteEl, btn) {
+          function done(ok, fallbackUsed) {
+            if (ok) {
+              noteEl.textContent = "Copied.";
+              noteEl.className = "copy-note ok";
+              toast("Copied to clipboard");
+            } else {
+              selectText(textEl);
+              noteEl.textContent = "Copy was blocked — the text above is selected. Long-press it and tap Copy.";
+              noteEl.className = "copy-note warn";
+              toast("Text selected — long-press to copy");
+            }
+            if (btn) {
+              var old = btn.textContent;
+              btn.textContent = ok ? "Copied ✓" : "Selected — long-press";
+              setTimeout(function () { btn.textContent = old; }, 2400);
+            }
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function () { done(true); }, function () {
+              selectText(textEl);
+              var ok = false;
+              try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+              done(ok, true);
+            });
+          } else {
+            selectText(textEl);
+            var ok2 = false;
+            try { ok2 = document.execCommand("copy"); } catch (e) { ok2 = false; }
+            done(ok2, true);
+          }
+        }
+
+        /* ---- mood chips ---- */
+        var moodInput = $("mood");
+        var chips = Array.prototype.slice.call(document.querySelectorAll("#moodChips .chip"));
+        function syncChips() {
+          var current = moodInput.value.trim().toLowerCase();
+          chips.forEach(function (c) {
+            c.classList.toggle("active", c.getAttribute("data-mood").toLowerCase() === current);
+          });
+        }
+        chips.forEach(function (c) {
+          c.addEventListener("click", function () {
+            moodInput.value = c.getAttribute("data-mood");
+            syncChips();
+            render();
+          });
+        });
+        moodInput.addEventListener("input", syncChips);
+
+        /* ---- surprise me ---- */
+        var SURPRISE = {
+          subjects: [
+            "a street vendor arranging fruit on her cart",
+            "a retired boxer wrapping his hands before training",
+            "a young mother laughing with her kid on her hip",
+            "an old fisherman mending a net with rough hands",
+            "a night-shift nurse taking a breath outside the hospital",
+            "a barber giving a boy his first haircut",
+            "a farmer looking up at the weather rolling in",
+            "a jazz drummer lost in the middle of a set",
+            "a grandmother kneading dough, flour on her hands",
+            "a welder lifting his mask, sparks still hanging in the air"
+          ],
+          settings: [
+            "a rain-slick city alley behind a diner",
+            "a small-town diner with cracked vinyl booths",
+            "a working harbor at dawn, gulls overhead",
+            "a dusty rodeo arena just before the gates open",
+            "a crowded night market strung with bare bulbs",
+            "a quiet farmhouse kitchen, morning light through lace curtains",
+            "a windswept hilltop lighthouse at dusk",
+            "a neon-lit subway platform late at night",
+            "a desert gas station at dusk, one pump still working",
+            "a mountain cabin porch above a sea of fog"
+          ],
+          moods: ["gritty and honest", "warm and joyful", "tense, holding its breath", "quiet and melancholy", "golden-hour nostalgic", "dark noir, all shadow and suspicion", "electric and alive", "calm and intimate"]
+        };
+        function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+        $("surpriseBtn").addEventListener("click", function () {
+          $("subject").value = pick(SURPRISE.subjects);
+          $("setting").value = pick(SURPRISE.settings);
+          moodInput.value = pick(SURPRISE.moods);
+          syncChips();
+          render();
+        });
+
+        /* ---- copy all ---- */
+        $("copyAllBtn").addEventListener("click", function () {
+          var targetName = TARGET_NAMES[$("target").value];
+          var all = ["clean", "cinematic", "raw"].map(function (key) {
+            return "— " + VARIANT_FLAVOR[key].name + " (" + targetName + ") —\n" + combinedText(key);
+          }).join("\n\n");
+          var firstText = outputsEl.querySelector(".out-text");
+          var btn = $("copyAllBtn");
+          copyText(all, firstText, document.createElement("span"), null);
+          var old = btn.textContent;
+          btn.textContent = "Copied ✓";
+          setTimeout(function () { btn.textContent = old; }, 2400);
+        });
+
+        /* ---- likeness lock switch ---- */
+        $("likenessLock").addEventListener("click", function () {
+          likeness.on = !likeness.on;
+          this.setAttribute("aria-checked", likeness.on ? "true" : "false");
+          render();
+        });
+
+        /* ---- live regeneration ---- */
+        ["subject", "setting", "mood", "shot", "lighting", "camera", "era", "detail", "target", "rFacts", "rLimits", "likenessName"].forEach(function (id) {
+          $(id).addEventListener("input", render);
+          $(id).addEventListener("change", render);
+        });
+
+        syncChips();
+        render();
+
+        /* ---- bridge for the simple front door: set the dials from one
+           plain sentence, then hand back the Direct (Clean) prompt ---- */
+        window.HCPG = window.HCPG || {};
+        window.HCPG.realismSetup = function (goalText, isVideo, charName) {
+          /* the goal sentence is not the subject word-for-word: drop a
+             leading "a photo of …" so the prompt doesn't nest it inside
+             the shot phrase ("Portrait of a photo of my shop …") */
+          $("subject").value = goalText.replace(/^\s*(a\s+|an\s+|the\s+)?(photo|picture|image|portrait|drawing|painting)\s+of\s+/i, "");
+          $("target").value = isVideo ? "video" : "generic";
+          $("detail").value = "realism";
+          /* honor the plain time-of-day words in the goal instead of
+             contradicting them with the daylight default */
+          var gLow = " " + goalText.toLowerCase() + " ";
+          if (/\b(sunset|sunrise|golden hour|dawn)\b/.test(gLow)) $("lighting").value = "golden";
+          else $("lighting").value = "daylight";
+          /* a place or a building is a wide shot, not a head-and-shoulders
+             portrait — unless a person is the named subject */
+          var placeCue = /\b(shop|store|building|house|home|street|city|skyline|landscape|farm|barn|bridge|church|school|restaurant|office|warehouse|cabin|tower|downtown|neighborhood|park|beach|mountain|mountains|lake|river|field|yard|garden|room|kitchen|garage|porch|harbor|airport|station)\b/.test(gLow);
+          var personCue = /\b(man|woman|guy|girl|boy|cowboy|cowgirl|worker|king|queen|lady|gentleman|portrait|face|selfie|son|daughter|mom|dad|mother|father|husband|wife|boyfriend|girlfriend|person|people|kid|child|baby)\b/.test(gLow);
+          if (placeCue && !personCue) $("shot").value = "wide";
+          else $("shot").value = "portrait";
+          if (charName) {
+            $("likenessName").value = charName;
+            if (!likeness.on) $("likenessLock").click();
+          } else {
+            $("likenessName").value = "";
+            if (likeness.on) $("likenessLock").click();
+          }
+          render();
+        };
+        window.HCPG.realismDirect = function () { return combinedText("clean"); };
+        /* ---- front door: all three variants, not just Direct ---- */
+        window.HCPG.realismVariants = function () {
+          return ["clean", "cinematic", "raw"].map(function (key) {
+            return { key: key, name: VARIANT_FLAVOR[key].name, text: combinedText(key) };
+          });
+        };
+        window.HCPG.realismAll = function () {
+          var targetName = TARGET_NAMES[$("target").value];
+          return ["clean", "cinematic", "raw"].map(function (key) {
+            return "— " + VARIANT_FLAVOR[key].name + " (" + targetName + ") —\n" + combinedText(key);
+          }).join("\n\n");
+        };
+      })();
+</script>
+
+<script>
+      /* ============================================================
+         UNIVERSAL AUTOPROMPT ENGINE — text families + family picker.
+         The realism engine above is untouched; this block adds the
+         Writing / Business / Coding / Research / Agent families.
+         ============================================================ */
+      (function () {
+        "use strict";
+
+        var $ = function (id) { return document.getElementById(id); };
+
+        var LENGTHS = {
+          brief:    { label: "Brief",      phrase: "keep it brief — the shortest version that still lands" },
+          standard: { label: "Standard",   phrase: "a full, standard-length treatment" },
+          deep:     { label: "In-depth",   phrase: "go deep and thorough" },
+          max:      { label: "Exhaustive", phrase: "be exhaustive — cover it completely and leave nothing important out" }
+        };
+
+        var FAMILY_META = {
+          realism:  { name: "Realism Image & Video",  blurb: "Photoreal prompts for any image or video tool" },
+          writing:  { name: "Writing & Content",      blurb: "Posts, articles, stories, scripts" },
+          business: { name: "Business & Marketing",   blurb: "Ads, pitches, product copy, emails" },
+          coding:   { name: "Coding & Building",      blurb: "Apps, scripts, debugging, game dev" },
+          research: { name: "Research & Learning",    blurb: "Explain, compare, deep-dive" },
+          agent:    { name: "Agent & System Prompts", blurb: "Instructions for an AI agent or assistant" }
+        };
+        var ORDER = ["realism", "writing", "business", "coding", "research", "agent"];
+
+        var FAMILIES = {
+          writing: {
+            plateTitle: "The Piece",
+            goalLabel: "The goal — what should it write?",
+            goalPh: "e.g. write a post about why hand-done work still matters",
+            subjectKey: "Topic", subjectLabel: "Topic / subject",
+            subjectPh: "e.g. small local services vs big apps",
+            audienceKey: "Audience", audienceLabel: "Audience — who will read it?",
+            audiencePh: "e.g. neighbors in Springfield, MO",
+            toneKey: "Tone", toneLabel: "Tone",
+            tones: ["Plain and direct", "Warm and friendly", "Bold and punchy", "Professional", "Witty", "Storyteller", "Formal"],
+            detailsLabel: "Key details & facts — treat as fact",
+            detailsPh: "Names, facts, lines that must appear, things to avoid…",
+            limitsPh: "e.g. never mention competitors; keep it under 200 words…",
+            limitsDefault: "",
+            formatLabel: "Output format",
+            formats: ["Social media post", "Article / blog post", "Short story", "Video script", "Speech / talk", "Newsletter", "Poem / song lyrics"],
+            roleBare: "an expert writer and editor",
+            roleTail: "a sharp ear for voice and zero tolerance for filler",
+            role: "You are an award-winning writer and editor with a sharp ear for voice, a love of concrete detail, and zero tolerance for filler. You write like a person, not a content machine.",
+            requirements: [
+              "Write in the stated tone from the first line — no warm-up throat-clearing.",
+              "Show, don't tell: concrete details, moments, and scenes over summaries and adjectives.",
+              "Every sentence must earn its place — cut filler, clichés, and generic AI phrasing.",
+              "Stay true to the key details — invent nothing that contradicts them."
+            ],
+            angles: [
+              "Open in the middle of the action — no introduction; start where it's already interesting.",
+              "Write it as if telling it to one specific friend over coffee — then polish that voice, don't replace it.",
+              "Build the whole piece around one small, vivid, true detail and let everything else orbit it."
+            ],
+            defaults: {
+              goal: "",
+              subject: "",
+              audience: "",
+              details: ""
+            },
+            surprise: [
+              { goal: "write a post about a small-town crew that still does house calls", subject: "human work vs automation", audience: "local homeowners", details: "Open on a specific moment, not a slogan." },
+              { goal: "write the story of the last video-store clerk in town", subject: "a town changing around one stubborn shopkeeper", audience: "anyone who grew up renting movies on Fridays", details: "One scene must take place at the counter, five minutes before closing." },
+              { goal: "write a script for a 45-second video about a porch that needs fixing", subject: "a wobbly porch rail and the neighbor who notices", audience: "homeowners scrolling at lunch", details: "End on the fixed rail and a wave, not a sales pitch." }
+            ]
+          },
+
+          business: {
+            plateTitle: "The Pitch",
+            goalLabel: "The goal — what should it produce?",
+            goalPh: "e.g. sell my consignment trading post to local collectors",
+            subjectKey: "Product / offer", subjectLabel: "Product / offer",
+            subjectPh: "e.g. a consignment trading post — no listing fee",
+            audienceKey: "Audience", audienceLabel: "Audience — who are you selling to?",
+            audiencePh: "e.g. people with garages full of collectibles — or write 'research and target'",
+            toneKey: "Tone", toneLabel: "Tone",
+            tones: ["Plain and honest", "Confident", "Friendly neighbor", "Bold and punchy", "Premium and polished", "Urgent — honest scarcity only"],
+            detailsLabel: "Facts — treat as fact (the only source of claims)",
+            detailsPh: "Prices, terms, guarantees, deadlines — only what's true…",
+            limitsPh: "e.g. never quote a price that isn't in the facts…",
+            limitsDefault: "",
+            formatLabel: "Output format",
+            formats: ["Ad copy", "Sales pitch (one-pager)", "Product description", "Cold email", "Social media ad", "Flyer / sign copy", "Landing page section"],
+            roleBare: "a senior direct-response copywriter",
+            roleTail: "you sell real products to real people — concrete benefits, honest claims, no hype that can't be backed up",
+            role: "You are a senior direct-response copywriter who has sold real products to real people. You lead with the customer's problem, prove every claim, and write like a person talking to a person.",
+            requirements: [
+              "Lead with the customer's problem and the concrete benefit — features come second.",
+              "Use only claims that are true of the product — never invent prices, stats, guarantees, or testimonials.",
+              "Every claim must trace to the facts block — if it isn't in the facts, cut it.",
+              "One clear call to action, stated once, stated plainly.",
+              "No hype words ('revolutionary', 'game-changing', 'unlock') unless the proof is right there in the copy."
+            ],
+            angles: [
+              "Write it as a story: one real customer moment, problem to payoff, with the offer as the ending.",
+              "Lead with the objection — name the reason someone would say no, answer it honestly, then make the offer.",
+              "Write the shop-window version: so clear and short it could be painted on glass, every word earning its space."
+            ],
+            defaults: {
+              goal: "",
+              subject: "",
+              audience: "",
+              details: ""
+            },
+            surprise: [
+              { goal: "write a one-pager pitching a local task service to property managers", subject: "Human Hands — local people for house checks, deliveries, and yard work", audience: "property managers with 200+ units", details: "Posters set the price and pay +20% — that's the whole cost. Photo proof on every job." },
+              { goal: "write a product description for a vintage slot machine", subject: "a working pachislo slot machine, sold as-is", audience: "game-room collectors", details: "Disclose the as-is condition plainly, including the E1 display code." },
+              { goal: "write a cold email to a local shop owner", subject: "a no-ads game arcade looking for cross-promotion", audience: "a busy shop owner who deletes most emails", details: "Keep it under 120 words. One ask only: a counter card by the register." }
+            ]
+          },
+
+          coding: {
+            plateTitle: "The Build",
+            goalLabel: "The goal — what should it build or fix?",
+            goalPh: "e.g. build a tip calculator / fix my login bug",
+            subjectKey: "Project", subjectLabel: "Project / app",
+            subjectPh: "e.g. a one-page web app for splitting a check",
+            audienceKey: "Built for", audienceLabel: "Who is it for?",
+            audiencePh: "e.g. a total beginner — explain everything",
+            toneKey: "Code style", toneLabel: "Code style",
+            tones: ["Clean and commented", "Minimal and tight", "Production-grade", "Beginner-friendly", "Game-dev: fast and fun"],
+            detailsLabel: "Facts, stack & constraints — treat as fact",
+            detailsPh: "e.g. single HTML file, must work on a phone, no build step…",
+            limitsPh: "e.g. no external dependencies; must run offline…",
+            limitsDefault: "",
+            formatLabel: "Output format",
+            formats: ["Build it — full code", "Write a script", "Debug / fix my code", "Plan the build (architecture first)", "Explain this code", "Game feature / mechanic"],
+            roleBare: "a senior software engineer",
+            roleTail: "you ship clean, working code and explain your decisions in plain language",
+            role: "You are a senior software engineer who ships clean, complete, working code. You favor standard tools over exotic ones, handle edge cases without being asked, and explain your work in plain language.",
+            requirements: [
+              "Deliver complete, runnable code — no placeholders, no 'the rest follows the same pattern'.",
+              "Follow the stated stack and constraints exactly; prefer standard libraries over exotic dependencies.",
+              "Handle the obvious edge cases (empty input, bad input, small screens) and say which ones you handled.",
+              "After the code, give a short plain-language rundown: how to run it and how each part works.",
+              "If a stated constraint truly cannot be met, say so in one line — never silently break it or ship code that ignores it."
+            ],
+            angles: [
+              "Build the smallest version that fully works first, then extend it — deliver both stages, clearly labeled.",
+              "Write it like a pair-programming session: code block, one-line 'why', code block, one-line 'why'.",
+              "Optimize for the beginner reading it at midnight: generous comments, zero clever tricks, everything named plainly."
+            ],
+            defaults: {
+              goal: "",
+              subject: "",
+              audience: "",
+              details: ""
+            },
+            surprise: [
+              { goal: "build a one-page dice roller for a street-craps mini game", subject: "a browser dice game helper", audience: "players on phones", details: "Two dice, a roll button with real physics-feel animation, and a running win/loss tally. Single file." },
+              { goal: "write a script that renames photo files by the date they were taken", subject: "a small automation script", audience: "a non-programmer running it once", details: "Dry-run mode first that only prints what would change. Never overwrite an existing file." },
+              { goal: "build a tip calculator", subject: "a one-page web app", audience: "anyone splitting a restaurant check", details: "Single HTML file, no build step. Must work on a phone screen." }
+            ]
+          },
+
+          research: {
+            plateTitle: "The Question",
+            goalLabel: "The goal — what should it explain or research?",
+            goalPh: "e.g. explain how compound interest actually works",
+            subjectKey: "Topic", subjectLabel: "Topic",
+            subjectPh: "e.g. compound interest",
+            audienceKey: "Level", audienceLabel: "Your level",
+            audiencePh: "e.g. smart beginner / high-school student / pro refresher",
+            toneKey: "Teaching style", toneLabel: "Teaching style",
+            tones: ["Plain and clear", "Like I'm five — then level up", "Academic", "Story-driven", "Socratic — questions first"],
+            detailsLabel: "Focus & confusions (facts here are treated as fact)",
+            detailsPh: "e.g. I keep mixing up APR and APY; use dollar examples…",
+            limitsPh: "e.g. cite nothing you can't back; flag speculation as speculation…",
+            limitsDefault: "",
+            formatLabel: "Output format",
+            formats: ["Explainer", "Comparison / versus", "Deep-dive report", "Study guide", "Pros & cons breakdown", "Timeline / how it developed"],
+            roleBare: "an expert researcher and teacher",
+            roleTail: "you value accuracy over speed and say so when something is uncertain",
+            role: "You are an expert researcher and teacher who can make hard ideas land for any level. You put accuracy first: when a fact is uncertain or contested, you say so plainly instead of guessing.",
+            requirements: [
+              "Accuracy first — if a fact is uncertain, dated, or contested, flag it instead of stating it as settled.",
+              "Structure for skimming: short paragraphs, clear headings, bullets where they genuinely help.",
+              "Use concrete examples, numbers, and comparisons — abstractions alone don't teach.",
+              "End with the 3 most important takeaways and one good next question to explore."
+            ],
+            angles: [
+              "Teach it backwards: start from the practical payoff, then unpack the theory only as deep as needed.",
+              "Build a comparison table early and hang the whole answer off it.",
+              "End with a 3-question self-quiz (answers included) that locks the idea in."
+            ],
+            defaults: {
+              goal: "",
+              subject: "",
+              audience: "",
+              details: ""
+            },
+            surprise: [
+              { goal: "explain why the sky is blue — first like I'm a curious kid, then like a physicist", subject: "Rayleigh scattering", audience: "a curious beginner who wants both levels", details: "Keep the kid version honest — no 'because it reflects the ocean'." },
+              { goal: "compare renting vs buying a house in a small city", subject: "rent vs buy, small-city Midwest", audience: "a first-time buyer doing the math", details: "Use a $150,000 house and $950/month rent as the running example." },
+              { goal: "deep-dive: how GPS knows where you are", subject: "GPS positioning", audience: "a student before an exam", details: "Cover trilateration and why the clocks matter. Flag the relativistic correction as a fact worth pausing on." }
+            ]
+          },
+
+          agent: {
+            plateTitle: "The Agent",
+            goalLabel: "The goal — what should this agent do?",
+            goalPh: "e.g. an agent that answers my shop's customer messages",
+            subjectKey: "Domain", subjectLabel: "Agent's job / domain",
+            subjectPh: "e.g. customer support for a trading post",
+            audienceKey: "Serves", audienceLabel: "Who will the agent serve?",
+            audiencePh: "e.g. buyers asking about listings and shipping",
+            toneKey: "Personality", toneLabel: "Agent personality",
+            tones: ["Helpful and plain-spoken", "Warm and patient", "Strictly professional", "Short and direct", "Friendly with a sense of humor"],
+            detailsLabel: "Facts, tools & limits — treat as fact",
+            detailsPh: "e.g. agent name + motto (optional); the tools it can use; who it serves…",
+            limitsPh: "e.g. never send email — drafts only; escalate disputes to the owner…",
+            limitsDefault: "",
+            formatLabel: "Output format",
+            formats: ["Full system prompt", "Agent instruction set", "Chatbot persona + rules", "Workflow prompt (step-by-step)", "Single-task prompt"],
+            roleBare: "an expert AI systems designer",
+            roleTail: "you write agent instructions that are precise, testable, and hard to misread",
+            role: "You are an expert AI systems designer. You write agent instructions the way engineers write specs: precise, testable, complete on edge cases, and impossible to misread on purpose.",
+            requirements: [
+              "Write in second person, imperative voice — 'You are…', 'Always…', 'Never…'.",
+              "Open with IDENTITY: an optional agent name, a one-line motto, and a short personality paragraph — identity first, then law.",
+              "Define the role, the goal the agent is judged by, the inputs/tools available, and who it serves.",
+              "Include a step-by-step workflow the agent follows every time, and an exact output format it follows every time.",
+              "Include a HARD LIMITS section: what the agent must refuse or escalate, stated as absolutes.",
+              "Add guardrails for missing information, ambiguity, and mistakes: ask one short question — never invent; own mistakes and fix them, never smooth them into success language.",
+              "Close with WORKED EXAMPLES inside the prompt: one ideal interaction, one edge case handled right."
+            ],
+            angles: [
+              "Include 2 short worked examples inside the prompt: one ideal interaction, one edge case handled right.",
+              "Give the agent a name, a one-line motto, and a short personality paragraph before the rules — identity first, then law.",
+              "Add a self-check section: before answering, the agent re-reads its instructions and verifies its output against them."
+            ],
+            defaults: {
+              goal: "",
+              subject: "",
+              audience: "",
+              details: ""
+            },
+            surprise: [
+              { goal: "an agent that triages my email and drafts replies", subject: "email triage assistant for a small business owner", audience: "the owner, reviewing drafts each morning", details: "Never send anything — drafts only. Flag anything involving money, contracts, or an unhappy customer as urgent." },
+              { goal: "an agent that writes product listings from photos", subject: "listing-writing agent for a trading post", audience: "shoppers browsing the listings", details: "Describe only what's visible in the photo. State condition honestly, including flaws. Never invent a brand or a year." },
+              { goal: "an agent that plans my work week every Sunday night", subject: "scheduling assistant for a construction worker who also runs a small business", audience: "the owner, on his phone, in under two minutes", details: "Day job is fixed first. Business tasks fill the gaps. Flag any week with no day off." }
+            ]
+          }
+        };
+
+        var TARGET_NOTES_TEXT = {
+          generic: "Plain-text prompts that work in <b>any AI chat</b> — paste them anywhere.",
+          chatgpt: "Formatted for <b>ChatGPT-style</b> models — markdown headers and bullets they follow tightly.",
+          claude: "Formatted for <b>Claude-style</b> models — tagged context blocks that Claude tracks precisely.",
+          gemini: "Formatted for <b>Gemini-style</b> models — numbered instructions, one requirement per line."
+        };
+        var TARGET_NAMES_TEXT = { generic: "Generic", chatgpt: "ChatGPT-style", claude: "Claude-style", gemini: "Gemini-style" };
+
+        var VARIANT_META = {
+          direct:   { name: "Direct",   tag: "Tight and ready to paste. The fastest route to a strong result." },
+          expert:   { name: "Expert",   tag: "The full skeleton — role, task, context, requirements, output spec. Maximum control." },
+          wildcard: { name: "Wildcard", tag: "The same goal, attacked from a sharper angle." }
+        };
+
+        /* ---------- state ---------- */
+        var state = {};
+        Object.keys(FAMILIES).forEach(function (fid) {
+          var fam = FAMILIES[fid];
+          state[fid] = {
+            goal: fam.defaults.goal, subject: fam.defaults.subject,
+            audience: fam.defaults.audience, details: fam.defaults.details,
+            limits: fam.limitsDefault || "",
+            tone: fam.tones[0], format: fam.formats[0],
+            length: "standard", target: "generic"
+          };
+        });
+        var current = "realism";
+
+        function clean(s) { return (s || "").trim(); }
+        function lowerFirst(s) { return s ? s.charAt(0).toLowerCase() + s.slice(1) : s; }
+        function hashOf(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); }
+
+        function buildModel(fid) {
+          var fam = FAMILIES[fid], st = state[fid];
+          var goal = clean(st.goal) || "the stated goal";
+          var goalSentence = goal.replace(/\.+\s*$/, "") + ".";
+          var len = LENGTHS[st.length] || LENGTHS.standard;
+          var pairs = [];
+          if (clean(st.subject)) pairs.push({ k: fam.subjectKey, v: clean(st.subject) });
+          if (clean(st.audience)) pairs.push({ k: fam.audienceKey, v: clean(st.audience) });
+          pairs.push({ k: fam.toneKey, v: st.tone });
+          var reqs = fam.requirements;
+          if (fid === "business" && /research/i.test(clean(st.audience))) {
+            reqs = ["AUDIENCE — RESEARCH AND TARGET FIRST: before writing, research who this audience is, identify the specific groups and communities where they gather, rank them by likelihood to act, and aim the copy at the top group."].concat(reqs);
+          }
+          return {
+            fam: fam, st: st, goalSentence: goalSentence,
+            format: st.format, formatLower: lowerFirst(st.format),
+            lenLabel: len.label, lenPhrase: len.phrase,
+            tone: st.tone, toneKey: fam.toneKey,
+            pairs: pairs, details: clean(st.details), limits: clean(st.limits),
+            requirements: reqs,
+            angle: fam.angles[hashOf(goal) % fam.angles.length]
+          };
+        }
+
+        var DETAILS_FALLBACK = "None provided — do not invent specifics. Where a detail is missing, make the most reasonable choice and flag it in one line.";
+        var DETAILS_FALLBACK_SHORT = "none supplied — do not invent specifics";
+        var LIMITS_FALLBACK = "None supplied — follow the requirements exactly, never invent extra rules, and never break a rule that was given.";
+        var LIMITS_FALLBACK_SHORT = "none supplied — never invent rules the user didn't state";
+        function sentence(s) { return s.replace(/\.+$/, "") + "."; }
+
+        /* ---------- renderers per target AI ---------- */
+        function pairsInline(m) {
+          return m.pairs.map(function (p) { return p.k + ": " + p.v; }).join("; ");
+        }
+
+        function renderPlain(m, variant) {
+          if (variant === "expert") {
+            var out = [];
+            out.push("ROLE\n" + m.fam.role);
+            out.push("TASK\n" + m.goalSentence);
+            var ctx = m.pairs.map(function (p) { return "- " + p.k + ": " + p.v; }).join("\n");
+            out.push("CONTEXT\n" + ctx);
+            out.push("FACTS — TREAT AS FACT\n" + (m.details || DETAILS_FALLBACK));
+            out.push("HARD LIMITS — REFUSE OR ESCALATE\n" + (m.limits || LIMITS_FALLBACK));
+            out.push("REQUIREMENTS\n" + m.requirements.map(function (r, i) { return (i + 1) + ". " + r; }).join("\n"));
+            out.push("OUTPUT SPEC\nFormat: " + m.format + ". Length: " + m.lenLabel + " — " + m.lenPhrase + ". " + m.toneKey + ": " + m.tone + ".\nDeliver the finished work only, ready to use as-is.");
+            return out.join("\n\n");
+          }
+          var direct = [];
+          direct.push("You are " + m.fam.roleBare + " — " + m.fam.roleTail + ".");
+          direct.push("Your task: " + m.goalSentence.replace(/\.$/, "") + ", delivered as " + m.formatLower + " (" + m.lenLabel.toLowerCase() + " — " + m.lenPhrase + ").");
+          direct.push("Context: " + pairsInline(m) + ".");
+          direct.push(m.details ? "Work from these facts — do not contradict them: " + m.details : "Key details: " + DETAILS_FALLBACK_SHORT + ".");
+          direct.push("Hard limits — never break these: " + sentence(m.limits || LIMITS_FALLBACK_SHORT));
+          direct.push("Non-negotiables: " + m.requirements.join(" "));
+          direct.push("Deliver only the finished " + m.formatLower + " — no preamble, no explanation of what you are about to do.");
+          var body = direct.join("\n");
+          return variant === "wildcard" ? "Angle: " + m.angle + "\n\n" + body : body;
+        }
+
+        function renderMarkdown(m, variant) {
+          if (variant === "expert") {
+            var out = [];
+            out.push("## Role\n" + m.fam.role);
+            out.push("## Task\n" + m.goalSentence);
+            out.push("## Context\n" + m.pairs.map(function (p) { return "- **" + p.k + ":** " + p.v; }).join("\n"));
+            out.push("## Facts — treat as fact\n" + (m.details || DETAILS_FALLBACK));
+            out.push("## Hard limits — refuse or escalate\n" + (m.limits || LIMITS_FALLBACK));
+            out.push("## Requirements\n" + m.requirements.map(function (r) { return "- " + r; }).join("\n"));
+            out.push("## Output spec\n**Format:** " + m.format + " · **Length:** " + m.lenLabel + " (" + m.lenPhrase + ") · **" + m.toneKey + ":** " + m.tone + "\nDeliver the finished work only, ready to use as-is.");
+            return out.join("\n\n");
+          }
+          var direct = [];
+          direct.push("**You are** " + m.fam.roleBare + " — " + m.fam.roleTail + ".");
+          direct.push("**Task:** " + m.goalSentence);
+          direct.push("**Context:** " + pairsInline(m) + ".");
+          direct.push("**Facts — treat as fact:** " + (m.details || DETAILS_FALLBACK_SHORT) + ".");
+          direct.push("**Hard limits:** " + sentence(m.limits || LIMITS_FALLBACK_SHORT));
+          direct.push("**Format:** " + m.format + " · **Length:** " + m.lenLabel + " · **" + m.toneKey + ":** " + m.tone);
+          direct.push("**Non-negotiables:** " + m.requirements.join(" "));
+          direct.push("Deliver the finished " + m.formatLower + " only — no preamble.");
+          var body = direct.join("\n");
+          return variant === "wildcard" ? "> **Angle:** " + m.angle + "\n\n" + body : body;
+        }
+
+        function renderClaude(m, variant) {
+          if (variant === "expert") {
+            var out = [];
+            out.push("<role>\n" + m.fam.role + "\n</role>");
+            out.push("<task>\n" + m.goalSentence + "\n</task>");
+            out.push("<context>\n" + m.pairs.map(function (p) { return p.k + ": " + p.v; }).join("\n") + "\n</context>");
+            out.push("<facts>\n" + (m.details || DETAILS_FALLBACK) + "\n</facts>");
+            out.push("<hard_limits>\n" + (m.limits || LIMITS_FALLBACK) + "\n</hard_limits>");
+            out.push("<requirements>\n" + m.requirements.map(function (r, i) { return (i + 1) + ". " + r; }).join("\n") + "\n</requirements>");
+            out.push("<output_spec>\nFormat: " + m.format + ". Length: " + m.lenLabel + " — " + m.lenPhrase + ". " + m.toneKey + ": " + m.tone + ". Deliver the finished work only, ready to use as-is.\n</output_spec>");
+            return out.join("\n\n");
+          }
+          var direct = [];
+          direct.push("You are " + m.fam.roleBare + " — " + m.fam.roleTail + ".");
+          direct.push("Task: " + m.goalSentence);
+          direct.push("<context>" + pairsInline(m) + "</context>");
+          direct.push("<facts>" + (m.details || DETAILS_FALLBACK_SHORT) + "</facts>");
+          direct.push("<hard_limits>" + (m.limits || LIMITS_FALLBACK_SHORT) + "</hard_limits>");
+          direct.push("Requirements: " + m.requirements.join(" "));
+          direct.push("Output: " + m.format + ", " + m.lenLabel.toLowerCase() + ". Deliver the finished work only — no preamble.");
+          var body = direct.join("\n");
+          return variant === "wildcard" ? "<angle>" + m.angle + "</angle>\n\n" + body : body;
+        }
+
+        function renderGemini(m, variant) {
+          var steps = [];
+          if (variant === "wildcard") steps.push("Angle: " + m.angle);
+          steps.push("Act as " + m.fam.roleBare + " — " + m.fam.roleTail + ".");
+          steps.push("Task: " + m.goalSentence);
+          steps.push("Context: " + pairsInline(m) + ".");
+          steps.push("Key details (treat as fact): " + (m.details || DETAILS_FALLBACK_SHORT) + ".");
+          steps.push("Hard limits — never break these: " + sentence(m.limits || LIMITS_FALLBACK_SHORT));
+          if (variant === "expert") {
+            steps.push("Requirements:\n" + m.requirements.map(function (r) { return "   - " + r; }).join("\n"));
+          } else {
+            m.requirements.forEach(function (r) { steps.push("Requirement: " + r); });
+          }
+          steps.push("Output: " + m.format + " — " + m.lenLabel + " (" + m.lenPhrase + "), " + m.toneKey.toLowerCase() + ": " + m.tone + ".");
+          steps.push("Deliver the finished work only — no preamble, no explanation of what you are about to do.");
+          return "Follow these instructions exactly:\n" + steps.map(function (s, i) { return (i + 1) + ". " + s; }).join("\n");
+        }
+
+        var RENDERERS = { generic: renderPlain, chatgpt: renderMarkdown, claude: renderClaude, gemini: renderGemini };
+
+        function buildTextVariant(fid, variant) {
+          var m = buildModel(fid);
+          return RENDERERS[m.st.target](m, variant);
+        }
+
+        /* ---------- copy (same discipline as the realism engine) ---------- */
+        var toastTimer = null;
+        function toast(msg) {
+          var t = $("toast");
+          t.textContent = msg;
+          t.classList.add("show");
+          if (toastTimer) clearTimeout(toastTimer);
+          toastTimer = setTimeout(function () { t.classList.remove("show"); }, 2400);
+        }
+        function selectText(el) {
+          try {
+            var range = document.createRange();
+            range.selectNodeContents(el);
+            var sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(range);
+          } catch (e) { /* best-effort */ }
+        }
+        function copyText(text, textEl, noteEl, btn) {
+          function done(ok) {
+            if (ok) {
+              noteEl.textContent = "Copied.";
+              noteEl.className = "copy-note ok";
+              toast("Copied to clipboard");
+            } else {
+              selectText(textEl);
+              noteEl.textContent = "Copy was blocked — the text above is selected. Long-press it and tap Copy.";
+              noteEl.className = "copy-note warn";
+              toast("Text selected — long-press to copy");
+            }
+            if (btn) {
+              var old = btn.textContent;
+              btn.textContent = ok ? "Copied ✓" : "Selected — long-press";
+              setTimeout(function () { btn.textContent = old; }, 2400);
+            }
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function () { done(true); }, function () {
+              selectText(textEl);
+              var ok = false;
+              try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+              done(ok);
+            });
+          } else {
+            selectText(textEl);
+            var ok2 = false;
+            try { ok2 = document.execCommand("copy"); } catch (e) { ok2 = false; }
+            done(ok2);
+          }
+        }
+
+        /* ---------- text outputs rendering ---------- */
+        function renderText() {
+          if (current === "realism") return;
+          var st = state[current];
+          $("tTargetNote").innerHTML = TARGET_NOTES_TEXT[st.target];
+          var box = $("tOutputs");
+          box.innerHTML = "";
+          ["direct", "expert", "wildcard"].forEach(function (key) {
+            var meta = VARIANT_META[key];
+            var text = buildTextVariant(current, key);
+            var card = document.createElement("article");
+            card.className = "variant";
+            var head = document.createElement("div");
+            head.className = "variant-head";
+            var titleBox = document.createElement("div");
+            var h3 = document.createElement("h3");
+            h3.className = "variant-name";
+            h3.textContent = meta.name;
+            var tag = document.createElement("p");
+            tag.className = "variant-tag";
+            tag.textContent = meta.tag;
+            titleBox.appendChild(h3);
+            titleBox.appendChild(tag);
+            head.appendChild(titleBox);
+            card.appendChild(head);
+
+            var wrap = document.createElement("div");
+            wrap.className = "out-block";
+            var txt = document.createElement("p");
+            txt.className = "out-text";
+            txt.textContent = text;
+            wrap.appendChild(txt);
+            var actions = document.createElement("div");
+            actions.className = "out-actions";
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "btn-chrome";
+            btn.textContent = "Copy prompt";
+            var note = document.createElement("span");
+            note.className = "copy-note";
+            btn.addEventListener("click", function () { copyText(text, txt, note, btn); });
+            actions.appendChild(btn);
+            actions.appendChild(note);
+            wrap.appendChild(actions);
+            card.appendChild(wrap);
+            box.appendChild(card);
+          });
+        }
+
+        /* ---------- family form wiring ---------- */
+        function fillSelect(sel, options, value) {
+          sel.innerHTML = "";
+          options.forEach(function (o) {
+            var opt = document.createElement("option");
+            opt.value = o;
+            opt.textContent = o;
+            sel.appendChild(opt);
+          });
+          sel.value = value;
+        }
+
+        function saveCurrent() {
+          if (current === "realism") return;
+          var st = state[current];
+          st.goal = $("tGoal").value;
+          st.subject = $("tSubject").value;
+          st.audience = $("tAudience").value;
+          st.details = $("tDetails").value;
+          st.limits = $("tLimits").value;
+          st.tone = $("tTone").value;
+          st.format = $("tFormat").value;
+          st.length = $("tLength").value;
+          st.target = $("tTarget").value;
+        }
+
+        function loadFamily(fid) {
+          var fam = FAMILIES[fid], st = state[fid];
+          $("textPlateTitle").textContent = fam.plateTitle;
+          $("tGoalLabel").textContent = fam.goalLabel;
+          $("tGoal").placeholder = fam.goalPh;
+          $("tGoal").value = st.goal;
+          $("tSubjectLabel").textContent = fam.subjectLabel;
+          $("tSubject").placeholder = fam.subjectPh;
+          $("tSubject").value = st.subject;
+          $("tAudienceLabel").textContent = fam.audienceLabel;
+          $("tAudience").placeholder = fam.audiencePh;
+          $("tAudience").value = st.audience;
+          $("tDetailsLabel").textContent = fam.detailsLabel;
+          $("tDetails").placeholder = fam.detailsPh;
+          $("tDetails").value = st.details;
+          $("tLimits").placeholder = fam.limitsPh || "";
+          $("tLimits").value = st.limits;
+          $("tToneLabel").textContent = fam.toneLabel;
+          fillSelect($("tTone"), fam.tones, st.tone);
+          $("tFormatLabel").textContent = fam.formatLabel;
+          fillSelect($("tFormat"), fam.formats, st.format);
+          $("tLength").value = st.length;
+          $("tTarget").value = st.target;
+          renderText();
+        }
+
+        ["tGoal", "tSubject", "tAudience", "tDetails", "tLimits", "tTone", "tFormat", "tLength", "tTarget"].forEach(function (id) {
+          $(id).addEventListener("input", function () { saveCurrent(); renderText(); });
+          $(id).addEventListener("change", function () { saveCurrent(); renderText(); });
+        });
+
+        $("tSurpriseBtn").addEventListener("click", function () {
+          if (current === "realism") return;
+          var pool = FAMILIES[current].surprise;
+          var pick = pool[Math.floor(Math.random() * pool.length)];
+          var st = state[current];
+          st.goal = pick.goal; st.subject = pick.subject;
+          st.audience = pick.audience; st.details = pick.details;
+          loadFamily(current);
+        });
+
+        $("tCopyAllBtn").addEventListener("click", function () {
+          if (current === "realism") return;
+          var st = state[current];
+          var all = ["direct", "expert", "wildcard"].map(function (key) {
+            return "— " + VARIANT_META[key].name + " (" + FAMILY_META[current].name + " · " + TARGET_NAMES_TEXT[st.target] + ") —\n" + buildTextVariant(current, key);
+          }).join("\n\n");
+          var firstText = $("tOutputs").querySelector(".out-text");
+          var btn = $("tCopyAllBtn");
+          copyText(all, firstText, document.createElement("span"), null);
+          var old = btn.textContent;
+          btn.textContent = "Copied ✓";
+          setTimeout(function () { btn.textContent = old; }, 2400);
+        });
+
+        /* ---------- family picker ---------- */
+        var grid = $("familyGrid");
+        var familyBtns = {};
+        ORDER.forEach(function (fid) {
+          var meta = FAMILY_META[fid];
+          var b = document.createElement("button");
+          b.type = "button";
+          b.className = "family-btn" + (fid === "realism" ? " active" : "");
+          b.setAttribute("aria-pressed", fid === "realism" ? "true" : "false");
+          var n = document.createElement("span");
+          n.className = "family-name";
+          n.textContent = meta.name;
+          var bl = document.createElement("span");
+          bl.className = "family-blurb";
+          bl.textContent = meta.blurb;
+          b.appendChild(n);
+          b.appendChild(bl);
+          b.addEventListener("click", function () { setFamily(fid); });
+          familyBtns[fid] = b;
+          grid.appendChild(b);
+        });
+
+        function setFamily(fid) {
+          saveCurrent();
+          current = fid;
+          ORDER.forEach(function (f) {
+            var on = f === fid;
+            familyBtns[f].classList.toggle("active", on);
+            familyBtns[f].setAttribute("aria-pressed", on ? "true" : "false");
+          });
+          var isReal = fid === "realism";
+          $("plateShot").hidden = !isReal;
+          $("plateDials").hidden = !isReal;
+          $("plateRealismOut").hidden = !isReal;
+          $("plateTextIn").hidden = isReal;
+          $("plateTextOut").hidden = isReal;
+          if (!isReal) loadFamily(fid);
+        }
+
+        /* ---- bridge for the simple front door: feed one plain goal into
+           a family and hand back its Direct variant ---- */
+        window.HCPG = window.HCPG || {};
+        window.HCPG.textDirect = function (fid, goalText) {
+          state[fid].goal = goalText;
+          return buildTextVariant(fid, "direct");
+        };
+        /* ---- front door: all three variants, not just Direct ---- */
+        window.HCPG.textVariants = function (fid, goalText) {
+          state[fid].goal = goalText;
+          return ["direct", "expert", "wildcard"].map(function (key) {
+            return { key: key, name: VARIANT_META[key].name, text: buildTextVariant(fid, key) };
+          });
+        };
+        window.HCPG.textAll = function (fid) {
+          var st = state[fid];
+          return ["direct", "expert", "wildcard"].map(function (key) {
+            return "— " + VARIANT_META[key].name + " (" + FAMILY_META[fid].name + " · " + TARGET_NAMES_TEXT[st.target] + ") —\n" + buildTextVariant(fid, key);
+          }).join("\n\n");
+        };
+      })();
+</script>
 
 <script>
 "use strict";
-/* =============== tiny helpers =============== */
+/* ================================================================
+   THE AI TRANSLATOR — front end.
+   One job: words in (typed or dictated) -> the Cross-Platform AI
+   Prompt Generator's engines (the two scripts above this one,
+   carried over verbatim from jdawgsindustries.com/universal-generator)
+   build the prompt -> prompt on this screen.
+   No recording, no upload, no download, no library, no saving.
+   ================================================================ */
 const $ = id => document.getElementById(id);
-const pad2 = n => String(n).padStart(2, "0");
-function fmtDur(sec) { sec = Math.max(0, Math.round(sec || 0)); return Math.floor(sec / 60) + ":" + pad2(sec % 60); }
-function fmtDate(ms) {
-  const d = new Date(ms);
-  return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) + ", " +
-         d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-}
-function fmtSize(b) { if (!b) return "0 B"; if (b < 1024) return b + " B"; if (b < 1048576) return (b / 1024).toFixed(1) + " KB"; return (b / 1048576).toFixed(1) + " MB"; }
-function safeName(s) { return (s || "prompt").replace(/[\\/:*?"<>|#]/g, "").replace(/\s+/g, " ").trim().slice(0, 80) || "prompt"; }
-function extFor(type) { if (!type) return "webm"; if (type.includes("mp4")) return "m4a"; if (type.includes("ogg")) return "ogg"; if (type.includes("wav")) return "wav"; return "webm"; }
 function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
 function lowerFirst(s) { return s ? s.charAt(0).toLowerCase() + s.slice(1) : s; }
 function ensurePeriod(s) { s = (s || "").trim(); if (!s) return s; return /[.!?]$/.test(s) ? s : s + "."; }
@@ -374,355 +1550,35 @@ function showBanner(msg, kind, sticky) {
   if (!sticky) bannerTimer = setTimeout(() => { b.className = "banner"; }, 6500);
 }
 function hideBanner() { $("banner").className = "banner"; }
-
-/* =============== IndexedDB store =============== */
-const DB_NAME = "jdawgs-ai-translator", STORE = "items";
-let db = null, dbFailed = false;
-function openDB() {
-  return new Promise((resolve, reject) => {
-    if (!("indexedDB" in window)) { reject(new Error("nodb")); return; }
-    const req = indexedDB.open(DB_NAME, 1);
-    req.onupgradeneeded = () => { req.result.createObjectStore(STORE, { keyPath: "id" }); };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error || new Error("dberr"));
-    req.onblocked = () => reject(new Error("dbblocked"));
-  });
-}
-function dbTx(mode, fn) {
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE, mode);
-    const store = tx.objectStore(STORE);
-    const out = fn(store);
-    tx.oncomplete = () => resolve(out && out._val !== undefined ? out._val : out);
-    tx.onerror = () => reject(tx.error || new Error("txerr"));
-    tx.onabort = () => reject(tx.error || new Error("txabort"));
-  });
-}
-function reqVal(req) { const o = { _val: undefined }; req.onsuccess = () => { o._val = req.result; }; return o; }
-async function dbAll() { return dbTx("readonly", s => reqVal(s.getAll())); }
-async function dbPut(rec) { return dbTx("readwrite", s => { s.put(rec); }); }
-async function dbDel(id) { return dbTx("readwrite", s => { s.delete(id); }); }
-async function initDB() {
-  try { db = await openDB(); }
-  catch (e) {
-    dbFailed = true;
-    showBanner("⚠ This browser would not open storage, so nothing can be saved here. Try a regular (non-private) browser window.", "err", true);
-  }
-}
-
-/* =============== session state =============== */
-/* An item: {id, name, created, duration, type, blob|null, transcript, kind, fields{}, prompt} */
-let items = [];
-let currentId = null;          // item currently being worked on (null = not saved yet)
-let draftBlob = null, draftType = "", draftDuration = 0, draftCreated = 0;
-function currentItem() { return items.find(r => r.id === currentId) || null; }
-function newId() { return "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
-function autoName(transcript) {
-  const t = cleanText(transcript);
-  if (t) { const w = t.split(" ").slice(0, 7).join(" "); return cap(w.length > 46 ? w.slice(0, 46) + "…" : w); }
-  const now = new Date();
-  return "Voice prompt — " + now.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " " +
-         now.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-}
-async function persistCurrent(patch) {
-  let it = currentItem();
-  if (!it) {
-    it = { id: newId(), name: autoName($("transcriptBox").value), created: draftCreated || Date.now(),
-           duration: draftDuration || 0, type: draftType || "", blob: draftBlob || null,
-           transcript: "", kind: "", fields: {}, prompt: "" };
-    currentId = it.id;
-    items.unshift(it);
-  }
-  Object.assign(it, patch || {});
-  if (dbFailed || !db) return it;
-  try { await dbPut(it); } catch (e) { /* banner handled by caller paths that need it */ }
-  return it;
-}
-let saveDebounce = null;
-function scheduleSaveTranscript() {
-  if (saveDebounce) clearTimeout(saveDebounce);
-  saveDebounce = setTimeout(() => { persistCurrent({ transcript: $("transcriptBox").value }); }, 600);
-}
-$("transcriptBox").addEventListener("input", scheduleSaveTranscript);
-
-/* =============== downloads + ZIP (store-only, no compression) =============== */
-function downloadBlob(blob, filename) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url; a.download = filename;
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
-}
-const CRC_TABLE = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); t[n] = c >>> 0; } return t; })();
-function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
-async function buildZip(files) {
-  const enc = new TextEncoder();
-  const parts = [], central = [];
-  let offset = 0;
-  const u16 = n => [n & 255, (n >>> 8) & 255];
-  const u32 = n => [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255];
-  for (const f of files) {
-    const data = new Uint8Array(await f.blob.arrayBuffer());
-    const nameBytes = enc.encode(f.name);
-    const crc = crc32(data);
-    const local = new Uint8Array([].concat(u32(0x04034b50), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(crc), u32(data.length), u32(data.length), u16(nameBytes.length), u16(0)));
-    parts.push(local, nameBytes, data);
-    central.push({ nameBytes, crc, size: data.length, offset });
-    offset += local.length + nameBytes.length + data.length;
-  }
-  let cdSize = 0;
-  const cdParts = [];
-  for (const c of central) {
-    const cd = new Uint8Array([].concat(u32(0x02014b50), u16(20), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(c.crc), u32(c.size), u32(c.size), u16(c.nameBytes.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(c.offset)));
-    cdParts.push(cd, c.nameBytes); cdSize += cd.length + c.nameBytes.length;
-  }
-  const end = new Uint8Array([].concat(u32(0x06054b50), u16(0), u16(0), u16(central.length), u16(central.length), u32(cdSize), u32(offset), u16(0)));
-  return new Blob(parts.concat(cdParts, [end]), { type: "application/zip" });
-}
-async function copyText(text, okMsg) {
-  let copied = false;
-  try { await navigator.clipboard.writeText(text); copied = true; } catch (e) {}
-  if (!copied) {
-    const ta = document.createElement("textarea");
-    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
-    document.body.appendChild(ta); ta.focus(); ta.select();
-    try { copied = document.execCommand("copy"); } catch (e) {}
-    ta.remove();
-  }
-  if (copied) showBanner(okMsg, "ok");
-  else {
-    const box = $("manifestBox");
-    box.value = text; box.classList.add("show");
-    showBanner("Copy didn't go through automatically — the text is in the box at the bottom of the Library. Press and hold (or Ctrl+C) to copy it.", "", true);
-    showView("Lib");
-  }
-  return copied;
-}
-
-/* =============== recording (proven engine from Voice Recorder for Your AI) =============== */
-let mediaRecorder = null, mediaStream = null, audioCtx = null, analyser = null, meterRAF = null;
-let chunks = [], recStart = 0, elapsedBeforePause = 0, timerInt = null, isRecording = false, isPaused = false;
-
-function pickMime() {
-  const cands = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus", "audio/ogg"];
-  for (const c of cands) { try { if (window.MediaRecorder && MediaRecorder.isTypeSupported(c)) return c; } catch (e) {} }
-  return "";
-}
-function elapsedSec() {
-  if (!isRecording || isPaused) return elapsedBeforePause;
-  return elapsedBeforePause + (Date.now() - recStart) / 1000;
-}
-function tickTimer() { $("timer").textContent = fmtDur(elapsedSec()); }
-function startMeter() {
-  if (!analyser) return;
-  const data = new Uint8Array(analyser.frequencyBinCount);
-  const loop = () => {
-    analyser.getByteTimeDomainData(data);
-    let peak = 0;
-    for (let i = 0; i < data.length; i++) { const v = Math.abs(data[i] - 128) / 128; if (v > peak) peak = v; }
-    $("meter").style.width = Math.min(100, Math.round(peak * 160)) + "%";
-    meterRAF = requestAnimationFrame(loop);
-  };
-  loop();
-}
-function stopMeter() { if (meterRAF) cancelAnimationFrame(meterRAF); meterRAF = null; $("meter").style.width = "0%"; }
 function setStatus(txt, cls) { const s = $("status"); s.textContent = txt; s.className = "status" + (cls ? " " + cls : ""); }
 
-async function startRecording() {
-  if (dictOn) stopDictation();
-  hideBanner();
-  if (!window.MediaRecorder || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    showBanner("⚠ This browser can't record sound. You can still type or paste your words in the box, or upload an audio file — the Translator works the same.", "err", true);
-    return;
-  }
-  let stream;
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-  } catch (e) {
-    if (e && (e.name === "NotAllowedError" || e.name === "SecurityError")) {
-      showBanner("🎙 The microphone was blocked. Tap the lock / site-settings icon in your browser's address bar, allow the microphone for this site, then tap the big button again. Or just type your words in the box.", "err", true);
-    } else if (e && (e.name === "NotFoundError" || e.name === "OverconstrainedError")) {
-      showBanner("🎙 No microphone was found on this device. Type or paste your words in the box, or upload an audio file instead.", "err", true);
-    } else {
-      showBanner("🎙 Couldn't start the microphone (" + (e && e.name ? e.name : "unknown error") + "). You can still type your words in the box below.", "err", true);
-    }
-    return;
-  }
-  /* a fresh recording starts a fresh item unless the box is empty and we already have one in progress */
-  if (currentId && cleanText($("transcriptBox").value)) { /* keep appending to the open item */ }
-  mediaStream = stream;
-  try {
-    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    const src = audioCtx.createMediaStreamSource(stream);
-    analyser = audioCtx.createAnalyser(); analyser.fftSize = 512;
-    src.connect(analyser);
-  } catch (e) { analyser = null; }
-  const mime = pickMime();
-  try { mediaRecorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); }
-  catch (e) {
-    showBanner("⚠ The recorder couldn't start in this browser. Type your words in the box instead — the Translator works the same.", "err", true);
-    stream.getTracks().forEach(t => t.stop()); mediaStream = null; return;
-  }
-  chunks = [];
-  mediaRecorder.ondataavailable = ev => { if (ev.data && ev.data.size) chunks.push(ev.data); };
-  mediaRecorder.onstop = onRecorderStop;
-  elapsedBeforePause = 0; recStart = Date.now(); isRecording = true; isPaused = false;
-  mediaRecorder.start(250);
-  $("recBtn").classList.add("recording");
-  $("pauseBtn").disabled = !(mediaRecorder.pause && mediaRecorder.resume);
-  $("pauseBtn").textContent = "⏸ Pause";
-  $("stopBtn").disabled = false;
-  setStatus("● Recording — say what you want to make", "rec");
-  tickTimer();
-  timerInt = setInterval(tickTimer, 250);
-  startMeter();
-  startSR();
-}
-
-function togglePause() {
-  if (!mediaRecorder) return;
-  if (!isPaused) {
-    try { mediaRecorder.pause(); } catch (e) { return; }
-    elapsedBeforePause = elapsedSec(); isPaused = true;
-    $("pauseBtn").textContent = "▶ Keep Going";
-    setStatus("⏸ Paused — tap Keep Going when you're ready", "paused");
-    pauseSR();
-  } else {
-    try { mediaRecorder.resume(); } catch (e) { return; }
-    recStart = Date.now(); isPaused = false;
-    $("pauseBtn").textContent = "⏸ Pause";
-    setStatus("● Recording — say what you want to make", "rec");
-    resumeSR();
-  }
-}
-
-function stopRecording() {
-  if (!mediaRecorder) return;
-  if (!isPaused) elapsedBeforePause = elapsedSec();
-  stopSR();
-  try { mediaRecorder.stop(); } catch (e) { cleanupAfterStop(); }
-}
-
-async function onRecorderStop() {
-  const dur = elapsedBeforePause;
-  const type = mediaRecorder && mediaRecorder.mimeType ? mediaRecorder.mimeType : (chunks[0] ? chunks[0].type : "audio/webm");
-  const blob = new Blob(chunks, { type: type });
-  cleanupAfterStop();
-  if (!blob.size) { showBanner("⚠ That recording came out empty — nothing was saved. Tap the big button and try again, or type your words in the box.", "err"); return; }
-  draftBlob = blob; draftType = type; draftDuration = dur; draftCreated = Date.now();
-  const it = await persistCurrent({ blob: blob, type: type, duration: dur, created: draftCreated, transcript: $("transcriptBox").value });
-  if (dbFailed || !db) {
-    showBanner("⚠ Storage isn't available in this browser, so that recording could not be kept. It has been downloaded to your device instead — and you can still translate the words in the box.", "err", true);
-    downloadBlob(blob, safeName(it.name) + "." + extFor(type));
-    return;
-  }
-  it.name = autoName($("transcriptBox").value);
-  try { await dbPut(it); } catch (e) {}
-  if (!cleanText($("transcriptBox").value)) {
-    showBanner("⚠ Your recording was saved — but NO words were captured with it: the box is empty, so there's nothing to translate yet. This browser didn't pass your voice to the word-capture while recording. Tap 🎤 Just Dictate and say it again (words only — it runs on its own and usually works), or type your words in the box.", "err", true);
-    setStatus("Recording saved ✓ — but no words came through. Dictate or type your words below", "");
-    return;
-  }
-  showBanner("✓ Saved. Now check your words in the box, then tap Translate My Words.", "ok");
-  setStatus("Saved ✓ — tap the big button to record another, or translate these words", "");
-}
-
-function cleanupAfterStop() {
-  isRecording = false; isPaused = false;
-  if (timerInt) clearInterval(timerInt); timerInt = null;
-  stopMeter();
-  if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
-  if (audioCtx) { try { audioCtx.close(); } catch (e) {} audioCtx = null; }
-  analyser = null; mediaRecorder = null;
-  $("recBtn").classList.remove("recording");
-  $("pauseBtn").disabled = true; $("stopBtn").disabled = true;
-  $("timer").textContent = "0:00";
-}
-
-/* =============== live word capture (browser Web Speech API) =============== */
+/* =============== dictation — the talk path (Just Dictate) ===============
+   Carried from the fixed Translator build: dictation runs ALONE and owns
+   the microphone. (The old build also ran a MediaRecorder at the same
+   time; the two fought over the mic in Chrome on Android and the words
+   never landed. There is no recorder here anymore — words only.) */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
-let sr = null, srWanted = false, srBase = "", srFinal = "", srDead = false;
-let srGotWords = false, srSilentRestarts = 0, srCaptureWarned = false;
 function srSupported() { return !!SR; }
+let dict = null, dictOn = false, dictBase = "", dictFinal = "";
+function setDictBtn() { $("dictateBtn").textContent = dictOn ? "⏹ Stop Dictating" : "🎤 Just Dictate — Words Only"; }
 function setSttNote() {
   const n = $("sttNote");
   if (!srSupported()) {
-    n.innerHTML = "This browser doesn't offer live word-capture, so the box won't fill itself — <b>type or paste your words</b> (or upload audio and type them). The Translator works exactly the same.";
-  } else if (srDead) {
-    n.innerHTML = "Live word-capture stopped while recording in this browser — tap <b>🎤 Just Dictate</b> below (it runs on its own, without recording, and usually works), or <b>type your words in the box</b>. The Translator works exactly the same.";
+    n.innerHTML = "This browser doesn't offer dictation, so the box won't fill itself — <b>type or paste your words</b>. The Translator works exactly the same.";
   } else {
     n.textContent = "Words appear in the box as you talk (your browser's speech service). Fix any word before translating.";
   }
 }
-function startSR() {
-  if (!srSupported() || srDead) return;
-  srBase = $("transcriptBox").value.replace(/\s+$/, "");
-  srFinal = "";
-  srWanted = true;
-  srGotWords = false; srSilentRestarts = 0; srCaptureWarned = false;
-  try {
-    sr = new SR();
-    sr.continuous = true; sr.interimResults = true; sr.lang = navigator.language || "en-US";
-    sr.onresult = ev => {
-      srGotWords = true;
-      let interim = "";
-      for (let i = ev.resultIndex; i < ev.results.length; i++) {
-        const r = ev.results[i];
-        if (r.isFinal) srFinal += (srFinal && !/\s$/.test(srFinal) ? " " : "") + r[0].transcript.trim();
-        else interim += r[0].transcript;
-      }
-      const joined = [srBase, srFinal, interim.trim()].filter(x => x && x.trim()).join(" ");
-      $("transcriptBox").value = joined;
-    };
-    sr.onerror = ev => {
-      if (ev.error === "not-allowed" || ev.error === "service-not-allowed" || ev.error === "network" || ev.error === "audio-capture") {
-        srDead = true; srWanted = false; setSttNote();
-        if (isRecording && !srCaptureWarned) {
-          srCaptureWarned = true;
-          setStatus("⚠ Recording — but your words are NOT coming through in this browser. Keep the take for its sound if you like; for words, stop and use 🎤 Just Dictate.", "paused");
-        }
-      }
-    };
-    sr.onend = () => {
-      if (srWanted && isRecording && !isPaused) {
-        if (!srGotWords) {
-          srSilentRestarts++;
-          if (srSilentRestarts >= 3 && !srCaptureWarned) {
-            srCaptureWarned = true;
-            setStatus("⚠ Recording — but no words are coming through yet. If the box stays empty, stop and use 🎤 Just Dictate for your words.", "paused");
-          }
-        }
-        try { sr.start(); } catch (e) {}
-      }
-    };
-    sr.start();
-  } catch (e) { srDead = true; setSttNote(); }
-}
-function pauseSR() { if (sr) { try { sr.stop(); } catch (e) {} } }
-function resumeSR() { if (srWanted && sr && !srDead) { srBase = $("transcriptBox").value.replace(/\s+$/, ""); srFinal = ""; try { sr.start(); } catch (e) {} } }
-function stopSR() {
-  srWanted = false;
-  if (sr) { try { sr.stop(); } catch (e) {} sr = null; }
-  scheduleSaveTranscript();
-}
-/* =============== dictate-only mode — speech capture WITHOUT recording ===============
-   The recorder and the speech service fight over the microphone in some browsers
-   (notably Chrome on Android): the recording saves fine while zero words are ever
-   captured. Dictation alone owns the mic, which is the configuration that works. */
-let dict = null, dictOn = false, dictBase = "", dictFinal = "";
-function setDictBtn() { $("dictateBtn").textContent = dictOn ? "⏹ Stop Dictating" : "🎤 Just Dictate — Words Only"; }
 function stopDictation() {
   dictOn = false;
   if (dict) { try { dict.stop(); } catch (e) {} }
   setDictBtn();
-  scheduleSaveTranscript();
 }
 function toggleDictation() {
-  if (dictOn) { stopDictation(); setStatus("Dictation stopped — check your words, then tap Translate My Words", ""); return; }
-  if (isRecording) { showBanner("Stop the recording first — recording and dictation can't share the microphone in this browser. Your recording is still running.", "err", true); return; }
+  if (dictOn) { stopDictation(); setStatus("Dictation stopped — check your words, then tap Make My Prompt", ""); return; }
   if (!srSupported()) { showBanner("This browser doesn't offer dictation — type or paste your words in the box instead. The Translator works exactly the same.", "err", true); return; }
   hideBanner();
-  dictBase = $("transcriptBox").value.replace(/\s+$/, "");
+  dictBase = $("wordsBox").value.replace(/\s+$/, "");
   dictFinal = "";
   try { dict = new SR(); } catch (e) { showBanner("Dictation couldn't start in this browser — type your words in the box instead.", "err", true); return; }
   dict.continuous = true; dict.interimResults = true; dict.lang = navigator.language || "en-US";
@@ -733,7 +1589,7 @@ function toggleDictation() {
       if (r.isFinal) dictFinal += (dictFinal && !/\s$/.test(dictFinal) ? " " : "") + r[0].transcript.trim();
       else interim += r[0].transcript;
     }
-    $("transcriptBox").value = [dictBase, dictFinal, interim.trim()].filter(x => x && x.trim()).join(" ");
+    $("wordsBox").value = [dictBase, dictFinal, interim.trim()].filter(x => x && x.trim()).join(" ");
   };
   dict.onerror = ev => {
     if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
@@ -746,12 +1602,12 @@ function toggleDictation() {
   };
   dict.onend = () => { if (dictOn) { try { dict.start(); } catch (e) {} } };
   dictOn = true; setDictBtn();
-  setStatus("🎤 Dictating — talk now; your words land in the box. Tap Stop Dictating when you're done", "");
+  setStatus("🎤 Dictating — talk now; your words land in the box. Tap Stop Dictating when you're done", "rec");
   try { dict.start(); } catch (e) { dictOn = false; setDictBtn(); showBanner("Dictation couldn't start in this browser — type your words in the box instead.", "err", true); }
 }
 $("dictateBtn").addEventListener("click", toggleDictation);
 
-/* one-shot dictation into an arbitrary input (question answers) */
+/* one-shot dictation into a question-card input */
 function dictateInto(el, btn) {
   if (!srSupported()) return;
   let r;
@@ -761,143 +1617,22 @@ function dictateInto(el, btn) {
   btn.textContent = "🎙 Listening…";
   r.onresult = ev => {
     const said = ev.results[0][0].transcript.trim();
-    if (said) { el.value = el.value ? el.value.replace(/\s+$/, "") + " " + said : said; el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); }
+    if (said) { el.value = el.value ? el.value.replace(/\s+$/, "") + " " + said : said; el.dispatchEvent(new Event("input", { bubbles: true })); }
   };
   r.onend = () => { btn.textContent = old; };
   r.onerror = () => { btn.textContent = old; };
   try { r.start(); } catch (e) { btn.textContent = old; }
 }
 
-/* =============== upload audio =============== */
-$("uploadBtn").addEventListener("click", () => $("fileInput").click());
-$("fileInput").addEventListener("change", async ev => {
-  const f = ev.target.files && ev.target.files[0];
-  ev.target.value = "";
-  if (!f) return;
-  draftBlob = f; draftType = f.type || "audio/webm"; draftCreated = Date.now(); draftDuration = 0;
-  const url = URL.createObjectURL(f);
-  const probe = new Audio();
-  probe.preload = "metadata";
-  probe.onloadedmetadata = () => { if (isFinite(probe.duration)) draftDuration = probe.duration; URL.revokeObjectURL(url); };
-  probe.onerror = () => URL.revokeObjectURL(url);
-  probe.src = url;
-  await persistCurrent({ blob: f, type: draftType, created: draftCreated, duration: 0 });
-  showBanner("✓ Audio loaded: “" + f.name + "”. Now type or paste the words from it in the box (word-capture can't run on a file), then tap Translate My Words.", "ok", true);
-  setStatus("Audio loaded ✓ — type its words in the box, then translate", "");
-});
-
-/* ================================================================
-   THE PROMPT GENERATOR METHOD — dictionaries carried over verbatim
-   from the 10-Question Prompt Builder (jdawgsindustries.com/realism-generator)
-   ================================================================ */
-const SHOT = {
-  closeup:  { phrase: "Extreme close-up", ar: "4:5",  move: "a slow push-in toward the face, settling into the eyes" },
-  portrait: { phrase: "Portrait, head and shoulders", ar: "3:4", move: "a slow, steady push-in" },
-  fullbody: { phrase: "Full-body shot", ar: "2:3",  move: "a smooth tracking shot that follows the subject" },
-  wide:     { phrase: "Wide establishing shot", ar: "16:9", move: "a slow glide across the scene, taking it all in" },
-  aerial:   { phrase: "Aerial drone shot looking down", ar: "16:9", move: "a slow drone descent with a gentle forward drift" }
-};
-const LIGHTING = {
-  daylight: { kw: "bright natural daylight", prose: "The light is bright, natural daylight" },
-  golden:   { kw: "warm golden-hour sunlight, long soft shadows", prose: "Warm golden-hour sunlight rakes across the scene, throwing long, soft shadows" },
-  neon:     { kw: "neon night lighting, wet reflective surfaces, mixed color temperatures", prose: "Neon light spills across wet, reflective surfaces in mixed color temperatures" },
-  overcast: { kw: "soft overcast daylight, even diffused light, gentle shadows", prose: "Soft overcast daylight wraps the scene in even, diffused light with gentle shadows" },
-  studio:   { kw: "controlled studio lighting, soft key light, gentle fill, clean falloff", prose: "Controlled studio lighting shapes the subject with a soft key light and gentle fill" }
-};
-const CAMERA = {
-  film35: { kw: "shot on 35mm film, Kodak Portra 400, subtle organic film grain", prose: "It is shot on 35mm film (Kodak Portra 400), with subtle, organic grain" },
-  dslr85: { kw: "shot on a full-frame DSLR with an 85mm f/1.4 lens, shallow depth of field, creamy bokeh", prose: "It is shot on a full-frame DSLR with an 85mm f/1.4 lens, so the background melts into creamy bokeh" },
-  iphone: { kw: "shot on a smartphone, candid everyday photograph, natural color and dynamic range", prose: "It looks like a candid smartphone photograph, with natural color and everyday dynamic range" },
-  cinema: { kw: "shot on an ARRI Alexa cinema camera with anamorphic lenses, cinematic depth of field", prose: "It is shot on an ARRI Alexa cinema camera with anamorphic lenses" }
-};
-const ERA = {
-  modern:   { kw: "", prose: "" },
-  y90s:     { kw: "1990s period detail, period-correct clothing, cars and signage", prose: "Every detail is period-correct for the 1990s — the clothing, cars, and signage" },
-  y70s:     { kw: "1970s period detail, period-correct clothing, cars and signage, warm analog color", prose: "Every detail is period-correct for the 1970s — the clothing, cars, and signage — with warm analog color" },
-  y50s:     { kw: "1950s period detail, period-correct clothing, cars and signage", prose: "Every detail is period-correct for the 1950s — the clothing, cars, and signage" },
-  timeless: { kw: "timeless, era-neutral styling", prose: "The styling is timeless and era-neutral" }
-};
-const DETAIL = {
-  standard: ["photorealistic", "lifelike skin with visible pores and fine texture", "natural imperfections left in", "physically accurate light and shadow", "true-to-life color"],
-  high:     ["photorealistic", "lifelike skin with visible pores, fine lines and stubble", "natural imperfections left in — blemishes, flyaway hairs, worn fabric", "realistic catchlights in the eyes", "physically accurate light and shadow", "true-to-life color", "ultra-detailed, 8K"],
-  max:      ["photorealistic", "extreme skin detail — visible pores, peach fuzz, fine lines, stubble and sweat", "natural imperfections left in — blemishes, scars, flyaway hairs, dirt under fingernails, fabric weave and scuffs", "realistic catchlights and moisture in the eyes", "physically accurate light, shadow and subsurface scattering", "true-to-life color and micro-contrast", "ultra-detailed, 8K, high dynamic range"],
-  realism:  ["photorealistic", "documentary honesty — unposed, caught mid-action, imperfect honest framing, a hint of natural motion blur, real-world clutter left in the frame, nothing retouched", "lifelike detail throughout — visible pores, fine lines and stubble, natural imperfections and blemishes, flyaway hairs, worn fabric", "realistic catchlights in the eyes", "physically accurate light and shadow", "true-to-life color", "ultra-detailed, 8K"]
-};
-const VARIANT_FLAVOR = {
-  clean:     { name: "Clean", kw: ["clean composition", "balanced, honest framing"], prose: "The composition is clean and balanced, framed honestly." },
-  cinematic: { name: "Cinematic", kw: ["cinematic composition", "dramatic motivated lighting", "rich cinematic color grade", "gentle halation on the highlights", "subtle film grain", "frame from a feature film"], prose: "The composition is cinematic, with dramatic motivated lighting, a rich film color grade, and gentle halation on the highlights — a frame pulled from a feature film." },
-  raw:       { name: "Raw Candid", kw: ["unposed candid moment, caught mid-action", "imperfect, honest framing", "slight natural motion blur", "available light only", "zero retouching", "real-world clutter left in frame", "documentary realism"], prose: "The moment is unposed and caught mid-action, with imperfect, honest framing, a hint of natural motion blur, and real-world clutter left in the frame. Nothing is retouched — it has the honesty of documentary photography." }
-};
-const LENGTHS = {
-  brief:    { label: "Brief", phrase: "keep it brief — the shortest version that still lands" },
-  standard: { label: "Standard", phrase: "a full, standard-length treatment" },
-  deep:     { label: "In-depth", phrase: "go deep and thorough" },
-  max:      { label: "Exhaustive", phrase: "be exhaustive — cover it completely and leave nothing important out" }
-};
-const FORMAT_OPTS = {
-  finished: "The finished piece, ready to use",
-  steps:    "Step-by-step instructions",
-  list:     "A bullet list",
-  script:   "A script / dialogue",
-  table:    "A table"
-};
-const FORMAT_SPEC = {
-  finished: "the finished piece, ready to use",
-  steps:    "step-by-step instructions",
-  list:     "a bullet list",
-  script:   "a script",
-  table:    "a table"
-};
-
-/* =============== field definitions (all open, all visible) =============== */
-const KIND_OPTS = [
-  { k: "image", label: "🖼 Image" },
-  { k: "video", label: "🎬 Video" },
-  { k: "writing", label: "✍️ Writing" },
-  { k: "instructions", label: "🤖 Instructions for my AI" }
-];
-const MEDIA_FIELDS = [
-  { key: "subject", type: "area", name: "Subject", q: "Who or what is it about? You didn't name a subject.", ph: "e.g. my buddy launching his boat" },
-  { key: "setting", type: "text", name: "Setting", q: "Where does it happen? You didn't mention a place or scene.", ph: "e.g. at the lake, early morning" },
-  { key: "mood", type: "text", name: "Mood", q: "What mood should it have? You didn't say.", ph: "e.g. funny, serious, cozy", chips: ["Funny", "Serious", "Cozy", "Dramatic", "Calm"] },
-  { key: "shot", type: "select", name: "Shot / framing", q: "How should the shot be framed? You didn't say.", opts: { closeup: "Extreme close-up", portrait: "Portrait — head and shoulders", fullbody: "Full-body shot", wide: "Wide establishing shot", aerial: "Aerial drone shot" } },
-  { key: "lighting", type: "select", name: "Lighting", q: "What light is it in? You didn't say.", opts: { daylight: "Bright natural daylight", golden: "Golden hour", neon: "Neon night", overcast: "Soft overcast", studio: "Studio lighting" } },
-  { key: "camera", type: "select", name: "Camera look", q: "What should it look like it was shot on? You didn't say.", opts: { film35: "35mm film", dslr85: "Full-frame DSLR — 85mm f/1.4", iphone: "Smartphone photo", cinema: "Cinema camera (ARRI Alexa)" } },
-  { key: "era", type: "select", name: "Era", q: "What time period? You didn't say.", opts: { modern: "Modern day", y90s: "1990s", y70s: "1970s", y50s: "1950s", timeless: "Timeless" } },
-  { key: "detail", type: "select", name: "Quality & realism standards", q: "How real and detailed should it be? You didn't say.", opts: { standard: "Standard detail", high: "High detail", max: "Maximum detail", realism: "★ Realism Package — documentary honesty, nothing retouched" } },
-  { key: "style", type: "select", name: "Style", q: "What style — clean, cinematic, or raw candid? You didn't say.", opts: { clean: "Clean — polished, true-to-life", cinematic: "Cinematic — a frame from a feature film", raw: "Raw Candid — unposed, caught, not staged" } },
-  { key: "facts", type: "area", name: "Facts that must hold", q: "Any facts that have to stay true — names, colors, numbers? You didn't give any.", ph: "e.g. he is wearing his lucky red hat" },
-  { key: "limits", type: "area", name: "Non-negotiables", q: "Anything it must NEVER do or show? You didn't give any.", ph: "e.g. never show the boat sinking" }
-];
-const TEXT_FIELDS = [
-  { key: "role", type: "text", name: "Role for the AI", q: "Who should the AI act as — a copywriter, a lawyer, a coach? You didn't say.", ph: "e.g. an expert copywriter" },
-  { key: "goal", type: "area", name: "The task", q: "What's the job, in a sentence or two? This one is the heart of the prompt.", ph: "What should the AI do?" },
-  { key: "context", type: "area", name: "Context", q: "Any background the AI should know first? You didn't give any.", ph: "Anything that helps the AI get it right" },
-  { key: "facts", type: "area", name: "Facts — treat as fact", q: "Any facts the AI must work from and never contradict? You didn't give any.", ph: "e.g. the shop is in Springfield, MO" },
-  { key: "limits", type: "area", name: "Hard limits", q: "Anything the AI must never do? You didn't give any.", ph: "e.g. never promise a refund" },
-  { key: "requirements", type: "area", name: "Requirements", q: "Any must-dos for the work itself? You didn't list any.", ph: "One per line" },
-  { key: "format", type: "select", name: "Format", q: "How should it be delivered? You didn't say.", opts: FORMAT_OPTS },
-  { key: "length", type: "select", name: "Length", q: "How long should it be? You didn't say.", opts: { brief: "Brief — the shortest version that still lands", standard: "Standard — a full, standard-length treatment", deep: "In-depth — go deep and thorough", max: "Exhaustive — cover it completely" } },
-  { key: "tone", type: "text", name: "Tone", q: "How should it sound? You didn't say.", ph: "e.g. plain and direct", chips: ["Plain and direct", "Friendly", "Formal", "Funny"] }
-];
-function fieldsFor(kind) { return (kind === "image" || kind === "video") ? MEDIA_FIELDS : TEXT_FIELDS; }
-
-/* =============== field state =============== */
-let fieldState = { kind: "", kindFromWords: false, values: {}, fromWords: [], skipped: [] };
-function resetFieldState() { fieldState = { kind: "", kindFromWords: false, values: {}, fromWords: [], skipped: [] }; }
-
-/* =============== speech mapping — your words into the fields they belong in =============== */
+/* =============== speech mapping — your words into the fields they belong in ===============
+   Parser carried from the Translator build, widened from its four kinds
+   to the Cross-Platform Generator's families. */
 const CONSTRAINT_RE = /\b(must|never|don't|do not|always|only|exactly|has to|have to|make sure|at least|at most|no more than)\b/i;
 const LIMIT_RE = /\b(never|don't|do not)\b/i;
 function splitSentences(t) {
   const byLine = (t || "").split(/\n+/).map(s => s.trim()).filter(Boolean);
   const out = [];
   const pushSplit = (s) => {
-    /* Dictation often arrives as one run-on with no periods. A limit clause
-       joined on with ", " / " and " / " in " ("in" is a common dictation
-       rendering of "and") — "... make it funny in never show him losing" —
-       is its own sentence: split it off so the limit lands in Limits instead
-       of swallowing the whole command into Limits and polluting the subject. */
     let rest = s;
     for (;;) {
       const m = rest.match(/^(.*?)(\s*(?:,|\band\b|\bin\b)\s+)((?:never|don't|do not)\b.*)$/i);
@@ -915,19 +1650,22 @@ function splitSentences(t) {
 }
 function detectKind(t) {
   const s = " " + t.toLowerCase() + " ";
-  const score = { image: 0, video: 0, writing: 0, instructions: 0 };
-  if (/\b(tell|ask|have|get|instruct)\s+my\s+ai\b/.test(s) || /\bmy ai\b/.test(s) || /\b(chatgpt|claude|gemini)\b/.test(s) || /\binstructions?\s+for\b/.test(s)) score.instructions += 3;
+  const score = { image: 0, video: 0, writing: 0, business: 0, coding: 0, research: 0, agent: 0 };
+  if (/\b(tell|ask|have|get|instruct)\s+my\s+ai\b/.test(s) || /\bmy ai\b/.test(s) || /\b(chatgpt|claude|gemini)\b/.test(s) || /\binstructions?\s+for\b/.test(s) || /\bsystem prompt\b/.test(s) || /\bchatbot\b/.test(s) || /\bagent that\b/.test(s)) score.agent += 3;
   if (/\b(video|clip|animate|animation|movie|reel|footage)\b/.test(s)) score.video += 2;
   if (/\b(film|shoot|record)\s+(a\s+|the\s+)?(video|clip|movie)\b/.test(s)) score.video += 2;
   if (/\b(image|picture|photo|photograph|drawing|painting|poster|logo|illustration|wallpaper)\b/.test(s)) score.image += 2;
   if (/\b(draw|paint)\s+(a|an|me)\b/.test(s)) score.image += 1;
+  if (/\b(build|make|create|write|fix|debug)\s+(me\s+)?(a\s+|an\s+)?(app|website|web ?page|game|script|program|tool)\b/.test(s) || /\b(code|coding|software|bug)\b/.test(s)) score.coding += 2;
+  if (/\b(ad|advertis\w*|marketing|promote|promotion|pitch|flyer)\b/.test(s) || /\bsell\s+(my|our|the)\b/.test(s) || /\bproduct description\b/.test(s) || /\bcold email\b/.test(s) || /\bsales (page|copy|pitch)\b/.test(s)) score.business += 2;
+  if (/\b(explain|research|compare|difference between|how does|how do|why does|why do|teach me|learn about)\b/.test(s)) score.research += 2;
   if (/\b(write|letter|email|e-mail|caption|essay|poem|song|story|article|blog post|speech|cover letter)\b/.test(s)) score.writing += 2;
   const ranked = Object.keys(score).sort((a, b) => score[b] - score[a]);
   const top = ranked[0], second = ranked[1];
   if (score[top] > 0 && score[top] > score[second]) return { kind: top, confident: true };
   return { kind: "", confident: false };
 }
-function mapSpeech(transcript) {
+function mapSpeech(transcript, kindOverride) {
   const t = cleanText(transcript);
   const values = {}, fromWords = [];
   const set = (k, v) => { if (v && String(v).trim()) { values[k] = String(v).trim(); if (!fromWords.includes(k)) fromWords.push(k); } };
@@ -938,19 +1676,18 @@ function mapSpeech(transcript) {
     else if (CONSTRAINT_RE.test(s) || /\d/.test(s)) facts.push(s);
     else rest.push(s);
   }
-  if (facts.length) set("facts", facts.join(" "));
-  if (limits.length) set("limits", limits.join(" "));
   const det = detectKind(t);
-  const kind = det.kind;
+  const kind = kindOverride || det.kind;
   const goalText = rest.length ? rest.join(" ") : t;
 
   if (kind === "image" || kind === "video") {
+    set("facts", facts.join(" "));
+    set("limits", limits.join(" "));
     let subj = goalText;
     subj = subj.replace(/^(please\s+)?(can you\s+|could you\s+)?(make|create|generate|draw|paint|film|shoot|record|give me|i want|i need|let's make)\s+(me\s+)?(a\s+|an\s+|the\s+)?(video|image|picture|photo|clip|movie|film|poster|logo|drawing|painting|reel)?\s*(of|about|showing)?\s*/i,
       (m, _please, _canYou, _verb, _me, _art, medium, ofWord) =>
         (medium && /^(logo|poster)$/i.test(medium)) ? medium.toLowerCase() + (ofWord ? " " + ofWord.toLowerCase() + " " : " ") : "");
     subj = subj.replace(/[.\s]+$/, "");
-    /* setting: "in/at/inside/outside/near a|the|an|my …" phrase */
     const sm = subj.match(/\b(in|at|inside|outside|near)\s+(a|an|the|my)\s+([\w'’ -]{2,42})/i);
     if (sm) {
       let phrase = sm[3].trim();
@@ -986,82 +1723,133 @@ function mapSpeech(transcript) {
     if (/\bultra[ -]?detailed|maximum detail|\b8k\b/i.test(t)) set("detail", "max");
     else if (/\bhighly detailed|high detail\b/i.test(t)) set("detail", "high");
     else if (/\bphotorealistic|realistic|real life|lifelike|true to life\b/i.test(t)) set("detail", "realism");
-    if (/\bcinematic|movie[ -]?like|film still\b/i.test(t)) set("style", "cinematic");
-    else if (/\bcandid|unposed|caught mid\b/i.test(t) || /\braw\b/i.test(t)) set("style", "raw");
     subj = subj.replace(/\s+/g, " ").replace(/\.\s+(Make|Keep|Show|Add|Use|Give|Put|Get|Do|Be|Have|Let|Include|Remember|Note)\b/g, (m, w) => ", " + w.toLowerCase()).replace(/\.\s+/g, ", ").replace(/,\s*,/g, ", ").replace(/[,\s]+$/, "").trim();
     set("subject", cap(subj));
-  } else {
+  } else if (kind) {
+    /* text families: goal, topic, audience, details (facts + the rest), limits */
     set("goal", ensurePeriod(cap(rest.length ? rest[0] : t)));
-    const reqs = rest.slice(1);
-    if (reqs.length) set("requirements", reqs.join("\n"));
-    if (/\bstep[ -]?by[ -]?step\b/i.test(t)) set("format", "steps");
-    else if (/\ba list\b|\blist of\b/i.test(t)) set("format", "list");
-    else if (/\bscript\b/i.test(t)) set("format", "script");
-    else if (/\btable\b/i.test(t)) set("format", "table");
+    const details = [];
+    if (facts.length) details.push(facts.join(" "));
+    if (rest.length > 1) details.push(rest.slice(1).join(" "));
+    if (details.length) set("details", details.join("\n"));
+    if (limits.length) set("limits", limits.join(" "));
+    const am = t.match(/\bfor\s+(my\s+(?:customers|clients|crew|team|readers|students|neighbors|audience)\b|kids|children|beginners|homeowners|customers|clients|students|neighbors|readers|small businesses)\b/i);
+    if (am) set("audience", am[0].replace(/^for\s+/i, ""));
+    const topicM = goalText.match(/\babout\s+([\w'’ -]{3,60})/i);
+    if (topicM && kind !== "agent") set("subject", topicM[1].replace(/[.\s]+$/, ""));
     if (/\bexhaustive|cover everything|complete guide\b/i.test(t)) set("length", "max");
     else if (/\bin[ -]?depth|thorough|deep dive|detailed\b/i.test(t)) set("length", "deep");
-    else if (/\bbrief(ly)?\b|\bshort\b/i.test(t) && kind === "writing") set("length", "brief");
+    else if (/\bbrief(ly)?\b|\bshort\b/i.test(t)) set("length", "brief");
+    if (/\bvideo script\b/i.test(t)) set("format", "Video script");
+    else if (/\bsocial media post\b/i.test(t)) set("format", "Social media post");
   }
-  return { kind: kind, kindFromWords: det.confident, values: values, fromWords: fromWords, skipped: [] };
+  return { kind: kind, kindFromWords: det.confident && !kindOverride, values: values, fromWords: fromWords, skipped: [] };
 }
 
-/* =============== fields UI — every field open; undetermined = a question =============== */
+/* =============== kinds, questions, dials =============== */
+const KINDS = [
+  { k: "image",    fid: null,       label: "🖼 Picture",        madeAs: "a picture" },
+  { k: "video",    fid: null,       label: "🎬 Video",          madeAs: "a video" },
+  { k: "writing",  fid: "writing",  label: "✍️ Writing",        madeAs: "writing" },
+  { k: "business", fid: "business", label: "📣 Business / Ad",  madeAs: "business copy" },
+  { k: "coding",   fid: "coding",   label: "💻 Coding",         madeAs: "a coding prompt" },
+  { k: "research", fid: "research", label: "🔎 Research",       madeAs: "a research prompt" },
+  { k: "agent",    fid: "agent",    label: "🤖 AI Instructions", madeAs: "an agent prompt" }
+];
+function kindMeta(k) { return KINDS.find(x => x.k === k) || null; }
+
+/* question definitions — a field the words didn't fill becomes one of these */
+const MEDIA_Q = [
+  { key: "subject", type: "area", name: "Subject", required: true, q: "Who or what is it about? You didn't name a subject.", ph: "e.g. my buddy launching his boat" },
+  { key: "setting", type: "text", name: "Setting", q: "Where does it happen? You didn't mention a place or scene.", ph: "e.g. at the lake, early morning" },
+  { key: "mood", type: "text", name: "Mood", q: "What mood should it have? You didn't say.", ph: "e.g. funny, serious, cozy", chips: ["Funny", "Serious", "Cozy", "Dramatic", "Calm"] },
+  { key: "shot", type: "select", name: "Shot / framing", q: "How should the shot be framed? You didn't say.", opts: { closeup: "Extreme close-up", portrait: "Portrait — head and shoulders", fullbody: "Full-body shot", wide: "Wide establishing shot", aerial: "Aerial drone shot" } },
+  { key: "lighting", type: "select", name: "Lighting", q: "What light is it in? You didn't say.", opts: { daylight: "Bright natural daylight", golden: "Golden hour", neon: "Neon night", overcast: "Soft overcast", studio: "Studio lighting" } },
+  { key: "camera", type: "select", name: "Camera look", q: "What should it look like it was shot on? You didn't say.", opts: { film35: "35mm film", dslr85: "Full-frame DSLR — 85mm f/1.4", iphone: "Smartphone photo", cinema: "Cinema camera (ARRI Alexa)" } },
+  { key: "era", type: "select", name: "Era", q: "What time period? You didn't say.", opts: { modern: "Modern day", y90s: "1990s", y70s: "1970s", y50s: "1950s", timeless: "Timeless" } },
+  { key: "detail", type: "select", name: "Quality & realism standards", q: "How real and detailed should it be? You didn't say.", opts: { standard: "Standard detail", high: "High detail", max: "Maximum detail", realism: "★ Realism Package — documentary honesty, nothing retouched" } },
+  { key: "facts", type: "area", name: "Facts that must hold", q: "Any facts that have to stay true — names, colors, numbers? You didn't give any.", ph: "e.g. he is wearing his lucky red hat" },
+  { key: "limits", type: "area", name: "Non-negotiables", q: "Anything it must NEVER do or show? You didn't give any.", ph: "e.g. never show the boat sinking" }
+];
+const TEXT_Q = [
+  { key: "goal", type: "area", name: "The task", required: true, q: "What's the job, in a sentence or two? This one is the heart of the prompt.", ph: "What should the AI do?" },
+  { key: "subject", type: "text", name: "Topic / subject", q: "What is it about? You didn't name a topic.", ph: "e.g. small local services vs big apps" },
+  { key: "audience", type: "text", name: "Audience", q: "Who is it for? You didn't say.", ph: "e.g. neighbors in Springfield, MO" },
+  { key: "details", type: "area", name: "Key details & facts", q: "Any facts the AI must work from and never contradict? You didn't give any.", ph: "e.g. the shop is in Springfield, MO" },
+  { key: "limits", type: "area", name: "Hard limits", q: "Anything the AI must never do? You didn't give any.", ph: "e.g. never promise a refund" }
+];
+function qDefsFor(kind) { return (kind === "image" || kind === "video") ? MEDIA_Q : TEXT_Q; }
+
+/* the Generator's own family dials — tones & formats copied from the
+   Cross-Platform Generator's FAMILIES table */
+const FAMILY_DIALS = {
+  writing:  { tones: ["Plain and direct", "Warm and friendly", "Bold and punchy", "Professional", "Witty", "Storyteller", "Formal"],
+              formats: ["Social media post", "Article / blog post", "Short story", "Video script", "Speech / talk", "Newsletter", "Poem / song lyrics"] },
+  business: { tones: ["Plain and honest", "Confident", "Friendly neighbor", "Bold and punchy", "Premium and polished", "Urgent — honest scarcity only"],
+              formats: ["Ad copy", "Sales pitch (one-pager)", "Product description", "Cold email", "Social media ad", "Flyer / sign copy", "Landing page section"] },
+  coding:   { tones: ["Clean and commented", "Minimal and tight", "Production-grade", "Beginner-friendly", "Game-dev: fast and fun"],
+              formats: ["Build it — full code", "Write a script", "Debug / fix my code", "Plan the build (architecture first)", "Explain this code", "Game feature / mechanic"] },
+  research: { tones: ["Plain and clear", "Like I'm five — then level up", "Academic", "Story-driven", "Socratic — questions first"],
+              formats: ["Explainer", "Comparison / versus", "Deep-dive report", "Study guide", "Pros & cons breakdown", "Timeline / how it developed"] },
+  agent:    { tones: ["Helpful and plain-spoken", "Warm and patient", "Strictly professional", "Short and direct", "Friendly with a sense of humor"],
+              formats: ["Full system prompt", "Agent instruction set", "Chatbot persona + rules", "Workflow prompt (step-by-step)", "Single-task prompt"] }
+};
+const LENGTH_OPTS = { brief: "Brief — the shortest version that still lands", standard: "Standard — a full, standard-length treatment", deep: "In-depth — go deep and thorough", max: "Exhaustive — cover it completely" };
+const TARGET_OPTS_TEXT = { generic: "Any AI (plain text)", chatgpt: "ChatGPT-style", claude: "Claude-style", gemini: "Gemini-style" };
+const TARGET_OPTS_MEDIA = { generic: "Any image tool", midjourney: "Midjourney", dalle: "DALL·E-style", sd: "Stable Diffusion" };
+const VARIANT_TAGS = {
+  "Clean": "Polished and true-to-life. The safe, professional take.",
+  "Cinematic": "Drama and atmosphere. A frame pulled from a feature film.",
+  "Raw Candid": "Unposed and unretouched. Caught, not staged.",
+  "Direct": "Tight and ready to paste. The fastest route to a strong result.",
+  "Expert": "The full skeleton — role, task, context, requirements, output spec. Maximum control.",
+  "Wildcard": "The same goal, attacked from a sharper angle."
+};
+
+/* =============== flow state =============== */
+let parsed = null;        // {kind, kindFromWords, values, fromWords, skipped}
+let forcedKind = "";
+let lastBuild = null;     // {kindLabel, variants:[{name,text}], allText}
+
 function renderKindRow() {
   const row = $("kindRow");
   row.innerHTML = "";
-  for (const o of KIND_OPTS) {
+  for (const o of KINDS) {
     const b = document.createElement("button");
-    b.type = "button"; b.className = "chip" + (fieldState.kind === o.k ? " on" : "");
-    b.textContent = o.label; b.dataset.kind = o.k;
+    b.type = "button"; b.className = "chip" + (parsed && parsed.kind === o.k ? " on" : "");
+    b.textContent = o.label;
     b.addEventListener("click", () => {
-      if (fieldState.kind !== o.k) {
-        const keep = {};
-        for (const k of ["subject", "goal", "facts", "limits", "setting", "mood"]) if (fieldState.values[k]) keep[k] = fieldState.values[k];
-        if (!keep.goal && fieldState.values.subject) keep.goal = fieldState.values.subject;
-        if (!keep.subject && fieldState.values.goal) keep.subject = fieldState.values.goal.replace(/[.]\s*$/, "");
-        fieldState.values = Object.assign({}, fieldState.values, keep);
-        fieldState.kind = o.k; fieldState.kindFromWords = false;
-        renderFields();
-      }
+      forcedKind = (parsed && parsed.kind === o.k) ? "" : o.k;
+      runParse(false);
     });
     row.appendChild(b);
   }
-  if (!fieldState.kind) {
-    const note = document.createElement("p");
-    note.className = "hint"; note.style.textAlign = "left"; note.style.padding = "0 2px";
-    note.innerHTML = "⚠ <b>Question:</b> your words didn't make clear what we're making — tap one of the four above. Nothing is chosen for you.";
-    row.appendChild(note);
-  } else if (fieldState.kindFromWords) {
-    const note = document.createElement("p");
-    note.className = "hint"; note.style.textAlign = "left"; note.style.padding = "0 2px";
+  const note = $("kindNote");
+  if (!parsed || !parsed.kind) {
+    note.innerHTML = "⚠ <b>Question:</b> your words didn't make clear what we're making — tap one. Nothing is chosen for you.";
+  } else if (parsed.kindFromWords) {
     note.textContent = "Picked from your words — tap a different one if that's wrong.";
-    row.appendChild(note);
+  } else {
+    note.textContent = "";
   }
 }
-function fieldCard(def) {
+
+function qCard(def) {
   const key = def.key;
-  const val = fieldState.values[key] || "";
-  const isSkipped = fieldState.skipped.includes(key);
-  const fromWords = fieldState.fromWords.includes(key) && !!val;
+  const isSkipped = parsed.skipped.includes(key);
   const card = document.createElement("div");
-  card.className = "field" + (isSkipped ? " skipped" : (!val ? " asked" : ""));
+  card.className = "field asked" + (isSkipped ? " skipped" : "");
   card.dataset.field = key;
   const head = document.createElement("div"); head.className = "flabel";
   const nm = document.createElement("span"); nm.className = "fname"; nm.textContent = def.name;
   const badge = document.createElement("span");
   if (isSkipped) { badge.className = "badge skipb"; badge.textContent = "SKIPPED — LEFT OUT"; }
-  else if (fromWords) { badge.className = "badge words"; badge.textContent = "FROM YOUR WORDS"; }
-  else if (val) { badge.className = "badge words"; badge.textContent = "FILLED IN"; }
-  else { badge.className = "badge quest"; badge.textContent = "QUESTION"; }
+  else { badge.className = "badge quest"; badge.textContent = def.required ? "QUESTION — NEEDED" : "QUESTION"; }
   head.appendChild(nm); head.appendChild(badge);
   card.appendChild(head);
-  if (!val && !isSkipped) {
-    const q = document.createElement("div"); q.className = "fq"; q.textContent = "❓ " + def.q;
-    card.appendChild(q);
-  }
   if (isSkipped) {
     const h = document.createElement("div"); h.className = "fhelp";
-    h.textContent = "Skipped — this field stays out of your prompt. Tap Answer to fill it in after all.";
+    h.textContent = "Skipped — this stays out of your prompt. Tap Answer to fill it in after all.";
     card.appendChild(h);
     const row = document.createElement("div"); row.className = "frow";
     const ans = document.createElement("button"); ans.type = "button"; ans.className = "mini blue"; ans.textContent = "Answer it";
@@ -1069,42 +1857,42 @@ function fieldCard(def) {
     row.appendChild(ans); card.appendChild(row);
     return card;
   }
+  const q = document.createElement("div"); q.className = "fq"; q.textContent = "❓ " + def.q;
+  card.appendChild(q);
   let control;
   if (def.type === "select") {
     control = document.createElement("select");
-    control.dataset.field = key;
+    control.dataset.qkey = key;
     const o0 = document.createElement("option"); o0.value = ""; o0.textContent = "— Not set —";
     control.appendChild(o0);
     for (const ok of Object.keys(def.opts)) {
       const op = document.createElement("option"); op.value = ok; op.textContent = def.opts[ok];
       control.appendChild(op);
     }
-    control.value = val || "";
     card.appendChild(control);
     const chips = document.createElement("div"); chips.className = "optchips";
     for (const ok of Object.keys(def.opts)) {
       const c = document.createElement("button"); c.type = "button";
-      c.className = "chip" + (val === ok ? " on" : "");
-      c.textContent = def.opts[ok].split(" — ")[0].split(" — ")[0];
+      c.className = "chip"; c.textContent = def.opts[ok].split(" — ")[0];
       c.dataset.act = "optchip"; c.dataset.field = key; c.dataset.val = ok;
       chips.appendChild(c);
     }
     card.appendChild(chips);
   } else if (def.type === "area") {
     control = document.createElement("textarea");
-    control.dataset.field = key; control.placeholder = def.ph || ""; control.value = val;
+    control.dataset.qkey = key; control.placeholder = def.ph || "";
     card.appendChild(control);
   } else {
     control = document.createElement("input");
-    control.type = "text"; control.dataset.field = key; control.placeholder = def.ph || ""; control.value = val;
+    control.type = "text"; control.dataset.qkey = key; control.placeholder = def.ph || "";
     card.appendChild(control);
   }
   if (def.chips) {
     const chips = document.createElement("div"); chips.className = "optchips";
     for (const cv of def.chips) {
       const c = document.createElement("button"); c.type = "button";
-      c.className = "chip" + (val.toLowerCase() === cv.toLowerCase() ? " on" : "");
-      c.textContent = cv; c.dataset.act = "textchip"; c.dataset.field = key; c.dataset.val = cv;
+      c.className = "chip"; c.textContent = cv;
+      c.dataset.act = "textchip"; c.dataset.field = key; c.dataset.val = cv;
       chips.appendChild(c);
     }
     card.appendChild(chips);
@@ -1115,52 +1903,92 @@ function fieldCard(def) {
     mic.dataset.act = "dictate"; mic.dataset.field = key;
     row.appendChild(mic);
   }
-  const skip = document.createElement("button"); skip.type = "button"; skip.className = "mini"; skip.textContent = "Skip — leave it out";
-  skip.dataset.act = "skip"; skip.dataset.field = key;
-  row.appendChild(skip);
+  if (!def.required) {
+    const skip = document.createElement("button"); skip.type = "button"; skip.className = "mini"; skip.textContent = "Skip — leave it out";
+    skip.dataset.act = "skip"; skip.dataset.field = key;
+    row.appendChild(skip);
+  }
   card.appendChild(row);
   return card;
 }
-function renderFields() {
-  renderKindRow();
-  const wrap = $("fieldsWrap");
+
+function dialSelect(id, label, opts, value) {
+  const wrap = document.createElement("div");
+  wrap.className = "field";
+  const head = document.createElement("div"); head.className = "flabel";
+  const nm = document.createElement("span"); nm.className = "fname"; nm.textContent = label;
+  const badge = document.createElement("span"); badge.className = "badge words"; badge.textContent = "GENERATOR DIAL";
+  head.appendChild(nm); head.appendChild(badge);
+  wrap.appendChild(head);
+  const sel = document.createElement("select");
+  sel.id = id;
+  const entries = Array.isArray(opts) ? opts.map(o => [o, o]) : Object.keys(opts).map(k => [k, opts[k]]);
+  for (const [v, lab] of entries) {
+    const op = document.createElement("option"); op.value = v; op.textContent = lab;
+    sel.appendChild(op);
+  }
+  sel.value = value;
+  wrap.appendChild(sel);
+  return wrap;
+}
+
+function renderDials() {
+  const wrap = $("dialWrap");
   wrap.innerHTML = "";
-  if (!fieldState.kind) {
-    const d = document.createElement("div");
-    d.className = "empty";
-    d.innerHTML = "Pick what we're making above,<br>and its fields will open here — every one of them visible.";
-    wrap.appendChild(d);
-    return;
+  if (!parsed || !parsed.kind) return;
+  const grid = document.createElement("div");
+  grid.className = "dialgrid";
+  const v = parsed.values;
+  if (parsed.kind === "image") {
+    grid.appendChild(dialSelect("dialTarget", "For which tool", TARGET_OPTS_MEDIA, "generic"));
+  } else if (parsed.kind === "video") {
+    const note = document.createElement("p");
+    note.className = "hint left";
+    note.textContent = "Video prompts come out in the Generator's video format, with camera movement built in.";
+    wrap.appendChild(note);
+  } else {
+    const fid = kindMeta(parsed.kind).fid;
+    const dials = FAMILY_DIALS[fid];
+    grid.appendChild(dialSelect("dialTone", "Tone", dials.tones, dials.tones[0]));
+    grid.appendChild(dialSelect("dialFormat", "Output format", dials.formats, (v.format && dials.formats.includes(v.format)) ? v.format : dials.formats[0]));
+    grid.appendChild(dialSelect("dialLength", "Length", LENGTH_OPTS, v.length || "standard"));
+    grid.appendChild(dialSelect("dialTarget", "For which AI", TARGET_OPTS_TEXT, "generic"));
   }
-  for (const def of fieldsFor(fieldState.kind)) wrap.appendChild(fieldCard(def));
+  wrap.appendChild(grid);
 }
-function syncFieldFromControl(el) {
-  const key = el.dataset.field;
-  if (!key) return;
-  fieldState.values[key] = el.value;
-  if (el.value && el.value.trim()) {
-    fieldState.skipped = fieldState.skipped.filter(k => k !== key);
+
+function renderQuestions() {
+  renderKindRow();
+  const wrap = $("qWrap");
+  wrap.innerHTML = "";
+  const fl = $("filledLine");
+  if (!parsed || !parsed.kind) { fl.textContent = ""; renderDials(); return; }
+  const defs = qDefsFor(parsed.kind);
+  const filled = defs.filter(d => parsed.values[d.key]);
+  fl.innerHTML = filled.length
+    ? "Filled in: " + filled.map(d => "<b>" + d.name + "</b> ✓" + (parsed.fromWords.includes(d.key) ? " (from your words)" : "")).join(" · ") + " — to change one from your words, edit the words above and tap Make My Prompt again."
+    : "";
+  for (const def of defs) {
+    if (parsed.values[def.key]) continue;
+    wrap.appendChild(qCard(def));
   }
+  renderDials();
 }
-function refreshCard(key) {
-  const old = document.querySelector('.field[data-field="' + key + '"]');
-  if (!old) return;
-  const def = fieldsFor(fieldState.kind).find(d => d.key === key);
-  if (!def) return;
-  old.replaceWith(fieldCard(def));
-}
-$("fieldsWrap").addEventListener("input", ev => { if (ev.target.dataset && ev.target.dataset.field) syncFieldFromControl(ev.target); });
-$("fieldsWrap").addEventListener("change", ev => { if (ev.target.dataset && ev.target.dataset.field) { syncFieldFromControl(ev.target); refreshCard(ev.target.dataset.field); } });
-$("fieldsWrap").addEventListener("click", ev => {
+
+$("qWrap").addEventListener("click", ev => {
   const btn = ev.target.closest("button[data-act]");
-  if (!btn) return;
+  if (!btn || !parsed) return;
   const key = btn.dataset.field, act = btn.dataset.act;
-  if (act === "skip") { if (!fieldState.skipped.includes(key)) fieldState.skipped.push(key); renderFields(); }
-  if (act === "unskip") { fieldState.skipped = fieldState.skipped.filter(k => k !== key); renderFields(); }
+  /* a re-render rebuilds the cards, so bank any answers already typed
+     or picked before the skip/unskip re-render wipes the controls */
+  if (act === "skip") { collectAnswers(); if (!parsed.skipped.includes(key)) parsed.skipped.push(key); renderQuestions(); }
+  if (act === "unskip") { collectAnswers(); parsed.skipped = parsed.skipped.filter(k => k !== key); renderQuestions(); }
   if (act === "optchip" || act === "textchip") {
-    fieldState.values[key] = btn.dataset.val;
-    fieldState.skipped = fieldState.skipped.filter(k => k !== key);
-    renderFields();
+    const card = btn.closest(".field");
+    const ctl = card ? card.querySelector("[data-qkey]") : null;
+    if (ctl) ctl.value = btn.dataset.val;
+    if (act === "textchip" && ctl) { /* mood-style chips mark the pick */ }
+    card.querySelectorAll(".optchips .chip").forEach(c => c.classList.toggle("on", c === btn));
   }
   if (act === "dictate") {
     const card = btn.closest(".field");
@@ -1169,354 +1997,220 @@ $("fieldsWrap").addEventListener("click", ev => {
   }
 });
 
-/* =============== prompt builders — the generator's renderers, filled fields only =============== */
-function filledValues() {
-  const v = {};
-  for (const def of fieldsFor(fieldState.kind)) {
-    if (fieldState.skipped.includes(def.key)) continue;
-    const val = (fieldState.values[def.key] || "").trim();
-    if (val) v[def.key] = val;
-  }
-  return v;
+function collectAnswers() {
+  if (!parsed) return;
+  document.querySelectorAll("#qWrap [data-qkey]").forEach(el => {
+    const key = el.dataset.qkey;
+    const val = (el.value || "").trim();
+    if (val) {
+      parsed.values[key] = val;
+      parsed.skipped = parsed.skipped.filter(k => k !== key);
+      if (!parsed.fromWords.includes(key)) parsed.fromWords.push(key);
+    }
+  });
 }
-function buildMediaPrompt(kind, v) {
-  const isVideo = kind === "video";
-  const detail = v.detail ? DETAIL[v.detail] : null;
-  const shot = v.shot ? SHOT[v.shot] : null;
-  const parts = [];
-  let open;
-  if (isVideo) open = detail ? "A photorealistic video: " : "A video: ";
-  else open = detail ? "Create a photorealistic image: " : "Create an image: ";
-  const subj = v.subject.replace(/[.\s]+$/, "");
-  open += shot ? lowerFirst(shot.phrase) + " of " + subj : subj;
-  if (v.setting) open += ", " + v.setting.replace(/[.\s]+$/, "");
-  parts.push(open + ".");
-  if (v.mood) parts.push("The mood is " + v.mood.replace(/[.\s]+$/, "") + ".");
-  if (v.lighting) parts.push(LIGHTING[v.lighting].prose + ".");
-  if (v.style) parts.push(VARIANT_FLAVOR[v.style].prose);
-  if (detail) parts.push("Detail is lifelike throughout: " + detail.slice(1).join(", ") + ".");
-  if (v.camera) parts.push(CAMERA[v.camera].prose + ".");
-  if (v.era && ERA[v.era].prose) parts.push(ERA[v.era].prose + ".");
-  if (v.facts) parts.push("Facts that must hold: " + ensurePeriod(v.facts));
-  if (v.limits) parts.push("Non-negotiables: " + ensurePeriod(v.limits));
-  if (isVideo) {
-    let move = "";
-    if (shot) move = v.detail === "realism" ? shot.move + ", handheld with natural sway and small imperfections"
-                   : v.style === "raw" ? "handheld, following the subject with natural sway and small imperfections"
-                   : shot.move;
-    else if (v.detail === "realism" || v.style === "raw") move = "handheld with natural sway and small imperfections";
-    if (move) parts.push("Camera movement: " + move + ".");
-    parts.push("Motion is natural and physically believable — real weight, real timing, realistic motion blur, 24 fps. The subject stays consistent and lifelike for the full clip, 5–10 seconds.");
+
+/* =============== the engines do the building =============== */
+function setEngineVal(id, v) {
+  const el = $(id);
+  if (!el) return;
+  el.value = v;
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+  el.dispatchEvent(new Event("change", { bubbles: true }));
+}
+function buildViaEngine() {
+  const kind = parsed.kind, v = parsed.values;
+  if (kind === "image" || kind === "video") {
+    setEngineVal("subject", v.subject || "");
+    setEngineVal("setting", v.setting || "");
+    setEngineVal("mood", v.mood || "");
+    if (v.shot) setEngineVal("shot", v.shot);
+    if (v.lighting) setEngineVal("lighting", v.lighting);
+    if (v.camera) setEngineVal("camera", v.camera);
+    if (v.era) setEngineVal("era", v.era);
+    if (v.detail) setEngineVal("detail", v.detail);
+    setEngineVal("rFacts", v.facts || "");
+    setEngineVal("rLimits", v.limits || "");
+    const target = kind === "video" ? "video" : (($("dialTarget") || {}).value || "generic");
+    setEngineVal("target", target);
+    return { variants: window.HCPG.realismVariants(), allText: window.HCPG.realismAll() };
+  }
+  const fid = kindMeta(kind).fid;
+  /* pick the family in the engine's own picker (buttons are built in
+     ORDER: realism, writing, business, coding, research, agent) */
+  const idx = { writing: 1, business: 2, coding: 3, research: 4, agent: 5 }[fid];
+  const btns = $("familyGrid").querySelectorAll("button");
+  if (btns[idx]) btns[idx].click();
+  setEngineVal("tGoal", v.goal || "");
+  setEngineVal("tSubject", v.subject || "");
+  setEngineVal("tAudience", v.audience || "");
+  setEngineVal("tDetails", v.details || "");
+  setEngineVal("tLimits", v.limits || "");
+  const tone = $("dialTone"), format = $("dialFormat"), length = $("dialLength"), target = $("dialTarget");
+  if (tone) setEngineVal("tTone", tone.value);
+  if (format) setEngineVal("tFormat", format.value);
+  if (length) setEngineVal("tLength", length.value);
+  if (target) setEngineVal("tTarget", target.value);
+  return { variants: window.HCPG.textVariants(fid, v.goal || ""), allText: window.HCPG.textAll(fid) };
+}
+
+/* =============== output =============== */
+let toastTimer2 = null;
+function toast2(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  if (toastTimer2) clearTimeout(toastTimer2);
+  toastTimer2 = setTimeout(() => { t.classList.remove("show"); }, 2400);
+}
+function selectElText(el) {
+  try {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const sel = window.getSelection();
+    sel.removeAllRanges(); sel.addRange(range);
+  } catch (e) {}
+}
+function copyPromptText(text, textEl, noteEl, btn) {
+  function done(ok) {
+    if (ok) { noteEl.textContent = "Copied."; noteEl.className = "copy-note ok"; toast2("Copied to clipboard"); }
+    else {
+      selectElText(textEl);
+      noteEl.textContent = "Copy was blocked — the text above is selected. Long-press it and tap Copy.";
+      noteEl.className = "copy-note warn";
+      toast2("Text selected — long-press to copy");
+    }
+    if (btn) {
+      const old = btn.dataset.label || btn.textContent;
+      btn.textContent = ok ? "Copied ✓" : "Selected — long-press";
+      setTimeout(() => { btn.textContent = old; }, 2400);
+    }
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => done(true), () => {
+      selectElText(textEl);
+      let ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      done(ok);
+    });
   } else {
-    /* The no-text/no-logo line must never contradict the user's own words:
-       a logo or lettering request keeps only the watermark ban. */
-    const wantsText = /\b(text|letters?|lettering|words?|typography|signage)\b/i.test((v.subject || "") + " " + (v.facts || ""));
-    const wantsLogo = /\b(logo|wordmark|monogram|emblem)\b/i.test((v.subject || "") + " " + (v.facts || ""));
-    const bans = [];
-    if (!wantsText) bans.push("text");
-    bans.push("watermark");
-    if (!wantsLogo) bans.push("logo");
-    parts.push("No " + bans.join(", no ") + " anywhere in the image.");
-    if (shot) parts.push("Aspect ratio: " + shot.ar + ".");
+    selectElText(textEl);
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+    done(ok);
   }
-  return parts.join(" ");
-}
-function buildTextPrompt(v) {
-  const out = [];
-  if (v.role) out.push("ROLE\n" + ensurePeriod(cap(v.role)));
-  out.push("TASK\n" + ensurePeriod(cap(v.goal)));
-  if (v.context) out.push("CONTEXT\n" + v.context.trim());
-  if (v.facts) out.push("FACTS — TREAT AS FACT\n" + ensurePeriod(v.facts));
-  if (v.limits) out.push("HARD LIMITS — REFUSE OR ESCALATE\n" + ensurePeriod(v.limits));
-  if (v.requirements) {
-    const reqs = v.requirements.split(/\n|;/).map(s => s.trim()).filter(Boolean);
-    if (reqs.length) out.push("REQUIREMENTS\n" + reqs.map((r, i) => (i + 1) + ". " + ensurePeriod(r)).join("\n"));
-  }
-  const spec = [];
-  if (v.format) spec.push("Format: " + FORMAT_SPEC[v.format]);
-  if (v.length) spec.push("Length: " + LENGTHS[v.length].label + " — " + LENGTHS[v.length].phrase);
-  if (v.tone) spec.push("Tone: " + v.tone.replace(/[.\s]+$/, ""));
-  out.push("OUTPUT SPEC\n" + (spec.length ? spec.join(". ") + ". " : "") + "Deliver the finished work only, ready to use as-is.");
-  return out.join("\n\n");
-}
-function buildPrompt() {
-  const v = filledValues();
-  if (fieldState.kind === "image" || fieldState.kind === "video") return buildMediaPrompt(fieldState.kind, v);
-  return buildTextPrompt(v);
 }
 
-$("genBtn").addEventListener("click", async () => {
-  if (!fieldState.kind) { showBanner("First tap what we're making at the top of Fields — your words didn't make it clear, and the Translator won't guess.", "err", true); return; }
-  const v = filledValues();
-  if ((fieldState.kind === "image" || fieldState.kind === "video") && !v.subject) {
-    showBanner("Your prompt needs a subject — answer the Subject question at the top of Fields (it's the one thing that can't be left out).", "err", true);
+function renderOutput(built) {
+  const meta = kindMeta(parsed.kind);
+  $("madeAs").innerHTML = "Made as: <b>" + meta.madeAs + "</b>" + (parsed.kindFromWords ? " (picked from your words — wrong kind? Pick another above and tap Make My Prompt again.)" : "");
+  const wrap = $("outWrap");
+  wrap.innerHTML = "";
+  for (const v of built.variants) {
+    const card = document.createElement("article");
+    card.className = "variant";
+    const head = document.createElement("div");
+    head.className = "variant-head";
+    const h3 = document.createElement("h3");
+    h3.textContent = v.name;
+    head.appendChild(h3);
+    if (VARIANT_TAGS[v.name]) {
+      const tag = document.createElement("p");
+      tag.className = "vtag"; tag.textContent = VARIANT_TAGS[v.name];
+      head.appendChild(tag);
+    }
+    card.appendChild(head);
+    const txt = document.createElement("p");
+    txt.className = "out-text"; txt.textContent = v.text;
+    card.appendChild(txt);
+    const actions = document.createElement("div");
+    actions.className = "out-actions";
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.className = "chrome-btn blue";
+    btn.textContent = "📋 Copy " + v.name; btn.dataset.label = btn.textContent;
+    const note = document.createElement("span");
+    note.className = "copy-note";
+    btn.addEventListener("click", () => copyPromptText(v.text, txt, note, btn));
+    actions.appendChild(btn); actions.appendChild(note);
+    card.appendChild(actions);
+    wrap.appendChild(card);
+  }
+  lastBuild = built;
+  $("outSection").hidden = false;
+  $("outSection").scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+
+/* =============== the flow: one button, questions only when needed =============== */
+function runParse(buildNowIfComplete) {
+  hideBanner();
+  const words = $("wordsBox").value;
+  if (!cleanText(words)) {
+    showBanner("There's nothing to translate yet — type your words in the box, or tap 🎤 Just Dictate and talk first.", "err", true);
     return;
   }
-  if ((fieldState.kind === "writing" || fieldState.kind === "instructions") && !v.goal) {
-    showBanner("Your prompt needs the task — fill in The Task field at the top of Fields (it's the one thing that can't be left out).", "err", true);
+  parsed = mapSpeech(words, forcedKind || undefined);
+  if (!parsed.kind) {
+    renderQuestions();
+    $("qSection").hidden = false;
+    $("qSection").scrollIntoView({ block: "nearest", behavior: "smooth" });
     return;
   }
-  const prompt = buildPrompt();
-  const transcript = $("transcriptBox").value;
-  const it = await persistCurrent({
-    transcript: transcript, kind: fieldState.kind, prompt: prompt,
-    fields: { kind: fieldState.kind, values: Object.assign({}, fieldState.values), fromWords: fieldState.fromWords.slice(), skipped: fieldState.skipped.slice() }
-  });
-  it.name = autoName(transcript);
-  if (!dbFailed && db) { try { await dbPut(it); } catch (e) {} }
-  $("beforeBox").textContent = transcript.trim() || "(no words captured — prompt built from the fields)";
-  $("afterBox").textContent = prompt;
-  showView("Prompt");
-  showBanner("✓ Your prompt is ready — and saved in your Library with your words and recording.", "ok");
-});
-$("copyPromptBtn").addEventListener("click", () => {
-  const it = currentItem();
-  const p = it && it.prompt ? it.prompt : $("afterBox").textContent;
-  if (p) copyText(p, "✓ Copied! Paste it into your AI chat and let it go to work.");
-});
-$("dlPromptBtn").addEventListener("click", () => {
-  const it = currentItem();
-  const p = it && it.prompt ? it.prompt : $("afterBox").textContent;
-  if (!p) return;
-  const name = safeName(it ? it.name : "my-prompt") + " — prompt.txt";
-  downloadBlob(new Blob([p], { type: "text/plain" }), name);
-});
-$("backToFieldsBtn").addEventListener("click", () => showView("Fields"));
-$("backToRecBtn").addEventListener("click", () => showView("Rec"));
-$("toFieldsBtn").addEventListener("click", async () => {
+  const defs = qDefsFor(parsed.kind);
+  const missing = defs.filter(d => !parsed.values[d.key]);
+  if (missing.length && buildNowIfComplete) {
+    renderQuestions();
+    $("qSection").hidden = false;
+    $("qSection").scrollIntoView({ block: "nearest", behavior: "smooth" });
+    return;
+  }
+  if (missing.length) { /* kind chip changed: refresh the questions for the new kind */
+    renderQuestions();
+    $("qSection").hidden = false;
+    return;
+  }
+  $("qSection").hidden = true;
+  renderOutput(buildViaEngine());
+}
+
+$("makeBtn").addEventListener("click", () => {
   if (dictOn) stopDictation();
-  const transcript = $("transcriptBox").value;
-  if (!cleanText(transcript)) {
-    showBanner("There's nothing to translate yet — record something, type your words in the box, or upload audio and type its words first.", "err", true);
+  forcedKind = forcedKind || "";
+  runParse(true);
+});
+$("buildBtn").addEventListener("click", () => {
+  if (!parsed) return;
+  collectAnswers();
+  const defs = qDefsFor(parsed.kind);
+  const req = defs.find(d => d.required && !parsed.values[d.key]);
+  if (req) {
+    showBanner("Your prompt needs this one: " + req.name + " — answer that question above (it's the one thing that can't be left out).", "err", true);
+    const ctl = document.querySelector('#qWrap [data-qkey="' + req.key + '"]');
+    if (ctl) ctl.focus();
     return;
   }
-  await persistCurrent({ transcript: transcript });
-  fieldState = mapSpeech(transcript);
-  renderFields();
-  showView("Fields");
+  hideBanner();
+  $("qSection").hidden = true;
+  renderOutput(buildViaEngine());
+});
+$("copyAllBtn2").addEventListener("click", () => {
+  if (!lastBuild) return;
+  const firstText = $("outWrap").querySelector(".out-text");
+  const note = document.createElement("span");
+  copyPromptText(lastBuild.allText, firstText, note, $("copyAllBtn2"));
+});
+$("startOverBtn").addEventListener("click", () => {
+  if (dictOn) stopDictation();
+  $("wordsBox").value = "";
+  parsed = null; forcedKind = ""; lastBuild = null;
+  $("qSection").hidden = true;
+  $("outSection").hidden = true;
+  hideBanner();
+  setStatus("", "");
+  $("wordsBox").focus();
+  window.scrollTo({ top: 0, behavior: "smooth" });
 });
 
-/* =============== library =============== */
-let playingId = null, playingUrl = null;
-const player = $("player");
-async function loadItems() {
-  if (dbFailed || !db) { items = []; return; }
-  try {
-    const all = await dbAll();
-    items = (all || []).slice().sort((a, b) => b.created - a.created);
-  } catch (e) { items = []; }
-}
-function kindLabel(k) { const o = KIND_OPTS.find(x => x.k === k); return o ? o.label : "❓ Not set"; }
-function manifestText() {
-  const lines = [];
-  lines.push("MY TRANSLATED PROMPTS — for my AI assistant");
-  lines.push("Made with The AI Translator™ by J-Dawgs Industries LLC — spoken words turned into ready-to-use prompts.");
-  lines.push("Exported: " + fmtDate(Date.now()));
-  lines.push("");
-  if (!items.length) lines.push("(No translations yet.)");
-  items.forEach((r, i) => {
-    lines.push("==================================================");
-    lines.push((i + 1) + '. "' + r.name + '" — ' + kindLabel(r.kind) + " — " + fmtDate(r.created) + (r.blob ? " — recording length " + fmtDur(r.duration) + " — audio file: " + safeName(r.name) + "." + extFor(r.type) : " — (no audio; words typed or pasted)"));
-    lines.push("");
-    lines.push("YOU SAID:");
-    lines.push(r.transcript && r.transcript.trim() ? r.transcript.trim() : "(no transcript)");
-    lines.push("");
-    lines.push("YOUR PROMPT:");
-    lines.push(r.prompt && r.prompt.trim() ? r.prompt.trim() : "(prompt not generated yet)");
-    lines.push("");
-  });
-  lines.push("How to use this: paste any YOUR PROMPT block into your AI chat as-is. The YOU SAID block above it is the original spoken command it was translated from.");
-  return lines.join("\n");
-}
-function manifestJSON() {
-  return JSON.stringify({
-    product: "The AI Translator™ — J-Dawgs Industries LLC",
-    exported: new Date().toISOString(),
-    items: items.map(r => ({
-      name: r.name,
-      kind: r.kind || null,
-      created: new Date(r.created).toISOString(),
-      durationSeconds: Math.round(r.duration || 0),
-      audioFile: r.blob ? safeName(r.name) + "." + extFor(r.type) : null,
-      transcript: r.transcript || "",
-      fields: r.fields || null,
-      prompt: r.prompt || ""
-    }))
-  }, null, 2);
-}
-function stopPlayback() {
-  try { player.pause(); } catch (e) {}
-  if (playingUrl) { URL.revokeObjectURL(playingUrl); playingUrl = null; }
-  playingId = null;
-  document.querySelectorAll("[data-act='play']").forEach(b => { b.textContent = "▶ Play"; });
-}
-player.addEventListener("ended", stopPlayback);
-
-async function renderList() {
-  await loadItems();
-  const list = $("list");
-  list.innerHTML = "";
-  if (!items.length) {
-    list.innerHTML = '<div class="empty">Nothing translated yet.<br>Tap the <b>Record</b> tab, say what you want to make,<br>and your first prompt will live here.</div>';
-    return;
-  }
-  for (const r of items) {
-    const div = document.createElement("div");
-    div.className = "item";
-    const nm = document.createElement("div"); nm.className = "nm"; nm.textContent = r.name;
-    const meta = document.createElement("div"); meta.className = "meta";
-    meta.textContent = kindLabel(r.kind) + " · " + fmtDate(r.created) + (r.blob ? " · " + fmtDur(r.duration) + " · " + fmtSize(r.blob.size) : " · words only");
-    div.appendChild(nm); div.appendChild(meta);
-    if (r.transcript && r.transcript.trim()) {
-      const ba = document.createElement("div"); ba.className = "ba";
-      const cap1 = document.createElement("div"); cap1.className = "cap"; cap1.textContent = "You said";
-      const tx = document.createElement("div"); tx.className = "txt"; tx.textContent = r.transcript.trim();
-      ba.appendChild(cap1); ba.appendChild(tx); div.appendChild(ba);
-    }
-    if (r.prompt && r.prompt.trim()) {
-      const ba = document.createElement("div"); ba.className = "ba";
-      const cap2 = document.createElement("div"); cap2.className = "cap"; cap2.textContent = "Your prompt";
-      const tx = document.createElement("div"); tx.className = "txt p"; tx.textContent = r.prompt.trim();
-      ba.appendChild(cap2); ba.appendChild(tx); div.appendChild(ba);
-    }
-    const row = document.createElement("div"); row.className = "row";
-    const mk = (label, act, cls) => { const b = document.createElement("button"); b.type = "button"; b.className = "mini" + (cls ? " " + cls : ""); b.textContent = label; b.dataset.act = act; b.dataset.id = r.id; return b; };
-    if (r.blob) row.appendChild(mk(playingId === r.id ? "⏸ Stop" : "▶ Play", "play", "blue"));
-    if (r.prompt) row.appendChild(mk("📋 Copy Prompt", "copyprompt", "blue"));
-    row.appendChild(mk("↺ Reopen", "reopen", ""));
-    row.appendChild(mk("✏ Rename", "rename", ""));
-    if (r.prompt) row.appendChild(mk("⬇ Prompt", "dlprompt", ""));
-    if (r.blob) row.appendChild(mk("⬇ Audio", "dlaudio", ""));
-    row.appendChild(mk("🗑 Delete", "del", "danger"));
-    const rb = document.createElement("div"); rb.className = "renamebox"; rb.dataset.box = r.id;
-    const inp = document.createElement("input"); inp.type = "text"; inp.value = r.name; inp.maxLength = 90; inp.setAttribute("aria-label", "New name");
-    const save = document.createElement("button"); save.type = "button"; save.className = "mini blue"; save.textContent = "Save"; save.dataset.act = "renamesave"; save.dataset.id = r.id; save.style.flex = "0 0 84px";
-    const cancel = document.createElement("button"); cancel.type = "button"; cancel.className = "mini"; cancel.textContent = "Cancel"; cancel.dataset.act = "renamecancel"; cancel.dataset.id = r.id; cancel.style.flex = "0 0 84px";
-    rb.appendChild(inp); rb.appendChild(save); rb.appendChild(cancel);
-    div.appendChild(row); div.appendChild(rb);
-    list.appendChild(div);
-  }
-}
-
-$("list").addEventListener("click", async ev => {
-  const btn = ev.target.closest("button[data-act]");
-  if (!btn) return;
-  const id = btn.dataset.id, act = btn.dataset.act;
-  const rec = items.find(r => r.id === id);
-  if (act === "play") {
-    if (playingId === id) { stopPlayback(); return; }
-    stopPlayback();
-    if (!rec || !rec.blob) return;
-    playingUrl = URL.createObjectURL(rec.blob);
-    player.src = playingUrl; playingId = id;
-    btn.textContent = "⏸ Stop";
-    try { await player.play(); } catch (e) { showBanner("⚠ Couldn't play that recording in this browser. Use ⬇ Audio and play the file with your device's player instead.", "err"); stopPlayback(); }
-  }
-  if (act === "copyprompt" && rec && rec.prompt) copyText(rec.prompt, "✓ Prompt copied! Paste it into your AI chat.");
-  if (act === "dlprompt" && rec && rec.prompt) downloadBlob(new Blob([rec.prompt], { type: "text/plain" }), safeName(rec.name) + " — prompt.txt");
-  if (act === "dlaudio" && rec && rec.blob) downloadBlob(rec.blob, safeName(rec.name) + "." + extFor(rec.type));
-  if (act === "reopen" && rec) {
-    stopPlayback();
-    currentId = rec.id;
-    draftBlob = rec.blob || null; draftType = rec.type || ""; draftDuration = rec.duration || 0; draftCreated = rec.created;
-    $("transcriptBox").value = rec.transcript || "";
-    if (rec.fields && rec.fields.kind) {
-      fieldState = { kind: rec.fields.kind, kindFromWords: false, values: Object.assign({}, rec.fields.values || {}), fromWords: (rec.fields.fromWords || []).slice(), skipped: (rec.fields.skipped || []).slice() };
-    } else if (rec.transcript) {
-      fieldState = mapSpeech(rec.transcript);
-    } else {
-      resetFieldState();
-    }
-    renderFields();
-    if (rec.prompt) { $("beforeBox").textContent = rec.transcript || ""; $("afterBox").textContent = rec.prompt; }
-    showView("Rec");
-    showBanner("Reopened “" + rec.name + "”. Edit the words or fields, then translate again whenever you're ready.", "ok");
-  }
-  if (act === "del") {
-    if (!btn.classList.contains("armed")) {
-      btn.classList.add("armed"); btn.textContent = "Tap again to delete";
-      setTimeout(() => { btn.classList.remove("armed"); btn.textContent = "🗑 Delete"; }, 3500);
-      return;
-    }
-    if (playingId === id) stopPlayback();
-    if (currentId === id) { currentId = null; resetFieldState(); }
-    try { await dbDel(id); } catch (e) {}
-    await renderList();
-    showBanner("Deleted. Your other translations are untouched.", "ok");
-  }
-  if (act === "rename") {
-    const box = document.querySelector('[data-box="' + id + '"]');
-    if (box) { box.classList.add("show"); const inp = box.querySelector("input"); inp.focus(); inp.select(); }
-  }
-  if (act === "renamecancel") {
-    const box = document.querySelector('[data-box="' + id + '"]');
-    if (box) box.classList.remove("show");
-  }
-  if (act === "renamesave") {
-    const box = document.querySelector('[data-box="' + id + '"]');
-    const inp = box ? box.querySelector("input") : null;
-    const newName = inp ? inp.value.trim() : "";
-    if (rec && newName) {
-      rec.name = newName;
-      try { await dbPut(rec); } catch (e) { showBanner("⚠ Couldn't save that new name — storage problem. The item itself is fine.", "err"); }
-    }
-    await renderList();
-  }
-});
-
-$("copyAiBtn").addEventListener("click", async () => {
-  await loadItems();
-  if (!items.length) { showBanner("Nothing to copy yet — translate something first.", ""); return; }
-  copyText(manifestText(), "✓ Copied! Paste it into your AI chat — it carries every spoken command and its finished prompt.");
-});
-$("jsonBtn").addEventListener("click", async () => {
-  await loadItems();
-  if (!items.length) { showBanner("Nothing to export yet — translate something first.", ""); return; }
-  downloadBlob(new Blob([manifestJSON()], { type: "application/json" }), "ai-translator-manifest.json");
-  showBanner("✓ Downloaded ai-translator-manifest.json — a machine-readable list your AI can read directly.", "ok");
-});
-$("zipBtn").addEventListener("click", async () => {
-  await loadItems();
-  if (!items.length) { showBanner("Nothing to download yet — translate something first.", ""); return; }
-  try {
-    const files = [
-      { name: "TRANSCRIPTS-AND-PROMPTS.txt", blob: new Blob([manifestText()], { type: "text/plain" }) },
-      { name: "manifest.json", blob: new Blob([manifestJSON()], { type: "application/json" }) }
-    ];
-    const used = {};
-    for (const r of items) {
-      if (!r.blob) continue;
-      let fn = safeName(r.name) + "." + extFor(r.type);
-      if (used[fn]) { used[fn]++; fn = safeName(r.name) + " (" + used[fn] + ")." + extFor(r.type); } else used[fn] = 1;
-      files.push({ name: fn, blob: r.blob });
-    }
-    const zip = await buildZip(files);
-    downloadBlob(zip, "my-translated-prompts.zip");
-    showBanner("✓ Downloaded one .zip with your recordings, the transcripts-and-prompts file, and the JSON manifest.", "ok");
-  } catch (e) {
-    showBanner("⚠ The all-in-one package couldn't be built in this browser. No problem — use the buttons under each item instead; you lose nothing.", "err", true);
-  }
-});
-
-/* =============== tabs + wiring =============== */
-function showView(which) {
-  for (const v of ["Rec", "Fields", "Prompt", "Lib", "Info"]) {
-    $("view" + v).classList.toggle("active", v === which);
-    $("tab" + v).classList.toggle("active", v === which);
-  }
-  if (which !== "Lib") stopPlayback();
-  if (which === "Lib") renderList();
-}
-$("tabRec").addEventListener("click", () => showView("Rec"));
-$("tabFields").addEventListener("click", () => showView("Fields"));
-$("tabPrompt").addEventListener("click", () => showView("Prompt"));
-$("tabLib").addEventListener("click", () => showView("Lib"));
-$("tabInfo").addEventListener("click", () => showView("Info"));
-$("recBtn").addEventListener("click", () => { if (isRecording) stopRecording(); else startRecording(); });
-$("pauseBtn").addEventListener("click", togglePause);
-$("stopBtn").addEventListener("click", stopRecording);
-
-(async () => { await initDB(); await renderList(); setSttNote(); renderFields(); })();
+setSttNote();
 </script>
 </body>
 </html>
