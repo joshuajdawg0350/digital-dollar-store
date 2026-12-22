@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="icon" href="data:,">
+<title>X-Ray Mirror — J-Dawgs</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #000; color: #fff;
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    overflow-x: hidden; }
+  header { display: flex; align-items: center; gap: 12px; padding: 10px 12px;
+    border-bottom: 2px solid #1c4f9c; background: #000; }
+  header a.back { color: #fff; text-decoration: none; font-weight: 700; font-size: 15px;
+    border: 2px solid #2f7bff; border-radius: 8px; padding: 8px 12px; white-space: nowrap; }
+  header h1 { font-size: 19px; margin: 0; letter-spacing: 1px; }
+  header h1 .blue { color: #2f7bff; }
+  #stageWrap { position: relative; width: 100%; max-width: 760px; margin: 0 auto;
+    background: #000; }
+  canvas#view { display: block; width: 100%; height: auto; background: #05080f; }
+  #idleMsg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    text-align: center; padding: 24px; color: #cfe6ff; font-size: 16px; line-height: 1.5;
+    pointer-events: none; }
+  #status { max-width: 760px; margin: 0 auto; padding: 8px 12px 0; color: #9fc6ff;
+    font-size: 14px; min-height: 22px; text-align: center; }
+  #controls { max-width: 760px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 10px;
+    justify-content: center; padding: 10px 12px 4px; }
+  button { flex: 1 1 100px; max-width: 220px; min-height: 52px; font-size: 16px; font-weight: 700;
+    color: #fff; background: #101826; border: 2px solid #2f7bff; border-radius: 10px; cursor: pointer; }
+  button.on { background: #2f7bff; }
+  button:disabled { opacity: 0.45; cursor: default; }
+  #privacy { max-width: 760px; margin: 0 auto; padding: 8px 16px 20px; text-align: center;
+    color: #d7e7ff; font-size: 14px; line-height: 1.45; }
+  video#cam { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <a class="back" href="https://digitaldollarstore.org/arcade/inside.html">&larr; ARCADE</a>
+  <h1>X-RAY <span class="blue">MIRROR</span></h1>
+</header>
+
+<div id="stageWrap">
+  <canvas id="view" width="720" height="960"></canvas>
+  <div id="idleMsg">Tap <b>&nbsp;START CAMERA&nbsp;</b> then hold your face — or a hand — up to the mirror.</div>
+</div>
+<div id="status">Camera is off.</div>
+<div id="controls">
+  <button id="btnCam">START CAMERA</button>
+  <button id="btnLabels" class="on">LABELS: ON</button>
+  <button id="btnSnap" disabled>SNAPSHOT</button>
+</div>
+<p id="privacy">Everything runs right on this device — your camera pictures never leave it.</p>
+<video id="cam" playsinline muted></video>
+
+<script>
+(function () {
+  'use strict';
+  var MODULE_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
+  var WASM_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
+  var FACE_MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+  var HAND_MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+
+  var canvas = document.getElementById('view');
+  var ctx = canvas.getContext('2d');
+  var video = document.getElementById('cam');
+  var statusEl = document.getElementById('status');
+  var idleMsg = document.getElementById('idleMsg');
+  var btnCam = document.getElementById('btnCam');
+  var btnLabels = document.getElementById('btnLabels');
+  var btnSnap = document.getElementById('btnSnap');
+
+  var running = false, stream = null;
+  var showLabels = true;
+  var framesProcessed = 0, faceFrames = 0, handFrames = 0;
+  var trackersReady = false, trackersLoading = false, trackersFailed = false;
+  var faceLandmarker = null, handLandmarker = null;
+  var lastVideoTime = -1;
+  var lastDetectAt = 0, detectInterval = 90, lastDetectMs = 0, maxDetectMs = 0, lastDetectError = '';
+
+  var faceState = null;        // smoothed {cx,cy,theta,fw,fh,alpha,lastSeen}
+  var handStates = {};         // hand index -> smoothed landmarks array
+  var labelAnchors = [];       // assembled each render: {x,y,text} in raw image coords
+  var handLabelAnchors = [];   // filled by the hand result handler each detection
+
+  function setStatus(t) { statusEl.textContent = t; }
+
+  // ---------- helpers ----------
+  function P(lm, w, h) { return { x: lm.x * w, y: lm.y * h }; }
+  function dist(a, b) { var dx = a.x - b.x, dy = a.y - b.y; return Math.sqrt(dx * dx + dy * dy); }
+  function avg(lms, idxs, w, h) {
+    var x = 0, y = 0, i;
+    for (i = 0; i < idxs.length; i++) { x += lms[idxs[i]].x; y += lms[idxs[i]].y; }
+    return { x: (x / idxs.length) * w, y: (y / idxs.length) * h };
+  }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+
+  // ---------- skull drawing (unit space: x -0.5..0.5 across temples, y -0.5 forehead top .. 0.5 chin) ----------
+  function drawSkull(g, fs) {
+    g.save();
+    g.globalAlpha = fs.alpha;
+    g.translate(fs.cx, fs.cy);
+    g.rotate(fs.theta);
+    g.scale(fs.fw, fs.fh);
+
+    var grad = g.createLinearGradient(0, -0.55, 0, 0.5);
+    grad.addColorStop(0, 'rgba(130,205,255,0.20)');
+    grad.addColorStop(0.55, 'rgba(60,140,255,0.12)');
+    grad.addColorStop(1, 'rgba(30,90,220,0.10)');
+    g.beginPath();
+    g.moveTo(-0.42, -0.10);
+    g.bezierCurveTo(-0.45, -0.42, -0.23, -0.56, 0, -0.56);
+    g.bezierCurveTo(0.23, -0.56, 0.45, -0.42, 0.42, -0.10);
+    g.bezierCurveTo(0.415, 0.02, 0.405, 0.06, 0.40, 0.11);
+    g.bezierCurveTo(0.33, 0.20, 0.29, 0.22, 0.265, 0.27);
+    g.bezierCurveTo(0.25, 0.33, 0.245, 0.37, 0.235, 0.40);
+    g.bezierCurveTo(0.16, 0.50, 0.08, 0.515, 0, 0.515);
+    g.bezierCurveTo(-0.08, 0.515, -0.16, 0.50, -0.235, 0.40);
+    g.bezierCurveTo(-0.245, 0.37, -0.25, 0.33, -0.265, 0.27);
+    g.bezierCurveTo(-0.29, 0.22, -0.33, 0.20, -0.40, 0.11);
+    g.bezierCurveTo(-0.405, 0.06, -0.415, 0.02, -0.42, -0.10);
+    g.closePath();
+    g.fillStyle = grad;
+    g.fill();
+    g.shadowColor = 'rgba(80,180,255,0.9)';
+    g.shadowBlur = 0.028 * fs.fw;
+    g.strokeStyle = 'rgba(170,225,255,0.95)';
+    g.lineWidth = 0.0075;
+    g.stroke();
+    g.shadowBlur = 0;
+
+    // brow ridge
+    g.beginPath();
+    g.moveTo(-0.335, -0.155);
+    g.quadraticCurveTo(0, -0.115, 0.335, -0.155);
+    g.strokeStyle = 'rgba(160,220,255,0.55)';
+    g.lineWidth = 0.005;
+    g.stroke();
+
+    // eye sockets
+    [-1, 1].forEach(function (s) {
+      g.beginPath();
+      g.ellipse(s * 0.185, -0.075, 0.105, 0.088, 0, 0, Math.PI * 2);
+      g.fillStyle = 'rgba(2,10,30,0.60)';
+      g.fill();
+      g.strokeStyle = 'rgba(170,225,255,0.85)';
+      g.lineWidth = 0.005;
+      g.stroke();
+    });
+
+    // nasal cavity
+    g.beginPath();
+    g.moveTo(-0.052, -0.005);
+    g.lineTo(0.052, -0.005);
+    g.lineTo(0.02, 0.145);
+    g.quadraticCurveTo(0, 0.185, -0.02, 0.145);
+    g.closePath();
+    g.fillStyle = 'rgba(2,10,30,0.60)';
+    g.fill();
+    g.strokeStyle = 'rgba(170,225,255,0.8)';
+    g.lineWidth = 0.0045;
+    g.stroke();
+
+    // cheekbone arcs
+    [-1, 1].forEach(function (s) {
+      g.beginPath();
+      g.moveTo(s * 0.40, 0.055);
+      g.quadraticCurveTo(s * 0.315, 0.165, s * 0.175, 0.15);
+      g.strokeStyle = 'rgba(160,220,255,0.6)';
+      g.lineWidth = 0.005;
+      g.stroke();
+    });
+
+    // teeth
+    g.save();
+    g.beginPath();
+    g.rect(-0.155, 0.29, 0.31, 0.135);
+    g.clip();
+    g.strokeStyle = 'rgba(195,235,255,0.85)';
+    g.lineWidth = 0.004;
+    var i, x;
+    for (i = 0; i <= 8; i++) {
+      x = -0.155 + i * (0.31 / 8);
+      g.beginPath(); g.moveTo(x, 0.29); g.lineTo(x, 0.425); g.stroke();
+    }
+    g.beginPath(); g.moveTo(-0.155, 0.357); g.lineTo(0.155, 0.357); g.stroke();
+    g.restore();
+    g.beginPath();
+    if (g.roundRect) g.roundRect(-0.155, 0.29, 0.31, 0.135, 0.03); else g.rect(-0.155, 0.29, 0.31, 0.135);
+    g.strokeStyle = 'rgba(170,225,255,0.75)';
+    g.lineWidth = 0.005;
+    g.stroke();
+
+    // jaw joints
+    [-1, 1].forEach(function (s) {
+      g.beginPath();
+      g.arc(s * 0.285, 0.245, 0.02, 0, Math.PI * 2);
+      g.strokeStyle = 'rgba(160,220,255,0.6)';
+      g.lineWidth = 0.004;
+      g.stroke();
+    });
+    g.restore();
+  }
+
+  function skullPoint(fs, ux, uy) {
+    var c = Math.cos(fs.theta), s = Math.sin(fs.theta);
+    var lx = ux * fs.fw, ly = uy * fs.fh;
+    return { x: fs.cx + lx * c - ly * s, y: fs.cy + lx * s + ly * c };
+  }
+
+  // ---------- hand bones ----------
+  var CONNECTIONS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],
+    [9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+  function boneHalfWidth(child, palm) {
+    if (child === 1 || child === 5 || child === 9 || child === 13 || child === 17) return palm * 0.052;
+    if (child === 2 || child === 6 || child === 10 || child === 14 || child === 18) return palm * 0.044;
+    if (child === 3 || child === 7 || child === 11 || child === 15 || child === 19) return palm * 0.037;
+    return palm * 0.030;
+  }
+  function drawBone(g, a, b, wA, wB) {
+    var dx = b.x - a.x, dy = b.y - a.y;
+    var len = Math.sqrt(dx * dx + dy * dy) || 1;
+    var nx = -dy / len, ny = dx / len;
+    g.beginPath();
+    g.moveTo(a.x + nx * wA, a.y + ny * wA);
+    g.lineTo(b.x + nx * wB, b.y + ny * wB);
+    g.lineTo(b.x - nx * wB, b.y - ny * wB);
+    g.lineTo(a.x - nx * wA, a.y - ny * wA);
+    g.closePath();
+    g.fillStyle = 'rgba(150,205,255,0.38)';
+    g.fill();
+    g.strokeStyle = 'rgba(185,230,255,0.85)';
+    g.lineWidth = 1.4;
+    g.stroke();
+  }
+  function drawHand(g, lms, w, h) {
+    var pts = lms.map(function (lm) { return P(lm, w, h); });
+    var palm = dist(pts[0], pts[9]) || 1;
+    var outline = [0, 1, 2, 3, 4, 8, 12, 16, 20, 19, 18, 17];
+    g.beginPath();
+    outline.forEach(function (idx, i) {
+      if (i === 0) g.moveTo(pts[idx].x, pts[idx].y); else g.lineTo(pts[idx].x, pts[idx].y);
+    });
+    g.closePath();
+    g.fillStyle = 'rgba(50,130,255,0.10)';
+    g.fill();
+    g.shadowColor = 'rgba(80,180,255,0.8)';
+    g.shadowBlur = 10;
+    CONNECTIONS.forEach(function (c) {
+      var wB = boneHalfWidth(c[1], palm);
+      var wA = (c[0] === 0) ? palm * 0.058 : boneHalfWidth(c[0], palm) * 1.05;
+      drawBone(g, pts[c[0]], pts[c[1]], wA, wB);
+    });
+    g.shadowBlur = 0;
+    pts.forEach(function (p, i) {
+      var r = (i === 0) ? palm * 0.058 : boneHalfWidth(i, palm) * 1.12;
+      g.beginPath();
+      g.arc(p.x, p.y, r, 0, Math.PI * 2);
+      g.fillStyle = 'rgba(215,240,255,0.9)';
+      g.fill();
+    });
+    return pts;
+  }
+
+  // ---------- labels (drawn unmirrored) ----------
+  var lastLabelTexts = [];
+  function drawLabels(g, w, h) {
+    lastLabelTexts = labelAnchors.map(function (a) { return a.text; });
+    if (!showLabels || !labelAnchors.length) return;
+    var left = [], right = [];
+    labelAnchors.forEach(function (a) {
+      var fx = w - a.x;
+      (fx < w / 2 ? left : right).push({ x: fx, y: a.y, text: a.text });
+    });
+    [left, right].forEach(function (col, ci) {
+      if (!col.length) return;
+      col.sort(function (a, b) { return a.y - b.y; });
+      var margin = 10;
+      g.font = '600 12px -apple-system, "Segoe UI", Roboto, sans-serif';
+      var items = col.map(function (a) {
+        var tw = g.measureText(a.text).width;
+        return { a: a, w: tw + 14 };
+      });
+      var maxW = Math.max.apply(null, items.map(function (i) { return i.w; }));
+      var x0 = (ci === 0) ? margin : (w - margin - maxW);
+      var y = 14;
+      items.forEach(function (it) {
+        var ly = Math.max(y, Math.min(it.a.y, h - 18));
+        y = ly + 20;
+        g.beginPath();
+        g.moveTo(it.a.x, it.a.y);
+        g.lineTo(ci === 0 ? x0 + it.w : x0, ly - 4);
+        g.strokeStyle = 'rgba(150,205,255,0.65)';
+        g.lineWidth = 1;
+        g.stroke();
+        g.beginPath();
+        g.arc(it.a.x, it.a.y, 2.6, 0, Math.PI * 2);
+        g.fillStyle = 'rgba(190,230,255,0.95)';
+        g.fill();
+        g.beginPath();
+        if (g.roundRect) g.roundRect(x0, ly - 15, it.w, 19, 4); else g.rect(x0, ly - 15, it.w, 19);
+        g.fillStyle = 'rgba(3,12,26,0.78)';
+        g.fill();
+        g.strokeStyle = 'rgba(47,123,255,0.8)';
+        g.stroke();
+        g.fillStyle = '#dff1ff';
+        g.fillText(it.a.text, x0 + 7, ly - 1.5);
+      });
+    });
+  }
+
+  // ---------- result handlers (fed by tasks-vision, or by the test hook) ----------
+  function onFaceResults(res) {
+    faceFrames++;
+    var w = canvas.width, h = canvas.height;
+    if (res.multiFaceLandmarks && res.multiFaceLandmarks.length) {
+      var lms = res.multiFaceLandmarks[0];
+      var e1 = avg(lms, [33, 133, 159, 145], w, h);
+      var e2 = avg(lms, [362, 263, 386, 374], w, h);
+      var top = P(lms[10], w, h), chin = P(lms[152], w, h);
+      var raw = {
+        cx: (top.x + chin.x) / 2, cy: (top.y + chin.y) / 2,
+        theta: Math.atan2(e2.y - e1.y, e2.x - e1.x),
+        fw: dist(P(lms[234], w, h), P(lms[454], w, h)) * 1.04,
+        fh: dist(top, chin) * 1.02,
+        alpha: 1, lastSeen: performance.now()
+      };
+      if (!faceState) { faceState = raw; }
+      else {
+        var t = 0.45;
+        faceState.cx = lerp(faceState.cx, raw.cx, t);
+        faceState.cy = lerp(faceState.cy, raw.cy, t);
+        var d = raw.theta - faceState.theta;
+        while (d > Math.PI) d -= Math.PI * 2;
+        while (d < -Math.PI) d += Math.PI * 2;
+        faceState.theta += d * t;
+        faceState.fw = lerp(faceState.fw, raw.fw, t);
+        faceState.fh = lerp(faceState.fh, raw.fh, t);
+        faceState.alpha = Math.min(1, faceState.alpha + 0.2);
+        faceState.lastSeen = raw.lastSeen;
+      }
+    }
+  }
+
+  function onHandResults(res) {
+    var w = canvas.width, h = canvas.height;
+    var seen = {};
+    var newAnchors = [];
+    if (res.multiHandLandmarks) {
+      res.multiHandLandmarks.forEach(function (lms, i) {
+        handFrames++;
+        seen[i] = true;
+        var prev = handStates[i];
+        if (!prev) { handStates[i] = lms.map(function (lm) { return { x: lm.x, y: lm.y, z: lm.z }; }); }
+        else {
+          lms.forEach(function (lm, j) {
+            prev[j].x = lerp(prev[j].x, lm.x, 0.55);
+            prev[j].y = lerp(prev[j].y, lm.y, 0.55);
+          });
+        }
+        if (i === 0) {
+          var pts = handStates[i].map(function (lm) { return P(lm, w, h); });
+          var mid = { x: (pts[9].x + pts[0].x) / 2, y: (pts[9].y + pts[0].y) / 2 };
+          var beyond = { x: pts[0].x + (pts[0].x - pts[9].x) * 0.4, y: pts[0].y + (pts[0].y - pts[9].y) * 0.4 };
+          newAnchors.push({ x: pts[11].x, y: pts[11].y, text: 'Phalanges' });
+          newAnchors.push({ x: mid.x, y: mid.y, text: 'Metacarpals' });
+          newAnchors.push({ x: pts[0].x, y: pts[0].y, text: 'Carpals' });
+          newAnchors.push({ x: beyond.x, y: beyond.y, text: 'Radius / Ulna' });
+        }
+      });
+    }
+    handLabelAnchors = newAnchors;
+    Object.keys(handStates).forEach(function (k) { if (!seen[k]) delete handStates[k]; });
+  }
+
+  // ---------- render ----------
+  function renderFrame() {
+    var w = canvas.width, h = canvas.height;
+    ctx.save();
+    ctx.clearRect(0, 0, w, h);
+    ctx.translate(w, 0);
+    ctx.scale(-1, 1);
+    if (video.readyState >= 2) ctx.drawImage(video, 0, 0, w, h);
+    labelAnchors = [];
+    if (faceState) {
+      if (performance.now() - faceState.lastSeen > 350) faceState.alpha -= 0.08;
+      if (faceState.alpha <= 0) faceState = null;
+      else {
+        drawSkull(ctx, faceState);
+        var f = faceState;
+        labelAnchors.push({ pt: skullPoint(f, 0.27, -0.44), text: 'Frontal bone' });
+        labelAnchors.push({ pt: skullPoint(f, -0.185, -0.075), text: 'Orbit' });
+        labelAnchors.push({ pt: skullPoint(f, 0.045, 0.05), text: 'Nasal bone' });
+        labelAnchors.push({ pt: skullPoint(f, 0.415, 0.10), text: 'Zygomatic bone' });
+        labelAnchors.push({ pt: skullPoint(f, -0.13, 0.315), text: 'Maxilla (teeth)' });
+        labelAnchors.push({ pt: skullPoint(f, -0.20, 0.44), text: 'Mandible' });
+        labelAnchors = labelAnchors.map(function (a) {
+          return a.pt ? { x: a.pt.x, y: a.pt.y, text: a.text } : a;
+        });
+      }
+    }
+    Object.keys(handStates).forEach(function (k) { drawHand(ctx, handStates[k], w, h); });
+    labelAnchors = labelAnchors.concat(handLabelAnchors);
+    ctx.restore();
+    drawLabels(ctx, w, h);
+  }
+
+  function runDetection() {
+    var nowMs = performance.now();
+    lastDetectAt = nowMs;
+    var t0 = performance.now();
+    try {
+      var fr = faceLandmarker.detectForVideo(video, nowMs);
+      onFaceResults({ multiFaceLandmarks: (fr && fr.faceLandmarks) || [] });
+      var hr = handLandmarker.detectForVideo(video, nowMs);
+      onHandResults({ multiHandLandmarks: (hr && hr.landmarks) || [] });
+      framesProcessed++;
+      lastDetectMs = performance.now() - t0;
+      if (lastDetectMs > maxDetectMs) maxDetectMs = lastDetectMs;
+      // adapt: on a slow device, check less often so the mirror stays smooth
+      detectInterval = Math.max(90, Math.min(900, lastDetectMs * 1.4));
+      return true;
+    } catch (e) { lastDetectError = (e && e.message) ? String(e.message).slice(0, 160) : 'unknown'; return false; }
+  }
+
+  function loop() {
+    if (!running) return;
+    var nowMs = performance.now();
+    if (trackersReady && video.readyState >= 2 && video.currentTime !== lastVideoTime && nowMs - lastDetectAt >= detectInterval) {
+      lastVideoTime = video.currentTime;
+      runDetection();
+    }
+    renderFrame();
+    if (trackersFailed) setStatus('The X-ray brain could not load. Check your connection and reload the page.');
+    else if (!trackersReady) setStatus('Loading the X-ray brain… one-time download, hang on.');
+    else if (faceState && faceState.alpha > 0.3) setStatus('Face locked — skull on. Hold up a hand too.');
+    else if (Object.keys(handStates).length) setStatus('Hand locked — bones on.');
+    else setStatus('Camera on — looking for a face or a hand…');
+    requestAnimationFrame(loop);
+  }
+
+  // ---------- tracker init (MediaPipe tasks-vision; face + hand in one runtime) ----------
+  function initTrackers() {
+    if (trackersReady || trackersLoading) return;
+    trackersLoading = true;
+    import(MODULE_URL).then(function (vision) {
+      return vision.FilesetResolver.forVisionTasks(WASM_URL).then(function (fileset) {
+        function make(delegate) {
+          var faceOpts = {
+            baseOptions: { modelAssetPath: FACE_MODEL, delegate: delegate },
+            runningMode: 'VIDEO', numFaces: 1,
+            minFaceDetectionConfidence: 0.5, minFacePresenceConfidence: 0.5, minTrackingConfidence: 0.5
+          };
+          var handOpts = {
+            baseOptions: { modelAssetPath: HAND_MODEL, delegate: delegate },
+            runningMode: 'VIDEO', numHands: 2,
+            minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5
+          };
+          return vision.FaceLandmarker.createFromOptions(fileset, faceOpts).then(function (fl) {
+            return vision.HandLandmarker.createFromOptions(fileset, handOpts).then(function (hl) {
+              faceLandmarker = fl; handLandmarker = hl;
+            });
+          });
+        }
+        var forceCpu = /[?&]delegate=cpu/i.test(location.search);
+        if (forceCpu) return make('CPU');
+        return make('GPU').catch(function () { return make('CPU'); });
+      });
+    }).then(function () {
+      trackersReady = true; trackersLoading = false;
+    }).catch(function () {
+      trackersFailed = true; trackersLoading = false;
+    });
+  }
+
+  // ---------- camera control ----------
+  function startCamera() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setStatus('This browser has no camera access. Open the page in Chrome and try again.');
+      return;
+    }
+    setStatus('Starting camera…');
+    navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'user', width: { ideal: 720 }, height: { ideal: 960 } },
+      audio: false
+    }).then(function (s) {
+      stream = s;
+      video.srcObject = s;
+      video.play();
+      video.onloadedmetadata = function () {
+        canvas.width = video.videoWidth || 720;
+        canvas.height = video.videoHeight || 960;
+        running = true;
+        lastVideoTime = -1;
+        idleMsg.style.display = 'none';
+        btnCam.textContent = 'STOP CAMERA';
+        btnSnap.disabled = false;
+        initTrackers();
+        requestAnimationFrame(loop);
+      };
+    }).catch(function (err) {
+      if (err && (err.name === 'NotAllowedError' || err.name === 'SecurityError')) {
+        setStatus('Camera blocked. Tap Allow when the browser asks — or tap the camera icon in the address bar — then tap START CAMERA again.');
+      } else if (err && (err.name === 'NotFoundError' || err.name === 'OverconstrainedError')) {
+        setStatus('No camera found on this device.');
+      } else {
+        setStatus('Camera could not start: ' + (err && err.message ? err.message : 'unknown error'));
+      }
+    });
+  }
+
+  function stopCamera() {
+    running = false;
+    if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+    video.srcObject = null;
+    faceState = null; handStates = {};
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    idleMsg.style.display = 'flex';
+    btnCam.textContent = 'START CAMERA';
+    btnSnap.disabled = true;
+    setStatus('Camera is off.');
+  }
+
+  btnCam.addEventListener('click', function () { running ? stopCamera() : startCamera(); });
+  btnLabels.addEventListener('click', function () {
+    showLabels = !showLabels;
+    btnLabels.textContent = showLabels ? 'LABELS: ON' : 'LABELS: OFF';
+    btnLabels.classList.toggle('on', showLabels);
+  });
+  btnSnap.addEventListener('click', function () {
+    renderFrame();
+    if (canvas.toBlob) {
+      canvas.toBlob(function (blob) {
+        if (!blob) return;
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'xray-mirror.png';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 400);
+        setStatus('Snapshot saved — check your downloads.');
+      }, 'image/png');
+    }
+  });
+
+  // test hook for the verification harness: inject synthetic landmarks through the real result handlers
+  window.__xray = {
+    onFaceResults: onFaceResults,
+    onHandResults: onHandResults,
+    renderFrame: renderFrame,
+    initTrackers: initTrackers,
+    detectOnce: function () { return (trackersReady && video.readyState >= 2) ? runDetection() : false; },
+    labelTexts: function () { return lastLabelTexts.slice(); },
+    stats: function () {
+      return { framesProcessed: framesProcessed, faceFrames: faceFrames, handFrames: handFrames,
+        faceLocked: !!faceState, handsLocked: Object.keys(handStates).length,
+        running: running, trackersReady: trackersReady, trackersFailed: trackersFailed,
+        lastDetectMs: Math.round(lastDetectMs), maxDetectMs: Math.round(maxDetectMs),
+        detectInterval: Math.round(detectInterval), lastDetectError: lastDetectError,
+        videoReadyState: video.readyState, videoTime: Math.round(video.currentTime * 10) / 10 };
+    }
+  };
+})();
+</script>
+</body>
+</html>
