@@ -155,7 +155,6 @@
   .cab{background:linear-gradient(180deg,#0C1B30,var(--panel));border:1px solid var(--line-strong);border-top:3px solid var(--eb);
     border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 10px 30px rgba(0,0,0,.45)}
   .cab .cover{width:100%;height:124px;object-fit:cover;display:block;background:#02040a}
-  .cab .cover.golf-full{height:auto;object-fit:contain;aspect-ratio:1080/1104}
   .cab .cover-tall{object-position:center 18%}
   .cab .cover.fit{object-fit:contain}
   .cab .body{padding:1rem 1.1rem 1.15rem;display:flex;flex-direction:column;gap:.45rem;flex:1}
@@ -267,7 +266,7 @@
     <p class="over">Digital Dollar Store presents</p>
     <p style="color:var(--muted);font-size:.82rem;margin:.2rem 0 0">by J-Dawgs Industries LLC</p>
     <h1>Hustle City <span class="arc">Arcade</span></h1>
-    <p class="sub">Every Hustle City game in one room — Hustle City 3, the street games, the drag strip, the dice, the slots, Cosmic Bowling, Farms, Spades, Hold'em and Golf.
+    <p class="sub">Every Hustle City game in one room — Hustle City 3, the street games, the drag strip, the dice, the slots, Cosmic Bowling, Farms, Spades and Hold'em.
       <b>Walk in and play them all, right in your browser.</b> Nothing to download, nothing to install.</p>
   </div>
 
@@ -334,15 +333,6 @@
       <div class="doors">
         <a class="play locked" data-game="dragRacing" href="#passPanel">🔒 PLAY — DAY PASS</a>
         <a class="keep" href="https://buy.stripe.com/3cI6oH9Op3w0gkBcdn3kt1A">KEEP IT — <span class="kp">&nbsp;$1.99</span></a>
-      </div></div>
-    </article>
-
-    <article class="cab">
-      <img class="cover golf-full" src="assets/golf-cover-full.webp" alt="Hustle City Mini Golf — the full cover picture: Joshua on the night green under the title, windmill and skyline" width="1080" height="1104" loading="lazy">
-      <div class="body"><h3>Hustle City Mini Golf</h3>
-      <p>3D mini golf under the Hustle City skyline. Nine holes, ten Hustle City obstacles, aim a full 360&deg;, and tap SKIP to skip the walk between holes. Playable here with the day pass, not sold on its own.</p>
-      <div class="doors">
-        <a class="play locked" data-game="golf" href="#passPanel">🔒 PLAY — DAY PASS</a>
       </div></div>
     </article>
 
@@ -641,7 +631,6 @@ const ARCADE_CONFIG = {
     cosmicBowling: "https://digitaldollarstore.org/test-bench/hustle-city-cosmic-bowling-3d/joshua-fix.html?v=hook2",
     farms:         "https://digitaldollarstore.org/test-bench/hustle-city-farms/",
     spades:        "https://digitaldollarstore.org/test-bench/hustle-city-spades/",
-    golf:          "https://digitaldollarstore.org/test-bench/golf-clubhouse-2af0c24dda/",
     hc3:           "https://digitaldollarstore.org/test-bench/hustle-city-3/",
     hoverboard:    "https://digitaldollarstore.org/test-bench/hustle-city-hoverboard-levels/",
     pokerRoom:     "https://digitaldollarstore.org/poker-room/",
