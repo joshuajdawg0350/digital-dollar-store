@@ -47,12 +47,11 @@
     holdem:        { name: "Hustle City Hold'em",     unit: "final stack" },
     cosmicBowling: { name: "Cosmic Bowling",         unit: "game score" },
     farms:         { name: "Hustle City Farms",       unit: "cash earned",     money: true },
-    spades:        { name: "Hustle City Spades",      unit: "match points" },
-    golf:          { name: "Hustle City Golf",        unit: "total strokes",   lower: true }
+    spades:        { name: "Hustle City Spades",      unit: "match points" }
   };
   var ORDER = ["dragRacing","hc1","hc2","craps","solitaire","slotsClassics",
     "slotsSkyline","slotsLuxe","playMidas","holdem","cosmicBowling","farms",
-    "spades","golf"];
+    "spades"];
 
   function isHome() {
     try { return location.origin === DDS_ORIGIN; } catch (e) { return false; }
