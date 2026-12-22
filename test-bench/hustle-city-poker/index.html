@@ -83,6 +83,24 @@
   .card.deal-in{animation:dealIn .34s cubic-bezier(.2,.9,.3,1.2);}
   @keyframes dealIn{from{transform:translateY(-26px) rotate(-5deg) scale(.8);opacity:0;}to{transform:none;opacity:1;}}
   .card.win-glow{box-shadow:0 0 0 2px #ffd75e,0 0 22px rgba(255,215,94,.85),0 4px 10px rgba(0,0,0,.5);}
+  /* hand-result sheet: rises at the bottom, the table (board + every shown hand) stays in full view until NEXT HAND is tapped */
+  #bannerOverlay.resultMode{background:transparent;align-items:flex-end;justify-content:center;padding:0;pointer-events:none;}
+  #bannerOverlay.resultMode .sheet{pointer-events:auto;width:100%;max-width:560px;max-height:56vh;overflow:hidden;display:flex;flex-direction:column;border-radius:18px 18px 0 0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));}
+  #bannerOverlay.resultMode #bannerHands{overflow:auto;min-height:0;}
+  #bannerOverlay.resultMode #bannerHands .card{--card-w:24px;--card-h:34px;}
+  #bannerOverlay.resultMode .bigbtn{flex:none;}
+  #bannerOverlay.resultMode .sdRow{padding:3px 8px;margin:3px 0;}
+  #bannerOverlay.resultMode h2{font-size:21px;margin:0;}
+  #bannerOverlay.resultMode .amt{font-size:19px;}
+  #bannerOverlay.resultMode #bannerText{font-size:13.5px;margin:5px 0 2px;}
+  #bannerHands{margin:6px 0 8px;text-align:left;}
+  .sdRow{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:10px;background:rgba(255,255,255,.05);margin:4px 0;}
+  .sdRow.winnerRow{background:rgba(255,215,94,.14);box-shadow:inset 0 0 0 1px rgba(255,215,94,.6);}
+  .sdRow.foldedRow{opacity:.55;}
+  .sdRow .sdName{font-weight:800;color:#fff;min-width:58px;font-size:13.5px;}
+  .sdRow .sdCards{display:flex;gap:3px;flex:none;}
+  .sdRow .sdDesc{color:#c8dcee;font-size:13px;line-height:1.35;}
+  .sdRow .sdAmt{margin-left:auto;color:#ffd75e;font-weight:900;white-space:nowrap;font-size:13.5px;}
   .mini{--card-w:30.4px;--card-h:43.2px;}
   .mini .rk{font-size:12px;} .mini .st{font-size:10px;top:14px;} .mini .big{font-size:20px;}
   .seat{position:absolute;z-index:8;display:flex;flex-direction:column;align-items:center;gap:3px;width:118px;}
@@ -952,6 +970,7 @@ body .hchs-card .hchs-kicker,body .hchs-card .hchs-unit,body .hchs-card .hchs-la
     <h2 class="chrome-text" id="bannerTitle">YOU WIN</h2>
     <div class="amt" id="bannerAmt">+0</div>
     <p id="bannerText"></p>
+    <div id="bannerHands"></div>
     <button class="bigbtn" id="bannerBtn">NEXT HAND</button>
   </div>
 </div>
@@ -2025,6 +2044,7 @@ function render(){
   renderControls();
   tableLife();
   ensureReveal();
+  applyWinGlow();
 }
 function renderControls(){
   const ct = $("controls"); ct.innerHTML = "";
@@ -2257,6 +2277,69 @@ function showCrown(){
   AudioFX.win();
   commentate("crown", "You dethroned the King! The crown is yours!", true, ["x-crown"]);
 }
+/* ---------- showdown panel: who won, why, and what everybody had ---------- */
+function bestFiveCards(seat, target){
+  const seven = hand.hole[seat].concat(hand.board);
+  if(seven.length < 5) return null;
+  for(let a=0;a<seven.length-1;a++) for(let b=a+1;b<seven.length;b++){
+    const combo = seven.filter((_,i)=> i!==a && i!==b);
+    if(cmpScore(evalHand(combo), target)===0) return combo;
+  }
+  return null;
+}
+function applyWinGlow(){
+  document.querySelectorAll(".card.win-glow").forEach(el=>el.classList.remove("win-glow"));
+  if(!hand || !hand.done || !hand.results || hand.results.foldOut || !showdownReveal) return;
+  const winSet = new Set();
+  for(const p of hand.results.pots){
+    for(const seat of p.winners){
+      const five = bestFiveCards(seat, p.score);
+      if(five) for(const c of five) winSet.add(cardStr(c));
+    }
+  }
+  if(!winSet.size) return;
+  document.querySelectorAll("#board .card, .seat .hole .card, #myCards .card").forEach(el=>{
+    if(el.dataset && el.dataset.card && winSet.has(el.dataset.card)) el.classList.add("win-glow");
+  });
+}
+function buildShowdownPanel(R){
+  const box = $("bannerHands"); if(!box) return;
+  box.innerHTML = "";
+  const row = (cls)=>{
+    const r=document.createElement("div"); r.className="sdRow "+cls; box.appendChild(r); return r;
+  };
+  const nameEl = (seat, star)=>{
+    const nm=document.createElement("span"); nm.className="sdName";
+    nm.textContent=(star?"\u2605 ":"")+(seat===0?"You":players[seat].name); return nm;
+  };
+  const descEl = (t)=>{ const d=document.createElement("span"); d.className="sdDesc"; d.textContent=t; return d; };
+  const amtEl = (a)=>{ const m=document.createElement("span"); m.className="sdAmt"; m.textContent="+"+fmt(a); return m; };
+  if(R.foldOut){
+    const w = R.winners[0];
+    const r = row("winnerRow");
+    r.appendChild(nameEl(w.seat, true));
+    r.appendChild(descEl("takes the pot \u2014 everybody else folded. Folded hands stay hidden."));
+    r.appendChild(amtEl(w.amt));
+    return;
+  }
+  const winAmt = {}; R.winners.forEach(w=>{ winAmt[w.seat]=w.amt; });
+  const shown = hand.activeSeats().slice().sort((a,b)=> ((winAmt[b]?1:0)-(winAmt[a]?1:0)) || (a-b));
+  for(const seat of shown){
+    const r = row(winAmt[seat] ? "winnerRow" : "");
+    r.appendChild(nameEl(seat, !!winAmt[seat]));
+    const cd=document.createElement("span"); cd.className="sdCards";
+    for(const c of hand.hole[seat]) cd.appendChild(cardEl(c,{mini:true}));
+    r.appendChild(cd);
+    r.appendChild(descEl(describeScore(R.scores[seat]) + (winAmt[seat] ? " \u2014 wins the hand" : "")));
+    if(winAmt[seat]) r.appendChild(amtEl(winAmt[seat]));
+  }
+  for(let i=0;i<hand.n;i++){
+    if(hand.out[i] || !hand.folded[i]) continue;
+    const r = row("foldedRow");
+    r.appendChild(nameEl(i, false));
+    r.appendChild(descEl("folded \u2014 cards stay hidden"));
+  }
+}
 function finishHand(){
   const R = hand.results; showdownReveal = true;
   // the King learns from what was shown: feed his read on the player once per final hand
@@ -2319,9 +2402,10 @@ function finishHand(){
   $("bannerText").textContent = text;
   if(myWin){ AudioFX.win(); } else if(!R.foldOut){ AudioFX.lose(); }
   say(text);
-  setTimeout(()=>{ $("bannerOverlay").classList.add("open"); }, 900);
+  buildShowdownPanel(R);
+  setTimeout(()=>{ $("bannerOverlay").classList.add("resultMode"); $("bannerOverlay").classList.add("open"); }, 900);
 }
-$("bannerBtn").addEventListener("click", ()=>{ $("bannerOverlay").classList.remove("open"); AudioFX.ensure(); afterHand(); });
+$("bannerBtn").addEventListener("click", ()=>{ $("bannerOverlay").classList.remove("open"); $("bannerOverlay").classList.remove("resultMode"); AudioFX.ensure(); afterHand(); });
 $("bustBtn").addEventListener("click", ()=>{ $("bustOverlay").classList.remove("open"); AudioFX.ensure(); AudioFX.chips(3); resetRun(); dealHand(); });
 $("crownBtn").addEventListener("click", ()=>{ $("crownOverlay").classList.remove("open"); AudioFX.ensure(); AudioFX.chips(3); resetRun(); dealHand(); });
 $("finalBtn").addEventListener("click", ()=>{ $("finalOverlay").classList.remove("open"); AudioFX.ensure(); AudioFX.chips(3); dealHand(); });
