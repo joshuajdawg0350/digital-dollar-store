@@ -9,6 +9,65 @@
 <link rel="stylesheet" href="../assets/site.css">
 <link rel="stylesheet" href="../assets/cart.css">
 <link rel="icon" href="../assets/favicon.ico" sizes="any">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="../assets/j-icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<script>
+/* OWNER + GUEST TOKENS — ?owner=<token> is Joshua's permanent owner link;
+   ?pass=<token> is a sendable guest pass. Only SHA-256 hashes live here; the
+   raw tokens never do. Owner match sets dds_owner=1 (+ legacy hcArcadeOwner).
+   Guest match sets dds_guest_until = now + 24h (a true day pass from first
+   open). Either way the token is stripped from the address bar. A browser
+   already flagged gets the pay surfaces hidden at once via the html class. */
+(function(){
+  var HASH = "10b73f2f3b19c72a423e2c3f047267733a0c342a4f99edf76e2bac92e5929724", GHASH = "ee5ee1d40e4708b6bbc9c54fbd922949c805426369cd416f8ce76f9badc47e38";
+  function flag(){
+    try {
+      if (localStorage.getItem("dds_owner") === "1" || localStorage.getItem("hcArcadeOwner") === "1")
+        document.documentElement.classList.add("dds-owner");
+      else if ((parseInt(localStorage.getItem("dds_guest_until") || "0", 10) || 0) > Date.now())
+        document.documentElement.classList.add("dds-guest");
+    } catch (e) {}
+  }
+  flag();
+  function sha(t){
+    return crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)).then(function(buf){
+      return Array.prototype.map.call(new Uint8Array(buf), function(b){
+        return ("0" + b.toString(16)).slice(-2);
+      }).join("");
+    });
+  }
+  try {
+    var qs = new URLSearchParams(location.search);
+    var jobs = [];
+    var ot = qs.get("owner");
+    if (ot && window.crypto && crypto.subtle) jobs.push(sha(ot).then(function(hex){
+      if (hex === HASH) {
+        try {
+          localStorage.setItem("dds_owner", "1");
+          localStorage.setItem("hcArcadeOwner", "1");
+          localStorage.setItem("hcArcadePassUntil", String(Date.now() + 315360000000));
+        } catch (e) {}
+      }
+    }).catch(function(){}));
+    var pt = qs.get("pass");
+    if (pt && pt !== "1" && window.crypto && crypto.subtle) jobs.push(sha(pt).then(function(hex){
+      if (hex === GHASH) {
+        try {
+          var until = Date.now() + 24 * 3600 * 1000;
+          localStorage.setItem("dds_guest_until", String(until));
+          localStorage.setItem("hcArcadePassUntil", String(until));
+        } catch (e) {}
+      }
+    }).catch(function(){}));
+    if (jobs.length) Promise.all(jobs).then(function(){
+      flag();
+      history.replaceState(null, "", location.pathname);
+      if (typeof window.__ddsOwnerRender === "function") window.__ddsOwnerRender();
+    });
+  } catch (e) {}
+})();
+</script>
 <meta name="theme-color" content="#000000">
 <style>
   :root{
@@ -96,7 +155,6 @@
   .cab{background:linear-gradient(180deg,#0C1B30,var(--panel));border:1px solid var(--line-strong);border-top:3px solid var(--eb);
     border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 10px 30px rgba(0,0,0,.45)}
   .cab .cover{width:100%;height:124px;object-fit:cover;display:block;background:#02040a}
-  .cab .cover.golf-full{height:auto;object-fit:contain;aspect-ratio:1080/1104}
   .cab .cover-tall{object-position:center 18%}
   .cab .cover.fit{object-fit:contain}
   .cab .body{padding:1rem 1.1rem 1.15rem;display:flex;flex-direction:column;gap:.45rem;flex:1}
@@ -159,6 +217,10 @@
   .proofband p{color:var(--body);margin:.3rem 0;line-height:1.6}
   .proofband a{color:var(--eb-bright);font-weight:700}
   footer{margin-top:3rem;border-top:1px solid var(--line);padding:1.6rem 1.1rem 2.4rem;text-align:center;color:var(--muted)}
+
+  /* ---------- owner / guest: no pay surfaces at all ---------- */
+  html.dds-owner #passPanel, html.dds-guest #passPanel,
+  html.dds-owner #dds-cart-bar, html.dds-guest #dds-cart-bar{display:none!important}
 
   /* ---------- cart-bar clearance (2026-12-21) ----------
      The shared cart bar (#dds-cart-bar, ../assets/cart.css) is position:fixed
@@ -275,7 +337,7 @@
     </article>
 
     <article class="cab">
-      <img class="cover golf-full" src="assets/golf-cover-full.webp" alt="Hustle City Mini Golf — the full cover picture: Joshua on the night green under the title, windmill and skyline" width="1080" height="1104" loading="lazy">
+      <img class="cover" src="assets/golf-cover-wide.webp" alt="Hustle City Mini Golf — title art over the Hustle City skyline" width="780" height="272" loading="lazy">
       <div class="body"><h3>Hustle City Mini Golf</h3>
       <p>3D mini golf under the Hustle City skyline. Nine holes, ten Hustle City obstacles, aim a full 360&deg;, and tap SKIP to skip the walk between holes. Playable here with the day pass, not sold on its own.</p>
       <div class="doors">
@@ -606,9 +668,8 @@ const ARCADE_CONFIG = {
     if (qs.get("pass") === "1") {
       localStorage.setItem(cfg.PASS_KEY, String(Date.now() + cfg.PASS_HOURS * 3600 * 1000));
     }
-    if (qs.get("owner") === "1") {
-      localStorage.setItem(cfg.OWNER_KEY, "1");
-    }
+    /* owner is granted only by the token check in <head> (SHA-256), which
+       sets both dds_owner and hcArcadeOwner — ?owner=1 alone does nothing. */
     if (qs.has("pass") || qs.has("owner")) {
       history.replaceState(null, "", location.pathname);
     }
@@ -617,10 +678,13 @@ const ARCADE_CONFIG = {
   function passState(){
     var owner = false, until = 0;
     try {
-      owner = localStorage.getItem(cfg.OWNER_KEY) === "1";
+      owner = localStorage.getItem("dds_owner") === "1" || localStorage.getItem(cfg.OWNER_KEY) === "1";
       until = parseInt(localStorage.getItem(cfg.PASS_KEY) || "0", 10) || 0;
     } catch (e) {}
     if (owner) return { mode: "owner", until: 0 };
+    var guntil = 0;
+    try { guntil = parseInt(localStorage.getItem("dds_guest_until") || "0", 10) || 0; } catch (e) {}
+    if (guntil > Date.now()) return { mode: "guest", until: guntil };
     if (until > Date.now()) return { mode: "active", until: until };
     if (until > 0) return { mode: "expired", until: until };
     return { mode: "locked", until: 0 };
@@ -658,12 +722,30 @@ const ARCADE_CONFIG = {
 
   function render(){
     var st = passState();
-    var unlocked = (st.mode === "active" || st.mode === "owner");
+    var unlocked = (st.mode === "active" || st.mode === "owner" || st.mode === "guest");
     elLocked.hidden = unlocked || st.mode === "expired";
     elExpired.hidden = unlocked || st.mode !== "expired";
     elActive.hidden = !unlocked;
     if (st.mode === "owner") elClock.textContent = "owner — no clock on you";
     else if (st.mode === "active") elClock.textContent = fmtLeft(st.until - Date.now());
+
+    if (st.mode === "owner" || st.mode === "guest") {
+      if (panel) panel.style.display = "none";
+    }
+    if (st.mode === "owner") {
+      /* KEEP normally goes to Stripe. For the owner it goes straight into
+         the same game its card's PLAY button opens — no pay prompt, ever. */
+      document.querySelectorAll("a.keep").forEach(function(k){
+        var card = k.closest("article");
+        var play = card ? card.querySelector("a.play[data-game]") : null;
+        var door = play ? cfg.DOORS[play.getAttribute("data-game")] : null;
+        if (door) {
+          k.href = door;
+          k.innerHTML = "\u25B6 PLAY \u2014 OWNER";
+        }
+      });
+    }
+    if (st.mode === "guest") elClock.textContent = "guest pass — " + fmtLeft(st.until - Date.now()) + " left";
 
     document.querySelectorAll("a.play[data-game]").forEach(function(a){
       var door = cfg.DOORS[a.getAttribute("data-game")];
@@ -690,6 +772,7 @@ const ARCADE_CONFIG = {
   });
 
   render();
+  window.__ddsOwnerRender = render;
   setInterval(render, 30000);
 })();
 </script>
@@ -698,5 +781,13 @@ const ARCADE_CONFIG = {
 <script>
   if (window.HC_HS) HC_HS.renderBoard(document.getElementById("hsBoard"));
 </script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function(){
+    navigator.serviceWorker.register("sw.js").catch(function(){});
+  });
+}
+</script>
+<script src="owner-gate.js"></script>
 </body>
 </html>

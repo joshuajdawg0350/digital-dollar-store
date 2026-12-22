@@ -1,0 +1,32 @@
+{
+  "name": "J-Dawgs Arcade",
+  "short_name": "Arcade",
+  "description": "Every Hustle City game in one room \u2014 the owner's door, unlocked.",
+  "id": "/arcade/inside.html",
+  "start_url": "https://digitaldollarstore.org/arcade/inside.html?owner=5047cf683400d2c975df096adcac3717",
+  "scope": "/arcade/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "icons": [
+    {
+      "src": "/assets/j-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/j-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/j-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
