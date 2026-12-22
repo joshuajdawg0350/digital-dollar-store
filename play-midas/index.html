@@ -273,7 +273,78 @@ body:not(.inplay):not(.reading) .table{ padding-top:24px; }
   body:not(.inplay):not(.reading) .boardrow{ margin-top:6px; }
   body:not(.inplay):not(.reading) .status{ min-height:2.05em; }
 }
-</style></head>
+</style>
+<style>
+/* --- round 4 makeover (2026-12-21): clean black header + casino-grade table.
+   Visual only: no game logic, layout geometry, or text changed. --- */
+/* header: the poker-room photo no longer bleeds behind the words */
+body{ background:#000; }
+body::before{ content:none !important; display:none !important; }
+h1{ filter:none; }
+h1 .chrome{ background:none; -webkit-background-clip:initial; background-clip:initial; color:#ffffff; }
+.sub{ text-shadow:none; color:#d9e5f1; }
+footer{ text-shadow:none; }
+.howto{ background:#0b0f14; }
+.topbar{ border-bottom:1px solid #1b2836; }
+.backlink{ white-space:nowrap; }
+/* rail: deeper mahogany, stronger sheen, heavier shadow */
+.table{ background:
+    radial-gradient(90% 26% at 50% -4%, rgba(198,138,74,.40) 0%, rgba(0,0,0,0) 55%),
+    repeating-linear-gradient(93deg, rgba(255,215,160,.030) 0 3px, rgba(0,0,0,.06) 3px 7px),
+    radial-gradient(130% 110% at 50% 30%, #5e3618 0%, #35220d 52%, #1d0f04 78%, #0c0501 100%);
+  box-shadow:
+    inset 0 4px 10px rgba(255,220,160,.28),
+    inset 0 -14px 22px rgba(0,0,0,.75),
+    inset 3px 0 8px rgba(0,0,0,.45),
+    inset -3px 0 8px rgba(0,0,0,.45),
+    0 0 0 3px #05070a,
+    0 0 0 5px #c2ccd7,
+    0 0 0 7px #39424e,
+    0 22px 48px rgba(0,0,0,.85),
+    0 0 64px rgba(0,120,255,.18); }
+/* felt: richer green, deeper vignette, brass pinstripe where felt meets rail */
+.table::before{ background:
+    radial-gradient(58% 40% at 50% -4%, rgba(120,190,255,.17) 0%, rgba(120,190,255,0) 62%),
+    radial-gradient(36% 15% at 22% 10%, rgba(200,225,250,.08) 0%, rgba(200,225,250,0) 70%),
+    radial-gradient(32% 13% at 79% 16%, rgba(200,225,250,.06) 0%, rgba(200,225,250,0) 70%),
+    repeating-linear-gradient(0deg, rgba(255,255,255,.016) 0 2px, rgba(0,0,0,.018) 2px 4px),
+    linear-gradient(180deg, rgba(0,0,0,0) 50%, rgba(0,0,0,.45) 100%),
+    radial-gradient(120% 105% at 50% 18%, #186035 0%, #0e4023 42%, #052712 70%, #02140a 100%);
+  box-shadow:
+    inset 0 0 0 2px rgba(0,0,0,.55),
+    0 0 0 2px rgba(203,164,80,.50),
+    inset 0 0 90px rgba(0,0,0,.88),
+    inset 0 20px 36px rgba(0,0,0,.55),
+    inset 0 2px 3px rgba(0,0,0,.9); }
+/* faint spade watermark at the center of the felt */
+.table::after{ content:'\2660'; position:absolute; left:50%; top:47%; transform:translate(-50%,-50%);
+  font-size:150px; line-height:1; color:rgba(255,255,255,.05); z-index:0; pointer-events:none; }
+/* seats: polished dark-glass panels (bleed into the table padding, no size change) */
+.seat{ background:linear-gradient(180deg, rgba(0,0,0,.30), rgba(0,0,0,.13));
+  border:1px solid rgba(190,215,245,.12); border-radius:14px;
+  padding-left:8px; padding-right:8px; margin-left:-8px; margin-right:-8px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05), 0 4px 10px rgba(0,0,0,.30); }
+.seat .name{ font-size:1.02rem; flex-wrap:wrap; }
+.seat .tag{ font-size:.64rem; padding:1px 5px; }
+.stackart.tall{ width:40px; height:57px; }
+@media (max-width:380px){ .stackart.tall{ width:34px; height:49px; } }
+/* cards: crisper frames, deeper shadows (face/back art itself unchanged) */
+.card{ box-shadow:inset 0 0 0 1px rgba(122,102,62,.55), inset 0 0 0 3px #fffdf4, inset 0 0 0 4px rgba(90,70,30,.16), 0 6px 14px rgba(0,0,0,.82), 0 2px 4px rgba(0,0,0,.6); }
+.card.back{ box-shadow:inset 0 0 0 2px #04080f, inset 0 0 0 4px rgba(195,204,214,.45), inset 0 0 18px rgba(0,0,0,.6), 0 6px 14px rgba(0,0,0,.82), 0 2px 4px rgba(0,0,0,.6); }
+/* status: a result plaque, so a finished hand reads loud and clear */
+.status{ background:rgba(0,0,0,.40); border:1px solid rgba(160,200,240,.15); border-radius:10px;
+  box-shadow:inset 0 1px 8px rgba(0,0,0,.55); padding:7px 8px 4px; }
+/* primary buttons: true house blue */
+button.act.blue{ background:linear-gradient(180deg,#6db9ff 0%,#2196ff 45%,#0076e0 60%,#005cae 100%); color:#fff; border-color:#003a6e;
+  box-shadow:0 4px 0 #003a6e, 0 8px 18px rgba(0,0,0,.55), 0 0 22px rgba(0,150,255,.38), inset 0 1px 0 rgba(255,255,255,.65), inset 0 -10px 16px rgba(0,40,90,.35);
+  text-shadow:0 1px 2px rgba(0,30,70,.65); }
+button.act.blue:active{ box-shadow:0 1px 0 #003a6e, 0 3px 8px rgba(0,0,0,.5), 0 0 14px rgba(0,150,255,.4), inset 0 1px 0 rgba(255,255,255,.5); }
+button.act:disabled{ filter:saturate(.88) brightness(.74); }
+/* the read: lift the panel a touch off the black page */
+.read{ background:linear-gradient(180deg,#080c12,#04070b); }
+.streetrow .potbox svg.pot{ width:34px; height:28px; }
+</style>
+</head>
 <body>
 <!-- HC-NAV-STRIP v2 - house nav strip (2026-12-08): Back to Arcade (left),
      Exit to the store (right). On a family device (owner flag set by the
@@ -330,10 +401,10 @@ body:not(.inplay):not(.reading) .table{ padding-top:24px; }
   <circle cx="32" cy="7.6" r="2.3" fill="#0096FF" stroke="#dff2ff" stroke-width=".7"/>
 </symbol>
 <linearGradient id="chromeSide" x1="0" y1="0" x2="1" y2="0">
-  <stop offset="0" stop-color="#59626e"/><stop offset=".18" stop-color="#d7dee7"/><stop offset=".42" stop-color="#79858f"/><stop offset=".62" stop-color="#eef2f7"/><stop offset=".82" stop-color="#6a7582"/><stop offset="1" stop-color="#333b45"/>
+  <stop offset="0" stop-color="#2a4a75"/><stop offset=".18" stop-color="#7fa8d8"/><stop offset=".42" stop-color="#2b6cb8"/><stop offset=".62" stop-color="#a8c8ec"/><stop offset=".82" stop-color="#1d4e89"/><stop offset="1" stop-color="#0a1f3a"/>
 </linearGradient>
 <radialGradient id="chipTopG" cx=".5" cy=".38" r=".85">
-  <stop offset="0" stop-color="#54687f"/><stop offset=".7" stop-color="#22314a"/><stop offset="1" stop-color="#101a29"/>
+  <stop offset="0" stop-color="#5b8fd0"/><stop offset=".7" stop-color="#1d4e89"/><stop offset="1" stop-color="#0a2547"/>
 </radialGradient>
 <pattern id="chipRidge" width="4" height="4" patternUnits="userSpaceOnUse">
   <rect width="4" height="1.6" fill="rgba(255,255,255,.30)"/>
@@ -341,7 +412,7 @@ body:not(.inplay):not(.reading) .table{ padding-top:24px; }
 </pattern>
 <symbol id="stackTall" viewBox="0 0 64 92">
   <ellipse cx="32" cy="85" rx="25" ry="6" fill="rgba(0,0,0,.5)"/>
-  <ellipse cx="32" cy="80" rx="24" ry="7.5" fill="#454f5a"/>
+  <ellipse cx="32" cy="80" rx="24" ry="7.5" fill="#16283f"/>
   <rect x="8" y="14" width="48" height="66" fill="url(#chromeSide)"/>
   <rect x="8" y="14" width="48" height="66" fill="url(#chipRidge)"/>
   <ellipse cx="32" cy="14" rx="24" ry="8" fill="url(#chipTopG)"/>
@@ -351,7 +422,7 @@ body:not(.inplay):not(.reading) .table{ padding-top:24px; }
 </symbol>
 <symbol id="stackMid" viewBox="0 0 64 70">
   <ellipse cx="32" cy="63" rx="25" ry="6" fill="rgba(0,0,0,.5)"/>
-  <ellipse cx="32" cy="58" rx="24" ry="7.5" fill="#454f5a"/>
+  <ellipse cx="32" cy="58" rx="24" ry="7.5" fill="#16283f"/>
   <rect x="8" y="14" width="48" height="44" fill="url(#chromeSide)"/>
   <rect x="8" y="14" width="48" height="44" fill="url(#chipRidge)"/>
   <ellipse cx="32" cy="14" rx="24" ry="8" fill="url(#chipTopG)"/>
@@ -361,7 +432,7 @@ body:not(.inplay):not(.reading) .table{ padding-top:24px; }
 </symbol>
 <symbol id="stackPot" viewBox="0 0 64 52">
   <ellipse cx="32" cy="45" rx="25" ry="6" fill="rgba(0,0,0,.5)"/>
-  <ellipse cx="32" cy="40" rx="24" ry="7.5" fill="#454f5a"/>
+  <ellipse cx="32" cy="40" rx="24" ry="7.5" fill="#16283f"/>
   <rect x="8" y="14" width="48" height="26" fill="url(#chromeSide)"/>
   <rect x="8" y="14" width="48" height="26" fill="url(#chipRidge)"/>
   <ellipse cx="32" cy="14" rx="24" ry="8" fill="url(#chipTopG)"/>
