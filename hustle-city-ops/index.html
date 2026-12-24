@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#08121c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Hustle City Ops</title>
+<meta name="apple-mobile-web-app-title" content="Hustle City">
+<meta name="application-name" content="Hustle City Ops">
+<meta name="description" content="Hustle City Ops, a campaign for one to four players, and RED OPS, the flag game. By Joshua.">
+<link rel="icon" type="image/png" sizes="192x192" href="art/icon192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="art/icon180.png">
+<link rel="manifest" href="app.webmanifest">
+<meta property="og:title" content="Hustle City Ops">
+<meta property="og:description" content="A campaign for one to four players, and RED OPS, the flag game.">
+<meta property="og:image" content="art/preview.jpg">
+<link rel="preload" href="art/cover.webp" as="image" media="(min-aspect-ratio:19/20)">
+<link rel="preload" href="art/coverp.webp" as="image" media="(max-aspect-ratio:19/20)">
+<link rel="stylesheet" href="screen.css?v=5">
+</head>
+<body>
+<div id="game">
+ <canvas id="world"></canvas>
+ <div id="hud"></div>
+ <div id="touch"></div>
+ <button id="pause" aria-label="Pause" data-action="pause" data-icon="pause"></button>
+</div>
+<div id="lobby">
+ <header>
+  <div class="identity"><img src="art/icon96.webp" alt="" width="34" height="34"><strong>Hustle City Ops</strong></div>
+  <nav>
+   <button data-action="network" class="roomBtn" title="Play together on separate phones"><i data-icon="network"></i>Play together</button>
+   <button title="How to play" aria-label="How to play" data-action="guide" data-icon="help"></button>
+   <button title="Sound" aria-label="Mute sound" data-action="mute" data-icon="sound"></button>
+   <button title="Settings" aria-label="Settings" data-action="options" data-icon="settings"></button>
+   <button title="Fullscreen" aria-label="Fullscreen" data-action="fullscreen" data-icon="full"></button>
+  </nav>
+ </header>
+ <main>
+  <div id="ability"></div>
+  <div id="cards" role="group" aria-label="Choose your operator"></div>
+  <div class="menu">
+   <button data-action="campaign" class="edit" id="mission"></button>
+   <button data-action="armory" class="edit" id="gear"></button>
+   <button data-action="deploy" id="deploy" class="hot">Play</button>
+   <button data-action="red" id="red"><b>RED OPS</b><small>The flag game</small></button>
+  </div>
+ </main>
+</div>
+<div id="install" hidden><button data-action="install"><i data-icon="install"></i>Put it on your home screen</button><button data-action="noinstall" aria-label="Hide this" data-icon="close"></button></div>
+<div class="shade" id="modal" hidden><section id="sheet" role="dialog" aria-modal="true"></section></div>
+<div id="ending" hidden><div class="plate"><strong>You won Hustle City</strong><p>The Landlord is out and every light is back on. The keys belong to Graham, Sammy, Brantley and Lucas now.</p><button class="hot" data-action="ended">See the result</button></div></div>
+<div id="card" hidden><div class="plate"><small></small><strong></strong><p></p></div></div>
+<div id="load"><div class="poster"></div><div class="plate"><strong>Hustle City Ops</strong><p id="loadtext">Loading Springfield</p><div class="track"><i id="loadbar"></i></div></div></div>
+<noscript>Enable JavaScript to play Hustle City Ops.</noscript>
+<script src="load.js?v=5"></script><script src="maps.js?v=5"></script><script src="arena.js?v=5"></script><script src="city.js?v=5"></script><script src="view.js?v=5"></script><script src="crew.js?v=5"></script><script src="fx.js?v=5"></script><script src="props.js?v=5"></script><script src="sound.js?v=5"></script><script src="play.js?v=5"></script><script src="menu.js?v=5"></script><script src="meet.js?v=5"></script><script src="net.js?v=5"></script><script>boot()</script>
+</body>
+</html>
