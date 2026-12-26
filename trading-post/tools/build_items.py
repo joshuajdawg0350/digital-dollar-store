@@ -132,7 +132,7 @@ def head(t, desc, url, img, size, extra='', depth='../'):
 TOP = '''<header><div class="w"><a class="br" href="../">J-Dawgs <span>Trading Post</span></a><a href="./">All items</a></div></header>
 '''
 FOOT = '''<footer><div class="w"><p>J-Dawgs Trading Post, Springfield, Missouri. Local pickup is always welcome. Everything is sold as-is, exactly as shown in the photos.</p>
-<p>Questions? <a href="mailto:joshuajdawg0350@gmail.com">joshuajdawg0350@gmail.com</a> or <a href="tel:+14174393172">(417) 439-3172</a>. <a href="../">Go to the full shop</a>.</p></div></footer>
+<p>Questions? <a href="mailto:joshuajdawg0350@gmail.com">joshuajdawg0350@gmail.com</a> or <a href="tel:+14174393172">(417) 439-3172</a>. <a href="../policies.html">Shipping, returns and contact</a>. <a href="../">Go to the full shop</a>.</p></div></footer>
 '''
 LIVE = '''<script>
 (function(){var P=document.body.dataset,main=document.querySelector('main');
