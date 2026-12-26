@@ -21,9 +21,7 @@ BASE = SITE + '/trading-post/items/'
 # Never given a page or put in the feed (automatic knife: search and marketplace rules bar it).
 SKIP = {'knife'}
 # The photo and the wording in the shop don't agree yet. No page until DATA is corrected.
-HOLD = set('card-4 card-7 card-8 card-19 card-20 card-21 card-22 card-23 card-24 card-25 card-26 '
-           'card-27 card-28 card-29 card-31 card-32 card-33 card-34 card-37 card-42 card-43 card-44 '
-           'card-53 card-54 card-60 card-64 card-73 bill-1928a-50'.split())
+HOLD = {'card-8', 'card-73'}
 FREIGHT = {'century-atlas-italy-map', 'chicago-skyline-painting', 'london-big-ben-canvas-print',
            'rand-mcnally-world-map-framed'}
 SHIP5 = set('poster supergirl rison gannon reno-program beani bradshaw-bammers jake-drake relay-bears '
@@ -58,6 +56,7 @@ def slugify(s):
 def group(it):
     if it['cat'] == 'cards':
         y = int(it['sub'][:4])
+        if 'Wonder Bread' in it['sub']: return ('Vintage football cards', it['sub'].split(' #')[0])
         return ('Vintage baseball cards', it['sub'].split(' #')[0]) if y < 1980 else ('Newer cards', it['sub'].split(' #')[0])
     if it['id'].startswith('bill-'): return ('Old paper money', '')
     if it['cat'] in ('coins', 'money'): return ('Coins', '')
@@ -256,7 +255,7 @@ def main():
                         f'<g:shipping><g:country>US</g:country><g:price>{sh:.2f} USD</g:price></g:shipping></item>')
     # index
     body = ''
-    for g in ['Vintage baseball cards', 'Newer cards', 'Coins', 'Old paper money', 'Collectibles, art and vintage finds']:
+    for g in ['Vintage baseball cards', 'Vintage football cards', 'Newer cards', 'Coins', 'Old paper money', 'Collectibles, art and vintage finds']:
         rs = [r for r in live if r['g'][0] == g]
         if not rs: continue
         body += f'<h2 id="{slugify(g)}">{g} ({len(rs)})</h2>'
