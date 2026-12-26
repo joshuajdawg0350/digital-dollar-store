@@ -1,0 +1,18 @@
+{
+ "note": "Taken off the shop at the owner's request until checked by a jeweler. To relist, put the entry back in DATA.big and rebuild.",
+ "items": [
+  {
+   "id": "ring-black-cabochon",
+   "cat": "other",
+   "name": "Ring with Oval Black Cabochon \u2014 Band Stamped 18K",
+   "sub": "Seller states 18k white gold \u00b7 black stone unidentified, most likely black onyx",
+   "cond": "One silver-toned band ring with an oval black cabochon stone in a four-prong setting, exactly as pictured. Seller states 18k white gold \u2014 the stamp inside the band does read 18K (read by the seller; the ring has not been independently tested or appraised, and its weight and size were not measured). The black stone is unidentified: a glossy black oval cabochon like this is most likely black onyx, but it is untested and could be another black stone (such as hematite, jet, or black glass). Shown resting on a commemorative medallion for scale \u2014 the medallion is only a photo prop and is NOT included. Sold as pictured, untested. $5 flat shipping.",
+   "price": "$350",
+   "value": 350,
+   "imgs": [
+    "assets/ring-black-cabochon.webp"
+   ],
+   "stripe": "https://buy.stripe.com/fZu14n4u5eaEb0h91b3ks3h"
+  }
+ ]
+}
