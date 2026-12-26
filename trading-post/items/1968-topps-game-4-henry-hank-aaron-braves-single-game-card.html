@@ -29,7 +29,7 @@
 <div class="g"><div class="ph"><img src="../assets/cards/68-henry-aaron-game.webp" alt="1968 Topps Game #4 Henry &quot;Hank&quot; Aaron, Braves — &quot;Single&quot; game card" /></div>
 <div><h1>1968 Topps Game #4 Henry &quot;Hank&quot; Aaron, Braves — &quot;Single&quot; game card</h1><p class="sub">1968 Topps Game card, ungraded</p>
 <div class="sold">This one has sold. <a href="./">See what's still here</a>.</div>
-<div class="buy"><div class="pr"><b>$10</b><p>Plus $5 flat shipping in the US: <strong>$15 total</strong>. Ships same day as ordered. One $5 charge covers all the cards, coins and paper money in the same cart.</p></div>
+<div class="buy"><div class="pr"><b>$10</b><p>Plus $5 flat shipping in the US: <strong>$15 total</strong>. Ships same day as ordered. One $5 charge covers all the packs, cards, coins and paper money in the same cart.</p></div>
 <a class="b m" href="https://buy.stripe.com/eVq14n8Kl4A47O50uF3ks31" rel="noopener">Buy now with any card: $15</a>
 <button class="b" id="cart" type="button">Add to cart and keep shopping</button>
 <a class="b" href="https://venmo.com/Joshua-Dawson-81?txn=pay&amp;amount=15&amp;note=Henry%20%22Hank%22%20Aaron%2C%20Braves%20%E2%80%94%20%22Single%22%20game%20card%20%E2%80%94%20J-Dawgs%20Trading%20Post" rel="noopener">Pay $15 with Venmo</a>
@@ -37,7 +37,7 @@
 <p class="n">Paid with Venmo or Cash App? Those apps don't ask for an address, so <a href="mailto:joshuajdawg0350@gmail.com?subject=J-Dawgs%20order%20%E2%80%94%20Henry%20%22Hank%22%20Aaron%2C%20Braves%20%E2%80%94%20%22Single%22%20game%20card%20(%2415%20paid)&amp;body=Item%3A%20Henry%20%22Hank%22%20Aaron%2C%20Braves%20%E2%80%94%20%22Single%22%20game%20card%0ATotal%20paid%3A%20%2415%0A%0AShip%20to%3A%0AName%3A%20%0AStreet%20address%3A%20%0ACity%2C%20State%20ZIP%3A%20%0A">email Joshua where to send it</a>. Card checkout asks for you.</p></div>
 <button class="b" id="share" type="button">Share this item</button>
 <h2>Condition and details</h2><p>Corner wear, VG-EX to EX</p></div></div>
-<h2>More like this</h2><ul class="t"><li><a href="1968-topps-game-14-jim-lonborg-red-sox-pitcher-strike-out-game-card.html"><img loading="lazy" src="../assets/cards/66-jim-lonborg-game.webp" alt="1968 Topps Game #14 Jim Lonborg, Red Sox Pitcher — &quot;Strike Out&quot; game card" /><span>1968 Topps Game #14 Jim Lonborg, Red Sox Pitcher — &quot;Strike Out&quot; game card</span><em>$2</em></a></li></ul></main>
+<h2>More like this</h2><ul class="t"><li><a href="1976-wonder-bread-football-pack-18-of-the-24-card-set.html"><img loading="lazy" src="../assets/packs/pack-wonder-bread.webp" alt="1976 Wonder Bread Football Pack: 18 of the 24-Card Set" /><span>1976 Wonder Bread Football Pack: 18 of the 24-Card Set</span><em>$10</em></a></li><li><a href="missouri-baseball-pack-cardinals-k-c-as-and-royals.html"><img loading="lazy" src="../assets/packs/pack-missouri.webp" alt="Missouri Baseball Pack: Cardinals, K.C. A&#x27;s and Royals" /><span>Missouri Baseball Pack: Cardinals, K.C. A&#x27;s and Royals</span><em>$10</em></a></li><li><a href="pennant-winners-pack-twins-65-orioles-66-tigers-68.html"><img loading="lazy" src="../assets/packs/pack-al-pennants.webp" alt="Pennant Winners Pack: Twins &#x27;65, Orioles &#x27;66, Tigers &#x27;68" /><span>Pennant Winners Pack: Twins &#x27;65, Orioles &#x27;66, Tigers &#x27;68</span><em>$7</em></a></li><li><a href="national-league-pack-braves-giants-dodgers-and-more.html"><img loading="lazy" src="../assets/packs/pack-national-league.webp" alt="National League Pack: Braves, Giants, Dodgers and More" /><span>National League Pack: Braves, Giants, Dodgers and More</span><em>$8</em></a></li><li><a href="boston-red-sox-pack-radatz-lonborg-and-monbouquette.html"><img loading="lazy" src="../assets/packs/pack-red-sox.webp" alt="Boston Red Sox Pack: Radatz, Lonborg and Monbouquette" /><span>Boston Red Sox Pack: Radatz, Lonborg and Monbouquette</span><em>$6</em></a></li><li><a href="washington-senators-pack.html"><img loading="lazy" src="../assets/packs/pack-senators.webp" alt="Washington Senators Pack" /><span>Washington Senators Pack</span><em>$6</em></a></li></ul></main>
 <footer><div class="w"><p>J-Dawgs Trading Post, Springfield, Missouri. Local pickup is always welcome. Everything is sold as-is, exactly as shown in the photos.</p>
 <p>Questions? <a href="mailto:joshuajdawg0350@gmail.com">joshuajdawg0350@gmail.com</a> or <a href="tel:+14174393172">(417) 439-3172</a>. <a href="../">Go to the full shop</a>.</p></div></footer>
 <script>
@@ -47,7 +47,9 @@ if(P.sold==='1')sold();
 fetch('../index.html',{cache:'no-cache'}).then(function(r){return r.ok?r.text():Promise.reject();}).then(function(t){
  var m=/const DATA = (\{.*\});/.exec(t);if(!m)return;var d=JSON.parse(m[1]),it=null;
  Object.keys(d).forEach(function(k){(d[k]||[]).forEach(function(x){if(x.id===P.id)it=x;});});
- if(!it||it.sold){sold();return;}
+ var pk=it&&it.pack&&(d.packs||[]).filter(function(x){return x.id===it.pack;})[0];
+ if(!it||it.sold||(pk&&pk.sold)){sold();return;}
+ if(pk)return;
  if(String(it.value===undefined?'':it.value)!==P.value){document.querySelector('.buy').innerHTML='<p class="pr">The price on this one just changed.</p><a class="b m" href="../">See the current price in the shop</a>';}
 }).catch(function(){});
 var c=document.getElementById('cart');if(c)c.addEventListener('click',function(){try{var k='tp-cart-v1',a=JSON.parse(localStorage.getItem(k)||'[]');if(!Array.isArray(a))a=[];if(a.indexOf(P.id)<0)a.push(P.id);localStorage.setItem(k,JSON.stringify(a));}catch(e){}location.href='../';});

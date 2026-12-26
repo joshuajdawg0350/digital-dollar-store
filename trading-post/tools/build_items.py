@@ -27,7 +27,7 @@ FREIGHT = {'century-atlas-italy-map', 'chicago-skyline-painting', 'london-big-be
 SHIP5 = set('poster supergirl rison gannon reno-program beani bradshaw-bammers jake-drake relay-bears '
             'relay-bears-2 bippy curious-cow brave-daniel souvenir-spoons-set3 ring-black-cabochon '
             'ring-marcasite-green souvenir-spoon-victoria-canada star-wars-puzzle-panorama-tin'.split())
-SHARED = ('cards', 'coins', 'money')
+SHARED = ('packs', 'cards', 'coins', 'money')
 
 def ship(it):                      # same rules as shipOf() in the shop
     if it['id'] in FREIGHT or it['id'] == 'pachislo': return None
@@ -40,7 +40,7 @@ quote = lambda s: _q(s, safe="!~*'()")   # same output as encodeURIComponent()
 def load():
     t = open(os.path.join(TP, 'index.html'), encoding='utf-8').read()
     d, _ = json.JSONDecoder().raw_decode(t[t.index('const DATA = ') + 13:])
-    return [i for k in ('cards', 'coins', 'money', 'big') for i in d.get(k, [])]
+    return [i for k in ('packs', 'cards', 'coins', 'money', 'big') for i in d.get(k, [])]
 
 def title(it):
     if it['cat'] == 'cards':
@@ -54,6 +54,7 @@ def slugify(s):
     return s[:70].rsplit('-', 1)[0] if len(s) > 70 else s
 
 def group(it):
+    if it['cat'] == 'packs': return ('Card packs', '')
     if it['cat'] == 'cards':
         y = int(it['sub'][:4])
         if 'Wonder Bread' in it['sub']: return ('Vintage football cards', it['sub'].split(' #')[0])
@@ -140,7 +141,9 @@ if(P.sold==='1')sold();
 fetch('../index.html',{cache:'no-cache'}).then(function(r){return r.ok?r.text():Promise.reject();}).then(function(t){
  var m=/const DATA = (\\{.*\\});/.exec(t);if(!m)return;var d=JSON.parse(m[1]),it=null;
  Object.keys(d).forEach(function(k){(d[k]||[]).forEach(function(x){if(x.id===P.id)it=x;});});
- if(!it||it.sold){sold();return;}
+ var pk=it&&it.pack&&(d.packs||[]).filter(function(x){return x.id===it.pack;})[0];
+ if(!it||it.sold||(pk&&pk.sold)){sold();return;}
+ if(pk)return;
  if(String(it.value===undefined?'':it.value)!==P.value){document.querySelector('.buy').innerHTML='<p class="pr">The price on this one just changed.</p><a class="b m" href="../">See the current price in the shop</a>';}
 }).catch(function(){});
 var c=document.getElementById('cart');if(c)c.addEventListener('click',function(){try{var k='tp-cart-v1',a=JSON.parse(localStorage.getItem(k)||'[]');if(!Array.isArray(a))a=[];if(a.indexOf(P.id)<0)a.push(P.id);localStorage.setItem(k,JSON.stringify(a));}catch(e){}location.href='../';});
@@ -152,15 +155,18 @@ var s=document.getElementById('share');if(s)s.addEventListener('click',function(
 
 def money(v): return f'${v:g}'
 
-def tiles(rows):
+def tiles(rows, price=True):
     return '<ul class="t">' + ''.join(
         f'<li><a href="{r["slug"]}.html"><img loading="lazy" src="../{e(r["it"]["imgs"][0])}" alt="{e(r["t"])}" /><span>{e(r["t"])}</span>'
-        f'<em>{money(r["it"]["value"]) if "value" in r["it"] else "Ask for price"}</em></a></li>' for r in rows) + '</ul>'
+        + (f'<em>{money(r["it"]["value"]) if "value" in r["it"] else "Ask for price"}</em>' if price else '<em></em>') + '</a></li>' for r in rows) + '</ul>'
 
 def main():
     os.makedirs(os.path.join(OUT, 'img'), exist_ok=True)
-    rows, seen = [], {}
-    for it in load():
+    rows, seen, items = [], {}, load()
+    packs = {i['id']: i for i in items if i['cat'] == 'packs'}
+    for it in items:          # a sold pack sells every card in it
+        if it.get('pack') and packs[it['pack']].get('sold'): it['sold'] = True
+    for it in items:
         if it['id'] in SKIP or it['id'] in HOLD: continue
         t = title(it); s = slugify(t); seen[s] = seen.get(s, 0) + 1
         if seen[s] > 1: s += f'-{seen[s]}'
@@ -173,6 +179,8 @@ def main():
         if f[:-4] not in keep: os.remove(os.path.join(OUT, 'img', f))
     open(os.path.join(OUT, 'items.css'), 'w').write(CSS + '\n')
     live = [r for r in rows if not r['it'].get('sold')]
+    shown = [r for r in live if not r['it'].get('pack')]      # packed cards are listed under their pack
+    by_id = {r['it']['id']: r for r in rows}
     feed = []
     for r in rows:
         it, t, url = r['it'], r['t'], r['url']
@@ -181,11 +189,13 @@ def main():
         what = it['cond'] if it['cat'] == 'cards' else it['sub'] + '. ' + it['cond']
         if it['cat'] == 'cards':
             what = f"{it['sub']} card: {it['name']}. Condition: {it['cond']}. Ungraded; you get the card in the photo."
-        price_bit = f"{money(v)} plus ${sh} shipping. " if v is not None and sh else (f"{money(v)}. " if v is not None else '')
+        if it['cat'] == 'packs': what = it['cond'] + ' Cards: ' + '; '.join(it['list']) + '.'
+        price_bit = '' if it.get('pack') else f"{money(v)} plus ${sh} shipping. " if v is not None and sh else (f"{money(v)}. " if v is not None else '')
         desc = (price_bit + what)
         desc = desc if len(desc) <= 158 else desc[:155].rsplit(' ', 1)[0] + '…'
         ld = ''
-        if v is not None:
+        pk = by_id.get(it.get('pack'))
+        if v is not None and not pk:
             offer = {'@type': 'Offer', 'url': url, 'price': f'{v:.2f}', 'priceCurrency': 'USD',
                      'availability': 'https://schema.org/' + ('OutOfStock' if it.get('sold') else 'InStock'),
                      'itemCondition': 'https://schema.org/UsedCondition',
@@ -204,15 +214,19 @@ def main():
             {'@type': 'ListItem', 'position': 2, 'name': 'All items', 'item': BASE},
             {'@type': 'ListItem', 'position': 3, 'name': t}]}
         ld += '<script type="application/ld+json">' + json.dumps(bc, ensure_ascii=False).replace('</', '<\\/') + '</script>\n'
-        pics = ''.join(f'<img src="../{e(x)}" alt="{e(t)}{", photo " + str(n + 1) if n else ""}"{" loading=lazy" if n else ""} />' for n, x in enumerate(it['imgs']))
-        if v is None:
+        shots = it['imgs'][:1] if it['cat'] == 'packs' else it['imgs']
+        pics = ''.join(f'<img src="../{e(x)}" alt="{e(t)}{", photo " + str(n + 1) if n else ""}"{" loading=lazy" if n else ""} />' for n, x in enumerate(shots))
+        if pk:
+            box = f'''<div class="pr"><b>Sold in a pack</b><p>This card comes in the {e(pk['t'])}, {pk['it']['count']} cards for {money(pk['it']['value'])} plus $5 shipping.</p></div>
+<a class="b m" href="{pk['slug']}.html">See the pack</a>'''
+        elif v is None:
             box = f'''<div class="pr"><b>Ask for price</b><p>No price is set on this one yet. Email Joshua and he will name one.</p></div>
 <a class="b m" href="mailto:joshuajdawg0350@gmail.com?subject={quote('J-Dawgs - ' + it['name'])}&amp;body={quote('Hi Joshua, I am interested in the ' + it['name'] + '. What is your price on it?')}">Ask Joshua about this piece</a>'''
         else:
             tot = v + (sh or 0)
             obo = ' or best offer' if it.get('obo') else ''
             sl = f'Plus ${sh} flat shipping in the US: <strong>{money(tot)} total</strong>. Ships same day as ordered.' if sh is not None else 'Shipping is at actual cost, and Joshua tells you the amount before you pay. Local pickup in Springfield, MO is free.'
-            if it['cat'] in SHARED: sl += ' One $5 charge covers all the cards, coins and paper money in the same cart.'
+            if it['cat'] in SHARED: sl += ' One $5 charge covers all the packs, cards, coins and paper money in the same cart.'
             box = f'<div class="pr"><b>{money(v)}</b>{obo}<p>{sl}</p></div>\n'
             if it.get('stripe'): box += f'<a class="b m" href="{e(it["stripe"])}" rel="noopener">Buy now with any card: {money(tot)}</a>\n'
             box += '<button class="b" id="cart" type="button">Add to cart and keep shopping</button>\n'
@@ -221,18 +235,20 @@ def main():
                 ms = quote(f"J-Dawgs order — {it['name']} (${tot:g} paid)"); mb = quote(f"Item: {it['name']}\nTotal paid: ${tot:g}\n\nShip to:\nName: \nStreet address: \nCity, State ZIP: \n")
                 box += f'''<a class="b" href="https://venmo.com/Joshua-Dawson-81?txn=pay&amp;amount={tot:g}&amp;note={note}" rel="noopener">Pay {money(tot)} with Venmo</a>
 <a class="b" href="https://cash.app/$jjdawg0350" rel="noopener">Pay with Cash App ($jjdawg0350)</a>
-<p class="n">Paid with Venmo or Cash App? Those apps don't ask for an address, so <a href="mailto:joshuajdawg0350@gmail.com?subject={ms}&amp;body={mb}">email Joshua where to send it</a>. Card checkout asks for you.</p>'''
+<p class="n">Paid with Venmo or Cash App? Those apps don't ask for an address, so <a href="mailto:joshuajdawg0350@gmail.com?subject={ms}&amp;body={mb}">email Joshua where to send it</a>.{' Card checkout asks for you.' if it.get('stripe') else ''}</p>'''
             else:
                 box += f'<a class="b" href="mailto:joshuajdawg0350@gmail.com?subject={quote("J-Dawgs - " + it["name"])}&amp;body={quote("Hi Joshua, I would like the " + it["name"] + ". Please tell me the shipping cost to: ")}">Ask about shipping or pickup</a>'
         note = f'<h2>Good to know</h2><p>{e(it["note"])}</p>' if it.get('note') else ''
-        rel = [x for x in live if x['g'] == r['g'] and x is not r]
+        rel = [x for x in shown if x['g'] == r['g'] and x is not r] or [x for x in shown if x['it']['cat'] == 'packs']
         k = next((n for n, x in enumerate(live) if x is r), 0) % max(1, len(rel)) if rel else 0
         rel = (rel[k:] + rel[:k])[:6]
         more = f'<h2>More like this</h2>{tiles(rel)}' if rel else ''
+        if it['cat'] == 'packs':
+            more = f"<h2>In this pack ({it['count']} cards)</h2>" + tiles([x for x in rows if x['it'].get('pack') == it['id']], False) + more.replace('More like this', 'More packs')
         val = '' if v is None else f'{v:g}'
         page = head(f'{t} | J-Dawgs Trading Post', desc, url, img, size, ld) + f'''<body data-id="{e(it['id'])}" data-value="{val}" data-sold="{1 if it.get('sold') else 0}">
 {TOP}<main class="w"><p class="cr"><a href="../">Trading Post</a> / <a href="./">All items</a></p>
-<div class="g"><div class="ph{" many" if len(it["imgs"]) > 1 else ""}">{pics}</div>
+<div class="g"><div class="ph{" many" if len(shots) > 1 else ""}">{pics}</div>
 <div><h1>{e(t)}</h1><p class="sub">{e(r['g'][1] + ' card, ungraded' if it['cat'] == 'cards' else it['sub'])}</p>
 <div class="sold">This one has sold. <a href="./">See what's still here</a>.</div>
 <div class="buy">{box}</div>
@@ -244,9 +260,9 @@ def main():
 '''
         open(os.path.join(OUT, r['slug'] + '.html'), 'w', encoding='utf-8').write(page)
         # Google product feed: priced, unsold, flat-rate items; money and coins left out (currency policy).
-        if v is not None and not it.get('sold') and sh is not None and it['cat'] not in ('coins', 'money'):
+        if v is not None and not pk and not it.get('sold') and sh is not None and it['cat'] not in ('coins', 'money'):
             x = lambda s: html.escape(str(s), quote=False)
-            add = ''.join(f'<g:additional_image_link>{x(SITE + "/trading-post/" + i)}</g:additional_image_link>' for i in it['imgs'][1:])
+            add = ''.join(f'<g:additional_image_link>{x(SITE + "/trading-post/" + i)}</g:additional_image_link>' for i in it['imgs'][1:11])
             brand = '<g:brand>Topps</g:brand>' if ' Topps' in it['sub'] and it['cat'] == 'cards' else ''
             feed.append(f'<item><g:id>{x(it["id"])}</g:id><g:title>{x(t[:150])}</g:title><g:description>{x(what[:4900])}</g:description>'
                         f'<g:link>{url}</g:link><g:image_link>{img}</g:image_link>{add}<g:availability>in_stock</g:availability>'
@@ -255,8 +271,8 @@ def main():
                         f'<g:shipping><g:country>US</g:country><g:price>{sh:.2f} USD</g:price></g:shipping></item>')
     # index
     body = ''
-    for g in ['Vintage baseball cards', 'Vintage football cards', 'Newer cards', 'Coins', 'Old paper money', 'Collectibles, art and vintage finds']:
-        rs = [r for r in live if r['g'][0] == g]
+    for g in ['Card packs', 'Vintage baseball cards', 'Vintage football cards', 'Newer cards', 'Coins', 'Old paper money', 'Collectibles, art and vintage finds']:
+        rs = [r for r in shown if r['g'][0] == g]
         if not rs: continue
         body += f'<h2 id="{slugify(g)}">{g} ({len(rs)})</h2>'
         subs = sorted({r['g'][1] for r in rs})
@@ -264,15 +280,15 @@ def main():
             q = [r for r in rs if r['g'][1] == s]
             body += (f'<h3>{e(s)}</h3>' if s else '') + tiles(q)
     first = next(r for r in live if r['it']['id'] == 'card-1') if any(r['it']['id'] == 'card-1' for r in live) else live[0]
-    il = {'@context': 'https://schema.org', '@type': 'ItemList', 'name': 'J-Dawgs Trading Post items', 'numberOfItems': len(live),
-          'itemListElement': [{'@type': 'ListItem', 'position': n + 1, 'url': r['url']} for n, r in enumerate(live)]}
+    il = {'@context': 'https://schema.org', '@type': 'ItemList', 'name': 'J-Dawgs Trading Post items', 'numberOfItems': len(shown),
+          'itemListElement': [{'@type': 'ListItem', 'position': n + 1, 'url': r['url']} for n, r in enumerate(shown)]}
     d = 'Vintage 1960s Topps baseball cards, coins, old paper money and collectibles for sale in Springfield, Missouri. Real photos of every item. Ships in the US or pick up locally.'
     ix = head('Vintage Cards, Coins and Collectibles for Sale | J-Dawgs Trading Post', d, BASE, BASE + 'img/' + first['slug'] + '.jpg', Image.open(os.path.join(OUT, 'img', first['slug'] + '.jpg')).size)
     ix = ix.replace('</head>', '<script type="application/ld+json">' + json.dumps(il) + '</script>\n</head>')
     ix += f'''<body>
 {TOP.replace('<a href="./">All items</a>', '<a href="../">Full shop and cart</a>')}<main class="w"><p class="cr"><a href="../">Trading Post</a> / All items</p>
 <h1>Vintage cards, coins and collectibles for sale</h1>
-<p class="sub">Every photo is the actual item. Cards, coins and paper money ship for one flat $5, or pick up in Springfield, Missouri.</p>
+<p class="sub">Every photo is the actual item. Card packs, cards, coins and paper money ship for one flat $5, or pick up in Springfield, Missouri.</p>
 {body}</main>
 {FOOT}</body>
 </html>
@@ -286,6 +302,6 @@ def main():
     t = re.sub(r'  <!-- trading-post items -->.*?<!-- /trading-post items -->\n', '', t, flags=re.S)
     blk = '  <!-- trading-post items -->\n' + ''.join(f'  <url><loc>{u}</loc></url>\n' for u in [BASE] + [r['url'] for r in live]) + '  <!-- /trading-post items -->\n'
     open(sm, 'w', encoding='utf-8').write(t.replace('</urlset>', blk + '</urlset>'))
-    print(len(rows), 'pages,', len(live), 'for sale,', len(feed), 'in the Google feed')
+    print(len(rows), 'pages,', len(shown), 'things for sale,', len(feed), 'in the Google feed')
 
 if __name__ == '__main__': main()
