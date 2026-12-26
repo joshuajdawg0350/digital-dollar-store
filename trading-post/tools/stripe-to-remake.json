@@ -1,0 +1,96 @@
+{
+ "note": "Prices changed Dec 26 2026. Each old Stripe link charges the old amount: make a new link at the new price plus shipping, put it in DATA as \"stripe\", update the tp-checkout price list, remove \"cardoff\", and turn off the old link in Stripe.",
+ "items": [
+  {
+   "id": "valet",
+   "name": "Esquire Shoe Valet De Luxe",
+   "new_price": 35,
+   "old_link": "https://buy.stripe.com/00w6oHe4Fc2w8S94KV3ks03",
+   "old_price": 60
+  },
+  {
+   "id": "coin-eisenhower-lot20",
+   "name": "Eisenhower Dollars \u2014 Lot of 20, Mixed Dates (1971\u20131978) \u00b7 Unsearched",
+   "new_price": 35,
+   "old_link": "https://buy.stripe.com/4gM3cvd0BaYs6K11yJ3ks0R",
+   "old_price": 50
+  },
+  {
+   "id": "coin-ike-bicentennial-lot5",
+   "name": "Bicentennial Eisenhower Dollars \u2014 Lot of 5 (1776\u20131976) \u00b7 Unsearched",
+   "new_price": 10,
+   "old_link": "https://buy.stripe.com/00w7sLgcNc2wect3GR3ks0P",
+   "old_price": 15
+  },
+  {
+   "id": "coin-washington-quarters-1965-lot10",
+   "name": "Washington Quarters 1965 \u2014 Lot of 10 \u00b7 Unsearched",
+   "new_price": 4,
+   "old_link": "https://buy.stripe.com/8x214nf8J9UogkBgtD3ks0Y",
+   "old_price": 8
+  },
+  {
+   "id": "coin-wheat-pennies-lot60",
+   "name": "Lincoln Wheat Pennies \u2014 Lot of 60 \u00b7 Unsearched",
+   "new_price": 8,
+   "old_link": "https://buy.stripe.com/cNi6oH8KlgiMgkB3GR3ks0V",
+   "old_price": 18
+  },
+  {
+   "id": "coin-buffalo-nickels-lot6",
+   "name": "Buffalo Nickels \u2014 Lot of 6 \u00b7 Unsearched",
+   "new_price": 6,
+   "old_link": "https://buy.stripe.com/aFa7sL2lXeaE8S9fpz3ks0W",
+   "old_price": 10
+  },
+  {
+   "id": "coin-liberia-2003",
+   "name": "2003 Liberia $10 Coin \u2014 George W. Bush, 43rd President",
+   "new_price": 5,
+   "old_link": "https://buy.stripe.com/14A5kDe4F1nSc4lcdn3ks3t",
+   "old_price": 10
+  },
+  {
+   "id": "polaroid-onestep-boxed",
+   "name": "Polaroid OneStep CloseUp 600 Camera \u2014 In Its Original Box",
+   "new_price": 40,
+   "old_link": "https://buy.stripe.com/eVq7sLe4F5E8d8p4KV3ks3q",
+   "old_price": 50
+  },
+  {
+   "id": "vintage-brass-blowtorch",
+   "name": "Vintage Brass Blowtorch \u2014 Gasoline Era, Untested",
+   "new_price": 25,
+   "old_link": "https://buy.stripe.com/5kQ28r2lX0jO4BT1yJ3ks3l",
+   "old_price": 35
+  },
+  {
+   "id": "star-wars-puzzle-panorama-tin",
+   "name": "Star Wars Puzzle Panorama \u2014 Collector Tin, 3 Puzzles (Cardinal)",
+   "new_price": 8,
+   "old_link": "https://buy.stripe.com/8x228rbWx9Uo4BT4KV3ks3s",
+   "old_price": 15
+  },
+  {
+   "id": "beani",
+   "name": "Ty Beanie Babies \"Beani\" the Cat (2000) \u2014 Gray Long-Haired Plush with Hang Tag",
+   "new_price": 6,
+   "old_link": "https://buy.stripe.com/8x28wPe4F0jO5FX1yJ3ks08",
+   "old_price": 10
+  },
+  {
+   "id": "jake-drake",
+   "name": "Ty Beanie Babies \"Jake\" the Drake (1997) \u2014 Mallard Duck Plush with Hang Tag",
+   "new_price": 6,
+   "old_link": "https://buy.stripe.com/fZu5kD4u59Uoc4l2CN3ks0c",
+   "old_price": 10
+  },
+  {
+   "id": "supergirl",
+   "name": "Supergirl \u2014 American Honda Safety Belt Promo Comic (1984)",
+   "new_price": 5,
+   "old_link": "https://buy.stripe.com/6oUfZhaSteaEectb9j3ks0G",
+   "old_price": 7
+  }
+ ]
+}
