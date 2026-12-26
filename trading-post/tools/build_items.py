@@ -244,7 +244,7 @@ def main():
         rel = (rel[k:] + rel[:k])[:6]
         more = f'<h2>More like this</h2>{tiles(rel)}' if rel else ''
         if it['cat'] == 'packs':
-            more = f"<h2>In this pack ({it['count']} cards)</h2>" + tiles([x for x in rows if x['it'].get('pack') == it['id']], False) + more.replace('More like this', 'More packs')
+            more = f"<h2>In this pack ({it['count']} cards)</h2><ul>" + ''.join(f'<li>{e(x)}</li>' for x in it['list']) + '</ul>' + tiles([x for x in rows if x['it'].get('pack') == it['id']], False) + more.replace('More like this', 'More packs')
         val = '' if v is None else f'{v:g}'
         page = head(f'{t} | J-Dawgs Trading Post', desc, url, img, size, ld) + f'''<body data-id="{e(it['id'])}" data-value="{val}" data-sold="{1 if it.get('sold') else 0}">
 {TOP}<main class="w"><p class="cr"><a href="../">Trading Post</a> / <a href="./">All items</a></p>
