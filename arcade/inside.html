@@ -52,9 +52,21 @@
     }).catch(function(){}));
     var pt = qs.get("pass");
     if (pt && pt !== "1" && window.crypto && crypto.subtle) jobs.push(sha(pt).then(function(hex){
-      if (hex === GHASH) {
+      // Individual guest voucher. Keep the first activation time on this browser.
+      var voucher = hex === "087cd01bce69c9073973a876d21e221b4a3b3cb3ebe3e236f50b1a16557b8320";
+      if (hex === GHASH || voucher) {
         try {
           var until = Date.now() + 24 * 3600 * 1000;
+          if (voucher) {
+            var key = "dds_first_until_" + hex;
+            var firstUntil = Number(localStorage.getItem(key));
+            if (!firstUntil) localStorage.setItem(key, String(until));
+            else until = firstUntil;
+            if (until <= Date.now()) return;
+            until = Math.max(until, Number(localStorage.getItem("dds_guest_until")) || 0);
+            var paidUntil = Number(localStorage.getItem("hcArcadePassUntil")) || 0;
+            if (paidUntil > until) return;
+          }
           localStorage.setItem("dds_guest_until", String(until));
           localStorage.setItem("hcArcadePassUntil", String(until));
         } catch (e) {}
