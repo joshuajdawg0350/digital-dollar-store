@@ -69,7 +69,9 @@
           }
           localStorage.setItem("dds_guest_until", String(until));
           localStorage.setItem("hcArcadePassUntil", String(until));
-        } catch (e) {}
+        } catch (e) {
+          if (voucher) document.documentElement.classList.add("dds-guest-storage-error");
+        }
       }
     }).catch(function(){}));
     if (jobs.length) Promise.all(jobs).then(function(){
@@ -240,6 +242,8 @@
   footer{margin-top:3rem;border-top:1px solid var(--line);padding:1.6rem 1.1rem 2.4rem;text-align:center;color:var(--muted)}
 
   /* ---------- owner / guest: no pay surfaces at all ---------- */
+  #guestStorageHelp, html.dds-guest-storage-error #passLocked, html.dds-guest-storage-error #passExpired{display:none!important}
+  html.dds-guest-storage-error #guestStorageHelp{display:block!important}
   html.dds-owner #passPanel, html.dds-guest #passPanel,
   html.dds-owner #dds-cart-bar, html.dds-guest #dds-cart-bar{display:none!important}
 
@@ -372,6 +376,7 @@
 
   <!-- ================= DAY PASS ================= -->
   <section class="pass" id="passPanel" aria-label="Arcade day pass">
+    <p id="guestStorageHelp" role="alert">Your browser couldn't save your free pass. Please don't pay again. Allow site storage and reopen the link from your email.</p>
     <div id="passLocked">
       <p class="price-line">$1 DAY PASS <span class="red">— 24 HOURS</span></p>
       <p>One dollar opens the whole room for a full day: every game below, as much as you can play.
