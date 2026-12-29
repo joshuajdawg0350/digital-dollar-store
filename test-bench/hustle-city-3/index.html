@@ -23434,6 +23434,7 @@ function resumeSession(){
  }
  if(typeof r.follow==='boolean')En=r.follow;
  B.forEach((car,i)=>{let p=r.cars?.[i];if(pair(p)){car.position.set(p[0],0,p[1]);car.rotation.y=p[2]||0}});
+ clearDeparture(r);
  On.forEach((o,i)=>{const c=r.crew?.[i];if(pair(c))Di(o,...c)});
  if(Array.isArray(r.job?.route)&&r.job.route.length&&r.job.route.every(x=>x&&pair([x.x,x.z]))&&Number.isFinite(r.job.left))Ne=r.job,Ne.route=Ne.route.map(x=>x.name===Zi.name?Zi:x);
  if(S.street.chase){
@@ -23939,7 +23940,16 @@ const savedLabels=new WeakMap(),dropSize=new Sn(.008,.191,.008),lampFocus=new Sn
     litPool.length=j;return litPool
   }
 
+  function clearDeparture(saved){
+    for(const [id,x,z,slot] of [[28,5.61,-24,24],[42,53.61,24,-24],[20,-42.39,72,120]]){
+      const car=B[id];
+      if(saved?.car===id||S.unlockedCars.includes(String(id))||Hi(car.position.x-x,car.position.z-z)>5)continue;
+      const location=clearRideSpot(car,165,slot,0);
+      if(location)car.position.set(location.x,0,location.z)
+    }
+  }
   initFootways();
+  clearDeparture(null);
   for(const [id,xp,zp] of bays){if(id<0)continue;const car=B[id];car.position.set(xp,0,zp);car.rotation.y=zp>0?Ke:0}
   indexStreets();
   for(const car of newRides){
