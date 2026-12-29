@@ -49,8 +49,19 @@ void main(){vec3 o=aP*.0001220703125;vec3 n=vec3(aN,1.-abs(aN.x)-abs(aN.y));if(n
  vGT=normalize(mat3(M)*(vA.x>.5?vec3(0.,0.,1.):vec3(1.,0.,0.)));
  vGB=normalize(mat3(M)*(vA.y>.5?vec3(0.,0.,1.):vec3(0.,1.,0.)));
  gl_Position=uVP*w;}`;
-const gearFS=`${V.FRAME}in vec3 vW,vN,vO,vR;in vec2 vU;in vec4 vC;flat in vec3 vA,vGT,vGB;out vec4 o;flat in vec2 vTag;uniform sampler2D uGear,uFinish,uMarks;uniform float uGun;uniform float uFar,uFade;uniform vec4 uTint;uniform vec3 uHole;
+const gearFS=`${V.FRAME}in vec3 vW,vN,vO,vR;in vec2 vU;in vec4 vC;flat in vec3 vA,vGT,vGB;out vec4 o;flat in vec2 vTag;uniform sampler2D uGear,uFinish,uMarks,uLocalRay;uniform float uGun;uniform float uFar,uFade;uniform vec4 uTint;uniform vec3 uHole;
 ${V.TONE}${V.LIGHT}${SHADE}
+vec3 localReflection(vec3 d,float rough){
+ vec3 remote=envAt(d,.45+rough*2.9);
+#if SPEC
+ vec2 uv=vec2(atan(d.x,d.z)*.159154943,asin(clamp(d.y,-1.,1.))*.318309886)+.5;
+ vec4 nearHit=textureLod(uLocalRay,uv,rough*2.85);
+ vec3 energy=nearHit.rgb/max(vec3(.012),nearHit.a-nearHit.rgb);
+ return mix(remote,energy,nearHit.a*(.83-.3*rough));
+#else
+ return remote;
+#endif
+}
 void main(){if(uHole.z>0.&&distance(gl_FragCoord.xy,uHole.xy)<uHole.z)discard;${DITHER}
  vec3 N=normalize(vN),V=normalize(cam.xyz-vW),n=N,al=vC.rgb;float ao,we,ro=vR.x,me=vR.y;
  if(uFar>.5){ao=vU.x;we=vU.y*.5;}else{ao=vTag.x>=98.?.94:texture(uGear,vU).r;
@@ -136,11 +147,11 @@ void main(){if(uHole.z>0.&&distance(gl_FragCoord.xy,uHole.xy)<uHole.z)discard;${
   if(glassPart){
    float fresnel=.054+.946*pow(1.-cosV,5.);
    vec3 film=mix(vec3(.065,.28,.31),vec3(.27,.11,.44),.5+.5*cos(13.*cosV));
-   vec3 highlight=min(envAt(ray,.55),vec3(2.5));
+   vec3 highlight=min(localReflection(ray,.095),vec3(2.5));
    c=mix(c,film*(.14+.39*fresnel)+highlight*(.13+.58*fresnel)+vec3(.054,.136,.17)*pow(max(ray.y,0.),4.),detail);
   }else if(glint>.001){
    vec3 T=vA.x>.5?vGT:vGB;
-   vec3 reflected=min(envAt(ray,1.+ro*2.),vec3(2.8));
+   vec3 reflected=min(localReflection(ray,ro),vec3(2.8));
    float brush=1.-smoothstep(.035,.39,abs(dot(ray-lightD,T)));
    float lobe=pow(max(dot(ray,lightD),.0),8.)*(.28+.72*brush);
    vec3 tint=mix(vec3(.83,.93,1.),normalize(max(al,.002))*1.6,.55);
@@ -515,12 +526,12 @@ function setup(){
 }
 function tile(n,f,oct,seed){return V.noiseField(n,f,oct,seed,true,.55)}
 function programs(api,U){U.gear=api.prog(gearVS,gearFS,{},'gear');U.gearDepth=api.prog(rigidDepthVS,'void main(){}',{},'gearDepth');U.skin=api.prog(skinVS,skinFS,{},'skin');U.far=api.prog(farVS,farFS,{},'far');U.skinDepth=api.prog(skinDepthVS,'void main(){}',{},'skinDepth');U.ghost=api.prog(farVS,ghostFS,{},'ghost');U.ret=api.prog(retVS,retFS,{},'ret')}
-Object.assign(V.SLOT,{uFinish:14,uMarks:15,uMat:11,uGear:12,uGrain:13,uCC:9,uCN:10,uCM:14});
+Object.assign(V.SLOT,{uLocalRay:9,uFinish:14,uMarks:15,uMat:11,uGear:12,uGrain:13,uCC:9,uCN:10,uCM:14});
 hooks.init.push({load,setup,programs});
 // ------------------------------------------------------------------ drawing rigid gear
 const prb=new Float32Array(7),pm=new Float32Array(128),partMatrix=new Float32Array(16);
 function light(q,x,y,z){V.probe(x,y,z,prb);gl.uniform3f(q.uAmb,prb[0],prb[1],prb[2]);gl.uniform3f(q.uAmbD,prb[3],prb[4],prb[5])}
-function begin(vp){const q=V.use(V.U.p.gear);V.bind(11,G.mat);V.bind(12,G.gear);V.bind(14,G.finish);V.bind(15,G.marks);V.bind(13,G.grain);gl.uniformMatrix4fv(q.uVP,false,vp);gl.uniform4f(q.uTint,0,0,0,0);gl.uniform1f(q.uFade,1);gl.uniform1f(q.uGlow,1);gl.uniform3f(q.uHole,0,0,0);gl.bindVertexArray(G.vao);return q}
+function begin(vp){const q=V.use(V.U.p.gear);if(q.uLocalRay)V.bind(9,V.U.nearMap||V.U.wet);V.bind(11,G.mat);V.bind(12,G.gear);V.bind(14,G.finish);V.bind(15,G.marks);V.bind(13,G.grain);gl.uniformMatrix4fv(q.uVP,false,vp);gl.uniform4f(q.uTint,0,0,0,0);gl.uniform1f(q.uFade,1);gl.uniform1f(q.uGlow,1);gl.uniform3f(q.uHole,0,0,0);gl.bindVertexArray(G.vao);return q}
 // o: far (use the light model), parts {k: matrix, or null to hide}
 function draw(q,name,world,o={}){const m=gear[name];if(!m)return;const L=o.far&&m.l?m.l:m.p;if(q.uFar)gl.uniform1f(q.uFar,o.far&&m.l?1:0);
  if(q.uGun)gl.uniform1f(q.uGun,m.gun??-1);for(let k=0;k<8;k++)pm.set(o.parts&&o.parts[k]?mul(world,o.parts[k],partMatrix):world,k*16);gl.uniformMatrix4fv(q.uPart,false,pm);

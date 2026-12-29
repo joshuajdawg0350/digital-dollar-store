@@ -89,11 +89,29 @@ float moonlit(vec3 p,vec3 n){
  bias.z-=.105+.19*slope;
  if(any(lessThan(q,vec3(.003)))||any(greaterThan(q,vec3(.997))))return 1.;
  // Keep fine contact detail on moving bodies using the smaller kernel.
- float s=penumbra(uSh,q+bias/float(SMSIZE),float(SMSIZE));
+ vec3 sun=q+bias/float(SMSIZE);
+ float s=penumbra(uSh,sun,float(SMSIZE));
+#if MOONTAPS>4
+ // Compare at two depths along the moon ray. Near contacts retain the fine tent.
+ // The orthographic light volume spans 128 m. Widen only the separated edges.
+ if(s>.002&&s<.998){
+  vec2 v=vec2(1.28/float(SMSIZE),0.);
+  vec3 tap=sun-vec3(0.,0.,.48/128.);
+  float blocked=1.-.25*(texture(uSh,tap+vec3(v,0.))+texture(uSh,tap-vec3(v,0.))
+                       +texture(uSh,tap+vec3(v.yx,0.))+texture(uSh,tap-vec3(v.yx,0.)));
+  float wide=clamp(blocked/max(.18,1.-s),0.,1.);
+  vec2 r=vec2(1.84,1.09)/float(SMSIZE);
+  vec2 a=vec2(-r.y,r.x);
+  float soft=.25*(texture(uSh,sun+vec3(r,0.))+texture(uSh,sun-vec3(r,0.))
+                   +texture(uSh,sun+vec3(a,0.))+texture(uSh,sun-vec3(a,0.)));
+  s=mix(s,soft,.48*wide);
+ }
+#endif
  if(s<.001)return 0.;
  vec3 r=q+bias/float(DMSIZE);
 #if MOONTAPS>1
- vec2 e=vec2(.69/float(DMSIZE),0.);
+ // Keep penumbra width comparable in world space on the moving shadow map.
+ vec2 e=vec2(clamp(.99*float(DMSIZE)/float(SMSIZE),.47,.76)/float(DMSIZE),0.);
  float t=.25*(texture(uShD,r+vec3(e+e.yx,0.))+texture(uShD,r+vec3(e-e.yx,0.))+
               texture(uShD,r-vec3(e+e.yx,0.))+texture(uShD,r-vec3(e-e.yx,0.)));
 #else
@@ -111,9 +129,23 @@ vec3 diffuseLight(float nl,float tissue){
  float through=pow(max(-nl,0.),3.)*mix(.018,.34,max(0.,tissue-1.));
  return mix(vec3(lambert),mix(vec3(lambert),diffuse,.58)+vec3(1.,.21,.078)*through,min(tissue,1.));
 }
-float occ(vec4 a,float r,float s){float o=step(a.x+.03,r)*smoothstep(-.012,.012,a.y-s);float b=step(a.z+.03,r)*smoothstep(-.012,.012,a.w-s);return 1.-max(o,b);}
+float blocker(vec2 b,float r,float s){
+ float gap=r-b.x;
+ float width=.006+.024*clamp(gap/max(.4,b.x),0.,1.);
+ return smoothstep(.012,.079,gap)*smoothstep(-width,width,b.y-s);
+}
+float occ(vec4 a,float r,float s){return 1.-max(blocker(a.xy,r,s),blocker(a.zw,r,s));}
 float polar(int i,vec3 p,vec3 d){float row=Lc[i].w;if(row<0.)return 1.;vec2 h=-d.xz;float r=max(length(h),.02),a=atan(h.x,h.y)*81.4873309+512.;int k=int(a);float f=fract(a),s=(p.y-Lp[i].y)/r;
- return mix(occ(texelFetch(uPolar,ivec2(k&511,int(row)),0),r,s),occ(texelFetch(uPolar,ivec2((k+1)&511,int(row)),0),r,s),f);}
+ float b=occ(texelFetch(uPolar,ivec2(k&511,int(row)),0),r,s);
+ float c=occ(texelFetch(uPolar,ivec2((k+1)&511,int(row)),0),r,s);
+#if MOONTAPS>1
+ float a0=occ(texelFetch(uPolar,ivec2((k-1)&511,int(row)),0),r,s);
+ float d0=occ(texelFetch(uPolar,ivec2((k+2)&511,int(row)),0),r,s);
+ return .25*mix(a0+2.*b+c,b+2.*c+d0,f);
+#else
+ return mix(b,c,f);
+#endif
+}
 void live(vec3 p,vec3 n,vec3 V,float ro,inout vec3 E,inout vec3 S,float tissue){int k=int(misc.x);
  for(int i=0;i<LIGHTS;i++){if(i>=k)break;vec3 d=Lp[i].xyz-p;float r2=dot(d,d),R=Lp[i].w;if(r2>R*R)continue;float r=sqrt(r2);vec3 l=d/max(r,.001);float nl=dot(n,l);if(nl<=0.&&tissue<=0.)continue;float w=1.-r2/(R*R);vec3 c=Lc[i].rgb*(w*w/(r2+.8)*polar(i,p,d));E+=c*diffuseLight(nl,tissue);c*=max(0.,nl);
 #if SPEC
@@ -371,8 +403,9 @@ const depthVS=`layout(location=0) in vec4 aP;uniform mat4 uM;void main(){gl_Posi
 const nilFS=`void main(){}`;
 const fullVS=`out vec2 v;void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);v=p*.5+.5;gl_Position=vec4(p,0.,1.);}`;
 const skyVS=`${FRAME}uniform mat4 uInv;out vec3 vD;void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);vec4 a=uInv*vec4(p,1.,1.);vD=a.xyz/a.w-cam.xyz;gl_Position=vec4(p,.99999,1.);}`;
-const skyFS=`${FRAME}in vec3 vD;out vec4 o;uniform sampler2D uSky,uMoon,uVapor;uniform float uSkyA;${TONE}
-// Project the moving cloud layer in world space. Starlight stays fixed as the vapor moves.
+// A linear radiance panorama, logarithmically encoded to retain highlights on
+// WebGL 2 devices without float render targets. Each channel stores 0..15.94.
+const panoramaFS=`${FRAME}in vec2 v;out vec4 o;uniform sampler2D uSky,uMoon,uVapor;uniform float uSkyA;
 float stars(vec3 d){
  vec2 p=d.xz*(82./max(.6,1.+d.y)),id=floor(p);
  vec3 h=fract(id.xyx*vec3(.1031,.1030,.0973));h+=dot(h,h.yzx+33.33);
@@ -382,25 +415,54 @@ float stars(vec3 d){
  return smoothstep(.959,1.,j.z)*exp2(-dot(q,q))*min(1.,.116/pixel);
 }
 void main(){
- vec3 d=normalize(vD);
+ float lon=(v.x-.5)*6.28318530718,lat=(v.y-.5)*3.14159265359;
+ vec3 d=vec3(sin(lon)*cos(lat),sin(lat),cos(lon)*cos(lat));
  float el=asin(clamp(d.y,-1.,1.)),az=atan(d.x,d.z),m=clamp(dot(d,moon.xyz),0.,1.);
  float up=smoothstep(.035,.30,d.y),nearMoon=m*m*m;
  float horizon=1.-smoothstep(-.04,.21,d.y);
  // Offset azimuth and attenuate the duplicate bright patch on the back of the panorama.
  float opposite=1.-smoothstep(-.55,.42,dot(d.xz,moon.xz));
- float u=az*.15915494+uSkyA+.039*opposite*sin(3.*el+1.1)+.0018*sin(cam.w*.024)*up;
- float v=(1.570796-el)*.58465+.109*up*(1.-smoothstep(.74,.995,d.y));
- vec3 plate=textureLod(uSky,vec2(u,clamp(v,.004,.996)),.15).rgb;
- vec3 raw=plate*plate;
+ float u=az*.15915494+uSkyA+.039*opposite*sin(3.*el+1.1);
+ float row=(1.570796-el)*.58465+.109*up*(1.-smoothstep(.74,.995,d.y));
+ vec3 plate=textureLod(uSky,vec2(u,clamp(row,.004,.996)),.15).rgb;
+ // Decode the art layer before adding light. The panorama supplies cloud structure.
+ vec3 raw=mix(plate/12.92,pow((plate+.055)/1.055,vec3(2.4)),step(vec3(.04045),plate));
  float peak=max(raw.b,max(raw.g,raw.r));
- vec3 c=raw*(.66+.24*nearMoon)/(1.+peak*(1.16+opposite*7.));
+ vec3 c=raw*(.73+.45*nearMoon)/(1.+peak*(.64+opposite*7.));
  c*=vec3(1.15,1.03,.95);
  vec3 dusk=mix(vec3(.068,.047,.068),vec3(.004,.009,.026),smoothstep(-.03,.40,d.y));
  c+=dusk*mix(.68,1.,opposite);
  c=mix(c,vec3(.004,.009,.026),smoothstep(.88,.995,d.y));
- float shine=pow(m,46.)+.52*pow(m,460.);
+ float shine=pow(m,39.)+.78*pow(m,334.)+1.24*pow(m,860.);
  vec3 beam=vec3(.083,.132,.182)*shine;
  c+=beam;
+ float clearSky=up*(1.-smoothstep(.044,.27,peak))*(1.-smoothstep(.78,.985,m));
+ c+=vec3(.62,.79,1.)*stars(d)*clearSky*1.46;
+ // Resolve the lunar texture separately from the halo, preserving its dark maria.
+ vec3 mr=normalize(cross(vec3(0.,1.,0.),moon.xyz)),mu=cross(moon.xyz,mr);
+ vec2 q=vec2(dot(d,mr),dot(d,mu))/.074;
+ float radius=length(q),aa=max(.005,fwidth(radius)*.94);
+ if(m>.985&&radius<1.08){
+  vec3 disk=textureLod(uMoon,q*vec2(.418,-.418)+.5,0.).rgb;
+  float l=dot(disk,vec3(.24,.66,.1));
+  float rock=textureLod(uVapor,q*.28+.55,0.).r;
+  float light=.275+.99*smoothstep(.71,.995,l)+.32*(rock-.52)+1.54*pow(l,22.);
+  light*=1.-.26*smoothstep(.54,.92,-q.x+.22*q.y);
+  vec3 moonlight=vec3(.70,.89,1.)*light*(1.-.17*smoothstep(.72,.96,radius));
+  c=mix(c,moonlight,1.-smoothstep(.9-aa,.9+aa,radius));
+ }
+ c=mix(c,fogC.rgb*(1.+1.15*nearMoon)+vec3(.012,.003,.002),horizon*.6);
+ c=mix(vec3(.009,.012,.022),c,smoothstep(-.34,.0,d.y));
+ o=vec4(log2(1.+16.*max(c,vec3(0.)))/8.,1.);
+}`;
+const skyFS=`${FRAME}in vec3 vD;out vec4 o;uniform sampler2D uSky,uVapor;${TONE}
+void main(){
+ vec3 d=normalize(vD);
+ vec2 uv=vec2(atan(d.x,d.z)*.159154943,asin(clamp(d.y,-1.,1.))*.318309886)+.5;
+ vec3 c=(exp2(8.*textureLod(uSky,uv,0.).rgb)-1.)/16.;
+ float m=clamp(dot(d,moon.xyz),0.,1.),nearMoon=m*m*m;
+ float up=smoothstep(.035,.30,d.y),opposite=1.-smoothstep(-.55,.42,dot(d.xz,moon.xz));
+ vec3 beam=vec3(.083,.132,.182)*(pow(m,46.)+.52*pow(m,460.));
  vec2 sky=d.xz/max(.14,d.y+.13)*.154;
  vec2 flow=sky+vec2(.0019,.00065)*cam.w+vec2(.34,.52);
  float cloud=texture(uVapor,flow).r;
@@ -409,24 +471,9 @@ void main(){
 #endif
  float dense=smoothstep(.42,.71,cloud)*up;
  float edge=clamp(cloud-texture(uVapor,flow+moon.xz*.021).r,0.,.4);
- float clearSky=up*(1.-smoothstep(.044,.27,peak))*(1.-smoothstep(.78,.985,m));
- c+=vec3(.62,.79,1.)*stars(d)*clearSky*.5;
- // Resolve the lunar texture separately from the halo, preserving its dark maria.
- vec3 mr=normalize(cross(vec3(0.,1.,0.),moon.xyz)),mu=cross(moon.xyz,mr);
- vec2 q=vec2(dot(d,mr),dot(d,mu))/.074;
- float radius=length(q),aa=max(.005,fwidth(radius)*.65);
- if(m>.985&&radius<1.08){
-  vec3 disk=textureLod(uMoon,q*vec2(.464,-.464)+.5,0.).rgb;
-  float l=dot(disk,vec3(.24,.66,.1));
-  float rock=textureLod(uVapor,q*.28+.55,0.).r;
-  float light=.265+.57*smoothstep(.69,.993,l)+.225*(rock-.52);
-  light*=1.-.26*smoothstep(.54,.92,-q.x+.22*q.y);
-  vec3 moonlight=vec3(.70,.89,1.)*light*(1.-.17*smoothstep(.72,.96,radius));
-  c=mix(c,moonlight,1.-smoothstep(.9-aa,.9+aa,radius));
- }
- vec3 vapor=vec3(.011,.022,.049)+vec3(.15,.24,.38)*edge*(.44+nearMoon*1.8)+beam*.57;
- c=mix(c,vapor,dense*(.40+.08*opposite));
- c=mix(c,fogC.rgb*(1.+1.15*nearMoon)+vec3(.012,.003,.002),horizon*.64);
+ // Forward scattering at cloud edges, with extinction over the bright lunar disk.
+ vec3 vapor=vec3(.011,.022,.049)+vec3(.15,.24,.38)*edge*(.44+nearMoon*2.1)+beam*.63;
+ c=mix(c,vapor,dense*(.45+.09*opposite));
 #if LITE
  o=vec4(c/(1.+c),1.);
 #else
@@ -471,11 +518,23 @@ vec3 screenReflection(vec3 color,vec2 p,float mask){
   vec2 edge=min(uv,1.-uv);float border=min(edge.x,edge.y);
   if(border<=.005)break;
   vec2 at=uView.xy+uv*uView.zw;
-  float gap=hit.z-sceneZ(at);
+  float gap=hit.z-sceneZ(safeUV(at));
   if(gap>0.){
-   if(gap>t-prev+.12)break;
-   float weight=(1.-smoothstep(.04,t-prev+.14,gap))*smoothstep(.01,.09,border)*(1.-smoothstep(6.,10.,t*(pane?.364:1.)));
-   vec3 refl=textureLod(uT,safeUV(at),0.).rgb;
+   // Bracket the first crossing, then reject discontinuities at foreground silhouettes.
+   float lo=prev,hi=t;
+   for(int j=0;j<4;j++){
+    float mid=(lo+hi)*.5;vec3 p1=start+ray*mid;
+    vec2 tc=safeUV(uView.xy+(.5+uProj.xy*p1.xy/p1.z)*uView.zw);
+    if(p1.z>sceneZ(tc))hi=mid;else lo=mid;
+   }
+   hit=start+ray*hi;
+   uv=.5+uProj.xy*hit.xy/hit.z;
+   at=safeUV(uView.xy+uv*uView.zw);
+   float z=sceneZ(at),diff=hit.z-z;
+   float thickness=.045+.004*z+(hi-lo)*abs(ray.z);
+   if(z<.10||hi<.105||diff<-.001||diff>thickness)break;
+   float weight=(1.-smoothstep(thickness*.23,thickness,diff))*smoothstep(.01,.09,border)*(1.-smoothstep(6.,10.,hi*(pane?.364:1.)));
+   vec3 refl=textureLod(uT,at,0.).rgb;
    return mix(color,refl,(pane?.34:.105)*mask*weight);
   }
   prev=t;
@@ -723,6 +782,65 @@ const mesh=(()=>{let grid=null;const S=1,O=26,NX=52,NY=7;
 const probeHeights=[.35,1.05,1.75,3.1];
 function probe(x,y,z,o){const P=A.probes,fx=clamp(x+24,0,47.999),fz=clamp(z+24,0,47.999),H=probeHeights;let j=0;while(j<2&&y>H[j+1])j++;const fy=clamp((y-H[j])/(H[j+1]-H[j]),0,1),xi=fx|0,zi=fz|0,a=fx-xi,b=fz-zi;for(let k=0;k<7;k++)o[k]=0;
  for(let q=0;q<8;q++){const X=xi+(q&1),Z=zi+(q>>1&1),J=j+(q>>2),w=((q&1)?a:1-a)*((q&2)?b:1-b)*((q&4)?fy:1-fy);if(w<=0)continue;const i=((J*49+Z)*49+X)*7;for(let k=0;k<3;k++){const c=P[i+k]/255;o[k]+=c*c*c*6*w;o[3+k]+=(P[i+3+k]/127.5-1)*w}o[6]+=P[i+6]/255*w}return o}
+// A local 360 degree reflection field. Cast primary and moon visibility rays
+// against the district solids, even for objects behind the player or off screen.
+// Premultiply by coverage so open rays filter smoothly into the HDR environment.
+const reflectance=[[.29,.31,.34],[.40,.18,.12],[.26,.32,.39],[.22,.34,.46],[.16,.18,.22]];
+function rayField(w){
+ const h=w>>1,dir=new Float32Array(w*h*3);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const a=((x+.5)/w-.5)*Math.PI*2,b=((y+.5)/h-.5)*Math.PI,j=(y*w+x)*3;
+  dir[j]=Math.sin(a)*Math.cos(b);dir[j+1]=Math.sin(b);dir[j+2]=Math.cos(a)*Math.cos(b)
+ }
+ return {w,h,dir,pixels:new Uint8Array(w*h*4),lit:new Float32Array(7)}
+}
+function castField(field,c,lo,hi){
+ const {dir,pixels,lit}=field,M=A.moon;
+ for(let i=lo;i<hi;i++){
+  const j=3*i,k=4*i,dx=dir[j],dy=dir[j+1],dz=dir[j+2];
+  let hit=Ops.trace(c.x,c.y,c.z,dx,dy,dz,18);
+  const lid=place.roof&&dy>0?(place.roof-c.y)/dy:Infinity;
+  if(lid>0&&lid<(hit?.t??18))hit={nx:0,ny:-1,nz:0,t:lid,m:0};
+  if(!hit){pixels.fill(0,k,k+4);continue}
+  // Ops.trace reuses its result. Copy before casting the secondary shadow ray.
+  const {nx,ny,nz,t,m}=hit;
+  const x=c.x+t*dx+.04*nx,y=c.y+t*dy+.04*ny,z=c.z+t*dz+.04*nz;
+  const a=reflectance[m]||reflectance[0],cover=Math.min(1,(18-t)/8)*(m===3?.34:.84);
+  probe(x,y,z,lit);
+  let moon=Math.max(0,nx*M[0]+ny*M[1]+nz*M[2]);
+  if(place.roof||moon>0&&Ops.trace(x,y,z,M[0],M[1],M[2],48))moon=0;
+  const ambient=.64+.56*Math.max(0,nx*lit[3]+ny*lit[4]+nz*lit[5]);
+  for(let l=0;l<3;l++){
+   const rad=a[l]*(lit[l]*ambient+moon*(l===0?.34:l===1?.47:.76)+.035);
+   pixels[k+l]=Math.round(255*cover*rad/(1+rad))
+  }
+  pixels[k+3]=Math.round(255*cover)
+ }
+}
+function localRays(c,p){
+ if(!T.spec)return;
+ const slot=p.id<0?4:p.id,maps=U.fields??=[],w=[16,24,32,48][tierNow];
+ let a=maps[slot];
+ if(!a||a.w!==w){
+  if(a)gl.deleteTexture(a.tex);
+  a=maps[slot]=rayField(w);
+  a.tex=tex({w,h:a.h,mip:true,wrap:gl.REPEAT,wrapT:gl.CLAMP_TO_EDGE})
+ }
+ U.nearMap=a.tex;
+ const gates=Ops.gates.reduce((n,g)=>2*n+Number(g.shut),0),size=w*a.h;
+ const reset=a.map!==A.map||a.gates!==gates||Math.hypot(a.x-c.x,a.y-c.y,a.z-c.z)>2;
+ if(reset||!a.cursor){
+  if(!reset&&Math.hypot(a.x-c.x,a.y-c.y,a.z-c.z)<.18)return;
+  a.map=A.map;a.gates=gates;a.x=c.x;a.y=c.y;a.z=c.z;a.cursor=0
+ }
+ // Spread updates over moving frames. Upload complete fields only.
+ const end=reset?size:Math.min(size,a.cursor+Math.max(96,size>>2));
+ castField(a,a,a.cursor,end);a.cursor=end;
+ if(end<size)return;
+ a.cursor=0;bind(15,a.tex);
+ gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,w,a.h,gl.RGBA,gl.UNSIGNED_BYTE,a.pixels);
+ gl.generateMipmap(gl.TEXTURE_2D)
+}
 // ------------------------------------------------------------------ live lights and their shadows
 const OUT=new Set(['edge','corr','hull','deck','brick','parapet']);
 const lights=[],polarD=new Float32Array(512*8*4);
@@ -794,7 +912,7 @@ async function setup(){
  const sheet=(im,srgb)=>{const n=im.naturalWidth/4,t=gl.createTexture();gl.activeTexture(gl.TEXTURE15);gl.bindTexture(gl.TEXTURE_2D_ARRAY,t);const lv=Math.floor(Math.log2(n))+1;gl.texStorage3D(gl.TEXTURE_2D_ARRAY,lv,srgb?gl.SRGB8_ALPHA8:gl.RGBA8,n,n,16);const c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d',{alpha:false,willReadFrequently:false});gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
   for(let i=0;i<16;i++){x.drawImage(im,(i%4)*n,(i>>2)*n,n,n,0,0,n,n);gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,i,n,n,1,gl.RGBA,gl.UNSIGNED_BYTE,c)}gl.generateMipmap(gl.TEXTURE_2D_ARRAY);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_T,gl.REPEAT);return t};
  U.alb=sheet(A.matter,true);await rest();U.rel=sheet(A.relief,false);await rest();
- U.sky=tex({src:A.sky,wrap:gl.REPEAT,wrapT:gl.CLAMP_TO_EDGE,mip:true});
+ U.plate=tex({src:A.sky,wrap:gl.REPEAT,wrapT:gl.CLAMP_TO_EDGE,mip:true});
  U.pool=tex({...poolField(),mip:true,wrap:gl.REPEAT});
  const clouds=noiseField(384,9,6,137,true);
  U.vapor=tex({w:384,h:384,f:[gl.R8,gl.RED,gl.UNSIGNED_BYTE],data:Uint8Array.from(clouds,x=>Math.round(x*255)),mip:true,wrap:gl.REPEAT});U.moon=tex({src:A.moonI});await rest();
@@ -806,7 +924,7 @@ async function setup(){
 function programs(){
  const L={LMR:'6.0',LITE:0,GROUND:0,MIRROR:0,FACADE:0};
  U.p={world:prog(worldVS,worldFS,{...L,FACADE:1},'world'),ground:prog(worldVS,worldFS,{...L,GROUND:1,MIRROR:T.mirror?1:0},'ground'),lite:prog(worldVS,worldFS,{...L,LITE:1,FACADE:1,NORMALX:1},'lite'),
-  sign:prog(worldVS,signFS,L,'sign'),signLite:prog(worldVS,signFS,{...L,LITE:1},'signLite'),depth:prog(depthVS,nilFS,{},'depth'),sky:prog(skyVS,skyFS,{LITE:0},'sky'),skyLite:prog(skyVS,skyFS,{LITE:1},'skyLite'),
+  sign:prog(worldVS,signFS,L,'sign'),signLite:prog(worldVS,signFS,{...L,LITE:1},'signLite'),depth:prog(depthVS,nilFS,{},'depth'),panorama:prog(fullVS,panoramaFS,{},'panorama'),sky:prog(skyVS,skyFS,{LITE:0},'sky'),skyLite:prog(skyVS,skyFS,{LITE:1},'skyLite'),
   bright:prog(fullVS,brightFS,{},'bright'),blur:prog(fullVS,blurFS,{},'blur'),copy:prog(fullVS,copyFS,{},'copy'),post:prog(fullVS,postFS,{SSR:T.mirror?1:0,ECONOMY:T.spec?0:1},'post'),glass:prog(glassVS,glassFS,{},'glass')};
  for(const h of hooks.init)h.programs&&h.programs(api,U.p);
 }
@@ -834,7 +952,19 @@ function bakeSun(){
 }
 function binds(){bind(0,U.alb,gl.TEXTURE_2D_ARRAY);bind(1,U.rel,gl.TEXTURE_2D_ARRAY);bind(2,U.lm);bind(3,U.ld);bind(4,fbo.sun.t);bind(5,fbo.dyn.t);bind(6,fbo.beam.t);bind(7,U.polar);if(U.env)bind(8,U.env,gl.TEXTURE_CUBE_MAP);bind(9,U.paint);bind(10,U.wet);bind(12,U.sign);bind(13,U.sky);bind(14,U.moon);bind(15,U.vapor)}
 // surroundings for reflections in metal, glass and visors
+function bakePanorama(){
+ const w=Math.min(2048,glLimits.scope),h=w>>1;
+ const pano=ensureTarget('panorama',w,h,false,{wrap:gl.REPEAT,wrapT:gl.CLAMP_TO_EDGE});
+ gl.bindFramebuffer(gl.FRAMEBUFFER,pano.f);gl.viewport(0,0,w,h);
+ gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);gl.disable(gl.SCISSOR_TEST);
+ setFrame({VP:A.SM,x:0,y:0,z:0,f:[0,0,1]},[0,0,w,h],0,0);
+ bind(13,U.plate);bind(14,U.moon);bind(15,U.vapor);
+ const u=use(U.p.panorama);gl.uniform1f(u.uSkyA,skyA());
+ gl.bindVertexArray(quadV);gl.drawArrays(gl.TRIANGLES,0,3);
+ gl.bindFramebuffer(gl.FRAMEBUFFER,null);U.sky=pano.t
+}
 function bakeEnv(){
+ bakePanorama();
  const n=256,t=gl.createTexture();bind(15,t,gl.TEXTURE_CUBE_MAP);gl.texStorage2D(gl.TEXTURE_CUBE_MAP,9,gl.RGBA8,n,n);for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_CUBE_MAP,k,v);
  if(U.env)gl.deleteTexture(U.env);U.env=null;const f=gl.createFramebuffer(),d=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,d);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,n,n);gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,d);
  const blank=gl.createTexture();bind(8,blank,gl.TEXTURE_CUBE_MAP);for(let i=0;i<6;i++)gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X+i,0,gl.RGBA8,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([20,30,45,255]));gl.texParameteri(gl.TEXTURE_CUBE_MAP,gl.TEXTURE_MIN_FILTER,gl.LINEAR);U.env=blank;
@@ -861,7 +991,7 @@ const fine=k=>tierNow>1||camera?.scoped&&k.d<40?k.n:tierNow?(k.d<22?k.n:k.b):k.d
 function drawChunks(l,f,much=fine){for(const k of l)if(f(k)){const n=much(k);gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_INT,k.s*4);stats.draws++;stats.tris+=n/3}}
 function sceneLite(VP,g,all){ // cheap picture for the wet ground and the surroundings map
  use(U.p.lite);gl.bindVertexArray(world.vao);const c=camera||{x:0,y:2,z:0};drawChunks(all?world.chunks:cull(VP,62,c),k=>all||k.k!=='ground'&&k.k!=='outer'&&k.hi[1]>.001,all?k=>k.n:rough);
- if(!all)gl.disable(gl.CULL_FACE);const q=use(U.p.skyLite);gl.uniformMatrix4fv(q.uInv,false,invert(VP));gl.uniform1f(q.uSkyA,skyA());gl.depthFunc(gl.LEQUAL);gl.bindVertexArray(quadV);gl.drawArrays(gl.TRIANGLES,0,3);
+ if(!all)gl.disable(gl.CULL_FACE);const q=use(U.p.skyLite);gl.uniformMatrix4fv(q.uInv,false,invert(VP));gl.depthFunc(gl.LEQUAL);gl.bindVertexArray(quadV);gl.drawArrays(gl.TRIANGLES,0,3);
  if(!all)gl.enable(gl.CULL_FACE);use(U.p.signLite);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1.5,-3);gl.depthMask(false);gl.bindVertexArray(signs.vao);gl.drawElements(gl.TRIANGLES,signs.n,gl.UNSIGNED_INT,0);gl.disable(gl.POLYGON_OFFSET_FILL);gl.disable(gl.BLEND);gl.depthMask(true)
 }
 const skyA=()=>600/2048-Math.atan2(A.moon[0],A.moon[2])/TAU;
@@ -943,7 +1073,7 @@ function lensTarget(c,v,p){
 }
 function render(g,p,v,scale){
  const c=camera=setView(p,v,g),M=lensTarget(c,v,p),box=c.box??(c.box=viewBox(v,M.w,M.h)),sr=p.id===0&&p.active>0?(5-p.active)*14:0;
- v.camera=c;const beam=heli.on>0?heli:null;let R;
+ v.camera=c;localRays(c,p);const beam=heli.on>0?heli:null;let R;
  // Render and filter only this view's reflection. Reuse the storage for equally sized views.
  if(T.mirror){
   const w=Math.max(16,Math.ceil((v.w/innerWidth)*fbo.main.w/T.mirror)),h=Math.max(16,Math.ceil((v.h/innerHeight)*fbo.main.h/T.mirror));
@@ -960,7 +1090,7 @@ function render(g,p,v,scale){
  for(const h2 of hooks.solid)h2.first&&h2.first(c,g,p);
  for(const h2 of hooks.solid)h2.own&&h2.own(c,g,p);for(const h2 of hooks.solid)h2.draw&&h2.draw(c,g,p);binds();gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);gl.depthMask(true);gl.disable(gl.BLEND);
  cull(c.VP,1e9,c);use(U.p.world);gl.bindVertexArray(world.vao);drawChunks(vis,k=>k.k!=='ground');if(R)bind(11,R.t);bind(15,U.pool);use(U.p.ground);gl.bindVertexArray(world.vao);drawChunks(vis,k=>k.k==='ground');bind(15,U.vapor);gl.disable(gl.CULL_FACE);
- {const q=use(U.p.sky);gl.uniformMatrix4fv(q.uInv,false,invert(c.VP));gl.uniform1f(q.uSkyA,skyA());gl.bindVertexArray(quadV);gl.drawArrays(gl.TRIANGLES,0,3)}
+ {const q=use(U.p.sky);gl.uniformMatrix4fv(q.uInv,false,invert(c.VP));gl.bindVertexArray(quadV);gl.drawArrays(gl.TRIANGLES,0,3)}
  gl.enable(gl.BLEND);gl.depthMask(false);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1.5,-3);use(U.p.sign);gl.bindVertexArray(signs.vao);gl.drawElements(gl.TRIANGLES,signs.n,gl.UNSIGNED_INT,0);gl.disable(gl.POLYGON_OFFSET_FILL);
  for(const h2 of hooks.soft)h2.under&&h2.under(c,g,p);
  use(U.p.glass);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.bindVertexArray(glass.vao);gl.drawArrays(gl.TRIANGLES,0,glass.n);

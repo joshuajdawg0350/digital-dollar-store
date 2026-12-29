@@ -1,5 +1,5 @@
 // This generation is activated only after all resources have been checked.
-const V="hustle-city-ops-47dd4571c017",DIGEST={
+const V="hustle-city-ops-f4bfd21e0c76",DIGEST={
  "app.webmanifest": "1970c43ca1d5217585fd77fb72f47f10f43c2ba29b5498fba4f7758c36f3a475",
  "arena.js": "bbf1fe2bc37d098d7e83dff0086285f0c7d6035a359990b07de582ca47596817",
  "art/arena.bin": "5d9eb0685984fcd5084c9fdddfcfad6a7a495a8d2b9b8de57d5a349014b006aa",
@@ -56,9 +56,9 @@ const V="hustle-city-ops-47dd4571c017",DIGEST={
  "art/upper.bin": "34f23af73bf688a26d10acd0e7a9c080ebde2f761261f547b4fac877086d79eb",
  "city.js": "d21cc09c8de56559ce7d7dbfc61f5cc7ed339d80d7b0e1647c8b2c999e521e01",
  "contact.js": "a04490d8e4e8643dfa0e1cf1148a9dabe5b2823971bbb7eb5aa75acc1a9f2a96",
- "crew.js": "28ddd2e6c4f99091a04751b46ce6a75ff0eecde5745b4c54859ffa20c15d9913",
- "fx.js": "0b9c13600f4714517586061e1350eae68e281b41a493a5e6b0e79d50642b9f08",
- "index.html": "bacd95768a61854b9e768aa29fb0aa7f0e14689bd7eff48340caddd211be7354",
+ "crew.js": "7efabc416f7d393252563290e83e472ce61416bfcc3f5e1a99f0177a4411095f",
+ "fx.js": "971adfc7f0b1b357453ee4e51f87df4f7a6a061a57e6031391e079b93176b289",
+ "index.html": "fa0e41b12ac8df215e4b5c1236ddb11c56a90041f3e41fc78f976be4123ca6a6",
  "load.js": "f95ffd3d0c49bb41273e47318b1b9a48df310ad027df11336b5426d2fc647742",
  "maps.js": "557d3d85737eb632f61f85e2a21b9f2949dfe481d555984346e1d13d00341d71",
  "meet.js": "b2941e7bb373943f49a16a177f63ccd9e62472f17ad47c9f2dd81ce666701188",
@@ -94,7 +94,7 @@ const V="hustle-city-ops-47dd4571c017",DIGEST={
  "snd/volt.mp3": "b2b80a314aa75c2658f5836056de4dfdb8acafe47290316992b2bd93a0423367",
  "snd/volt_w.mp3": "5f2612fa5021efa88da2b1e1eac1af3ff7b0972957925afa864d701aabe1e881",
  "sound.js": "76cd93286f4d28e13a6af698007bd8f47102a4a756b219ab28effea2f47be0e7",
- "view.js": "39a299af86c24e2f6e7eedd32935dda47cb74cf5c5160de8324c16b139820d54"
+ "view.js": "548c8b5b3528faf9b6570f88497593a2c74912b1b0450ad34f864be194a8892c"
 };
 const FILES=Object.keys(DIGEST);
 async function download(cache,path){
