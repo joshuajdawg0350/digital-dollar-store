@@ -4451,7 +4451,8 @@ paints('city','glass',4479345,3360352,4805737,5334913,3294561,0x9fc4d6,0x9fd4ff,
 paints('city','stone',0xd9d2c2,0xf0e8d8,0xe7dacc,0xa6a39c,0xb9b6ad,0xc6c2b8,0xc3b29f,0xd0c3aa,0x994638,9986123,8748150,0xbfae9f);
 paints('city','powder',2238777,0x3a4252,0x2b313c,0x4a5262,0x303643,0x1d222c,0x253644,0x474e33,0x5c6440,0x737b52);
 paints('city','lamp',0xffedab,0xfff0c4,0x52eec4,0x56ffbe,0x78ffef);
-paints('city','water',0x8fd4f0,0x5fb6dd,0xc9e9f7);
+paints('city','water',0x8fd4f0,0x5fb6dd,0xc9e9f7,5156808,9227475,6732737);
+surfaceTables.basin=surfaceTables.city;
 paints('city','rust',0x6a4738,0x82584a);
 paints('city','steel',0x59616d,0x3a3f49,0xc9d0da,0x88949d,0x394c5d,0x747d86,0x5b636c,0x4d5564);
 paints('city','brass',0xffbb40,0xffc93a,0xffbf31);
@@ -4487,19 +4488,31 @@ paints('unit','brass',0xe0a63a);
 paints('unit','alloy',0xc4ccd6);
 paints('unit','cloth',0xb0141e,0x1a4aad,0x14161c,0x0b0d13,723984,9579593,1917830,9607330,0x8b8661,0x626847,0xa99f78,0x474c36,0x75704f);
 paints('city','cloth',0x30844b,0xbbea9c,0x40875e,0x3abd70,0xffbd34,0xffefa9);
-const plainSurface={city:finishes.brick,car:finishes.auto,mil:finishes.armor,gun:finishes.enamel,unit:finishes.vinyl};
+const plainSurface={basin:finishes.brick,city:finishes.brick,car:finishes.auto,mil:finishes.armor,gun:finishes.enamel,unit:finishes.vinyl};
 const addPiece=Kit.prototype.add, makePieces=Kit.prototype.mesh;
 Kit.prototype.add=function(geo,c,...args){
  const list=this.surfaceRuns??=[];
+ if(c===0x5fb6dd||c===0x8fd4f0||c===5156808||c===9227475||c===6732737)this.waterTile=true;
  list.push(this.pos.length/3,this.gripPart?'glove':c);
  return addPiece.call(this,geo,c,...args);
 };
+// Use each molded piece's shortest extent to estimate optical thickness.
+function skinThickness(v,lo,hi){
+ let x0=1e4,y0=1e4,z0=1e4,x1=-1e4,y1=-1e4,z1=-1e4;
+ for(let i=lo;i<hi;i++){
+  const x=v.getX(i),y=v.getY(i),z=v.getZ(i);
+  x0=Math.min(x,x0);y0=Math.min(y,y0);z0=Math.min(z,z0);
+  x1=Math.max(x,x1);y1=Math.max(y,y1);z1=Math.max(z,z1);
+ }
+ return Math.round(194+61*Math.exp(-Math.min(x1-x0,y1-y0,z1-z0)*4.8));
+}
 function attachFinish(geo,kit,domain='city'){
  const v=geo.attributes.position.count,a=new Uint8Array(v*4),runs=kit.surfaceRuns||[],palette=surfaceTables[domain];
  for(let i=0;i<runs.length;i+=2){
    const c=runs[i+1], end=4*(runs[i+2]??v);
    const f=c==='glove'?finishes.grip:palette.get(c)||(c?.isColor&&Math.max(c.r,c.g,c.b)>1?finishes.lamp:plainSurface[domain]);
-   const m=Math.round(f[0]*255),r=Math.round(f[1]*255),l=Math.round(f[2]*255),s=Math.round(f[3]*255);
+   const flesh=domain==='unit'&&(SKIN.includes(c)||c?.isColor&&faceShades.some(t=>t.equals(c)));
+   const m=Math.round(f[0]*255),r=Math.round(f[1]*255),l=Math.round(f[2]*255),s=flesh?skinThickness(geo.attributes.position,runs[i],end/4):Math.round(f[3]*255);
    for(let j=runs[i]*4;j<end;j+=4){a[j]=m;a[j+1]=r;a[j+2]=l;a[j+3]=s}
  }
  geo.setAttribute('phFinish',new BufAttr(a,4,true));
@@ -4507,6 +4520,7 @@ function attachFinish(geo,kit,domain='city'){
 }
 Kit.prototype.mesh=function(parent,mat,cast){
  const m=makePieces.call(this,parent,mat,cast);
+ if(this.waterTile&&m.material===kitMat)m.material=basinMaterial;
  if(m.material.phDomain)attachFinish(m.geometry,this,m.material.phDomain);
  return m;
 };
@@ -4527,13 +4541,144 @@ const districtLight=districtProbe(),detailTile=new ws(unpack8('iZeC/16Inf9Rcpv/V
 detailTile.name='Linear normal XY / roughness / occlusion';
 detailTile.wrapS=detailTile.wrapT=1000;detailTile.magFilter=1006;detailTile.minFilter=1008;detailTile.generateMipmaps=true;detailTile.needsUpdate=true;
 const eyeToWorld=new Mat4();
+/* Independent periodic fBm for sky, fog and terrain. GB are the two
+   slopes of a short-wave field. A holds the caustic ridge profile.
+   Only generated at startup. Never samples the simulation's RNG. */
+function makeWeather(){
+ const N=128, out=new Uint8Array(N*N*4),grid=new Float32Array(4096);
+ let seed=51923;
+ const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+ const fade=t=>t*t*t*(t*(t*6-15)+10);
+ const air=new Float32Array(N*N), wave=new Float32Array(N*N);
+ for(let size=4;size<=64;size*=2){
+   const mask=size-1;
+   for(let i=0;i<size*size;i++)grid[i]=rnd()-.5;
+   for(let y=0;y<N;y++){
+    const v=y*size/N,a=(v|0)*size,b=(v+1&mask)*size,fy=fade(v%1);
+    for(let x=0;x<N;x++){
+     const u=x*size/N,i=u|0,j=i+1&mask,fx=fade(u%1);
+     const n=mix(mix(grid[a+i],grid[a+j],fx),mix(grid[b+i],grid[b+j],fx),fy);
+     air[y*N+x]+=n*2.55/size;
+     wave[y*N+x]+=n*(size<8?.6:size<=16?1:size===32?.4:.08);
+    }
+   }
+ }
+ for(let i=0;i<128;i++)grid[i]=.14+rnd()*.72;
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+   const i=y*N+x, dx=wave[y*N+(x+1&127)]-wave[y*N+(x-1&127)],
+    dy=wave[(y+1&127)*N+x]-wave[(y-1&127)*N+x];
+   const a=x/16+dx*.46,b=y/16+dy*.46;
+   let first=10,second=10;
+   for(let v=Math.floor(b)-1;v<=Math.floor(b)+1;v++)
+    for(let u=Math.floor(a)-1;u<=Math.floor(a)+1;u++){
+     const j=2*((v&7)*8+(u&7));
+     const d=(u+grid[j]-a)**2+(v+grid[j+1]-b)**2;
+     if(d<first){second=first; first=d}else if(d<second)second=d;
+    }
+   const gap=Math.sqrt(second)-Math.sqrt(first);
+   out[i*4]=Math.round(clamp(.5+air[i],0,1)*255);
+   out[i*4+1]=Math.round(clamp(.5+dx*1.14,0,1)*255);
+   out[i*4+2]=Math.round(clamp(.5+dy*1.14,0,1)*255);
+   out[i*4+3]=Math.round(255*Math.exp(-gap*gap*102));
+ }
+ const t=new ws(out,N,N);
+ t.name='District • weather and ripples';t.wrapS=t.wrapT=1000;
+ t.generateMipmaps=true;t.magFilter=1006;t.minFilter=1008;t.needsUpdate=true;
+ return t;
+}
+const weatherField=makeWeather();
+const phTime={value:0},poolView={value:weatherField},mirrorVP={value:new Mat4()},surfaceY={value:-20};
+const castVP={value:new Mat4()},castDepth={value:null},castStep={value:0};
+
+const shadeExtras=`
+#ifdef PH_RECEIVER
+ uniform sampler2DShadow castDepth;
+ uniform mat4 castVP;
+ uniform float castStep;
+ float actorShadow(vec3 pos){
+  vec3 t=(castVP*eyeToWorld*vec4(-vViewPosition,1.)).xyz*.5+.5;
+  vec2 span=min(t.xy,1.-t.xy);
+  float edge=min(span.x,span.y);
+  if(castStep<=0.||edge<.003||t.z<0.||t.z>1.)return 1.;
+  t.z-=.00042;
+  vec2 o=vec2(.57,-.57)*castStep;
+  float coverage=.25*(texture(castDepth,t+vec3(o.xx,0.))+texture(castDepth,t+vec3(o.xy,0.))
+                +texture(castDepth,t-vec3(o.xx,0.))+texture(castDepth,t-vec3(o.xy,0.)));
+  return mix(1.,coverage,.81*smoothstep(.003,.135,edge));
+ }
+#endif
+#if defined(PH_WATER) || defined(PH_GROUND)
+ uniform sampler2D weather;
+#endif
+#ifdef PH_WATER
+ uniform mat4 mirrorVP;
+ uniform sampler2D poolView;
+ uniform float surfaceY,waterClock;
+ vec3 rippleWorld;
+ vec2 rippleSlope;
+ float wetFace,focusLight,mirrorWeight;
+ vec3 sampleMirror(vec3 env,vec3 N){
+   if(wetFace<.5||abs(rippleWorld.y-surfaceY)>.018)return env;
+   vec4 clip=mirrorVP*vec4(rippleWorld.x,surfaceY,rippleWorld.z,1.);
+   if(clip.w<=.01)return env;
+   vec2 uv=.5+.5*clip.xy/clip.w+rippleSlope*vec2(.008,.019);
+   vec2 margin=min(uv,1.-uv);
+   mirrorWeight=smoothstep(.005,.06,min(margin.x,margin.y));
+   vec3 local=textureLod(poolView,clamp(uv,.001,.999),0.).rgb;
+   return mix(env,min(local,vec3(4.)),mirrorWeight);
+ }
+#endif
+`;
+const groundEval=`
+#ifdef PH_GROUND
+ // Never restart the texture or surface detail at road junctions.
+ vec2 groundXZ=(eyeToWorld*vec4(-vViewPosition,1.)).xz;
+ vec4 patchy=texture2D(weather,groundXZ*.021,1.65);
+ vec2 groundUV=groundXZ*vec2(.1,-.1)+.041*(patchy.gb-.5);
+ vec3 alt=texture2D(map,mat2(.738,-.516,.516,.738)*groundUV+.22).rgb;
+ float zone=smoothstep(.25,.75,patchy.r);
+ pigment=mix(pigment,alt,.15+.55*zone)*(1.+(patchy.r-.5)*PH_TINT);
+ r=clamp(r+.128*(patchy.r-.5),.38,.99);
+#endif
+`;
+const waterEval=`
+#ifdef PH_WATER
+ rippleWorld=(eyeToWorld*vec4(-vViewPosition,1.)).xyz;
+ wetFace=float(abs(f.y-.145)<.0026 && f.w<.21 && (abs(rippleWorld.y-.159)<.014||abs(rippleWorld.y-.93)<.006||abs(rippleWorld.y-2.27)<.006) && (mat3(eyeToWorld)*normal).y>.93);
+ focusLight=0.;mirrorWeight=0.;rippleSlope=vec2(0.);
+ vec2 reach=fwidth(rippleWorld.xz);
+ if(wetFace>.5){
+   // Advect surface slopes and the refracted sun pattern together. Sample
+   // the caustic profile on a shallow bed under the moving ripple normal.
+   float basin=1.-step(120.,rippleWorld.z);
+   float depth=mix(.54,.23,basin);
+   vec2 flow=vec2(.031,-.014)*waterClock;
+   vec2 u=rippleWorld.xz*mix(.119,.235,basin);
+   float lod=max(0.,log2(max(.001,max(reach.x,reach.y)*mix(15.3,30.,basin))));
+   vec4 a=textureLod(weather,u-flow,lod);
+   vec4 b=textureLod(weather,mat2(.81,-1.05,1.05,.81)*u+flow.yx,lod+.4);
+   rippleSlope=(a.gb-.5)+.65*(b.bg-.5);
+   vec3 n=normalize(vec3(.066*rippleSlope.x,1.,.09*rippleSlope.y));
+   normal=normalize(n*mat3(eyeToWorld));
+   vec2 bed=(rippleWorld.xz+depth*(vec2(-.64,.39)+rippleSlope*.28))*mix(.155,.285,basin);
+   float bands=textureLod(weather,bed-flow*.55+.036*(b.bg-.5),lod+.29).a;
+   float caustic=textureLod(weather,mat2(.44,-1.08,1.08,.44)*bed+flow*.64+.052*(a.gb-.5),lod+.42).a;
+   focusLight=(.57*bands+.43*caustic+bands*caustic*.58)*(1.-smoothstep(.22,3.15,lod));
+   material.base=mix(vec3(.054,.29,.366),vec3(.11,.40,.53),basin)*(.91+.17*a.r);
+   if(abs(rippleWorld.y-.168)<.002)material.base*=1.1;
+   material.f0=vec3(.0204);material.rough=.146;material.occ=1.;
+ }
+#endif
+`;
+
 const brickBRDF=`
 varying vec3 vViewPosition;
 varying vec4 vFinish;
 varying vec2 vDetail;
 uniform mat4 eyeToWorld;
 uniform sampler2D district, detailMap;
-struct Surface {vec3 base; vec3 f0; float rough; float top; float blur; float occ;};
+${shadeExtras}
+struct Surface {float soft;vec3 base; vec3 f0; float rough; float top; float blur; float occ;};
 float powFifth(float u){float t=u*u;return t*t*u;}
 vec3 diffuseSky(vec3 n){
  float x=n.x,y=n.y,z=n.z;
@@ -4552,13 +4697,31 @@ float highlight(float ax,float nl,float nv,float nh){
  return min(30.,.15915494*a2/max(.0000001,d*d*g));
 }
 void phDirect(const in IncidentLight light,const in vec3 pos,const in vec3 N,const in vec3 V,const in vec3 cc,const in Surface s,inout ReflectedLight o){
- float nl=clamp(dot(N,light.direction),0.,1.);
+ float cosine=dot(N,light.direction);
+ float nl=clamp(cosine,0.,1.);
+ #ifdef PH_FIGURE
+ // Small, thickness-weighted diffusion lobe for tinted vinyl. The sun
+ // visibility is already included in light.color, including in shadow.
+ if(s.soft>0.){
+   float wrap=max(0.,(cosine+.32)/1.32);
+   float back=powFifth(max(0.,dot(V,-light.direction)))*max(0.,-cosine);
+   vec3 tint=s.base*vec3(1.,.52,.29);
+   o.directDiffuse+=light.color*tint*.318309886*s.soft*(.48*wrap+.21*back);
+   nl*=1.-.39*s.soft;
+ }
+ #endif
  if(nl<=0.)return;
  vec3 H=normalize(V+light.direction);
  float nv=clamp(dot(N,V),.001,1.),nh=clamp(dot(N,H),0.,1.),f=powFifth(1.-clamp(dot(H,V),0.,1.));
  vec3 F=mix(s.f0,vec3(1.),f);
  float coat=s.top*(.04+.96*f),through=(1.-coat)*(1.-coat);
  vec3 power=nl*light.color;
+ #ifdef PH_RECEIVER
+ power*=actorShadow(pos);
+ #endif
+ #ifdef PH_WATER
+ if(wetFace>.5)o.directDiffuse+=power*s.base*vec3(.26,.31,.295)*focusLight*through;
+ #endif
  o.directDiffuse+=power*(1.-F)*s.base*.318309886*through;
  o.directSpecular+=power*(F*highlight(s.rough,nl,nv,nh)*through+coat*highlight(s.blur,nl,nv,nh));
 }
@@ -4573,9 +4736,19 @@ void phIndirect(const in vec3 fill,const in vec3 p,const in vec3 N,const in vec3
  float nv=clamp(dot(N,V),.001,1.);
  vec3 baseF=envFactor(s.f0,s.rough,nv);
  float topF=envFactor(vec3(.04),s.blur,nv).x*s.top;
+ // Schlick grazing response. Conserve energy by taking rim energy
+ // out of the diffuse term, and avoid a white halo on rubber or cloth.
+ float edge=powFifth(1.-nv);
+ vec3 limitF=max(s.f0,vec3(1.-s.rough));
+ vec3 grazing=mix(s.f0,limitF,edge);
+ baseF=clamp(mix(baseF,grazing,.57),0.,1.);
+ topF=mix(topF,s.top*mix(.04,1.-s.blur,edge),.55);
  vec3 light=diffuseSky(worldN)*vec3(.79,.745,.70)+fill*.318309886;
  o.indirectDiffuse+=light*s.base*(1.-baseF)*s.occ*(1.-topF);
  vec3 env=radianceAt(R,s.rough);
+ #ifdef PH_WATER
+ if(wetFace>.5)env=sampleMirror(env,N);
+ #endif
  vec3 gloss=env*baseF*(1.-topF);
  if(topF>.006)gloss+=topF*radianceAt(R,s.blur);
  o.indirectSpecular+=gloss*s.occ;
@@ -4601,6 +4774,7 @@ const surfaceEval=`
  float variance=min(.04,.18*max(dot(dFdx(normal),dFdx(normal)),dot(dFdy(normal),dFdy(normal))));
  float r=clamp(f.y+(grain.z-.5)*(.045+detail*.14),.11,.99);
  vec3 pigment=diffuseColor.rgb;
+ ${groundEval}
  vec3 conductor=mix(pigment,vec3(.46,.49,.52),.28*(1.-smoothstep(.02,.5,max(pigment.r,pigment.g))));
  Surface material;
  material.f0=mix(vec3(.04+glassPane*.038),clamp(conductor,0.,.99),f.x);
@@ -4609,28 +4783,40 @@ const surfaceEval=`
  material.top=f.z;
  material.blur=sqrt(min(1.,max(.0144,f.w*f.w)+variance));
  material.occ=mix(1.,grain.w,detail*PH_PORE);
+ material.soft=0.;
+ #ifdef PH_FIGURE
+ if(f.w>.75){material.soft=.24+3.*(f.w-.76);material.blur=.32;}
+ #endif
+ ${waterEval}
  totalEmissiveRadiance+=pigment*(lamp*(1.-burned)*1.65+max(0.,max(pigment.r,max(pigment.g,pigment.b))-1.));
 `;
 function physicallyLit(mat,domain='city'){
  const previous=mat.onBeforeCompile;
+ const defines=[];
+ if(['city','basin','road','grass','car'].includes(domain))defines.push('#define PH_RECEIVER');
+ if(domain==='unit')defines.push('#define PH_FIGURE');
+ if(domain==='basin')defines.push('#define PH_WATER');
+ if(domain==='road'||domain==='grass')defines.push('#define PH_GROUND');
  const ground=domain==='road'||domain==='grass',gun=domain==='gun';
  mat.phDomain=domain;
- mat.customProgramCacheKey=()=> 'capitol-pbr-v1-'+domain;
+
+ mat.customProgramCacheKey=()=> 'capitol-pbr-v2-'+domain;
  mat.onBeforeCompile=function(shader,renderer){
    previous.call(this,shader,renderer);
-   Object.assign(shader.uniforms,{district:{value:districtLight},detailMap:{value:detailTile},eyeToWorld:{value:eyeToWorld}});
+   Object.assign(shader.uniforms,{weather:{value:weatherField},waterClock:phTime,poolView,surfaceY,mirrorVP,castDepth,castStep,castVP,district:{value:districtLight},detailMap:{value:detailTile},eyeToWorld:{value:eyeToWorld}});
    const start=ground?'': 'attribute vec4 phFinish;';
    const assign=ground?(domain==='road'?'vec4(0.,.774,0.,.5)':'vec4(0.,.91,0.,.5)'):'phFinish';
-   const mapping=ground?'position.xy*.74':('vec2(position.x+.372*position.z,position.y+.719*position.z)*'+(gun?'10.5':'1.19'));
+   const mapping=ground?'(modelMatrix*vec4(position,1.)).xz*.74':('vec2(position.x+.372*position.z,position.y+.719*position.z)*'+(gun?'10.5':'1.19'));
    shader.vertexShader=start+'\nvarying vec4 vFinish; varying vec2 vDetail;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvFinish='+assign+';vDetail='+mapping+';');
-   shader.fragmentShader=shader.fragmentShader.replace('#include <lights_lambert_pars_fragment>',brickBRDF)
-    .replace('#include <lights_lambert_fragment>',surfaceEval.replace('PH_GRAIN',ground?'0.24':gun?'0.086':'0.068').replace('PH_PORE',ground?'0.65':'0.23'))
+   shader.fragmentShader=shader.fragmentShader.replace('#include <lights_lambert_pars_fragment>',defines.join('\n')+'\n'+brickBRDF)
+    .replace('#include <lights_lambert_fragment>',surfaceEval.replace('PH_TINT',domain==='road'?'0.154':'0.235').replace('PH_GRAIN',ground?'0.182':gun?'0.086':'0.068').replace('PH_PORE',ground?'0.65':'0.23'))
     .replace('reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance','reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + reflectedLight.directSpecular + reflectedLight.indirectSpecular + totalEmissiveRadiance')
-    .replace('#include <opaque_fragment>','#include <opaque_fragment>\n'+(gun?'':'gl_FragColor.a=1.-max((1.-smoothstep(.14,.43,material.rough))*(.39+.51*f.x),material.top*.41)*(1.-lamp);'));
+    .replace('#include <opaque_fragment>','#include <opaque_fragment>\n'+(gun?'':'gl_FragColor.a=1.-max((1.-smoothstep(.14,.43,material.rough))*(.39+.51*f.x),material.top*.41)*(1.-lamp);'+(domain==='basin'?'if(wetFace>.5)gl_FragColor.a=mix(gl_FragColor.a,1.,mirrorWeight);':'')));
  };
  return mat;
 }
 physicallyLit(kitMat);
+const basinMaterial=physicallyLit(new Lambert({vertexColors:true}),'basin');
 
 function kitGeo(fn,domain="city") {
   const k = new Kit();
@@ -4686,7 +4872,9 @@ class Inst extends Mesh {
     this.count = 0;
     this.visible = false;
     this.frustumCulled = false;
-    this.castShadow = this.receiveShadow = false;
+    this.castShadow = false;
+    this.receiveShadow = mat.phDomain==='unit'||mat===kitMat;
+    if(mat.phDomain==='unit')this.layers.enable(3);
     parent && parent.add(this);
   }
   /* write one instance from a Mat4-like array, plus a colour */
@@ -4845,9 +5033,9 @@ const hemi = new Hemi(0xc6e1ff, 0xf4d4b2, .43), HEMI0 = .43,
   SUN_OFF = V(-73, 56, 45);
 sun.castShadow = true;
 sun.shadow.mapSize.set(TIER.shadow, TIER.shadow);
-sun.shadow.normalBias = 0.042;
-sun.shadow.bias = -27e-5;
-sun.shadow.radius = 1.32;
+sun.shadow.normalBias = COARSE?.039:.031;
+sun.shadow.bias = COARSE?-.00019:-.000146;
+sun.shadow.radius = COARSE?1.12:1.;sun.shadow.intensity=.915;
 Object.assign(sun.shadow.camera, { left: -53, right: 53, top: 53, bottom: -53, near: 1, far: 208 });
 sun.shadow.camera.updateProjectionMatrix();
 scene.add(hemi, sun, sun.target);
@@ -4867,12 +5055,10 @@ gunScene.add(gunKey, gunRim, gunCam, gunHemi);
 const skyMat = new Shader({
   side: 1,
   depthWrite: false,
-  uniforms: { time: { value: 0 }, boom: { value: 0 }, dirB: { value: V(0, 0, -1) } },
+  uniforms: { weather:{value:weatherField}, time: { value: 0 }, boom: { value: 0 }, dirB: { value: V(0, 0, -1) } },
   vertexShader: `varying vec3 dir; void main(){ dir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
   fragmentShader: `varying vec3 dir; uniform float time; uniform float boom; uniform vec3 dirB;
-    float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
-    float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
-      return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y); }
+    uniform sampler2D weather;
     void main(){
       vec3 d=normalize(dir); float e=max(d.y,0.);
       vec3 s=normalize(vec3(-.73,.56,.45)); float g=max(0.,dot(d,s));
@@ -4881,7 +5067,8 @@ const skyMat = new Shader({
       c=mix(c,vec3(.13,.36,.70),smoothstep(.26,.92,e));
       c+=pow(g,7.)*vec3(.40,.17,.02)+pow(g,120.)*vec3(1.,.8,.5);
       vec2 q=d.xz/max(.025,d.y+.36)*2.1;
-      float m=n(q+time*.012)*.62+n(q*2.7-time*.02)*.38;
+      vec2 drift=vec2(-.0021,.0007)*time;
+      float m=.68*texture2D(weather,q*.178+drift).r+.32*texture2D(weather,mat2(.31,.15,-.15,.31)*q+drift*1.47).r;
       float band=(1.-smoothstep(.02,.46,d.y))*smoothstep(-.09,.05,d.y);
       c=mix(c,vec3(.40,.35,.37),band*smoothstep(.44,.80,m)*.66);
       c+=boom*vec3(1.,.55,.2)*pow(max(0.,dot(d,dirB)),14.)*(1.-smoothstep(0.,.4,d.y));
@@ -5136,13 +5323,13 @@ scene.add(capitol, sights);
   const asphalt = bv(1024, 1024, (c, w, h) => {
     c.fillStyle = `#555664`; c.fillRect(0, 0, w, h);
     const im = c.getImageData(0, 0, w, h);
-    for (let i = 0; i < im.data.length; i += 4) { const t = X() * 15 - 7; for (let n = 0; n < 3; n++) im.data[i + n] += t; }
+    for (let i = 0; i < im.data.length; i += 4) { const t = X() * 10 - 5; for (let n = 0; n < 3; n++) im.data[i + n] += t; }
     c.putImageData(im, 0, 0);
     for (let i = 0; i < 3e4; i++) { c.fillStyle = nv([`#25273533`, `#35344443`, `#e4ddd726`]); c.fillRect(X() * w, X() * h, 2 + X() * 4, 1.9); }
     for (let i = 0; i < 13; i++) { let x = X() * w, y = X() * h; c.strokeStyle = `#1b1e2d55`; c.lineWidth = 1 + X(); c.beginPath(); c.moveTo(x, y); for (let t = 0; t < 15; t++) c.lineTo((x += X() * 21 - 7), (y += X() * 22 - 9)); c.stroke(); }
   });
   asphalt.wrapS = asphalt.wrapT = 1000;
-  const road = (x, z, w, d) => { const street=Sv(scene, asphalt, x, 0, z, w, d, [-PI / 2, 0, 0]);physicallyLit(street.material,'road');const uv=street.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * w) / 10, (uv.getY(i) * d) / 10); };
+  const road = (x, z, w, d) => { const street=Sv(scene, asphalt, x, 0, z, w, d, [-PI / 2, 0, 0]);physicallyLit(street.material,'road');const uv=street.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (x+(uv.getX(i)-.5)*w)*.1, (-z+(uv.getY(i)-.5)*d)*.1); };
   road(0, 42, 26, 66); road(0, 0, 200, 18); road(0, 84, 200, 18);
   for (const e of [-1, 1]) { road(e * 70, 42, 13, 66); road(e * 70, -26, 13, 34); }
   const g = new Tiles(48), W = 0xf9f3db, Yl = 0xffbd20, line = (c, x, z, w, d, y = 0.018) => g.box(c, x, y, z, w, 0.012, d);
@@ -5469,7 +5656,7 @@ function streetPipeline(){
  rect.frustumCulled=false;layer.add(rect);
  const prev=new Mat4(),vp=new Mat4(),pixel=new U(1,1),p0=V(),sunDir=SUN_OFF.clone().normalize();
  const uniforms={lit:{value:full.texture},depthBuf:{value:full.depthTexture},spread:{value:bloom.texture},pixel:{value:pixel},
-   dustNoise:{value:detailTile},prevVP:{value:prev},unproject:{value:cam.projectionMatrixInverse},projectPt:{value:cam.projectionMatrix},
+   dustNoise:{value:weatherField},prevVP:{value:prev},unproject:{value:cam.projectionMatrixInverse},projectPt:{value:cam.projectionMatrix},
    cameraWorld:{value:cam.matrixWorld},sunDirection:{value:sunDir},fogTime:{value:0},speed:{value:0},tier:{value:1}};
  const vert='varying vec2 st; void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}';
  function pass(frag,output){
@@ -5535,7 +5722,7 @@ function streetPipeline(){
   // Four midpoints through a ground-hugging layer with advected density.
   for(int i=0;i<4;i++){
    vec3 w=eye+ray*reach*(float(i)+.5)*.25;
-   float haze=textureLod(dustNoise,(w.xz+w.y*vec2(.28,.32))*.009+vec2(fogTime*.003,0.),3.2).b;
+   float haze=textureLod(dustNoise,(w.xz+w.y*vec2(.28,.32))*.0063+vec2(-.0021,.0007)*fogTime,1.85).r;
    density+=exp2(-max(0.,w.y)*.088)*(.63+.74*haze);
   }
   float extinction=.000145+.000116*density;
@@ -5633,15 +5820,143 @@ function streetPipeline(){
 const renderStreet=streetPipeline();
 if(renderStreet)scene.fog=null;
 
-function drawFrame() {
-  if (!sun.shadow.map || cam.position.distanceTo(sun.target.position) > 16) {
-    sun.target.position.copy(cam.position);
-    sun.position.copy(cam.position).add(SUN_OFF);
-    gl.shadowMap.needsUpdate = true;
+/* Separable tent PCF. Reconstruct the taps with bilinear depth
+   comparisons, anchored to the LIGHT texel grid rather than the display. */
+function filterSun(){
+ const src=q.shadowmap_pars_fragment;
+ const a=src.indexOf('vec2 radius = shadowRadius * texelSize;'), b=src.indexOf('}',a);
+ if(a<0||b<a)return;
+ const pc=COARSE?
+ `vec2 w0=2.-f,w1=1.+f;
+   vec2 h0=(1./w0-1.)*shadowRadius,h1=(f/w1+1.)*shadowRadius;`:
+ `vec2 w0=4.-3.*f,w1=vec2(7.),w2=1.+3.*f;
+   vec2 h0=((3.-2.*f)/w0-2.)*shadowRadius,h1=((3.+f)/w1)*shadowRadius,h2=(f/w2+2.)*shadowRadius;`;
+ const n=COARSE?2:3;
+ let taps='';
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++)taps+='shadow+=w'+i+'.x*w'+j+'.y*texture(shadowMap,vec3(uv0+texelSize*vec2(h'+i+'.x,h'+j+'.y),shadowCoord.z));\n';
+ q.shadowmap_pars_fragment=src.slice(0,a)+`
+   vec2 grid=shadowCoord.xy*shadowMapSize+.5;
+   vec2 f=fract(grid),uv0=(floor(grid)-.5)*texelSize;
+   ${pc}
+   shadow=0.;
+   ${taps}
+   vec2 edge=min(shadowCoord.xy,1.-shadowCoord.xy);
+   shadow=mix(1.,shadow/${COARSE?'9.':'144.'},smoothstep(.012,.134,min(edge.x,edge.y)));
+ `+src.slice(b);
+}
+filterSun();
+const keyAxis=SUN_OFF.clone().normalize(),keySide=V().crossVectors(V(0,1,0),keyAxis).normalize(),
+ keyUp=V().crossVectors(keyAxis,keySide),keyCenter=V(),lastKey=V(1e5,0,0);
+function snapLight(focus,span,n){
+ const step=span/n;
+ return keyCenter.copy(focus).addScaledVector(keySide,Math.round(focus.dot(keySide)/step)*step-focus.dot(keySide))
+  .addScaledVector(keyUp,Math.round(focus.dot(keyUp)/step)*step-focus.dot(keyUp));
+}
+let previousProps=-1,previousMission=-1;
+function alignSun(){
+ let signature=0;
+ for(const a of cars)signature=signature*2+Number(!!a.dead);
+ for(const a of gear)signature=signature*2+Number(a.m.visible);
+ for(const a of bombProps)signature=signature*2+Number(a.visible);
+ if(!sun.shadow.map||lastKey.distanceToSquared(cam.position)>100||signature!==previousProps||previousMission!==G.wave){
+  previousMission=G.wave;previousProps=signature;lastKey.copy(cam.position);
+  sun.target.position.copy(snapLight(cam.position,106,TIER.shadow));
+  sun.position.copy(sun.target.position).add(SUN_OFF);
+  gl.shadowMap.needsUpdate=true;
+ }
+}
+/* Moving silhouettes get their own small map. The city stays cached.
+   Render the same instanced figures and vehicle parts as the main view. */
+function makeCastPass(){
+ const size=COARSE?512:768,span=56;
+ const depth=new oc(size,size,1014);
+ depth.compareFunction=515;depth.minFilter=depth.magFilter=1006;
+ const rt=new ar(size,size,{depthTexture:depth,generateMipmaps:false});
+ const lens=new Sf(-28,28,28,-28,1,179),flat=new Basic({colorWrite:false,side:2});
+ lens.layers.set(3);castDepth.value=depth;
+ let then=-1000;
+ return function(){
+  const now=performance.now();
+  if(now-then<(resScale<.67?47:COARSE?29:13)&&castStep.value>0)return;
+  then=now;
+  const t=snapLight(cam.position,span,size);
+  lens.position.copy(t).addScaledVector(keyAxis,88);lens.lookAt(t);lens.updateMatrixWorld();
+  castVP.value.multiplyMatrices(lens.projectionMatrix,lens.matrixWorldInverse);
+  const update=gl.shadowMap.needsUpdate;
+  gl.shadowMap.needsUpdate=false;
+  scene.overrideMaterial=flat;
+  try{
+   gl.setRenderTarget(rt);gl.clear();gl.render(scene,lens);
+   castStep.value=1/size;
+  }finally{
+   gl.setRenderTarget(null);scene.overrideMaterial=null;gl.shadowMap.needsUpdate=update;
   }
+ };
+}
+const castMoving=makeCastPass();
+
+/* Choose one visible horizontal mirror. Reuse its projective matrix between
+   captures. Oblique clipping removes everything below the waterline. */
+function makeMirror(){
+ const virt=new PCam(),front=V(),view=new tc(),pv=new Mat4(),eye=V(),q0=new Quat();
+ const planes=[[0,176,15,22,.159],[-38,42,3.3,3.3,.93],[38,42,3.3,3.3,.93],
+  [-38,42,1.25,1.25,2.27],[38,42,1.25,1.25,2.27]].map(([x,z,w,d,h])=>
+  ({h,x,z,w,d,box:new Box3(V(x-w,h-.015,z-d),V(x+w,h+.02,z+d))}));
+ const rt=new ar(2,2,{type:renderStreet?1016:1009,generateMipmaps:false});
+ let then=-1000,aspect=0,fov=0;
+ return function(){
+   view.setFromProjectionMatrix(pv.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+   let best=0,level=-20;
+   for(const s of planes){
+    if(cam.position.y<=s.h+.035||!view.intersectsBox(s.box))continue;
+    const d2=(s.x-cam.position.x)**2+(s.z-cam.position.z)**2;
+    if(d2>(s.w>4?11025:1225))continue;
+    const area=s.w*s.d/(1+d2);
+    if(area>best){level=s.h;best=area}
+   }
+   if(level<0){surfaceY.value=-20;return}
+   const now=performance.now(),dt=now-then;
+   const dist=eye.distanceToSquared(cam.position),turn=Math.abs(cam.quaternion.dot(q0));
+   const moving=dist>.05||turn<.999;
+   if(dist<3.24&&turn>.987&&level===surfaceY.value&&aspect===cam.aspect&&fov===cam.fov&&dt<(moving?(COARSE?55:32):(COARSE?128:82)))return;
+   const w=Math.max(128,Math.min(COARSE?384:640,Math.round(canvas.width*.48)));
+   const h=Math.max(72,Math.round(w/cam.aspect));
+   if(w!==rt.width||h!==rt.height)rt.setSize(w,h);
+   aspect=cam.aspect;fov=cam.fov;then=now;eye.copy(cam.position);q0.copy(cam.quaternion);
+   virt.position.copy(eye);virt.position.y=2*level-eye.y;
+   cam.getWorldDirection(front);front.y=-front.y;
+   virt.up.set(0,1,0).applyQuaternion(cam.quaternion);virt.up.y=-virt.up.y;
+   virt.lookAt(front.add(virt.position));virt.updateMatrixWorld();
+   virt.projectionMatrix.copy(cam.projectionMatrix);
+   const m=virt.matrixWorldInverse.elements,p=virt.projectionMatrix.elements;
+   const a=m[4],b=m[5],c=m[6],d=virt.position.y-level-.014;
+   const k=a*(Math.sign(a)+p[8])/p[0]+b*(Math.sign(b)+p[9])/p[5]-c+d*(1+p[10])/p[14];
+   if(k<.0001){surfaceY.value=-20;return}
+   p[2]=2*a/k;p[6]=2*b/k;p[10]=2*c/k+1;p[14]=2*d/k;
+   virt.projectionMatrixInverse.copy(virt.projectionMatrix).invert();
+   mirrorVP.value.multiplyMatrices(virt.projectionMatrix,virt.matrixWorldInverse);
+   surfaceY.value=-20;poolView.value=weatherField;
+   const show=arrows.visible;
+   arrows.visible=false;
+   sky.position.copy(virt.position);eyeToWorld.copy(virt.matrixWorld);
+   try{
+    gl.setRenderTarget(rt);gl.clear();gl.render(scene,virt);
+    poolView.value=rt.texture;surfaceY.value=level;
+   }finally{
+    gl.setRenderTarget(null);sky.position.copy(eye);eyeToWorld.copy(cam.matrixWorld);arrows.visible=show;
+   }
+ };
+}
+const drawMirror=makeMirror();
+
+function drawFrame() {
+  phTime.value=G.time;
+  alignSun();
+  castMoving();
   sky.position.copy(cam.position);
   cam.updateMatrixWorld();eyeToWorld.copy(cam.matrixWorld);
   gunKey.position.copy(SUN_OFF).transformDirection(cam.matrixWorldInverse);
+  drawMirror();
   if(renderStreet)renderStreet();else{gl.clear();gl.render(scene,cam);}
   gl.clearDepth();
   gl.render(gunScene, gunCam);
@@ -5655,6 +5970,7 @@ function drawFrame() {
 const SKIN = [0xefac77, 0xc68456, 0xf4b889, 0x955843, 0x7a4632],
   CAMO = [0x8b8661, 0x626847, 0xa99f78, 0x474c36, 0x75704f];
 
+const faceShades=SKIN.flatMap(n=>[rv(n,.95),rv(n,.96)]);
 const hot = (hex, m) => new Color(hex).multiplyScalar(m);
 
 const characterGeometry=fn=>kitGeo(fn,'unit'), vehicleGeometry=fn=>kitGeo(fn,'mil');
@@ -7860,7 +8176,7 @@ function baseVehicle(type, x, y, z, yaw, o) {
   movers.push(v);
   return v;
 }
-const part = (v, geo, at, parent) => { const m = new Mesh(geo, v.mat); if (at) m.position.copy(at); (parent || v.g).add(m); return m; };
+const part = (v, geo, at, parent) => { const m = new Mesh(geo, v.mat); m.receiveShadow=true;m.layers.enable(3); if (at) m.position.copy(at); (parent || v.g).add(m); return m; };
 function spawnVehicle(type, x, z, yaw, o = {}) {
   const v = baseVehicle(type, x, 0, z, yaw, o), tank = !!v.s.cannon, p = tank && v.boss ? TANK[2] : (tank ? TANK : TRUCK)[v.team];
   part(v, p.hull);
