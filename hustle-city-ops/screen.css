@@ -234,7 +234,6 @@ body.sheet #install,body.playing #install{display:none}
 
 /* ---------- phones held upright */
 @media (max-aspect-ratio:19/20){
- .poster{background-image:url(art/coverp.webp);background-position:50% 62%}
  #lobby{background:linear-gradient(rgba(8,18,28,.62),transparent 16%,transparent 50%,rgba(8,18,28,.92) 74%);padding-left:calc(var(--l) + 16px);padding-right:calc(var(--r) + 16px)}
  main{grid-template-columns:minmax(0,1fr);grid-template-areas:"who" "cards" "menu";gap:14px}
  #ability h1{font-size:clamp(58px,19vw,120px)}
@@ -320,7 +319,7 @@ body.sheet #install,body.playing #install{display:none}
 body:has(#skyview:not([hidden])) #install{display:none}
 /* Title is part of the artwork. Leave room for display cutouts and the bottom controls. */
 #load{background:#040f19}
-#load .poster{top:var(--t);background-repeat:no-repeat;background-position:center top}
+.poster{top:var(--t);background-repeat:no-repeat;background-position:center top}
 #load .poster::after{background:linear-gradient(transparent 78%,#040f19d6 100%)}
 #load .plate{left:50%;right:auto;transform:translateX(-50%);bottom:calc(var(--b) + clamp(10px,3vh,32px));width:min(83vw,420px);text-align:center}
 #load strong{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
@@ -328,22 +327,23 @@ body:has(#skyview:not([hidden])) #install{display:none}
 #coverActions{width:max-content;margin:auto}
 #coverActions button{font-size:clamp(18px,3.5vw,22px)}
 #load.coverReady .plate{width:auto}
-@media(max-aspect-ratio:19/20){
- #load .poster{background-position:50% 26%;background-size:clamp(100vw,56.28vh,116vw) auto}
+/* Keep the full wordmark visible above the four faces on every poster. */
+@media(max-aspect-ratio:6999/10000){
+ .poster{background-image:url(art/coverp.webp);background-size:clamp(100vw,56.28vh,111vw) auto}
 }
-@media(min-aspect-ratio:19/20) and (max-aspect-ratio:5/4){
- #load .poster{background-size:146vw auto;background-position:50% top}
+@media(min-aspect-ratio:7/10) and (max-aspect-ratio:11/10){
+ .poster{background-image:url(art/cover.webp);background-size:158vw auto}
 }
 @media(min-aspect-ratio:2/1){
- #load .poster{background-size:auto 109%;background-position:center top}
+ .poster{background-size:auto 109%}
 }
+#ending{background:var(--ink)}
 
 /* The same four portraits as the face texture on the live squad. */
 #cards .card{column-gap:clamp(3px,.65vw,10px);grid-template-columns:minmax(28px,34%) 1fr}
 .portrait{display:block;background:url(art/portraits.webp) no-repeat;background-size:200% 200%;width:100%;aspect-ratio:1;padding:0;align-self:start;box-shadow:inset 0 -4px 6px #00162b42}
 #cards b{font-size:clamp(15px,2.3vw,24px);padding:0 2px 0 0;white-space:nowrap}
 #cards .active{box-shadow:0 0 16px color-mix(in srgb,var(--op) 30%,transparent)}
-#card .poster,#ending .poster{background-position:center 33%}
 #card .poster::after,#ending .poster::after{background:linear-gradient(14deg,#040e19 0%,#04121edb 20%,#04121e17 60%)}
 #card .plate,#ending .plate{text-shadow:0 2px 10px #000}
 #card strong{font-size:clamp(39px,11vmin,90px)}
