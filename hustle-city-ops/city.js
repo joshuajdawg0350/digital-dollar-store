@@ -149,7 +149,7 @@ function run(g,dt){
  c.next-=dt;const cap=min(10,(s.cap||5)+boys(g).length-1);
  if(c.next<=0){if(!c.queue.length&&c.pool&&s.stream&&!c.quiet&&F.length<cap)c.queue=c.pool.slice();if(c.queue.length&&F.length<cap){const k=c.queue[0];const p=arrive(g,k);if(p){c.queue.shift();F.push(p)}c.next=c.pool?between(1.9,3.4)*[1.35,1,.75][g.diff]/(1+.35*(boys(g).length-1)):F.length<2?.35:between(.7,1.5)}else c.next=.3}
  c.left=c.queue.length+F.length;rigs(g,dt);if(c.state!=='play')return;
- const inside=(o,r)=>B.filter(p=>hypot(p.x-o.x,p.z-o.z)<r).length;
+ const inside=(o,r)=>B.filter(p=>!p.ascent&&p.y<1&&hypot(p.x-o.x,p.z-o.z)<r).length;
  switch(s.do){
  case'go':c.near=0;if(s.limit){c.clock-=dt;if(c.clock<=0)return fail(g,'The doors are locked')}if(inside({x:s.at[0],z:s.at[1]},s.at[2])&&c.t>.6)return done(g);break;
  case'clear':if(!c.queue.length&&!F.length&&c.t>1)return done(g);break;
@@ -166,9 +166,26 @@ function done(g){
 }
 function fail(g,why){const c=g.city,b=c.boss;c.kept=b?b.p?b.p.hp/b.p.max:b.rig?b.rig.hp/b.rig.max:0:0;c.state='fail';c.why=why;c.wait_=3.4;c.downs++;c.mercy=(c.mercy||0)+1;for(const p of boys(g))if(!p.dead){p.inv=9}}
 // ------------------------------------------------------------------ going down, and being helped up
-function raise(g,p,at,hp){const x=at===p?p.x:null;if(x==null){const[u,v]=tidy(at.x-sin(at.a)*1.1,at.z-cos(at.a)*1.1);p.put={x:u,z:v,a:at.a}}else p.put={x:p.x,z:p.z,a:p.a};const ab=p.ability,k=p.slot,m=p.mag;Ops.reset(p);p.x=p.put.x;p.z=p.put.z;p.ability=ab;p.slot=k;p.mag=m;p.hp=100*hp;p.inv=2;p.help=0}
+function regroup(at,offset=1.1){
+ const l=at.ascent&&Ops.ladders[at.ascent.id],x=l?l.bx:at.x,z=l?l.bz:at.z;
+ const floor=l?l.from:Ops.floorAt(x,z,at.y);
+ if(floor>.9){
+  for(const d of[0,1.57,-1.57,3.14]){
+   const u=x-sin(at.a+d)*offset,v=z-cos(at.a+d)*offset;
+   if(!Ops.blocked(u,v,.34,floor)&&Ops.floorAt(u,v,floor,.04)===floor)return {x:u,z:v,y:floor,a:at.a}
+  }
+  if(!Ops.blocked(x,z,.34,floor))return {x,z,y:floor,a:at.a}
+ }
+ const [u,v]=tidy(x-sin(at.a)*offset,z-cos(at.a)*offset);
+ return {x:u,z:v,y:0,a:at.a}
+}
+function raise(g,p,at,hp){
+ const ab=p.ability,k=p.slot,m=p.mag;p.put=regroup(at,p===at?0:1.1);
+ Ops.reset(p);p.x=p.put.x;p.z=p.put.z;p.y=p.floor=p.put.y;
+ p.ability=ab;p.slot=k;p.mag=m;p.hp=100*hp;p.inv=2;p.help=0
+}
 function wait(g,p,dt){ // called while one of the boys is down
- const c=g.city;if(p.crew||c.state!=='play')return;const M=up(g);if(!M.length)return;p.dead=max(.2,p.dead-dt);const by=M.filter(o=>dist(o,p)<1.9).length;
+ const c=g.city;if(p.crew||c.state!=='play')return;const M=up(g);if(!M.length)return;p.dead=max(.2,p.dead-dt);const by=M.filter(o=>!o.ascent&&Math.abs(o.y-p.y)<1.15&&dist(o,p)<1.9).length;
  p.help=clamp((p.help||0)+dt*(by?by/2.3:-.4),0,1);if(p.help>=1){raise(g,p,p,.6);g.emit('heal',p)}else if(p.dead<=.2)raise(g,p,M[0],.6)
 }
 function fell(g,p,o,head,type){
@@ -209,7 +226,7 @@ function rocketHit(g,r,dx,dy,dz,far){
  }
  return t<far?t:null
 }
-function shock(g,p,x,y,z,r,dmg){if(p.team!==0&&!p.fuel)return;const c=g.city;for(const q of[...c.cases,...c.drums])if(!q.gone){const d=hypot(q.x-x,q.z-z);if(d<r)harm(g,q,dmg*1.6*(1-d/r),p)}for(const q of g.rigs)if(q.hp>0){const d=max(0,hypot(q.x-x,(q.y||1)-y,q.z-z)-(q.kind==='drone'?0:2));if(d<r)harm(g,q,dmg*2.1*(1-d/r),p)}}
+function shock(g,p,x,y,z,r,dmg){if(p.team!==0&&!p.fuel)return;const c=g.city;for(const q of[...c.cases,...c.drums])if(!q.gone){const d=hypot(q.x-x,q.z-z,y-.44);if(d<r&&!Ops.trace(x,y,z,q.x-x,.44-y,q.z-z,.99))harm(g,q,dmg*1.6*(1-d/r),p)}for(const q of g.rigs)if(q.hp>0){const d=max(0,hypot(q.x-x,(q.y||1)-y,q.z-z)-(q.kind==='drone'?0:2));if(d<r)harm(g,q,dmg*2.1*(1-d/r),p)}}
 function harm(g,q,d,p){
  const c=g.city;if(q.guard>0)return;q.hp-=d;q.hurt=1;if(q.hp>0)return;
  if(q.kind){q.hp=0;q.t=0;wreckRig(g,q);if(p){p.kills++;c.kills++}return}
@@ -345,6 +362,6 @@ function unpack(g,rows){
  });
  const T=g.rigs.find(r=>r.kind==='truck'&&(r.mode==='fight'||r.mode==='fall'));if(T&&!c.hull){c.hull=hull(T);boxes.push(c.hull)}else if(!T&&c.hull){const i=boxes.indexOf(c.hull);if(i>=0)boxes.splice(i,1);c.hull=null}
 }
-return{MISSIONS,KIND,begin,follow,pack,unpack,goal,boys,up,foes,talk,enter,tidy,vantage,drone}
+return{regroup,MISSIONS,KIND,begin,follow,pack,unpack,goal,boys,up,foes,talk,enter,tidy,vantage,drone}
 })();
 if(typeof module!=='undefined')module.exports=City;

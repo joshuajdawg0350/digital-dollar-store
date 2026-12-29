@@ -1,5 +1,5 @@
 // Install a complete generation atomically. The old worker keeps serving open matches until they close.
-const V="hustle-city-ops-de4bab7e677a",FILES=[
+const V="hustle-city-ops-77f57149cf34",FILES=[
  "app.webmanifest",
  "arena.js",
  "art/arena.bin",

@@ -71,14 +71,14 @@ function look(i,dx,dy,factor){
  const shift=Math.hypot(dx,dy)*s;
  if(shift>.0001){t.pull+=shift;if(t.pull>.033||shift>.023){t.lock=t.focus=null;t.dwell=0;t.auto=false;t.pull=0;t.wait=.29}}
  const tilt=s*dy*(config.flip?-1:1);
- p.a=wrap(p.a+s*dx);p.pitch=clamp(p.pitch-tilt,-1.08,1.04);
+ p.a=wrap(p.a+s*dx);p.pitch=clamp(p.pitch-tilt,-1.38,1.25);
  if(p.climb>0&&tilt>0)p.climb=Math.max(0,p.climb-tilt);
 }
 // One targeting decision per local player. Only send the resulting view and trigger to the host.
 function track(i,p,t,c,dt){
  const g=match,v=views[i],w=Ops.weapon(p),touch=!!zones[i]&&t.device!=='mouse'&&t.device!=='pad';
  c.assist=0;t.auto=false;
- if(p.dead||p.away||!v||begin>0||g.winner||(g.city&&g.city.state!=='play')){
+ if(p.dead||p.away||p.ascent||!v||begin>0||g.winner||(g.city&&g.city.state!=='play')){
   t.lock=t.focus=null;t.dwell=0;if(p.dead){t.fire=t.aim=false;c.fire=c.aim=false}return
  }
  if(t.born!==p.born||t.slot!==p.slot){t.born=p.born;t.slot=p.slot;t.lock=t.focus=null;t.dwell=0}
@@ -112,7 +112,7 @@ function track(i,p,t,c,dt){
    let hidden=false;
    for(const cloud of g.smoke){
     const x=o.x-p.x,z=o.z-p.z,u=clamp(((cloud.x-p.x)*x+(cloud.z-p.z)*z)/(x*x+z*z||.01),0,1);
-    if(Math.hypot(cloud.x-p.x-u*x,cloud.z-p.z-u*z)<3.15&&d>1.6){hidden=true;break}
+    if(Math.hypot(cloud.x-p.x-u*x,cloud.z-p.z-u*z,(eye+u*((rig?o.y:Ops.gunY(o))-eye)-(cloud.y||0)-1.15)*1.3)<3.15&&d>1.6){hidden=true;break}
    }
    if(hidden)continue
   }
@@ -124,10 +124,10 @@ function track(i,p,t,c,dt){
  t.lock=target;
  if(target){
   const k=1-Math.exp(-(13+17*strength)*dt),cap=(2.45+3.2*strength)*dt;
-  p.a=wrap(p.a+clamp(yaw*k,-cap,cap));p.pitch=clamp(p.pitch+clamp(tilt*k,-cap,cap),-1.08,1.04)
+  p.a=wrap(p.a+clamp(yaw*k,-cap,cap));p.pitch=clamp(p.pitch+clamp(tilt*k,-cap,cap),-1.38,1.25)
  }else if(help&&focus&&(c.aim||c.fire||auto)&&near>0){
   const k=1-Math.exp(-dt*(touch?14:8));
-  p.a=wrap(p.a+ax*k);p.pitch=clamp(p.pitch+ay*k,-1.08,1.04);
+  p.a=wrap(p.a+ax*k);p.pitch=clamp(p.pitch+ay*k,-1.38,1.25);
  }
  t.dwell=focus&&focus===t.focus?t.dwell+dt:0;t.focus=focus;
  // Don't cancel a manual reload, fire a launcher automatically or shoot as a new finger pulls off target.
@@ -317,12 +317,12 @@ const feel=[0,1,2,3].map(()=>({hurt:0,hx:0,dead:0,yaw:0,roll:0,x:0,z:0,y:1.6,lx:
 function cameraFeel(p,dt){
  const f=feel[p.id],s=Crew.st[p.id],v=p.view||(p.view={});f.t+=dt;
  if(p.dead){ // pull back from the fallen body and look at it, without passing through walls
-  const P=s.P.che||[p.x,.4,p.z];if(!f.dead){f.dead=1e-4;f.yaw=p.a;f.x=p.x;f.z=p.z;f.y=Ops.gunY(p);f.lx=P[0]+Math.sin(p.a);f.ly=1.3;f.lz=P[2]+Math.cos(p.a);
-   let best=0,ba=p.a+Math.PI;for(let i=0;i<8;i++){const a=p.a+Math.PI+(i%2?1:-1)*((i+1)>>1)*.6,d=Math.min(2.9,Ops.ray(P[0],1.3,P[2],Math.sin(a),0,Math.cos(a),3.2,.15)-.12);if(d>best+.25){best=d;ba=a}}f.ba=ba;f.bd=best}
-  f.dead+=dt;const k=1-Math.exp(-dt*3.4),gx=P[0]+Math.sin(f.ba)*f.bd,gz=P[2]+Math.cos(f.ba)*f.bd;f.x+=(gx-f.x)*k;f.z+=(gz-f.z)*k;f.y+=(1.75-f.y)*k;const q=1-Math.exp(-dt*7);f.lx+=(P[0]-f.lx)*q;f.ly+=(P[1]-f.ly)*q;f.lz+=(P[2]-f.lz)*q;
+  const P=s.P.che||[p.x,.4,p.z];if(!f.dead){f.dead=1e-4;f.yaw=p.a;f.x=p.x;f.z=p.z;f.y=Ops.gunY(p);f.lx=P[0]+Math.sin(p.a);f.ly=p.floor+1.3;f.lz=P[2]+Math.cos(p.a);
+   let best=0,ba=p.a+Math.PI;for(let i=0;i<8;i++){const a=p.a+Math.PI+(i%2?1:-1)*((i+1)>>1)*.6,d=Math.min(2.9,Ops.ray(P[0],p.floor+1.3,P[2],Math.sin(a),0,Math.cos(a),3.2,.15)-.12);if(d>best+.25){best=d;ba=a}}f.ba=ba;f.bd=best}
+  f.dead+=dt;const k=1-Math.exp(-dt*3.4),gx=P[0]+Math.sin(f.ba)*f.bd,gz=P[2]+Math.cos(f.ba)*f.bd;f.x+=(gx-f.x)*k;f.z+=(gz-f.z)*k;f.y+=(p.floor+1.75-f.y)*k;const q=1-Math.exp(-dt*7);f.lx+=(P[0]-f.lx)*q;f.ly+=(P[1]-f.ly)*q;f.lz+=(P[2]-f.lz)*q;
   const dx=f.lx-f.x,dz=f.lz-f.z,D=Math.hypot(dx,dz)||.01;v.x=f.x-p.x;v.z=f.z-p.z;v.dy=f.y;v.a=wrap(Math.atan2(dx,dz)-p.a);v.dp=Math.atan2(f.ly-f.y,D);v.p=0;v.r=0;v.y=0;return}
  if(f.dead){f.dead=0;v.x=v.z=0}
- const sp=Math.hypot(s.vx,s.vz),go=clamp(sp/5,0,1.25)*(p.y>0?0:1)*(p.slide>0?0:1),soft=1-p.ads*.8;const lat=(s.vx*Math.cos(p.a)-s.vz*Math.sin(p.a))/6;
+ const sp=Math.hypot(s.vx,s.vz),go=clamp(sp/5,0,1.25)*(p.y>p.floor+.02?0:1)*(p.slide>0?0:1),soft=1-p.ads*.8;const lat=(s.vx*Math.cos(p.a)-s.vz*Math.sin(p.a))/6;
  f.roll+=((lat*.014+(p.slide>0?-.055:0))-f.roll)*(1-Math.exp(-dt*9));if(p.hurt>.5&&f.hurt<.4){f.hurt=1;f.hx=Math.sin(p.from-p.a)}f.hurt*=Math.exp(-dt*7);
  const sh=FX.shake[p.id],n=k=>Math.sin(f.t*(31+k*9)+k*4)*.6+Math.sin(f.t*(47+k*5)+k*2.3)*.4,Q=sh*sh;
  v.x=v.z=0;v.y=-s.land*.055-Math.abs(Math.cos(s.ph))*.016*go*soft+.008*go*soft+n(3)*.02*Q;v.p=s.kp*.010+n(0)*.035*Q-s.land*.05+f.hurt*.012;v.a=n(1)*.030*Q+Math.sin(s.ph)*.0016*go*soft;v.r=f.roll+n(2)*.04*Q+s.kr*.004-f.hx*f.hurt*.03;
@@ -370,6 +370,10 @@ function paintMap(){ // plan of the district, drawn once
 function drawMap(H,g,p){
  const c=H.map,x=c.getContext('2d'),n=c.width,k=n/48;x.setTransform(1,0,0,1,0,0);x.drawImage(mapBase,0,0,n,n);x.setTransform(k,0,0,-k,n/2,n/2);
  const dot=(a,b,r,f)=>{x.beginPath();x.arc(a,b,r,0,Ops.TAU);x.fillStyle=f;x.fill()};
+ for(const l of Ops.ladders){
+  x.beginPath();x.moveTo(l.bx-1.05,l.bz-.56);x.lineTo(l.bx,l.bz+.65);x.lineTo(l.bx+1.05,l.bz-.56);
+  x.strokeStyle='#151315';x.lineWidth=1.13;x.stroke();x.strokeStyle=l.from?'#ff8054':'#ffc752';x.lineWidth=.66;x.stroke()
+ }
  for(const m of g.med)if(!m.respawn){x.fillStyle='#65ffa9';x.fillRect(m.x-1,m.z-.3,2,.6);x.fillRect(m.x-.3,m.z-1,.6,2)}
  if(p.route&&(g.city||!g.flag.delay)){x.beginPath();x.moveTo(p.x,p.z);for(const q of p.route)x.lineTo(q.x,q.z);x.strokeStyle='#ffce39';x.setLineDash([1.1,.7]);x.lineWidth=.7;x.stroke();x.setLineDash([])}
  if(!g.flag.delay)dot(g.flag.x,g.flag.z,1.35+Math.sin(g.time*5)*.2,'#ffce39');
@@ -416,7 +420,11 @@ function drawHud(H,g,p,c){
  put(H.goal,(g.flag.delay?'Flag returning to the square':home?'Take it to your base':g.flag.owner?(mate?'Cover ':'')+g.flag.owner.op.name+(mate?', he has the flag':' has the flag'):'Get the flag')+', first to '+g.limit)}
  put(H.hpN,Math.ceil(p.hp));bar(H.hp,p.hp/100);flip(root,'weak',p.hp<31&&!p.dead);
  for(let k=0;k<3;k++){const f=g.feed[k],e=H.feed[k],on=f&&f.end>g.time;show_(e,on);if(on){put(e,f.t);if(e._c!==f.c){e._c=f.c;e.style.color=f.c}}}
- show_(H.note,p.nt>0&&!p.dead);if(p.nt>0)put(H.note,p.notice);
+ const ladder=Ops.nextLadder(p),dev=taps[H.index]?.device,
+  key=dev==='pad'?'A / ×':dev==='mouse'||!zones[H.index]?['Space','.','U','Num 1'][H.index]:'Climb',
+  help=begin>0?'':p.ascent?'Climbing':ladder?key+'  ·  '+ladder.title:
+   p.nt>0?p.notice:g.time<8?'Gold ladders  ·  '+(key==='Climb'?'Tap Jump':key+' to climb'):'';
+ show_(H.note,!!help&&!p.dead);if(help)put(H.note,help);
  show_(H.act,p.active>0);if(p.active>0)put(H.act,p.op.skill+' '+p.active.toFixed(1)+' s');
  show_(H.state,p.stance>0&&!p.dead);if(p.stance)put(H.state,p.slide>0?'Sliding':p.stance===2?'Prone':'Crouched');
  if(!H.touch){put(H.gunN,gun.name);put(H.mag,p.mag[p.slot]);put(H.magM,' / '+gun.mag);put(H.gun2,Ops.arms[p.gear[1-p.slot]].name);flip(H.mag,'low',p.mag[p.slot]<=gun.mag*.25);
@@ -434,6 +442,9 @@ function touchStatus(p,i){
   if(e._t!==str){e._t=str;e.innerHTML=str;e.setAttribute('aria-label',label+', '+p.mag[k]+' rounds')}
   flip(e,'low',p.mag[k]<=a.mag*.25);flip(e,'on',selected);
  }
+ const up=!!Ops.nextLadder(p);
+ if(b.jump&&b.jump._up!==up){b.jump._up=up;const label=up?'Climb':'Jump';
+  b.jump.querySelector('span').textContent=label;b.jump.setAttribute('aria-label',label);b.jump.style.borderColor=up?'#ffd36b':''}
  flip(b.aim,'on',t.aim);flip(b.fire,'on',t.auto);flip(b.crouch,'on',p.stance>0);
  for(const[e,cool,full]of[[b.skill,p.ability,p.op.cool],[b.smoke,p.util,13],[b.frag,p.frag,17]]){const t=Math.ceil(cool);if(e._n!==t){e._n=t;let m=e.querySelector('em');if(t>0){if(!m){m=document.createElement('em');e.append(m)}m.textContent=t;e.style.setProperty('--k',clamp(1-cool/full,0,1)*360+'deg');e.classList.add('wait')}else{m?.remove();e.classList.remove('wait')}}}
 }
@@ -570,7 +581,7 @@ function resume(){
 }
 // ------------------------------------------------------------------ dropping in: another person joins the mission that is running
 function dropIn(p,seat,gear){
- const g=match,h=City.up(g)[0]||g.humans[0];p.away=false;p.seat=seat;p.gear=(gear||kit(p.id)).slice();const[x,z]=City.tidy(h.x-Math.sin(h.a)*1.2,h.z-Math.cos(h.a)*1.2);p.put={x,z,a:h.a};Ops.reset(p);p.x=x;p.z=z;p.inv=3;if(!g.humans.includes(p))g.humans[seat]=p;
+ const g=match,h=City.up(g)[0]||g.humans[0];p.away=false;p.seat=seat;p.gear=(gear||kit(p.id)).slice();p.put=City.regroup(h,1.2);Ops.reset(p);p.x=p.put.x;p.z=p.put.z;p.y=p.floor=p.put.y;p.inv=3;if(!g.humans.includes(p))g.humans[seat]=p;
  Ops.say(g,p.op.name+' is in',p.op.color);cue('heal',p);if(paused&&online()){cancelAnimationFrame(raf);lastTime=performance.now();raf=requestAnimationFrame(loop)}
 }
 const spare=()=>match&&match.city?config.order.find(i=>match.players[i].away):null;

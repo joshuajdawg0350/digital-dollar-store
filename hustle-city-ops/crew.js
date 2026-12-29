@@ -13,14 +13,25 @@ vec3 envAt(vec3 r,float lod){vec3 c=textureLod(uEnv,r,lod).rgb;return c/max(1.02
 vec3 ambient(vec3 n){float k=length(uAmbD);vec3 d=uAmbD/max(k,.01);float w=dot(n,d);return uAmb*mix(.92+.18*n.y,max(0.,w*.8+.42)*1.75,k)+vec3(.014,.021,.036);}
 vec3 shade(vec3 al,vec3 n,vec3 N,float ro,float me,float ao,vec3 V,vec3 w,float skin){
  ro=clamp(ro,.095,.98);me=clamp(me,0.,1.);ao=clamp(ao,0.,1.);vec3 E=ambient(n)*ao,S=vec3(0.),Ed=vec3(0.),Sd=vec3(0.);float a=max(ro*ro,.03),nv=clamp(dot(n,V),.03,1.);vec3 f0=mix(vec3(.04),al,me);
- float ml=dot(n,moon.xyz);if(ml+skin*.3>0.){float s=moonlit(w,N);vec3 c=moonC.rgb*s;Ed+=c*max((ml+skin*.25)/(1.+skin*.25),0.);Sd+=c*max(ml,0.)*min(ggx(max(dot(n,normalize(moon.xyz+V)),0.),a),24.)*.3;}
- live(w,n,V,a,Ed,Sd);
+ float ml=dot(n,moon.xyz);vec3 sun=vec3(0.);
+ if(ml>0.||skin>0.){float s=moonlit(w,ml<0.?-N:N);vec3 c=moonC.rgb*s;sun=c;Ed+=c*diffuseLight(ml,skin);Sd+=c*max(ml,0.)*min(ggx(max(dot(n,normalize(moon.xyz+V)),0.),a),24.)*.3;}
+ live(w,n,V,a,Ed,Sd,skin);
+ if(skin>0.){
+  float incident=dot(n,normalize(uAmbD+vec3(.0,.001,.0)));
+  E+=uAmb*min(length(uAmbD),1.)*ao*(diffuseLight(incident,skin)-max(incident,0.))*.72;
+  E=max(E,vec3(0.));
+ }
  {vec3 D=normalize(uAmbD+vec3(0.,.02,0.));S+=uAmb*length(uAmbD)*ao*max(dot(n,D),0.)*min(ggx(max(dot(n,normalize(D+V)),0.),max(a,.05)),14.)*.3;}
  float so=clamp(pow(nv+ao,exp2(-12.*a-1.))-1.+ao,0.,1.),fr=pow(1.-nv,5.);vec3 F=f0+(max(vec3(1.-ro),f0)-f0)*fr;vec3 r=reflect(-V,n);
  vec3 R=envAt(r,ro*6.2)*(dot(uAmb,vec3(.4))*1.7+.06)*so;
  float a4=min(1.,ao*1.25+.1);
  vec3 color=al*(1.-me*.88)*(E+Ed*a4)+R*F*(1.1-ro*.45)+(S+Sd*a4)*(f0+(1.-f0)*fr*.6);
 #if SPEC
+ // Fresnel rim uses the smooth silhouette and the actual light. A surface in
+ // shadow receives only local bounce. No rim on the mirror-facing side of metal.
+ float edge=pow(1.-clamp(dot(N,V),0.,1.),4.);
+ vec3 rim=(sun*max(0.,dot(N,moon.xyz))+.24*min(E,vec3(.7)))*edge*ao;
+ color+=rim*mix(.245,.055,me)*(skin>0.?.57:1.);
  if(me>.32&&skin<.1){
   float coat=me*(1.-smoothstep(.38,.82,ro))*(.04+.96*fr);
   color=mix(color,min(envAt(reflect(-V,N),.72+ro),vec3(3.2))*so+.36*(S+Sd),.68*coat);
@@ -52,7 +63,7 @@ void main(){if(uHole.z>0.&&distance(gl_FragCoord.xy,uHole.xy)<uHole.z)discard;${
 #endif
  float w=we*smoothstep(.22,.62,g.w),dirt=(1.-smoothstep(.2,.75,ao))*.4;vec3 bare=me>.3?mix(vec3(.34),max(al*1.7,vec3(.28)),.4):al*2.1+.03;al=mix(al*(1.-dirt*.5),bare,w*.75);ro=clamp(mix(ro+(g.z-.5)*.2,me>.3?.3:ro-.1,w*.7)+dirt*.15,.06,1.);
  vec3 c=shade(al,n,N,ro,me,(ao*ao*.35+ao*.65)*mix(.35,1.,cl),V,vW,0.);c+=vC.rgb*vC.a*(2.6*uGlow+.05);c=mix(c,uTint.rgb,uTint.a*(.3+.7*pow(1.-max(dot(n,V),0.),2.)));
- o=vec4(tone(haze(c,vW)),1.);}`;
+ if(misc.w>.5&&vW.y<-.006)discard; c=haze(c,vW);o=vec4(misc.w>.5?c/(1.+c):tone(c),1.);}`;
 const rigidDepthVS=`layout(location=0) in vec3 aP;layout(location=3) in vec2 aK;uniform mat4 uVP,uPart[8];void main(){gl_Position=uVP*(uPart[int(aK.y+.5)]*vec4(aP*.0001220703125,1.));}`;
 const SKIN=`layout(location=0) in vec3 aP;layout(location=1) in vec2 aN;layout(location=4) in vec4 aB;layout(location=5) in vec4 aW;uniform vec4 uBn[63];uniform mat4 uVP;
 vec3 pose(out vec3 n,out vec3 o){vec4 r0=vec4(0.),r1=vec4(0.),r2=vec4(0.);for(int i=0;i<4;i++){float w=aW[i];if(w>0.){int b=int(aB[i]+.5)*3;r0+=uBn[b]*w;r1+=uBn[b+1]*w;r2+=uBn[b+2]*w;}}
@@ -71,9 +82,9 @@ void main(){if(vO.y>uCut)discard;if(uHole.z>0.&&distance(gl_FragCoord.xy,uHole.x
  float ro=m.r,me=m.g,em=m.b,mk=0.;
  bool portrait=vMat.x==31.;
  if(vMat.x>30.){
-  n=N;ao=1.;me=vMat.x>32.?.44:0.;ro=vMat.x>33.?.17:me>.0?.36:.69;
+  n=N;ao=1.;me=vMat.x>=33.&&vMat.x<=34.?.44:0.;ro=vMat.x==34.?.17:me>.0?.36:.64;
   al=portrait?texture(uCC,vec3(vU,7.)).rgb:pow(vec3(vU,vMat.y),vec3(2.2));
-  em=portrait?.025:vMat.x>33.?.10:0.;
+  em=vMat.x==34.?.10:0.;
  }else if(uUnit>=4.){
   // Disruptive cloth pattern stays locked to rest-space, including crouch and sprint.
   float grain=texture(uGrain,floor((vO.xy+vO.zy*vec2(.93,.37))*60.)/32.).a;
@@ -85,15 +96,21 @@ void main(){if(vO.y>uCut)discard;if(uHole.z>0.&&distance(gl_FragCoord.xy,uHole.x
   al=mix(al,vec3(.014,.23,.31),smoothstep(.19,.225,abs(vO.x))*.58);
  }
  for(int i=0;i<6;i++){float r=distance(vO,uHit[i].xyz)/max(abs(uHit[i].w),1e-4);if(uHit[i].w!=0.&&r<1.){float h=texture(uGrain,vO.xy*14.+vO.z*9.).a,k=(1.-smoothstep(.55,1.,r+h*.35));al=mix(al,vec3(.02,.018,.016),k*.8);float c=(1.-smoothstep(.2,.42,r+h*.1));al=mix(al,vec3(.42,.42,.44),c*step(0.,uHit[i].w));me=mix(me,.9,c*step(0.,uHit[i].w));ro=mix(ro,.45,c);em*=1.-k;mk=max(mk,k);}}
- vec3 c=shade(al,n,N,ro,me,ao*ao*.4+ao*.6,V,vW,step(.45,al.r)*step(al.b,al.r*.75)*(1.-step(.02,me)));c+=al*em*(3.4*uGlow+.05);if(portrait)c=mix(c,al*.78,.67);c=mix(c,uTint.rgb,uTint.a*(.25+.75*pow(1.-max(dot(n,V),0.),2.2)));
- o=vec4(tone(haze(c,vW)),1.);}`;
+ // Explicit face, ear and neck materials. Exclude the hat, sunglasses, hair and gear.
+ float tissue=vMat.x==35.?2.:vMat.x==36.?1.:0.;
+ if(portrait&&vO.y<1.683&&vO.z>.014&&al.r>al.b*1.11&&al.r>al.g*1.035&&al.r>.055)tissue=1.;
+ tissue*=1.-mk;
+ vec3 c=shade(al,n,N,ro,me,ao*ao*.4+ao*.6,V,vW,tissue);
+ c+=al*em*(3.4*uGlow+.05);
+ if(portrait)c=mix(c,al*min(vec3(.64),ambient(N)*.42+.29),.38);c=mix(c,uTint.rgb,uTint.a*(.25+.75*pow(1.-max(dot(n,V),0.),2.2)));
+ if(misc.w>.5&&vW.y<-.006)discard; c=haze(c,vW);o=vec4(misc.w>.5?c/(1.+c):tone(c),1.);}`;
 // distant figures, mirror picture: colour kept in the corners
 const farVS=`${V.FRAME}${SKIN}layout(location=2) in vec4 aC;out vec3 vW,vN;out vec4 vC;uniform float uUnit;void main(){vec3 o;vW=pose(vN,o);vC=vec4(aC.rgb*aC.rgb*.74,aC.a);
  if(uUnit>=4.&&aB.w<30.){vec3 dye=uUnit==5.?vec3(.14,.165,.07):uUnit==6.?vec3(.083,.13,.16):vec3(.04,.05,.066);
  vC=vec4(dye*(.49+dot(vC.rgb,vec3(.48,1.6,.33))),0.);}gl_Position=uVP*vec4(vW,1.);}`;
 const farFS=`${V.FRAME}in vec3 vW,vN;in vec4 vC;out vec4 o;uniform float uFade;uniform vec4 uTint;
 ${V.TONE}${V.LIGHT}${SHADE}
-void main(){${DITHER}vec3 N=normalize(vN),V=normalize(cam.xyz-vW);vec3 c=shade(vC.rgb,N,N,.7,.1,1.,V,vW,0.);c+=vC.rgb*vC.a*3.4*uGlow;c=mix(c,uTint.rgb,uTint.a*(.25+.75*pow(1.-max(dot(N,V),0.),2.2)));o=vec4(tone(haze(c,vW)),1.);}`;
+void main(){${DITHER}vec3 N=normalize(vN),V=normalize(cam.xyz-vW);vec3 c=shade(vC.rgb,N,N,.7,.1,1.,V,vW,0.);c+=vC.rgb*vC.a*3.4*uGlow;c=mix(c,uTint.rgb,uTint.a*(.25+.75*pow(1.-max(dot(N,V),0.),2.2)));if(misc.w>.5&&vW.y<-.006)discard; c=haze(c,vW);o=vec4(misc.w>.5?c/(1.+c):tone(c),1.);}`;
 const skinDepthVS=SKIN+'void main(){vec3 n,o;gl_Position=uVP*vec4(pose(n,o),1.);}';
 const ghostFS=`${V.FRAME}in vec3 vW,vN;in vec4 vC;out vec4 o;uniform vec4 uTint;void main(){float f=pow(1.-abs(dot(normalize(vN),normalize(cam.xyz-vW))),1.6),s=.75+.25*sin(vW.y*90.-cam.w*9.);o=vec4(uTint.rgb*(f*.95+.1)*s*uTint.a,0.);}`;
 // collimated dot and telescope picture, drawn in screen space
@@ -130,7 +147,7 @@ function refit(pack){
  const vert=(p,N,rgb,uv=null,bone=4,metal=0)=>{
   const [x,y,z]=N,k=127/(abs(x)+abs(y)+abs(z)||1),ox=z<0?(127-abs(y*k))*(x<0?-1:1):x*k,oy=z<0?(127-abs(x*k))*(y<0?-1:1):y*k;
   const [r,g,bl]=rgb,l=far?r+(g<<8):uv?uv[0]*65535:r*257,t=far?bl:uv?uv[1]*65535:g*257;
-  const v=[p[0]*16,p[1]*16,p[2]*16,ox,oy,l,t,bone,bl,0,uv?31:32+metal,255,0,0,0];
+  const v=[p[0]*16,p[1]*16,p[2]*16,ox,oy,l,t,bone,bl,0,uv?31:rgb===skin?(Math.abs(p[0])>66&&p[1]>1576?35:36):32+metal,255,0,0,0];
   const i=h.nv+extra[0].length;for(let j=0;j<15;j++)extra[j].push(Math.round(v[j]));return i
  };
  // Closed strips with the winding used by the left-handed city camera.
@@ -343,13 +360,13 @@ function solve(g,p,s,dt){
  const w=weapon(p),wi=w.i,H=HOLD[wi],J=R0.J,o=s.B,P=s.P;
  // speed measured from what is seen, so that remote players move their feet too
  const ivx=s.seen&&dt>0?(p.x-s.px)/dt:0,ivz=s.seen&&dt>0?(p.z-s.pz)/dt:0;const jump=hypot(ivx,ivz)>30;s.px=p.x;s.pz=p.z;const k=1-exp(-dt*14);if(!jump){s.vx+=(ivx-s.vx)*k;s.vz+=(ivz-s.vz)*k}else s.vx=s.vz=0;const v=hypot(s.vx,s.vz);
- const eye=p.eye,stand=clamp((eye-1.02)/.56,0,1),flat=clamp((1.02-eye)/.52,0,1);s.slide+=((p.slide>0?1:0)-s.slide)*(1-exp(-dt*13));const air=p.y>.03?1:0;s.air+=(air-s.air)*(1-exp(-dt*12));s.run+=((p.sprint||v>5.6?1:0)*(p.slide>0?0:1)-s.run)*(1-exp(-dt*9));
+ const eye=p.eye,stand=clamp((eye-1.02)/.56,0,1),flat=clamp((1.02-eye)/.52,0,1);s.slide+=((p.slide>0?1:0)-s.slide)*(1-exp(-dt*13));const air=p.y-p.floor>.03?1:0;s.air+=(air-s.air)*(1-exp(-dt*12));s.run+=((p.sprint||v>5.6?1:0)*(p.slide>0?0:1)-s.run)*(1-exp(-dt*9));
  // hips follow the walk, shoulders follow the aim
  const move=v>.3?atan2(s.vx,s.vz):p.a;let rel=wrap(move-p.a);const backward=abs(rel)>1.9;if(backward)rel=wrap(rel+PI);const hipT=v>.3?clamp(rel,-.95,.95)*(.75-.25*flat):0,go=clamp(v/1.2,0,1);
  if(!s.seen){s.fy=p.a;s.seen=true}const want=p.a+hipT,dy=wrap(want-s.fy);if(v>.3||abs(dy)>.62)s.turn=1;if(abs(dy)<.06)s.turn=0;if(s.turn)s.fy=wrap(s.fy+dy*(1-exp(-dt*(v>.3?10:8))));const hipA=s.fy,twist=wrap(p.a-hipA);
  const slant=s.slide,lean=lerp(lerp(lerp(.42,.10,stand),1.10,flat),-.38,slant)+s.run*.16*(1-slant)+clamp(v/6,0,1)*.05+s.air*.10;
  const fall=s.land*.09+slant*.15,hipY=max(.15,eye-.045-.655*cos(lean)-fall);const back=(.655*sin(lean))*(.55+.27*flat),ca=cos(hipA),sa=sin(hipA);
- const ga=flat<.5?1:0,cyc=TAU/(1.12+.28*v)*v*dt;if(p.y<=.03)s.ph+=cyc*(backward?-1:1);const bob=go*(1-flat)*(1-slant)*(.018+.010*clamp(v-4,0,2))*cos(s.ph*2+.6),sway=go*(1-flat)*.022*sin(s.ph);
+ const ga=flat<.5?1:0,cyc=TAU/(1.12+.28*v)*v*dt;if(p.y-p.floor<=.03)s.ph+=cyc*(backward?-1:1);const bob=go*(1-flat)*(1-slant)*(.018+.010*clamp(v-4,0,2))*cos(s.ph*2+.6),sway=go*(1-flat)*.022*sin(s.ph);
  const root=[p.x-sa*back+ca*sway,p.y+hipY+bob,p.z-ca*back-sa*sway];
  // spine
  const rx=p.relax||0,idle0=(1-go)*(1-flat),kick=s.kp*.35,ay=p.pitch,cT=H.tp[3]*(1-.65*s.run)*(1-.72*rx)*(1-flat*.6)*(p.melee>0?.4:1),fl=s.fl*.35;const rP=rot3(hipA,-lean*.42,-sway*2.2),rS=rot3(hipA+twist*.4+cT*.35,-lean*.75+ay*.16,-sway*1.4),rC=rot3(p.a+cT+s.flA*fl,-lean*(1.06-.5*rx)+ay*.42+kick*.4-fl*.5+idle0*.016*sin(g.time*1.7+p.id*2),s.run*.05*sin(s.ph)),rH=rot3(p.a+s.flA*fl*.5,ay*.82-lean*.08*(1-slant)-fl*.3,0),rN=rot3(p.a+cT*.5,-lean*.5+ay*.5,0);
@@ -359,13 +376,13 @@ function solve(g,p,s,dt){
  // legs
  const cyc2=clamp(1.12+.28*v,1.1,3.1),duty=lerp(.62,.40,clamp((v-2)/3.5,0,1)),mvx=v>.05?s.vx/v:sa,mvz=v>.05?s.vz/v:ca,dirS=backward?-1:1;
  for(let e=0;e<2;e++){const S=LEG[e],sg=e?-1:1,h=e?B.THL:B.THR,hip=add(root,mr(rP,sub(J[h],J[0])));let t=((s.ph/TAU+(e?.5:0))%1+1)%1,f,lift=0,pit=0;
-  if(t<duty){const q=t/duty;f=lerp(.5,-.5,q)*duty*cyc2;pit=q>.72?-(q-.72)*2.4*go:q<.12?(.12-q)*2.2*go:0;if(s['t'+S]===0&&go>.4&&p.y<=.03&&flat<.5&&slant<.5&&steps)steps(p,s,e,v);s['t'+S]=1}else{const q=(t-duty)/(1-duty);f=lerp(-.5,.5,ease(q))*duty*cyc2;lift=sin(q*PI)*(.055+.030*v)*(q<.5?1.15:.8);pit=lerp(-.75,.28,ease(q))*go;s['t'+S]=0}
+  if(t<duty){const q=t/duty;f=lerp(.5,-.5,q)*duty*cyc2;pit=q>.72?-(q-.72)*2.4*go:q<.12?(.12-q)*2.2*go:0;if(s['t'+S]===0&&go>.4&&p.y-p.floor<=.03&&flat<.5&&slant<.5&&steps)steps(p,s,e,v);s['t'+S]=1}else{const q=(t-duty)/(1-duty);f=lerp(-.5,.5,ease(q))*duty*cyc2;lift=sin(q*PI)*(.055+.030*v)*(q<.5?1.15:.8);pit=lerp(-.75,.28,ease(q))*go;s['t'+S]=0}
   f*=dirS;const idle=1-go,fw=(e?.15:-.13)*lerp(1.7,1,stand)*idle,out=.118+.03*(1-stand)*idle+.03*idle;let ax=p.x+sa*fw+ca*sg*out+mvx*f*go,az=p.z+ca*fw-sa*sg*out+mvz*f*go,ay2=p.y+.098+lift*go,yaw=hipA+sg*.13*(1+idle*1.2);
   // body sits back over bent knees when low
   if(stand<1){ax-=sa*back*.35*(1-flat);az-=ca*back*.35*(1-flat);if(e===0&&idle>.5&&stand<.5&&flat<.5){pit=lerp(pit,-.85,idle);ay2+=.055*idle}}
   if(flat>0){const L=.80,sw=sin(s.ph+(e?PI:0))*.12*go,bx=root[0]-sa*(L-abs(sw))+ca*sg*(.17+max(0,sw)*.9),bz=root[2]-ca*(L-abs(sw))-sa*sg*(.17+max(0,sw)*.9);ax=lerp(ax,bx,flat);az=lerp(az,bz,flat);ay2=lerp(ay2,p.y+.105,flat);pit=lerp(pit,-1.35,flat)}
   if(slant>.01){const a=p.slideA??hipA,fx=sin(a),fz=cos(a),d=e?.80:.40;ax=lerp(ax,root[0]+fx*d+cos(a)*sg*.13,slant);az=lerp(az,root[2]+fz*d-sin(a)*sg*.13,slant);ay2=lerp(ay2,p.y+(e?.11:.12),slant);pit=lerp(pit,e?.75:.1,slant)}
-  if(s.air>.01){const q=s.air*clamp(p.y*3,0,1);ay2=lerp(ay2,p.y+.12+(e?.10:.0)+hipY*.06,q);ax-=sa*(e?-.10:.16)*q;az-=ca*(e?-.10:.16)*q;pit=lerp(pit,-.45,q)}
+  if(s.air>.01){const q=s.air*clamp((p.y-p.floor)*3,0,1);ay2=lerp(ay2,p.y+.12+(e?.10:.0)+hipY*.06,q);ax-=sa*(e?-.10:.16)*q;az-=ca*(e?-.10:.16)*q;pit=lerp(pit,-.45,q)}
   const kp=flat>.5?[sa*.1+ca*sg*1.0,-.7,ca*.1-sa*sg*1.0]:[sin(yaw+sg*.12),.12,cos(yaw+sg*.12)],r=bend(hip,[ax,ay2,az],R0.th,R0.sh,kp),pf=r.p;
   setB(o,h,compose(frame(sub(r.m,hip),pf),R0['T'+S]),hip);setB(o,h+1,compose(frame(sub(r.t,r.m),pf),R0['S'+S]),r.m);setB(o,h+2,rot3(yaw,pit,0),r.t);P['hi'+S]=hip;P['kn'+S]=r.m;P['an'+S]=r.t}
  // weapon in the hands
@@ -401,15 +418,15 @@ function ragStep(r){const h=1/60;const P=r.pts;
  for(let it=0;it<7;it++){
   RL.forEach(([a,b],i)=>{const A=P[a].p,C=P[b].p,d=sub(C,A),l=len(d)||1e-6,k=(l-r.len[i])/l*.5;for(let e=0;e<3;e++){A[e]+=d[e]*k;C[e]-=d[e]*k}});
   for(const[a,b,mn]of SOFT){const A=P[a].p,C=P[b].p,d=sub(C,A),l=len(d)||1e-6;if(l<mn){const k=(l-mn)/l*.3;for(let e=0;e<3;e++){A[e]+=d[e]*k;C[e]-=d[e]*k}}}
-  for(let i=0;i<P.length;i++){const q=P[i],R=RR[i];if(q.p[1]<R){const sl=.55;q.o[0]+=(q.p[0]-q.o[0])*sl*.35;q.o[2]+=(q.p[2]-q.o[2])*sl*.35;q.p[1]=R;q.o[1]=min(q.o[1],R)+0}
-   for(const b of Ops.boxes){if(q.p[1]>b.h+R)continue;const l=b.l-R,rr=b.r+R,bb=b.b-R,t=b.t+R;if(q.p[0]>l&&q.p[0]<rr&&q.p[2]>bb&&q.p[2]<t){const d=[q.p[0]-l,rr-q.p[0],q.p[2]-bb,t-q.p[2],b.h+R-q.p[1]],m=min(...d);if(m===d[4]&&b.h<1.6)q.p[1]=b.h+R;else if(m===d[0])q.p[0]=l;else if(m===d[1])q.p[0]=rr;else if(m===d[2])q.p[2]=bb;else if(m===d[3])q.p[2]=t}}}
+  for(let i=0;i<P.length;i++){const q=P[i],R=RR[i]+Ops.floorAt(q.p[0],q.p[2],q.o[1]+.035,.02);if(q.p[1]<R){const sl=.55;q.o[0]+=(q.p[0]-q.o[0])*sl*.35;q.o[2]+=(q.p[2]-q.o[2])*sl*.35;q.p[1]=R;q.o[1]=min(q.o[1],R)+0}
+   for(const b of Ops.boxes){if(q.p[1]>=b.h+RR[i])continue;const R=RR[i],l=b.l-R,rr=b.r+R,bb=b.b-R,t=b.t+R;if(q.p[0]>l&&q.p[0]<rr&&q.p[2]>bb&&q.p[2]<t){const d=[q.p[0]-l,rr-q.p[0],q.p[2]-bb,t-q.p[2],b.h+R-q.p[1]],m=min(...d);if(m===d[4]&&b.h<1.6)q.p[1]=b.h+R;else if(m===d[0])q.p[0]=l;else if(m===d[1])q.p[0]=rr;else if(m===d[2])q.p[2]=bb;else if(m===d[3])q.p[2]=t}}}
  }}
 function gunFall(k,dt,p,g){if(k.rest)return;const n=max(1,Math.ceil(dt/.012)),h=dt/n;for(let i=0;i<n&&!k.rest;i++){k.v[1]-=9.81*h;const m=k.m;m[12]+=k.v[0]*h;m[13]+=k.v[1]*h;m[14]+=k.v[2]*h;const c=[m[12],m[13],m[14]],w=k.w,th=len(w)*h;if(th>1e-5){const ax=nrm(w),cs=cos(th),sn=sin(th);for(const o of[0,4,8]){const v=[m[o],m[o+1],m[o+2]],x=cross(ax,v),d=dot(ax,v);for(let e=0;e<3;e++)m[o+e]=v[e]*cs+x[e]*sn+ax[e]*d*(1-cs)}}
-  const G2=gear[NAMES[k.wi]],lo=G2.lo,hi=G2.hi;let y=9,at1=null;for(const a of[lo,hi])for(const b of[lo,hi])for(const z of[lo,hi]){const q=at(m,[a[0],b[1],z[2]]);if(q[1]<y){y=q[1];at1=q}}
+  const G2=gear[NAMES[k.wi]],lo=G2.lo,hi=G2.hi;let y=Infinity,at1=null;for(const a of[lo,hi])for(const b of[lo,hi])for(const z of[lo,hi]){const q=at(m,[a[0],b[1],z[2]]);if(q[1]<y){y=q[1];at1=q}}
   if(Ops.blocked(c[0],c[2],.08,c[1])){k.v[0]*=-.3;k.v[2]*=-.3;m[12]+=k.v[0]*h*3;m[14]+=k.v[2]*h*3}
-  if(y<.004){m[13]+=.004-y;const vy=k.v[1];if(vy<0){if(vy<-1&&g){Ops.event(g,'clink',{x:c[0],y:.05,z:c[2],v:-vy,k:'gun'})}k.v[1]=-vy*.22;k.v[0]*=.6;k.v[2]*=.6;const r=sub(at1,c);k.w=[k.w[0]*.45-r[2]*-vy*2.4,k.w[1]*.6,k.w[2]*.45+r[0]*-vy*2.4];k.hit++}
+  const foot=Ops.floorAt(c[0],c[2],c[1]+.035,.02)+.004;if(y<foot){m[13]+=foot-y;const vy=k.v[1];if(vy<0){if(vy<-1&&g){Ops.event(g,'clink',{x:c[0],y:foot+.05,z:c[2],v:-vy,k:'gun'})}k.v[1]=-vy*.22;k.v[0]*=.6;k.v[2]*=.6;const r=sub(at1,c);k.w=[k.w[0]*.45-r[2]*-vy*2.4,k.w[1]*.6,k.w[2]*.45+r[0]*-vy*2.4];k.hit++}
    if(k.hit>2&&abs(k.v[1])<.35){ // lies down flat on its side
-    const f=nrm([m[8],0,m[10]]),s0=m[1]>=0?1:-1,u=[-f[2]*s0,.0,f[0]*s0],r=cross(u,f);k.lie=axes(r,u,f,[m[12],.004+(s0>0?-lo[0]:hi[0]),m[14]]);k.rest=true;k.rt=0}}}}
+    const f=nrm([m[8],0,m[10]]),s0=m[1]>=0?1:-1,u=[-f[2]*s0,.0,f[0]*s0],r=cross(u,f);k.lie=axes(r,u,f,[m[12],foot+(s0>0?-lo[0]:hi[0]),m[14]]);k.rest=true;k.rt=0}}}}
 function ragBones(s){const r=s.rag,P=r.pts.map(q=>q.p),J=R0.J,o=s.B,I=k=>P[RP.indexOf(k)],Q=s.P;RP.forEach((k,i)=>Q[k]=P[i]);
  const pel=I('pel'),che=I('che'),nec=I('nec'),hea=I('hea'),right=nrm(sub(I('shR'),I('shL'))),hr=nrm(sub(I('hiR'),I('hiL')));
  const tri=(up,rt)=>{const u=nrm(up);let x=nrm(add(rt,u,-dot(rt,u)));return[x,u,cross(x,u)]},Id=[[1,0,0],[0,1,0],[0,0,1]],mk=(up,rt)=>compose(tri(up,rt),Id);
@@ -427,7 +444,7 @@ function advance(g,views){
   if(s.wi!==w.i){s.old=s.wi;s.wi=w.i;if(s.old>=0)s.sw=1;s.since=9}s.sw=max(0,s.sw-dt/.34);
   if(p.dead>0){if(!s.rag&&s.P.pel)fallDown(g,p,s,null);if(s.rag){const r=s.rag;r.t+=dt;if(r.t<4&&r.still<30){r.acc+=dt;let n=0;while(r.acc>1/60&&n++<5){r.acc-=1/60;ragStep(r)}}ragBones(s);for(const k of[r.gun,r.gun2])if(k){gunFall(k,dt,p,g);if(k.rest&&k.rt<1){k.rt=min(1,k.rt+dt*7);k.m=blendM(k.m,k.lie,k.rt)}}}continue}
   if(s.rag){s.rag=null;s.seen=false;s.hits=[];s.vx=s.vz=0}
-  if(p.y<=0&&s.wasAir>0){s.landV+=min(5,3+s.wasAir)*1.0}s.wasAir=p.y>0?min(3,(s.wasAir||0)+dt*4):0;spring(s,'land','landV',160,17,dt);
+  if(p.y<=p.floor+.02&&s.wasAir>0){s.landV+=min(5,3+s.wasAir)*1.0}s.wasAir=p.y>p.floor+.02?min(3,(s.wasAir||0)+dt*4):0;spring(s,'land','landV',160,17,dt);
   solve(g,p,s,dt);if((p.big||1)!==1)grow(p,s)}
 }
 function grow(p,s){const k=p.big,B=s.B,o=[p.x,p.y,p.z];for(let i=0;i<63;i++){const r=i%3,j=i*4;B[j]*=k;B[j+1]*=k;B[j+2]*=k;B[j+3]=o[r]+(B[j+3]-o[r])*k}for(const n in s.P){const q=s.P[n];if(q&&q.length===3)s.P[n]=[o[0]+(q[0]-o[0])*k,o[1]+(q[1]-o[1])*k,o[2]+(q[2]-o[2])*k]}for(const m of[s.gun,s.gun2])if(m){for(const i of[0,1,2,4,5,6,8,9,10])m[i]*=k;for(let e=0;e<3;e++)m[12+e]=o[e]+(m[12+e]-o[e])*k}}
@@ -480,13 +497,14 @@ function fpPose(c,g,p){ // camera space: right, up, forward
  const focal=(tall?c.h*.62:min(c.h*1.02,c.w*.78)),ads=ease(p.ads),scope=OPTIC[wi][0]>2;
  // weight: the weapon trails the look, then catches up
  let da=wrap(p.a-f.a),dp=p.pitch-f.p;if(abs(da)>1||f.t<0)da=dp=0;f.a=p.a;f.p=p.pitch;f.t=g.time;if(dt>0){f.sx+=(clamp(da/dt,-6,6)*.012-f.sx)*(1-exp(-dt*11));f.sy+=(clamp(dp/dt,-5,5)*.012-f.sy)*(1-exp(-dt*11))}
- const v=hypot(s.vx,s.vz),go=clamp(v/3,0,1.3)*(p.y>.02?0:1)*(p.slide>0?0:1),loose=1-ads*.93;f.bob+=(go-f.bob)*(1-exp(-dt*10));f.run+=((p.sprint?1:0)-f.run)*(1-exp(-dt*9));const b=f.bob*loose*(1+.75*f.run),ph=s.ph;
+ const v=hypot(s.vx,s.vz),go=clamp(v/3,0,1.3)*(p.y-p.floor>.02?0:1)*(p.slide>0?0:1),loose=1-ads*.93;f.bob+=(go-f.bob)*(1-exp(-dt*10));f.run+=((p.sprint?1:0)-f.run)*(1-exp(-dt*9));const b=f.bob*loose*(1+.75*f.run),ph=s.ph;
  let u=p.load>0?1-p.load/(p.loadTime||w.load):-1;const rl=u>=0?bump(u,0,.12,.86,1):0,run=f.run*(1-rl)*(1-ads);
  let x=H.hip[0]*(tall?.60:clamp(asp/1.6,.74,1.05)),y=H.hip[1]*(tall?.98:1),z=H.hip[2]+(tall?.03:0),a=-.018,pt=.0,r=0;
  // eye behind the sight. Telescopes: distance chosen so that the eyepiece fills the same part of any screen
  const E=A.eye;let D=wi===7||wi===8||wi===4?.0:.125;if(scope)D=A.scope*focal/(.415*min(c.w,c.h))-.045;const ax=-E[0],ay=-E[1],az=-E[2]+D+(wi===7||wi===8?.17:0);
  if(wi!==8){x=lerp(x,ax,ads);y=lerp(y,ay,ads);z=lerp(z,az,ads);a*=1-ads}else{x=lerp(x,.075,ads);y=lerp(y,-.088,ads);z=lerp(z,.36,ads);a=lerp(a,-.03,ads)}
  x+=sin(ph)*.0095*b-f.sx*.40*loose;y+=(abs(cos(ph))-.6)*.0105*b-f.sy*.34*loose-s.land*.035*loose;r+=sin(ph)*.012*b+f.sx*1.5*loose;a+=-f.sx*.95*loose+sin(ph)*.006*b;pt+=-f.sy*.8*loose+sin(g.time*1.7)*.0016*loose;y+=sin(g.time*1.15)*.0012*loose;
+ if(p.ascent){const k=Math.sin(Math.PI*p.ascent.t);y-=.23*k;pt-=.38*k;x+=.06*k}
  if(run){x-=.035*run;y-=.052*run;z-=.03*run;a-=.62*run;pt-=.26*run;r-=.28*run;y+=sin(ph*2)*.010*run;x+=sin(ph)*.016*run}
  if(s.slide>.01){r-=.30*s.slide*loose;x-=.03*s.slide*loose;y-=.015*s.slide*loose}
  // recoil

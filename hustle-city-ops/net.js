@@ -37,9 +37,9 @@ const Net=(()=>{
  function serialize(g){
   if(!g||g.epoch!==setup.epoch||!live&&!finished)return{s:++seq,time:0,count:0,win:-1,players:[0,1,2,3].map(()=>[...fields.map(()=>0),0,0,'','','',0]),flag:[0,0,-1,0],meds:[],smoke:[],shots:[],fx:[head()],feed:[],audio:[]};
   return {s:++seq,time:round(g.time),count:round(begin),win:g.winner?.id??-1,
-   players:g.players.slice(0,4).map(o=>[...fields.map(k=>round(o[k]||0)),o.mag[0],o.mag[1],o.notice,o.killer||'',o.hitHue,o.sprint?1:0]),
+   players:g.players.slice(0,4).map(o=>[...fields.map(k=>round(o[k]||0)),o.mag[0],o.mag[1],o.notice,o.killer||'',o.hitHue,o.sprint?1:0,round(o.floor||0),o.ascent?[o.ascent.id,round(o.ascent.t),round(o.ascent.x),round(o.ascent.z)]:null]),
    flag:[round(g.flag.x),round(g.flag.z),g.flag.owner?.id??-1,round(g.flag.delay)],
-   meds:g.med.map(m=>round(m.respawn)),smoke:g.smoke.map(o=>[round(o.x),round(o.z),round(o.t)]),
+   meds:g.med.map(m=>round(m.respawn)),smoke:g.smoke.map(o=>[round(o.x),round(o.z),round(o.t),round(o.y||0)]),
    shots:g.rockets.map(r=>[r.kind,r.p.id,...[r.x,r.y,r.z,r.dx,r.dy,r.dz,r.t].map(round)]),
    fx:g.ev.filter(e=>e.n&&g.time-e.at<(relay?1.6:.5)).slice(relay?-96:-40).map(e=>[KINDS.indexOf(e.type),e.n,...SHAPE[e.type].map(k=>fine(e[k]))]).concat([[ACK,0,...carried,...lastSeen.map(t=>round(Math.min(9,(now()-t)/1000)))],head()],bots(g)),
    feed:g.feed.map(e=>[e.t,e.c,round(e.end)]),audio:audioList.slice(-10)}
@@ -70,20 +70,31 @@ const Net=(()=>{
    let vals={};fields.forEach((key,j)=>{vals[key]=num(a[j])});
    let local=me===i,keep=local&&!first&&!vals.dead&&!o.dead&&o.deaths===vals.deaths&&!o.away;
    let mag=[num(a[m],0,100),num(a[m+1],0,100)];
+   // Only a host can send an ascent. Ignore unknown ladder IDs and old room formats.
+   const climb=a[m+7],l=Array.isArray(climb)&&Number.isInteger(climb[0])&&Ops.ladders[climb[0]];
+   vals.ascent=l?{id:l.id,t:num(climb[1],0,1),x:num(climb[2],-23,23),z:num(climb[3],-23,23)}:null;
+   vals.floor=a.length>m+6?num(a[m+6],0,12):Ops.floorAt(vals.x,vals.z,vals.y);
+   let reconcile=false;
    if(keep){
     if(ack>=0){
      // compare with where he stood at that moment, not with where he stands now, and let the difference fade out over the next frames
      const at=trail[ack%512],T=at[2]+held;let n=ack,q=at;for(;;){const c=trail[(n+1)%512];if(!c||c[0]!==n+1||c[2]>T)break;q=c;n++}
      const ex=vals.x-q[3]-off[0],ez=vals.z-q[4]-off[1];
-     if(Math.hypot(ex,ez)<2.65){fix=[ex,ez];vals.x=o.x;vals.z=o.z}else{ownReset()}
+     const missed=Math.abs(vals.y-q[5])>.71||vals.ascent&&vals.ascent.id!==q[6]&&q[6]!==-1;
+     if(!missed&&Math.hypot(ex,ez)<2.65){
+      fix=o.ascent||vals.ascent?[0,0]:[ex,ez];vals.x=o.x;vals.z=o.z
+     }else{reconcile=true;ownReset()}
     }else{
      let dx=vals.x-o.x,dz=vals.z-o.z,d=Math.hypot(dx,dz);
-     if(d<2.65){
+     if(d>=2.65||Math.abs(vals.y-o.y)>1.8&&!o.ascent){reconcile=true;ownReset()}
+     else if(o.ascent){vals.x=o.x;vals.z=o.z}
+     else if(d<2.65){
       let blend=d<.65?.024:.16,xx=o.x+dx*blend,zz=o.z+dz*blend;
       if(!Ops.blocked(xx,zz,.34,o.y)){vals.x=xx;vals.z=zz}
      }
     }
-    for(const k of['a','pitch','ads','kick','flash','rev','walk','moving','y','vy','eye'])vals[k]=o[k];
+    for(const k of['a','pitch','ads','kick','flash','rev','walk','moving','eye'])vals[k]=o[k];
+    if(!reconcile)for(const k of['y','vy','floor','ascent'])vals[k]=o[k];
     const fresh=k=>mineAt[k]&&(ack>=0&&ack<mineN[k]||now()-mineAt[k]<(ack>=0?lag+.15:.45)*1000),hold=k=>{vals[k]=o[k]};
     for(const k of TIMERS){const d=vals[k]-o[k];if(fresh(k)||d>-.12&&d<lag+.25){hold(k);if(k==='load')hold('loadTime');if(k==='slide')hold('slideA')}}
     if(fresh('slot'))hold('slot');if(fresh('stance'))hold('stance');if(fresh('mag'))mag=o.mag;
@@ -94,7 +105,7 @@ const Net=(()=>{
     o.target={x:vals.x,y:vals.y,z:vals.z,a:vals.a,pitch:vals.pitch,eye:vals.eye};
     for(const k of['x','y','z','a','pitch','eye'])vals[k]=o[k];
    }else o.target=null;
-   o.born=spawn;
+   o.born=spawn;if(Ops.place.roof&&vals.floor>1.1)o.lowDeck=true;
    Object.assign(o,vals);o.slot=o.slot===1?1:0;o.sprint=!!a[m+5];o.stance=num(o.stance,0,2)|0;
    o.mag=mag;o.notice=String(a[m+2]||'').slice(0,64);o.killer=String(a[m+3]||'').slice(0,32);o.hitHue=String(a[m+4]||'');
   });
@@ -104,7 +115,7 @@ const Net=(()=>{
    Object.assign(o,{y:num(a[5]),pitch:num(a[7]),hp:num(a[8]),dead,inv:num(a[10]),stance:num(a[12],0,2)|0,sprint:!!a[13],load:a[14]>0?1-num(a[14]):0,loadTime:1,score:num(a[15]),kills:num(a[16]),deaths:num(a[17]),rev:num(a[18]),eye:num(a[19])})}
   let [x,z,own,delay]=f.flag;Object.assign(g.flag,{x:num(x),z:num(z),owner:g.players[own]||null,delay:num(delay)});
   g.med.forEach((m,i)=>m.respawn=num(f.meds?.[i]));
-  g.smoke=f.smoke.slice(-8).map(([x,z,t])=>({x:num(x),z:num(z),t:num(t)}));
+  g.smoke=f.smoke.slice(-8).map(([x,z,t,y])=>({x:num(x),z:num(z),t:num(t),y:num(y,0,12)}));
   // a rocket or grenade keeps its identity from packet to packet, so its spin, smoke and motor carry on
   const old=g.rockets;g.rockets=f.shots.slice(-12).map(([kind,id,x,y,z,dx,dy,dz,t])=>{
    const p=g.players[id]||g.players[0],v={kind:kind==='rocket'?'rocket':kind==='frag'?'frag':'smoke',p,x:num(x),y:num(y),z:num(z),dx:num(dx),dy:num(dy),dz:num(dz),t:num(t,0,5)};if(p.id===me)v.host=true;
@@ -138,7 +149,7 @@ const Net=(()=>{
   for(let i=0;i<tapsList.length;i++)if(num(cmd.e?.[i])>(prev.counters[i]||0))once[tapsList[i]]=true;
   if(num(cmd.b)>(prev.b||0))once.fire=true;
   remote[id]={seq:cmd.n,counters:cmd.e||[],b:cmd.b,once,
-   angle:num(cmd.a,-Math.PI*2,Math.PI*2),pitch:num(cmd.p,-1.08,1.04),
+   angle:num(cmd.a,-Math.PI*2,Math.PI*2),pitch:num(cmd.p,-1.38,1.25),
    hold:{moveX:num(cmd.x,-1,1),moveZ:num(cmd.z,-1,1),aim:!!cmd.m,fire:!!cmd.f,run:!!cmd.r,assist:num(cmd.h,0,2)}};
   if(alone&&live&&paused){lastTime=now();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);if(menuPage==='pause')pauseMenu()} // no more stopping the clock
  }
@@ -150,7 +161,7 @@ const Net=(()=>{
  }
  function walkOut(g,p){
   if(g.city?p.away:p.seat<0)return;if(g.city)p.away=true;else{p.botPath=[];p.retarget=0;p.foe=null}
-  p.seat=-1;Ops.say(g,p.op.name+(g.city?' left':' switched to bot'),p.op.color)
+  p.ascent=null;p.seat=-1;Ops.say(g,p.op.name+(g.city?' left':' switched to bot'),p.op.color)
  }
  function tick(g,dt,local){
   if(host){
@@ -179,8 +190,8 @@ const Net=(()=>{
     HANDS.forEach((k,i)=>{const v=k==='mag'?p.mag[0]*1000+p.mag[1]:p[k],due=i<TIMERS.length?Math.max(0,was[i]-dt):was[i];if(Math.abs(v-due)>1e-6){mineN[k]=sent;mineAt[k]=now()}});
     for(const r of g.rockets)if(r.p===p&&r.kind!=='rocket'&&!r.mine&&!r.host)r.mine=now();
     const far=Math.hypot(fix[0],fix[1]),q=Math.min(1-Math.exp(-dt*5),far>1.3?1:2.2*dt/(far||1)); // a gentle drift, never a jerk
-    for(const[i,k]of[[0,'x'],[1,'z']]){const d=fix[i]*q;if(d&&!Ops.blocked(i?p.x:p.x+d,i?p.z+d:p.z,.34,p.y)){p[k]+=d;off[i]+=d;fix[i]-=d}}
-    trail[sent%512]=[sent,now(),clock,p.x-off[0],p.z-off[1]];
+    for(const[i,k]of[[0,'x'],[1,'z']]){const d=fix[i]*q;if(d&&!p.ascent&&!Ops.blocked(i?p.x:p.x+d,i?p.z+d:p.z,.34,p.y)){p[k]+=d;off[i]+=d;fix[i]-=d}}
+    trail[sent%512]=[sent,now(),clock,p.x-off[0],p.z-off[1],p.y,p.ascent?.id??-1];
    }
    for(let o of g.players)if(o.target){
     const t=o.target,k=1-Math.exp(-dt*20);o.x+=(t.x-o.x)*k;o.z+=(t.z-o.z)*k;o.a+=Ops.wrap(t.a-o.a)*k;
