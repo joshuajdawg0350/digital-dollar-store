@@ -153,7 +153,7 @@ function guide(mode=touchDevice()?0:1){
  [['Move and turn','WASD and mouse. Drag to turn if the mouse isn’t locked. In solo the arrow keys turn too.'],['Shoot and aim','Left and right click. Space jumps, Shift sprints.'],['Stance','C crouches, or slides from a sprint. Hold C or press Z to lie down.'],['Weapons','1, 2, X or the wheel to swap. R reloads, V strikes.'],['Gadgets','Q smoke, G frag, E skill. M toggles sound in solo.'],['Pause and scores','Esc or P pauses. Hold Tab for scores.'],['P2','Arrows move and turn, / fire, . jump, , skill, M swap'],['P3','IJKL move and turn, H fire, U jump, O skill, Y swap'],['P4','Numpad 8456 move and turn, 0 fire, 1 jump, 3 skill, 7 swap']],
  [['Move and look','Left stick moves, right stick looks. Press the left stick to sprint.'],['Fire and sights','Right trigger fires, left trigger aims. Press the right stick to strike.'],['Stance','A or Cross jumps. B or Circle crouches or slides. Hold it to lie down.'],['Weapons','X or Square reloads. Y or Triangle swaps.'],['Gadgets','Left bumper smoke, right bumper frag, D-pad up for your skill.'],['Pause','Menu or Options. Connect controllers and press a button on each.']]
  ];
- show('guide','How to play','<p><b>Hustle City Ops.</b> One team against the Repo Crew, eight missions, and the Landlord at the top. In Mission 1, follow the gold arrows around the barrier. After the fight, follow the turns to each power switch and stay in its ring. If you go down while clearing an area, the enemies you beat stay down. With friends, stand by a man who is down and he gets back up.</p><p><b>High ground.</b> Follow the gold chevrons on the map. Walk or run straight into a gold ladder to climb automatically. You can also use Jump, Space or A / Cross beside it. Orange chevrons lead from a roof to a sniper tower. Walk off an open edge to drop down.</p><p><b>RED OPS.</b> Take the gold flag from the middle of Springfield and carry it to your base. If the carrier goes down, anyone can pick it up. First side to '+config.goal+' capture'+(config.goal===1?'':'s')+' wins.</p><p>Bullets take time to fly and drop a little, so aim ahead of a runner. Low barriers stop shots at your legs, walls stop everything. Green crosses heal you.</p><div class="tabs">'+['Touch','Keyboard','Controller'].map((t,k)=>btn('tab',t,'data-n="'+k+'"','choice '+(mode===k?'sel':''))).join('')+'</div><table class="how">'+data[mode].map(([t,d])=>'<tr><td>'+t+'</td><td>'+d+'</td></tr>').join('')+'</table>'+footer(),true);
+ show('guide','How to play','<p><b>Hustle City Ops.</b> One team against the Repo Crew, eight missions, and the Landlord at the top. In Mission 1, follow the gold arrows around the barrier. Hold the middle of the square. The crew comes to you. Watch for red enemy directions, then follow gold to each power switch and stay in its ring. If you go down while clearing an area, the enemies you beat stay down. With friends, stand by a man who is down and he gets back up.</p><p><b>High ground.</b> Follow the gold chevrons on the map. Walk or run straight into a gold ladder to climb automatically. You can also use Jump, Space or A / Cross beside it. Orange chevrons lead from a roof to a sniper tower. Walk off an open edge to drop down.</p><p><b>RED OPS.</b> Take the gold flag from the middle of Springfield and carry it to your base. If the carrier goes down, anyone can pick it up. First side to '+config.goal+' capture'+(config.goal===1?'':'s')+' wins.</p><p>Bullets take time to fly and drop a little, so aim ahead of a runner. Low barriers stop shots at your legs, walls stop everything. Green crosses heal you.</p><div class="tabs">'+['Touch','Keyboard','Controller'].map((t,k)=>btn('tab',t,'data-n="'+k+'"','choice '+(mode===k?'sel':''))).join('')+'</div><table class="how">'+data[mode].map(([t,d])=>'<tr><td>'+t+'</td><td>'+d+'</td></tr>').join('')+'</table>'+footer(),true);
 }
 // ------------------------------------------------------------------ while a game runs, and after it
 function standings(g){
@@ -163,11 +163,22 @@ function standings(g){
  return '<table class="standing"><tr><th>Operator</th><th>Flags</th><th>Kills</th><th>Deaths</th></tr>'+rows+'</table>'
 }
 const played=g=>g.players.slice(0,4).filter(p=>p.seat>=0||p.kills||p.deaths);
-const boysTable=g=>'<table class="standing"><tr><th>Operator</th><th>Crew beaten</th><th>Times down</th></tr>'+played(g).map(p=>`<tr><td style="color:${p.op.color}">${p.op.name}</td><td>${p.kills}</td><td>${p.deaths}</td></tr>`).join('')+'</table>';
+const boysTable=g=>'<table class="standing"><tr><th>Operator</th><th>Mission kills</th><th>Times down</th></tr>'+played(g).map(p=>`<tr><td style="color:${p.op.color}">${p.op.name}</td><td>${p.kills}</td><td>${p.deaths}</td></tr>`).join('')+'</table>';
 const roomLine=()=>roomOpen()&&Net.code?`<p>Room code <b class="mono">${Net.code}</b>${Net.closed?', closed to new players':''}. ${location.protocol==='file:'?'':btn('invite','Copy invite link','','link')}</p>`:'';
+const missionLine=c=>`<p>Mission ${c.n+1}, ${c.m.name}.<br><b>${c.say||''}</b>${c.s?.do==='clear'?'<br>'+City.waveText(c):''}</p>`;
+// Online missions keep running while the menu is open. Refresh the
+// scoreboard without replacing the controls or moving keyboard focus.
+function syncPause(g){
+ const info=$('pauseMission'),scores=$('pauseStats');
+ if(!info||!scores)return;
+ const line=missionLine(g.city);
+ if(line!==info._line){info.innerHTML=line;info._line=line}
+ const key=played(g).map(p=>[p.id,p.kills,p.deaths].join('/')).join(',');
+ if(scores._key!==key){scores.innerHTML=boysTable(g);scores._key=key}
+}
 function pauseMenu(){
  const g=match,c=g.city,boss=!roomOpen()||Net.host,free=c&&spare()!=null;
- show('pause',online()?(c?'The mission is live':'Match is live'):'Paused',(c?`<p>Mission ${c.n+1}, ${c.m.name}. ${c.say||''}.</p>`:'')+(online()?'<p>The others are still playing.</p>':'')+(c?boysTable(g):standings(g))+roomLine()+
+ show('pause',online()?(c?'The mission is live':'Match is live'):'Paused',(c?`<div id="pauseMission">${missionLine(c)}</div>`:'')+(online()?'<p>The others are still playing.</p>':'')+(c?'<div id="pauseStats">'+boysTable(g)+'</div>':standings(g))+roomLine()+
  '<p id="roomStatus" class="problem" aria-live="polite"></p><div class="foot">'+(c&&boss?btn('checkpoint','Back to checkpoint','','alt'):'')+(free&&!roomOpen()?btn('joinhere','Add a player here','','alt')+(locals.length===1?btn('roomhere','Open a room','','alt'):''):'')+btn('guide','Controls','','alt')+btn('options','Settings','','alt')+btn('lobby',c?'Leave mission':'Leave match','','alt')+'</div>'+footer('resume','Keep playing'))
 }
 const roomLeave=()=>btn('lobby',roomOpen()?'Leave room':'Home','','alt');

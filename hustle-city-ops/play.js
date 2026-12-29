@@ -453,20 +453,20 @@ const taskWord=(Y,q)=>q.crew?'':({use:'Switch ',wreck:'Gun case ',go:'',hold:'Ho
 const clock=t=>{t=Math.max(0,Math.ceil(t));return(t/60|0)+':'+String(t%60).padStart(2,'0')};
 function taskHud(H,g,p,Y){
  const s=Y.s;if(!s)return;show_(H.taskA.parentNode,begin<=0);put(H.taskA,Y.say||'');let t='',k=-1;
- if(s.do==='clear'){t=Y.left+' left';k=-1}else if(s.do==='use'){const n=Y.spots.filter(q=>q.done).length,on=Math.max(0,...Y.spots.filter(q=>!q.done).map(q=>q.k));t=(Y.spots.length>1?n+' of '+Y.spots.length+' done. ':'')+(on>0?'Stay there':'Stand at the switch');k=on}
+ if(s.do==='clear'){t=City.waveText(Y);k=-1}else if(s.do==='use'){const n=Y.spots.filter(q=>q.done).length,on=Math.max(0,...Y.spots.filter(q=>!q.done).map(q=>q.k));t=(Y.spots.length>1?n+' of '+Y.spots.length+' done. ':'')+(on>0?'Stay there':'Stand at the switch');k=on}
  else if(s.do==='wreck'){const n=Y.cases.filter(q=>q.gone&&(q.step==null||q.step===Y.i)).length;t=Y.cases.filter(q=>!q.gone).length+' to go'}else if(s.do==='hold'){t=Y.near?clock((1-Y.hold)*s.sec)+' to go':'Get back into the ring';k=Y.hold}else if(s.do==='go')t=s.limit?clock(Y.clock)+' until the doors lock':'';else if(s.do==='boss')t=Y.boss&&Y.boss.p&&Y.boss.p.shield?'Beat his crew first':'';
  if(p.guided){
   if(s.do==='go'){
    const entry=p.z< -12.2&&Math.abs(p.x)<4&&p.route?.[0]?.x< -1;
    t=entry?'Left of the barrier · No jump':'Follow the gold arrows'
-  }else{
+  }else if(s.do==='use'){
    const done=Y.spots.filter(q=>q.done).length;
    put(H.taskA,'Power switch '+Math.min(done+1,2)+' of 2');
    const q=p.switchTarget;
    if(q&&!q.done&&City.atSwitch(p,q)){k=q.k;t='Stay in the ring · '+Math.floor(k*100)+'%'}
    else{k=-1;t='Follow the arrows'+(p.route?' · '+Math.ceil(p.routeLength)+' m':'')}
   }
-  if(p.y>1||p.ascent)t='Return to street level'
+  if(s.do!=='clear'&&(p.y>1||p.ascent))t='Return to street level'
  }
  put(H.taskB,t);flip(H.taskB,'late',s.limit&&Y.clock<20||s.do==='hold'&&!Y.near);show_(H.taskC.parentNode,k>=0);if(k>=0)bar(H.taskC,k);
  const b=Y.boss,bk=b?b.k!=null?b.k:b.p?b.p.hp/b.p.max:b.rig.hp/b.rig.max:-1;show_(H.boss,b&&bk>0);if(b&&bk>0){put(H.bossA,b.name);bar(H.bossB,bk);flip(H.boss,'shut',b.p&&b.p.shield)}
@@ -491,12 +491,28 @@ function streetGuide(g,p,goal){
  for(const q of p.route){meters+=Ops.dist(from,q);from=q}
  p.routeLength=meters
 }
+// Only give combat directions for an exposed enemy. Keep this separate
+// from gold street navigation so taking cover never creates a false trip.
+function squareHint(g,p){
+ let enemy=null,best=Infinity;
+ for(const o of g.players){
+  if(!o.crew||Ops.gone(o)||o.crew==='gunner')continue;
+  const d=Ops.dist(p,o);
+  if(d<best&&Ops.botSight(g,p,o,true)){best=d;enemy=o}
+ }
+ if(!enemy)return '';
+ const a=wrap(Ops.angle(p,enemy)-p.a);
+ if(Math.abs(a)<.3)return 'Enemy ahead';
+ const where=Math.abs(a)>2.25?'Enemy behind · Turn ':'Enemy ';
+ return a>0?where+'right  ›':'‹  '+where+'left'
+}
 function drawHud(H,g,p,c){
  const showPower=!!c.lens&&c.lens.opacity>.82;
  if(H.zoom.hidden===showPower){H.zoom.hidden=!showPower;H.zoom.style.display=showPower?'block':'none'}
  if(showPower)put(H.zoom,Visual.api.magnification(p)+'×'+(!H.touch&&H.index===0?'  B':''));
  const{s,v,root}=H,w=v.w,h=v.h,Y=g.city,home=!Y&&g.flag.owner===p,mate=!Y&&!home&&g.flag.owner&&!Ops.rival(p,g.flag.owner),goal=Y?City.goal(g,p):home?Ops.home(g,p):g.flag,gun=Ops.weapon(p);
- const guide=!!(Y&&Y.n===0&&(Y.s?.do==='go'||Y.s?.do==='use'));
+ const fight=Y?.n===0&&Y.s?.do==='clear';
+ const guide=fight||!!(Y&&Y.n===0&&(Y.s?.do==='go'||Y.s?.do==='use'));
  if(guide!==!!p.guided){p.guided=guide;p.renew=null;p.route=null}
  if(guide)streetGuide(g,p,goal);
  else if(p.renew==null||p.renew<g.time||p.lastOwner!==g.flag.owner||p.renew>g.time+1){p.renew=g.time+.34;p.lastOwner=g.flag.owner;if(Y){const up=goal&&goal.crew&&goal.y>1.6?City.vantage(p,goal):null,t=up?[up.x,up.z]:goal&&!goal.soft&&!Ops.gone(p)?City.tidy(goal.x,goal.z,.4):null;p.route=t&&!(goal.y>5)&&Math.hypot(t[0]-p.x,t[1]-p.z)>1.4?Ops.routeFast(p,{x:t[0],z:t[1]}):null}else p.route=Ops.route(p,goal)}
@@ -507,22 +523,31 @@ function drawHud(H,g,p,c){
  const bend=guide&&p.route?.length>1,point=bend?p.route[0]:goal;
  flip(H.obj,'guide',guide);
  if(Y){
-  const arrow=bend&&Y.s.do==='use'?Math.sign(wrap(Ops.angle(point,p.route[1])-Ops.angle(p,point))):0;
+  const arrow=bend&&Y.s.do!=='go'?Math.sign(wrap(Ops.angle(point,p.route[1])-Ops.angle(p,point))):0;
   if(H.arrow!==arrow){
    H.arrow=arrow;
    H.objI.innerHTML=arrow?'<svg viewBox="0 0 24 24" style="transform:scaleX('+arrow+')"><path d="M4 21V11a4 4 0 0 1 4-4h6V2l8 7-8 7v-5H9a1 1 0 0 0-1 1v9Z"/></svg>':aimIco;
    H.objC=false
   }
  }
- const go=begin<=0&&!p.dead&&(!guide||p.route)&&(Y?goal&&!goal.soft&&Y.state==='play':!g.flag.delay);show_(H.obj,go);if(go){const col=home?p.op.color:'#ffce39',d=Ops.dist(p,point),b=wrap(Ops.angle(p,point)-p.a),q=Visual.project(c,point.x,guide?1.55:home?2.3:Y?(goal.y>3?goal.y:goal.eye?Ops.gunY(goal)+.9:2.2):2.45,point.z),off=!q||q.x<46*s||q.x>w-46*s,sd=b>0?1:-1;const tl=H.touch&&!H.port,x=off?(sd>0?w-34*s-v.ir:(tl?H.ms+52*s:34*s)+v.il):q.x,y=off?h*(tl?.30:.44):clamp(q.y-18*s,h*.24,h*.5-74*s);move(H.obj,x,Math.max((H.talk&&H.talk._s?(H.port?266:H.boss._s?150:116):66)*s+v.it,y));if(!Y&&H.objC!==home){H.objC=home;H.objI.innerHTML=home?homeIco:flagIco;H.obj.style.setProperty('--c',col)}put(H.objT,(guide?(bend?(Y.s.do==='go'?'Gap ':'Turn '):Y.s.do==='go'?'Square ':'Switch '):Y?taskWord(Y,goal):home?'Base ':mate?'Guard ':g.flag.owner?'Hunt ':'Flag ')+Math.ceil(d)+' m');flip(H.obj,'left',off&&sd<0);flip(H.obj,'right',off&&sd>0)}
+ const go=begin<=0&&!p.dead&&(!guide||p.route)&&(Y?goal&&!goal.soft&&Y.state==='play':!g.flag.delay);show_(H.obj,go);if(go){const col=home?p.op.color:'#ffce39',d=Ops.dist(p,point),b=wrap(Ops.angle(p,point)-p.a),q=Visual.project(c,point.x,guide?1.55:home?2.3:Y?(goal.y>3?goal.y:goal.eye?Ops.gunY(goal)+.9:2.2):2.45,point.z),off=!q||q.x<46*s||q.x>w-46*s,sd=b>0?1:-1;const tl=H.touch&&!H.port,x=off?(sd>0?w-34*s-v.ir:(tl?H.ms+52*s:34*s)+v.il):q.x,y=off?h*(tl?.30:.44):clamp(q.y-18*s,h*.24,h*.5-74*s);move(H.obj,x,Math.max((H.talk&&H.talk._s?(H.port?266:H.boss._s?150:116):66)*s+v.it,y));if(!Y&&H.objC!==home){H.objC=home;H.objI.innerHTML=home?homeIco:flagIco;H.obj.style.setProperty('--c',col)}put(H.objT,(guide?(bend?(Y.s.do==='go'?'Gap ':'Turn '):Y.s.do==='use'?'Switch ':'Square '):Y?taskWord(Y,goal):home?'Base ':mate?'Guard ':g.flag.owner?'Hunt ':'Flag ')+Math.ceil(d)+' m');flip(H.obj,'left',off&&sd<0);flip(H.obj,'right',off&&sd>0)}
  // scores, or how the mission stands
  if(Y)taskHud(H,g,p,Y);else{H.cells.forEach(C=>{const t=C.t;put(C.n,t.p?t.p.score:Ops.teamScore(g,t.team));flip(C.c,'flag',g.flag.owner&&(t.p?g.flag.owner===t.p:g.flag.owner.team===t.team));flip(C.c,'out',t.p&&t.p.dead>0)});
  put(H.goal,(g.flag.delay?'Flag returning to the square':home?'Take it to your base':g.flag.owner?(mate?'Cover ':'')+g.flag.owner.op.name+(mate?', he has the flag':' has the flag'):'Get the flag')+', first to '+g.limit)}
  put(H.hpN,Math.ceil(p.hp));bar(H.hp,p.hp/100);flip(root,'weak',p.hp<31&&!p.dead);
  for(let k=0;k<3;k++){const f=g.feed[k],e=H.feed[k],on=f&&f.end>g.time;show_(e,on);if(on){put(e,f.t);if(e._c!==f.c){e._c=f.c;e.style.color=f.c}}}
  const ladder=Ops.nextLadder(p);
- const help=begin>0?'':p.ascent?'Climbing':ladder?'Move into ladder  ·  '+ladder.title:
-   p.nt>0?p.notice:g.time<8&&!guide?'Run into gold ladders to climb':'';
+ const threat=fight&&begin<=0&&!p.dead&&Y.state==='play'?squareHint(g,p):'';
+ let help='';
+ if(begin<=0){
+  if(p.ascent)help='Climbing';
+  else if(ladder)help='Move into ladder  ·  '+ladder.title;
+  else if(threat)help=threat;
+  else if(p.nt>0)help=p.notice;
+  else if(fight&&Y.state==='play')help=p.y>1?'Return to street level':goal?'Follow gold to the square':'Hold here · Watch the streets';
+  else if(g.time<8&&!guide)help='Run into gold ladders to climb'
+ }
+ flip(H.note,'enemyCue',threat&&help===threat);
  show_(H.note,!!help&&!p.dead);if(help)put(H.note,help);
  show_(H.act,p.active>0);if(p.active>0)put(H.act,p.op.skill+' '+p.active.toFixed(1)+' s');
  show_(H.state,p.stance>0&&!p.dead);if(p.stance)put(H.state,p.slide>0?'Sliding':p.stance===2?'Prone':'Crouched');
@@ -561,7 +586,8 @@ function draw(dt){
  Visual.begin(g,views);Sound.frame(g,views);
  for(let i=0;i<locals.length;i++){const p=locals[i],v=views[i],c=Visual.render(g,p,v,drawSize);const low=p.hp<31&&!p.dead?.30+.10*Math.sin(g.time*6):0;
   list.push({v,blur:shutter(v,p,dt),hurt:p.dead?Math.max(0,.6-feel[p.id].dead):Math.max(low,Math.min(1,p.hurt*1.7)),sat:p.dead?.35:1,flash:0});drawHud(huds[i],g,p,c);touchStatus(p,i)}
- Visual.end(list)
+ Visual.end(list);
+ if(paused&&g.city&&menuPage==='pause')syncPause(g)
 }
 let worn=0,smooth=true; // worn: how long the smallest picture has still been too slow
 function adapt(delta){ // Auto quality: the picture size follows the frame time; a lower level is a last resort, built in the background first

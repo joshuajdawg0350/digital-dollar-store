@@ -196,6 +196,7 @@ td{padding:8px 8px 8px 0;border-top:1px solid var(--steel);vertical-align:top}
 .tag span{position:absolute;left:0;bottom:calc(6px*var(--s));transform:translateX(-50%);font-size:calc(14px*var(--s));color:var(--c)}
 .tag .hp{position:absolute;left:calc(-22px*var(--s));top:calc(-4px*var(--s));width:calc(44px*var(--s));height:calc(4px*var(--s))}.tag .hp i{background:var(--c)}.tag.far{opacity:.6}.tag.help{opacity:1}.tag.help span::after{content:" is down"}.tag.help .hp i{background:var(--gold)}
 .note{left:0;right:0;top:73%;text-align:center;font:900 calc(23px*var(--s))/1 Strike,Impact,sans-serif;color:var(--gold)}
+.note.enemyCue{width:max-content;max-width:90%;margin:auto;padding:calc(4px*var(--s)) calc(11px*var(--s));background:#24090ceb;border-inline:calc(3px*var(--s)) solid #ff5346;color:#ff9688;font-size:calc(19px*var(--s));letter-spacing:.02em}
 .port .note{top:auto;bottom:calc(var(--b) + 330px*var(--s))}
 .act{left:0;right:0;top:66%;text-align:center;color:var(--op);font-size:calc(17px*var(--s));font-variant-numeric:tabular-nums}.state{left:0;right:0;top:61%;text-align:center;font-size:calc(13px*var(--s))}
 .port.touch .act{left:calc(var(--l) + 11px*var(--s));right:auto;top:calc(var(--t) + 146px*var(--s));text-align:left}.port.touch .state{left:calc(var(--l) + 11px*var(--s));right:auto;top:calc(var(--t) + 168px*var(--s));text-align:left}

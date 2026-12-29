@@ -35,7 +35,9 @@ for(const ids of [[0],[0,1,2,3]]){
  for(let j=0;j<2;j++){
   wipe(g);assert.equal(c.left,start-3);assert.deepEqual(remaining(),roster);
   const guest=O.game(ids,null,3,1,()=>{},{mode:'city'});
-  C.follow(guest,0);C.unpack(guest,C.pack(g));assert.equal(guest.city.left,start-3)
+  C.follow(guest,0);C.unpack(guest,C.pack(g));assert.equal(guest.city.left,start-3);
+  assert.equal(C.waveText(c),'3 of '+start+' beaten · '+(start-3)+' left');
+  assert.equal(C.waveText(guest.city),C.waveText(c))
  }
  for(let j=0;j<start-3;j++)defeatOne(g);
  assert.equal(c.left,0);wipe(g);
@@ -70,7 +72,7 @@ for(const ids of [[0],[0,1,2,3]]){
  // Follow the route at ten steering changes per second, full sprint.
  // Freeze enemies and objectives here to exercise only the navigation.
  c.step=()=>{};let count=0;
- for(const q of [{x:0,z:-8.6},...c.spots])for(let x=-20;x<=20;x+=4)for(let z=-20;z<=20;z+=4){
+ for(const q of [{x:0,z:-8.6},{x:0,z:0},...c.spots])for(let x=-20;x<=20;x+=4)for(let z=-20;z<=20;z+=4){
   if(O.blocked(x,z,.35))continue;
   O.reset(p);Object.assign(p,{x,z});count++;
   let a;

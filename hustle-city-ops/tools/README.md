@@ -12,3 +12,5 @@ For hosted games, the existing room service is optional. Direct connections use 
 Run `blender -b --factory-startup -t 3 -P tools/upper.py` after any change to district meshes. This writes each upper.bin in vertex order, including near occlusion, lunar visibility and window coordinates. Regenerate the cache after baking. Open with #skyline for the two upper cameras. Drag the scene to look around or use the arrow keys. Lobby returns to normal play.
 
 Run `node tools/heights.cjs` to check each ladder, regroup, floor contact, sightlines, drop and flag recovery. It also fires the M7 in each district and exercises the network snapshots for four players, including one missed climb. This uses simulated network delay.
+
+Run `node tools/square.cjs` for eight solo runs from the opening spawn through both switches using movement, aim and firing. A separate test isolates a guard in Springfield and checks active fire before, during and after ten seconds behind the store wall. Run `node tools/gameplay.cjs` to check checkpoint counts on the host and guest, walking routes, cover and RED OPS pacing.

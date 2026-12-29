@@ -17,6 +17,8 @@ const KIND={
 // ------------------------------------------------------------------ the eight missions
 // step.do: go (reach a place), clear (beat everyone), use (stand at each switch), wreck (destroy the cases), hold (keep a place), boss.
 // foes: who comes. from: where they come from. top: marksmen on high places [x, z, height]. open: gate that lifts afterwards.
+// Keep both Wake-up Call fights on the streets facing the square.
+const square={x:0,z:0},streets=[[0,20.5],[20.5,0],[-20.5,0],[-16,2],[16,-2],[2,17]];
 const SQ=[[0,20.5],[20.5,0],[-20.5,0],[-14.4,11.4],[14.4,-11.4],[11.4,14.4],[-11.4,-14.4],[17,9],[-17,-9],[-9,17],[9,-17]];
 const YARD=[[-8.4,-10],[7.2,-10.2],[21.3,-10.6],[21.4,-21],[13.8,-21.4],[-1.2,-21.2],[16.6,-11.4],[8.4,-13.2]],SHED=[[10.2,-4.4],[-10.2,4.4],[13.4,-4.8],[21.2,-3.4],[-13.4,3.6],[4.6,4.4],[-21.2,-3.4],[21.4,5.6]],QUAY=[[-20.6,20.6],[-12.6,9.4],[10.6,9.6],[21.4,13],[4.6,21.2],[-6.4,21.2],[21.2,21.2],[13.4,9.8]];
 const B1=[[-21.6,16.4],[-12.4,20.8],[-17.6,14],[-13.4,7.2],[-21.4,-.6],[-12.6,-1.2],[-21.4,13.2]],B2=[[5.8,20.8],[1.8,20.6],[-2.6,-20.8],[4.8,-17.6],[-6,-14.6],[2.2,-14],[-2.4,8.4],[2.4,-8.8]],B3=[[21.4,-20.8],[13,-20.8],[18,-16],[21.4,-9.6],[13.2,-7.6],[13.2,7.6],[21.4,11],[12.4,20.8]];
@@ -27,9 +29,9 @@ const MISSIONS=[
  brief:'The Landlord locked down Hustle City overnight. His Repo Crew is on your street, taking what they like. Start with your own block.',
  steps:[
   {do:'go',at:[0,-8.6,2.6],say:'Reach the square',foes:'collector 2',from:[[2.6,-4],[-2.8,-9.4],[2,2]],talk:'Rent is due, Hustle City. My crew is collecting.'},
-  {do:'clear',at:[0,-2],say:'Clear the square',foes:'collector 4,guard 2,collector 2',from:SQ,cap:4},
+  {do:'clear',at:[0,-2],say:'Clear the square',foes:'collector 4,guard 2,collector 2',from:streets,cap:4},
   {do:'use',at:[[-9,-16.6],[9,16.6]],say:'Switch the block’s power back on',foes:'collector 6,guard 3',from:SQ,cap:4,stream:1,talk:'Who is touching my switches?'},
-  {do:'clear',at:[0,0],say:'Beat the last of them',foes:'guard 3,collector 3,heavy 1',from:SQ,cap:5}]},
+  {do:'clear',at:[0,0],say:'Beat the last of them',foes:'guard 3,collector 3,heavy 1',from:streets,cap:5}]},
 {id:'freight',map:'harbor',name:'Dead Freight',where:'Pier 9',start:0,rank:[190,300],drums:[[-9.6,-14.8],[1.4,-10.4],[12.6,-15.6],[-13.6,2.6],[10.6,4.4],[6.4,13.8],[-11.6,13.4]],
  brief:'The crew brings its guns in through Pier 9. Fight through the yard, wreck the shipment in the shed, then clear the quay.',
  steps:[
@@ -141,7 +143,10 @@ function enter(g,i,back){
   if(Ops.solo(g)&&foes(g).length>=soloCap(g,s))c.queue.unshift(q);
   else perch(g,q)
  }
- if(s.do==='clear')c.left=c.queue.length+foes(g).length;
+ if(s.do==='clear'){
+  c.left=c.queue.length+foes(g).length;
+  if(!retry)c.waveTotal=c.left
+ }
  if(s.rig){bringRig(g,s,n);const r=c.boss.rig;if(c.kept>0)r.hp=r.max*min(1,c.kept+.12)} // a boss keeps most of the damage you did, also after a setback
 
  if(s.lord){const[x,z]=tidy(s.at[0],s.at[1]),p=recruit(g,'lord',[x,z],true),k=back&&c.round||1;p.max=s.hp*(1+.7*(n-1));p.hp=p.max*min([1,.66,.33][k-1],c.kept>0?c.kept+.12:1);c.boss={name:s.name,p,phase:k};if(k>1)arm(p,k)}
@@ -322,10 +327,14 @@ function goodSpot(g,p,o,k){
  return best
 }
 const crowd=(g,p,o)=>{let n=0;for(const q of g.players)if(q!==p&&q.crew&&!q.dead&&!q.away&&q.ai&&q.ai.mode==='burst'&&q.ai.sees&&q.ai.foe===o)n++;return n};
+function waveText(c){
+ const left=c.left+' left';
+ return c.waveTotal>=c.left&&c.waveTotal>0?(c.waveTotal-c.left)+' of '+c.waveTotal+' beaten · '+left:left
+}
 function brain(g,p,dt){
- const k=KIND[p.crew],A=p.ai,cmd={};if(!A||!k)return cmd;const w=Ops.weapon(p),hard=g.diff;A.think-=dt;A.beat-=dt;A.t+=dt;A.wary=max(0,A.wary-dt);p.laser=0;
+ const k=KIND[p.crew],A=p.ai,cmd={};if(!A||!k)return cmd;const w=Ops.weapon(p),hard=g.diff,atSquare=g.city?.n===0&&g.city.s.do==='clear';A.think-=dt;A.beat-=dt;A.t+=dt;A.wary=max(0,A.wary-dt);p.laser=0;
  if(g.city&&g.city.state==='fail'){p.stance=0;return cmd}
- if(A.think<=0){A.think=between(.22,.4);let b=null,bs=1e9,see=false;for(const o of up(g)){const v=Ops.botSight(g,p,o),s=dist(p,o)+(v?0:13)+(o===A.foe?-3:0);if(s<bs){bs=s;b=o;see=v}}
+ if(A.think<=0){A.think=between(.22,.4);let b=null,bs=1e9,see=false;for(const o of up(g)){const v=Ops.botSight(g,p,o,atSquare),s=dist(p,o)+(v?0:13)+(o===A.foe?-3:0);if(s<bs){bs=s;b=o;see=v}}
   if(b!==A.foe)A.fresh=1;A.foe=b;if(see&&!A.sees)A.fresh=1;A.sees=see;if(b&&(see||b.rev>1)){A.x=b.x;A.z=b.z;A.seen=g.time}else if(b&&g.time-A.seen>5&&random()<.25){A.x=b.x+between(-3,3);A.z=b.z+between(-3,3)}
  }
  A.fresh=max(0,(A.fresh||0)-dt*(1.6+hard*.5));const o=A.foe;if(!o||o.dead){A.sees=false;return cmd}
@@ -333,13 +342,20 @@ function brain(g,p,dt){
  const d=dist(p,o),see=A.sees,T={x:A.x,z:A.z};let goal=null,run=false,hide=false,fire=false;
  // ---- where to stand
  if(A.perch){hide=A.beat>0&&A.mode==='rest'}
- else if(k.wall||k.rush){if(d>k.near+(k.wall?2.5:0)||!see)goal=see?o:T;run=k.rush&&d>7;if(k.rush&&see&&d<k.far&&A.mode==='rest'&&!k.wall)goal=null}
+ // Bring the fight to the player. Never wait for them to find a hiding
+ // spot in a shop or chase their last known position through a building.
+ else if(atSquare&&(!see||d>k.far)){
+  if(dist(p,square)>.85){goal=square;run=k.rush&&d>9}
+ }else if(atSquare&&!k.rush&&!k.wall){
+  hide=A.mode==='rest'&&d>6
+ }else if(k.wall||k.rush){if(d>k.near+(k.wall?2.5:0)||!see)goal=see?o:T;run=k.rush&&d>7;if(k.rush&&see&&d<k.far&&A.mode==='rest'&&!k.wall)goal=null}
  else{
   if(!A.spot||A.t>A.until||!see&&g.time-A.seen>2.6&&A.at||A.stuck>.6||A.wary>2.2&&random()<dt){A.spot=goodSpot(g,p,see?o:T,k)||T;A.until=A.t+between(5,9);A.at=false;A.stuck=0;A.renew=0;A.wary=min(A.wary,1)}
   if(!A.at&&hypot(A.spot.x-p.x,A.spot.z-p.z)<.45){A.at=true;A.mode='rest';A.beat=between(.1,.5)}
   if(!A.at)goal=A.spot;run=!A.at&&(!see||d>12);hide=A.at&&A.mode==='rest'}
  // ---- getting there
- if(goal){A.renew=(A.renew||0)-dt;if(A.renew<=0||!A.path.length){A.path=route(p,goal);A.renew=between(.5,.9)}while(A.path.length>1&&(dist(p,A.path[0])<.16||visible(p,A.path[1],.355)))A.path.shift();const n=A.path[0]||goal;let h=angle(p,n);if(k.rush&&see&&d<k.far+2)h+=A.juke*.5;cmd.moveX=sin(h);cmd.moveZ=cos(h);cmd.run=run&&!(see&&d<8)}
+ if(atSquare&&A.returning!==(goal===square)){A.returning=goal===square;A.renew=0}
+ if(goal){A.renew=(A.renew||0)-dt;if(A.renew<=0||!A.path.length){A.path=goal===square?streetRoute(g.city,p,square):route(p,goal);A.renew=between(.5,.9)}while(A.path.length>1&&(dist(p,A.path[0])<.16||visible(p,A.path[1],.355)))A.path.shift();const n=A.path[0]||goal;let h=angle(p,n);if(k.rush&&see&&d<k.far+2)h+=A.juke*.5;cmd.moveX=sin(h);cmd.moveZ=cos(h);cmd.run=run&&!(see&&d<8)}
  else if(see&&!hide&&!A.perch&&(k.rush||A.mode==='burst')){if(random()<dt*.9)A.juke*=-1;const h=angle(p,o)+PI/2*A.juke+(d<k.near?PI*.3*A.juke:0);cmd.moveX=sin(h)*(k.rush?.8:.34);cmd.moveZ=cos(h)*(k.rush?.8:.34)}
  if(cmd.moveX!=null){let ax=0,az=0;for(const q of g.players)if(q!==p&&q.crew&&!q.dead&&!q.away){const e=dist(p,q);if(e<1.15&&e>.01){ax+=(p.x-q.x)/e*(1.15-e);az+=(p.z-q.z)/e*(1.15-e)}}cmd.moveX+=ax*1.4;cmd.moveZ+=az*1.4;A.stuck=p.stuck>.3?A.stuck+dt:max(0,A.stuck-dt);if(p.stuck>.5)A.juke*=-1}
  // ---- aim: late, a little wrong, worse when surprised or far away
@@ -360,6 +376,8 @@ function brain(g,p,dt){
 // ------------------------------------------------------------------ where one of the boys should go next
 function goal(g,p){
  const c=g.city;if(!c||!c.s)return null;const s=c.s;let L=[];if(s.do==='use')L=c.spots.filter(q=>!q.done);else if(s.do==='wreck')L=c.cases.filter(q=>!q.gone);else if(s.do==='go'||s.do==='hold')L=[{x:s.at[0],z:s.at[1],r:s.at[2]}];else if(s.do==='boss')L=c.boss&&c.boss.p?[c.boss.p]:g.rigs.filter(r=>r.boss);
+ // The gold route is for places you can walk to, never a moving enemy.
+ if(c.n===0&&s.do==='clear')return dist(p,square)<3.6?null:square;
  if(!L.length&&s.do==='clear'){const F=foes(g);if(F.length&&(F.length<4||dist(p,nearestOf(p,F))>13))L=[nearestOf(p,F)];else if(s.at)L=[{x:s.at[0],z:s.at[1],soft:true}]}
  if(c.n===0&&s.do==='use'&&L.length){
   // Commit to a cabinet until it is powered. Running through the centre
@@ -374,7 +392,7 @@ function atSwitch(p,q){
  return !p.ascent&&p.y<1&&dist(p,q)<1.75&&visible(p,q,0,.65)
 }
 // Springfield on foot. Prefer a wide corner to a slit that just fits a bot.
-// Cache the reverse shortest paths for the three fixed destinations. The
+// Cache the reverse shortest paths for the fixed destinations. The
 // only moving endpoint is the player, so detours reuse the same graph.
 function streetPlan(){
  const nodes=[],links=[];
@@ -453,7 +471,7 @@ const nearestOf=(p,L)=>L.reduce((a,b)=>hypot(a.x-p.x,a.z-p.z)<=hypot(b.x-p.x,b.z
 const r2=v=>Math.round(v*100)/100,LOOKS=Object.keys(KIND);
 const boys4=g=>g.players.slice(0,4),MODE=['fight','fall','drive','come'];
 function pack(g){
- const c=g.city,o=[];o.push([97,0,c.n,c.i,['play','fail','won'].indexOf(c.state),r2(c.hold),c.left,r2(c.clock),c.near,r2(c.t),c.kills,gates.reduce((n,q,i)=>n|(q.shut?0:1<<i),0),c.drums.reduce((n,q,i)=>n|(q.gone?1<<i:0),0),c.line&&c.line.until>g.time?c.line.n:0,c.boss?r2(c.boss.p?c.boss.p.hp/c.boss.p.max:c.boss.rig.hp/c.boss.rig.max):-1,r2(c.total),c.heads,c.downs,...boys4(g).map(p=>r2(p.dead?p.help||0:0)),...c.spots.map(q=>r2(q.done?2:q.k)),...c.cases.map(q=>q.gone?0:max(.01,r2(q.hp/q.max)))]);
+ const c=g.city,o=[];o.push([97,0,c.n,c.i,['play','fail','won'].indexOf(c.state),r2(c.hold),c.left,r2(c.clock),c.near,r2(c.t),c.kills,gates.reduce((n,q,i)=>n|(q.shut?0:1<<i),0),c.drums.reduce((n,q,i)=>n|(q.gone?1<<i:0),0),c.line&&c.line.until>g.time?c.line.n:0,c.boss?r2(c.boss.p?c.boss.p.hp/c.boss.p.max:c.boss.rig.hp/c.boss.rig.max):-1,r2(c.total),c.heads,c.downs,...boys4(g).map(p=>r2(p.dead?p.help||0:0)),...c.spots.map(q=>r2(q.done?2:q.k)),...c.cases.map(q=>q.gone?0:max(.01,r2(q.hp/q.max))),c.s.do==='clear'?c.waveTotal:0]);
  for(const p of g.players)if(p.crew&&p.crew!=='gunner'&&!p.away&&(!p.dead||g.time-(p.fellAt||0)<1.2))o.push([98,0,p.id,LOOKS.indexOf(p.crew),r2(p.x),r2(p.z),r2(p.y),r2(p.a),r2(p.pitch),r2(p.hp/p.max),p.dead?1:0,p.gear[p.slot],p.stance,r2(p.load>0?1-p.load/p.loadTime:0),r2(p.laser||0),(p.sprint?1:0)|(p.shield?2:0),p.floor||0]);
  for(const r of g.rigs)o.push([95,0,['truck','gunship','drone'].indexOf(r.kind),r2(r.x),r2(r.y),r2(r.z),r2(r.a),r2(r.tur||0),r2(r.pit||0),r2(r.hp/r.max),max(0,MODE.indexOf(r.mode)),r2(r.t)]);
  return o
@@ -465,6 +483,7 @@ function unpack(g,rows){
   if(a[0]===97){if(f(2)!==c.n)continue;const i=clamp(f(3)|0,0,c.m.steps.length-1),s=c.m.steps[i],at=s.at&&Array.isArray(s.at[0])?s.at:s.at?[s.at]:[];
    if(i!==c.i){c.i=i;c.s=s;c.say=s.say;c.spots=s.do==='use'?at.map(q=>{const[x,z]=tidy(q[0],q[1]);return{x,z,k:0,done:false}}):[];const seen_=[];c.m.steps.slice(0,i+1).forEach((q,k)=>{if(q.do==='wreck')for(const u of q.at)seen_.push({x:u[0],z:u[1],hp:1,max:1,gone:k<i})});c.cases=seen_;c.boss=s.do==='boss'?{name:s.name,k:1}:null}
    Object.assign(c,{state:['play','fail','won'][f(4)]||'play',hold:f(5),left:f(6),clock:f(7),near:f(8),t:f(9),kills:f(10),total:f(15),heads:f(16),downs:f(17),why:s.limit&&f(7)<=0?'The doors are locked':'Your crew is down'});boys4(g).forEach((p,k)=>{p.help=f(18+k)});gates.forEach((q,k)=>{const open=!!(f(11)>>k&1);if(q.shut===open){shut(k,!open);if(open)mark(g,'gate',{x:q.x,y:1.4,z:q.z,k,id:0})}});c.drums.forEach((d,k)=>{const gone_=!!(f(12)>>k&1);if(gone_&&!d.gone){d.gone=true;fell_(d)}else if(!gone_&&d.gone){d.gone=false;stand(d)}});
+   if(s.do==='clear')c.waveTotal=f(22+c.spots.length+c.cases.length);
    if(f(13)&&f(13)!==c.lineN&&s.talk){c.lineN=f(13);c.line={who:'The Landlord',text:s.talk,until:g.time+6,n:f(13)}}if(c.boss)c.boss.k=f(14);c.spots.forEach((q,k)=>{const v=f(22+k);q.k=min(1,v);q.done=v>=2});c.cases.forEach((q,k)=>{const v=f(22+c.spots.length+k);q.hp=v;q.gone=v<=0})}
   else if(a[0]===98){const p=g.players[f(2)|0],kind=LOOKS[f(3)|0];if(!p||p.id<4||p.id>14||!kind)continue;seen.add(p.id);const K=KIND[kind],w=clamp(f(11)|0,0,9),fresh=p.away||p.crew!==kind||p.dead&&!f(10)||hypot(p.x-f(4),p.z-f(5))>4;if(p.gear[0]!==w){p.gear=[w,7];p.mag=[arms[w].mag,1]}p.slot=0;
    if(p.crew!==kind)p.op={...Ops.CREW[0],name:K.name};
@@ -485,6 +504,6 @@ function unpack(g,rows){
  });
  const T=g.rigs.find(r=>r.kind==='truck'&&(r.mode==='fight'||r.mode==='fall'));if(T&&!c.hull){c.hull=hull(T);boxes.push(c.hull)}else if(!T&&c.hull){const i=boxes.indexOf(c.hull);if(i>=0)boxes.splice(i,1);c.hull=null}
 }
-return{streetRoute,atSwitch,regroup,MISSIONS,KIND,begin,follow,pack,unpack,goal,boys,up,foes,talk,enter,tidy,vantage,drone}
+return{waveText,streetRoute,atSwitch,regroup,MISSIONS,KIND,begin,follow,pack,unpack,goal,boys,up,foes,talk,enter,tidy,vantage,drone}
 })();
 if(typeof module!=='undefined')module.exports=City;
