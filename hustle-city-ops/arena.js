@@ -53,6 +53,20 @@ function highGround(name){
   highWalls.push(b);if(walk)platforms.push(b);
   beam(x,(y+h)*.5,z,w,h-y,d,style)
  };
+ // Match solid cover to a visible shield. A standing operator's eyes
+ // are 1.58 m high, above the original concrete hazard strips.
+ for(const b of boxes)if(b.kind==='barricade'){
+  const across=b.w>b.d,length=Math.max(b.w,b.d),top=1.85;
+  const piece=(u,y,len,h,depth,style)=>beam(b.x+(across?u:0),y,b.z+(across?0:u),across?len:depth,h,across?depth:len,style);
+  const mid=(top+b.h)/2;
+  block(b.x,b.z,across?length:.25,across?.25:length,b.h-.035,top,0);
+  piece(0,top-.035,length,.07,.28,4);
+  piece(0,b.h+.065,length-.04,.055,.265,2);
+  for(const u of [-.46,-.23,0,.23,.46]){
+   piece(u*length,mid,.055,top-b.h,.28,4);
+   piece(u*length,top-.12,.07,.055,.29,2)
+  }
+ }
  // Measured against packed meshes in Blender. These pieces already have artwork.
  function fixture(side,l,b,r,t,bottom,top){
   const c=part({x:0,z:0,side},l,bottom,b,r,top,t,2);
@@ -326,7 +340,7 @@ function reset(p,init=false){
  let pos=p.base==null?spread(p.put||starts[0]||{x:0,z:0,a:0},p.id):p.pair==null?bases[p.base]:spread({...bases[p.base],a:angle(bases[p.base],mid)-.085},p.pair);
  Object.assign(p,{x:pos.x,z:pos.z,y:0,vy:0,floor:0,ascent:null,ladderExit:null,pressUntil:0,lowDeck:false,a:pos.a??angle(pos,mid)-.085,pitch:0,hp:100,dead:0,inv:init?0:2.15,
  stance:0,slide:0,sprint:false,ads:0,aim:false,eye:1.58,walk:0,moving:0,vx:0,vz:0,help:0,kick:0,flash:0,hit:0,hitHue:'',hurt:0,from:0,
- heal:0,cd:0,load:0,burst:0,bloom:0,swap:0,melee:0,mag:p.gear.map(i=>arms[i].mag),slot:0,active:0,rev:0,
+ heal:0,cd:0,load:0,burst:0,autoBurst:0,walkTo:null,bloom:0,swap:0,melee:0,mag:p.gear.map(i=>arms[i].mag),slot:0,active:0,rev:0,
  util:0,frag:0,born:(p.born||0)+1,face:pos.a??angle(pos,mid)-.085,botPath:[],retarget:0,foe:null,wait:.4,duel:0,juke:1,notice:'',nt:0,climb:0,shots:0,smk:0,slow:0,stuck:0,since:0,advance:0,locked:false});
 }
 // A match. opt.mode 'city' is the campaign: four boys on one side, the crew on the other. Otherwise the flag game, and opt.side says who
@@ -399,12 +413,34 @@ function clearLine(g,x,y,z,o,h,ignore=null,pad=.09){
 function shotLane(g,x,y,z,o,ignore=null,detail=true){
  const eye=gunY(o);
  const aim=eye-(o.stance===2?.09:.22);
- if(!clearLine(g,x,y,z,o,eye,ignore)||!clearLine(g,x,y,z,o,aim,ignore))return false;
+ // A steep sightline can pass right over the edge of a tower. Retain
+ // the full solid and mesh checks, with less lateral padding there.
+ const pad=Math.abs(y-eye)>2?.035:.09;
+ if(!clearLine(g,x,y,z,o,eye,ignore,pad)||!clearLine(g,x,y,z,o,aim,ignore,pad))return false;
  if(!detail||!place.occludes)return true;
  return !place.occludes(x,y,z,o.x-x,eye-y,o.z-z)&&!place.occludes(x,y,z,o.x-x,aim-y,o.z-z)
 }
 function botSight(g,p,o,detail=false){
  return o&&!gone(o)&&!hidden(g,p,o)&&(!scan(p,o)||!screened(g,p,o))&&shotLane(g,p.x,gunY(p),p.z,o,null,detail)
+}
+// AUTO must see the target and have a clear centre ray. Check both the
+// actual view (including recoil and shake) and the simulation muzzle. A
+// recon outline, a near miss or a near edge is not a shooting lane.
+function autoClear(g,p,o,rig=false,view=null){
+ if(!o||o.hp<=0||p.inv>0||hidden(g,p,o))return false;
+ const x=p.x+(view?.x||0),y=gunY(p)+(view?.y||0),z=p.z+(view?.z||0);
+ if(!rig){
+  if(!rival(p,o)||gone(o)||o.inv>0||o.shield||o.crew==='gunner'||screened(g,p,o))return false;
+  if(!shotLane(g,x,y,z,o))return false
+ }else if(o.guard>0||o.mode==='fall'||!clearLine(g,x,y,z,o,o.y,o.box)||
+    place.occludes?.(x,y,z,o.x-x,o.y-y,o.z-z))return false;
+ const a=p.a+(view?.a||0),pitch=p.pitch+(view?.p||0),cp=cos(pitch);
+ const dx=sin(a)*cp,dy=sin(pitch),dz=cos(a)*cp;
+ const range=rig?Math.hypot(o.x-x,o.y-y,o.z-z):body(o,x,y,z,dx,dy,dz,100,.24);
+ if(range<=.001||!Number.isFinite(range))return false;
+ const point={x:x+dx*range,z:z+dz*range};
+ return clearLine(g,x,y,z,point,y+dy*range,rig?o.box:null,.015)&&
+  !place.occludes?.(x,y,z,dx*range,dy*range,dz*range)
 }
 function enable(g,p){
  if(p.ability>0||p.dead||p.id>3)return;
@@ -458,7 +494,7 @@ function blast(g,r){
  for(let o of g.players){
  if(o.away)continue;let d=Math.hypot(o.x-x,o.z-z,o.y+o.eye*.71-y);
  if(d<radius&&clearLine(g,x,Math.max(.08,y),z,o,gunY(o)-.12,null,0)&&
-    !(p.seat<0&&place.occludes?.(x,y,z,o.x-x,gunY(o)-.12-y,o.z-z)))
+    !place.occludes?.(x,y,z,o.x-x,gunY(o)-.12-y,o.z-z))
  hurt(g,p,o,(p===o?.65:1)*(kind==='frag'?144:138)*(1-d/radius),false,kind==='frag'?'Frag':'Comet X',{a:Math.atan2(o.x-x,o.z-z),f:1.9*(1.25-d/radius)})
  }
 }
@@ -542,7 +578,7 @@ function flight(g,b,dt){
   if(who){
    // Recheck the actual launch point at impact. A moving target may have
    // ducked behind a wall since the shot, even during a single burst.
-   if(b.p.seat<0&&!shotLane(g,b.ox,b.oy,b.oz,who,b.hull))return false;
+   if(!shotLane(g,b.ox,b.oy,b.oz,who,b.hull))return false;
    const x=b.x+b.dx*far,y=b.y+b.dy*far,z=b.z+b.dz*far,rx=who.x-b.x,rz=who.z-b.z,side=Math.abs(rx*b.dz-rz*b.dx)/(Math.hypot(b.dx,b.dz)||1),head=who.stance!==2&&y-who.y>who.eye-.17&&side<.24;
    const go=b.go+far;b.x=x;b.y=y;b.z=z;
    if(g.predicted==null){
@@ -723,7 +759,7 @@ function update(g,p,c,dt){
  p.sprint=!!(c.run&&mag>.4&&!p.aim&&!c.fire&&p.stance===0);
  if(c.assist&&(c.fire||c.aim)){
   let target=null,min=c.assist>1?.42:.20;
-  for(let o of g.players)if(rival(p,o)&&!gone(o)&&!o.inv&&canSee(g,p,o)){
+  for(let o of g.players)if(rival(p,o)&&!gone(o)&&!o.inv&&botSight(g,p,o,true)){
    let a=Math.abs(wrap(angle(p,o)-p.a));
    if(a<min){target=o;min=a}
   }
@@ -735,9 +771,17 @@ function update(g,p,c,dt){
  }
  if(c.fire&&p.load&&p.mag[p.slot]>0)p.load=0;
  if((c.fire||p.burst)&&!p.load&&!p.cd&&!p.swap&&!p.melee){
-  // Even automatic follow-up rounds need fresh visibility.
-  if(p.seat<0&&!botSight(g,p,p.ai?.foe||p.foe,true))p.burst=0;
-  else shoot(g,p)
+  // Recheck every round on the host, including a queued three-shot
+  // burst after the reticle has moved or an enemy has ducked away.
+  const auto=p.burst?p.autoBurst:c.autoTarget||0;
+  const rig=auto>g.players.length;
+  const target=rig?g.rigs[auto-g.players.length-1]:g.players[auto-1];
+  if(p.seat<0?!botSight(g,p,p.ai?.foe||p.foe,true):
+     auto&&(!autoClear(g,p,target,rig)||p.view&&!autoClear(g,p,target,rig,p.view))){
+   p.burst=p.autoBurst=0
+  }else{
+   shoot(g,p);p.autoBurst=p.burst?auto:0
+  }
  }
  if(!p.load&&p.mag[p.slot]===0&&p.cd<.28)reload(g,p);
  let speed=4.55*w.speed*(p.sprint?1.44:1)*(p.stance===2?.29:p.stance===1?.61:1)*(1-.29*p.ads)*(p.id===1&&p.active?1.31:1)*(p.slow?.59:1)*(g.flag.owner===p?.91:1)*(p.pace||1);
@@ -803,7 +847,7 @@ function step(g,dt,inputs=[]){
   }
  }
 }
-return {solo,clearLine,shotLane,botSight,fixtures,platforms,ladders,steel,highWalls,floorAt,nextLadder,routeFast,plan:again=>{if(again){nodes=[];matrix=null}if(!matrix)navBuild()},rival,gone,home,teamScore,spread,reset,CREW,reload,hurt,blast,canStand:blocked,notice,say:event,gunY,navNodes:()=>nodes,actors,arms,boxes,solids,panes,surf,starts,gates,place,useMap,shut,trace,launch,event:event2,body,bases,meds,mid,clamp,wrap,dist,angle,rotate,ray,visible,blocked,route,weapon,hidden,scan,canSee,game,step,TAU};
+return {solo,clearLine,shotLane,botSight,autoClear,fixtures,platforms,ladders,steel,highWalls,floorAt,nextLadder,routeFast,plan:again=>{if(again){nodes=[];matrix=null}if(!matrix)navBuild()},rival,gone,home,teamScore,spread,reset,CREW,reload,hurt,blast,canStand:blocked,notice,say:event,gunY,navNodes:()=>nodes,actors,arms,boxes,solids,panes,surf,starts,gates,place,useMap,shut,trace,launch,event:event2,body,bases,meds,mid,clamp,wrap,dist,angle,rotate,ray,visible,blocked,route,weapon,hidden,scan,canSee,game,step,TAU};
 })();
 Ops.useMap('springfield');
 if(typeof module!=='undefined')module.exports=Ops;

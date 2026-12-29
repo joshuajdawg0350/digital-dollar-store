@@ -387,3 +387,20 @@ body:has(#skyview:not([hidden])) #install{display:none}
  #ability p,#cards small{display:none}
  #ability h1{font-size:34px}
 }
+
+/* The switch action is a button in the touch layer, clear of both sticks. */
+.view .switchWalk,.zone .switchWalk{
+ position:absolute;transform:translateX(-50%);pointer-events:auto;touch-action:manipulation;
+ display:flex;align-items:center;justify-content:center;gap:.5em;z-index:4;
+ height:max(36px,calc(40px * var(--s)));min-width:calc(162px * var(--s));padding:0 .65em;
+ border-radius:6px;border:1px solid #fff1af;box-shadow:0 2px 7px #0007;opacity:1;
+ background:linear-gradient(#ffe99a,#ffc327);color:#0c1824;text-shadow:none;
+ font:900 calc(17px * var(--s))/1 Ops,sans-serif;letter-spacing:.012em;white-space:nowrap
+}
+.switchWalk[hidden]{display:none!important}
+.zone .switchWalk::before,.view .switchWalk::before{
+ content:"";position:static;inset:auto;transform:rotate(-45deg);width:.42em;height:.42em;
+ border-radius:0;border-right:.15em solid currentColor;border-top:.15em solid currentColor
+}
+.zone .switchWalk.walking,.view .switchWalk.walking{background:#071523eb;color:#ffde79;border-color:#ffda65}
+.zone .switchWalk.walking::before,.view .switchWalk.walking::before{background:currentColor;transform:none}

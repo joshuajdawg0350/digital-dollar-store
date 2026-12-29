@@ -68,7 +68,7 @@ const Net=(()=>{
   g.players.slice(0,4).forEach((o,i)=>{
    let a=f.players[i];if(!Array.isArray(a)||a.length<m)return;
    let vals={};fields.forEach((key,j)=>{vals[key]=num(a[j])});
-   let local=me===i,keep=local&&!first&&!vals.dead&&!o.dead&&o.deaths===vals.deaths&&!o.away;
+   let local=me===i,keep=local&&!first&&o.born===num(h[24+i])&&!vals.dead&&!o.dead&&o.deaths===vals.deaths&&!o.away;
    let mag=[num(a[m],0,100),num(a[m+1],0,100)];
    // Only a host can send an ascent. Ignore unknown ladder IDs and old room formats.
    const climb=a[m+7],l=Array.isArray(climb)&&Number.isInteger(climb[0])&&Ops.ladders[climb[0]];
@@ -147,10 +147,10 @@ const Net=(()=>{
   let prev=remote[id]||{counters:cmd.e||[],b:cmd.b,once:{}};
   let once=prev.once;
   for(let i=0;i<tapsList.length;i++)if(num(cmd.e?.[i])>(prev.counters[i]||0))once[tapsList[i]]=true;
-  if(num(cmd.b)>(prev.b||0))once.fire=true;
+  if(num(cmd.b)>(prev.b||0)){once.fire=true;once.autoTarget=num(cmd.bt,0,64)|0}
   remote[id]={seq:cmd.n,counters:cmd.e||[],b:cmd.b,once,
    angle:num(cmd.a,-Math.PI*2,Math.PI*2),pitch:num(cmd.p,-1.38,1.25),
-   hold:{moveX:num(cmd.x,-1,1),moveZ:num(cmd.z,-1,1),aim:!!cmd.m,fire:!!cmd.f,run:!!cmd.r,assist:num(cmd.h,0,2)}};
+   hold:{moveX:num(cmd.x,-1,1),moveZ:num(cmd.z,-1,1),aim:!!cmd.m,fire:!!cmd.f,autoTarget:num(cmd.at,0,64)|0,run:!!cmd.r,assist:num(cmd.h,0,2)}};
   if(alone&&live&&paused){lastTime=now();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);if(menuPage==='pause')pauseMenu()} // no more stopping the clock
  }
  const gearOf=id=>{const a=seats.find(s=>s.op===id)?.gear;return Array.isArray(a)&&arms[a[0]]&&arms[a[1]]&&a[0]!==a[1]?[a[0],a[1]]:config.gear[id].slice()};
@@ -180,9 +180,10 @@ const Net=(()=>{
    local=local[0];
    let p=g.players[me];
    tapsList.forEach(k=>{if(local[k])counter[k]=(counter[k]||0)+1});
-   if(local.fire&&!previousFire)counter.b=(counter.b||0)+1;previousFire=local.fire;
+   if(local.fire&&!previousFire){counter.b=(counter.b||0)+1;counter.bt=local.autoTarget||0}
+   previousFire=local.fire;
    packet={n:++sent,a:round(p.a),p:round(p.pitch),x:round(local.moveX||0),z:round(local.moveZ||0),h:local.assist,
-    m:local.aim?1:0,f:local.fire?1:0,r:local.run?1:0,b:counter.b||0,e:tapsList.map(k=>counter[k]||0)};
+    m:local.aim?1:0,f:local.fire?1:0,at:local.autoTarget||0,bt:counter.bt||0,r:local.run?1:0,b:counter.b||0,e:tapsList.map(k=>counter[k]||0)};
    if(now()-stamp>=34){stamp=now();send(packet)}
    const was=HANDS.map(k=>k==='mag'?p.mag[0]*1000+p.mag[1]:p[k]),alive=!p.dead;
    Ops.step(g,dt,[local]);clock+=dt;

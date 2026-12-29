@@ -224,9 +224,9 @@ function regroup(at,offset=1.1){
  return {x:u,z:v,y:0,a:at.a}
 }
 function raise(g,p,at,hp){
- const ab=p.ability,k=p.slot,m=p.mag;p.put=regroup(at,p===at?0:1.1);
+ const ab=p.ability,k=p.slot;p.put=regroup(at,p===at?0:1.1);
  Ops.reset(p);p.x=p.put.x;p.z=p.put.z;p.y=p.floor=p.put.y;
- p.ability=ab;p.slot=k;p.mag=m;p.hp=100*hp;p.inv=2;p.help=0
+ p.ability=ab;p.slot=k;p.hp=100*hp;p.inv=2;p.help=0
 }
 function wait(g,p,dt){ // called while one of the boys is down
  const c=g.city;if(p.crew||c.state!=='play')return;const M=up(g);if(!M.length)return;p.dead=max(.2,p.dead-dt);const by=M.filter(o=>!o.ascent&&Math.abs(o.y-p.y)<1.15&&dist(o,p)<1.9).length;
@@ -461,6 +461,49 @@ function streetRoute(c,p,q){
  }
  return out
 }
+// Keep one polyline for this life and cabinet. Advance to the farthest
+// safe point around an upcoming corner, even if a tap skipped the pivot.
+// Never make the player touch a waypoint or loop back to an old one.
+function switchTrail(c,p,q){
+ let path=p.trail;
+ if(!path||path.goal!==q||path.life!==p.born||p.stuck>.28||
+    !visible(p,path.nodes[0],.339)||dist(p,path.nodes[0])>path.best+1.25){
+  path=p.trail={goal:q,life:p.born,nodes:streetRoute(c,p,q),best:Infinity}
+ }
+ const r=path.nodes;
+ while(r.length>1){
+  const a=r[0],b=r[1],d=dist(p,a);
+  if(visible(p,b,.39)||d<.55&&visible(p,b,.3401)){
+   r.shift();path.best=Infinity;continue
+  }
+  if(d<1.7){
+   const len=dist(a,b);
+   // Ease onto the next leg while the player's whole body fits.
+   for(const reach of [1.35,.85,.48,.24]){
+    if(len<=reach)continue;
+    const t=reach/len,lead={x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t};
+    if(visible(p,lead,.355)){
+     r[0]=lead;path.best=Infinity;break
+    }
+   }
+  }
+  break
+ }
+ path.best=min(path.best,dist(p,r[0]));
+ return r
+}
+// An optional walk uses the same collision and speed rules as the stick.
+// Only move. Looking, fighting and deciding when to start remain manual.
+function walkSwitch(g,p,cmd){
+ const q=p.walkTo,c=g.city;
+ if(!q)return;
+ if(!c||c.state!=='play'||c.s.do!=='use'||q.done||q!==goal(g,p)||
+    gone(p)||p.ascent||p.y>=1||cmd.jump||Math.hypot(cmd.moveX||0,cmd.moveZ||0)>.08||atSwitch(p,q)){
+  p.walkTo=null;return
+ }
+ const to=switchTrail(c,p,q)[0],a=angle(p,to);
+ cmd.moveX=sin(a);cmd.moveZ=cos(a)
+}
 // Somebody stands on a roof or a stack: the nearest place on the ground with a clear line to him. The dots on the road lead there
 function vantage(p,o){
  const at=[o.x,o.z,o.y].join();if(o.vistaAt!==at){o.vistaAt=at;const clear=(x,z)=>Ops.visible({x,z},o,.06,1.5,o.y+1.4),L=Ops.navNodes().filter(n=>hypot(n.x-o.x,n.z-o.z)<21&&clear(n.x,n.z)),wide=L.filter(n=>[[.5,0],[-.5,0],[0,.5],[0,-.5]].every(([a,b])=>Ops.blocked(n.x+a,n.z+b,.3)||clear(n.x+a,n.z+b)));o.vista=wide.length?wide:L}
@@ -504,6 +547,6 @@ function unpack(g,rows){
  });
  const T=g.rigs.find(r=>r.kind==='truck'&&(r.mode==='fight'||r.mode==='fall'));if(T&&!c.hull){c.hull=hull(T);boxes.push(c.hull)}else if(!T&&c.hull){const i=boxes.indexOf(c.hull);if(i>=0)boxes.splice(i,1);c.hull=null}
 }
-return{waveText,streetRoute,atSwitch,regroup,MISSIONS,KIND,begin,follow,pack,unpack,goal,boys,up,foes,talk,enter,tidy,vantage,drone}
+return{waveText,streetRoute,switchTrail,walkSwitch,atSwitch,regroup,MISSIONS,KIND,begin,follow,pack,unpack,goal,boys,up,foes,talk,enter,tidy,vantage,drone}
 })();
 if(typeof module!=='undefined')module.exports=City;

@@ -14,3 +14,5 @@ Run `blender -b --factory-startup -t 3 -P tools/upper.py` after any change to di
 Run `node tools/heights.cjs` to check each ladder, regroup, floor contact, sightlines, drop and flag recovery. It also fires the M7 in each district and exercises the network snapshots for four players, including one missed climb. This uses simulated network delay.
 
 Run `node tools/square.cjs` for eight solo runs from the opening spawn through both switches using movement, aim and firing. A separate test isolates a guard in Springfield and checks active fire before, during and after ten seconds behind the store wall. Run `node tools/gameplay.cjs` to check checkpoint counts on the host and guest, walking routes, cover and RED OPS pacing.
+
+Run `node tools/closeout.cjs` to exercise 25 cm taps, assisted walking, trigger checks, the Springfield concrete barrier and magazine refills. The guard uses campaign AI with movement held still. The tests include a ten-second covered interval, queued shots, impacts from both sides and an exposed control at each end.
