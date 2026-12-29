@@ -8,8 +8,10 @@ const Net=(()=>{
  let session=null,serial=0,timer,me=0,codeDraft='',host=false,playing=false,joining=false,started=false,shut=false;
  let peers={},channels={},lastSeen=[0,0,0,0],remote=[],counter={},sent=0,stamp=0,sample=-1,health=0,served=0,seq=0,packet={},previousFire=false,wanted=0,roomStamp='',audioList=[],audioN=0,heard=0;
  let seats=[],owner=0,since={},linkedOnce={},used={},offered='',setup=null,run=0,mine=-1,first=false,born=-1,faults=0,game='city';
- // how phones find each other across networks: two address finders, and PeerJS's relays for the few networks that let nothing through
- const ICE=window.ICE_SERVERS||[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}];
+ // Deployments can supply short-lived relay access through ICE_SERVERS.
+ // Keep the packaged client credential-free. A hosted room service can also relay over HTTPS.
+ const ICE=window.ICE_SERVERS||[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']}];
+ let pumping=0,rerun=0,doorJob=null;
  let service=location.protocol==='file:'?false:null; // does this site have a room service? Found out on the first room
  const now=()=>performance.now(),round=v=>typeof v==='number'?Math.round(v*1000)/1000:v,sleep=ms=>new Promise(r=>setTimeout(r,ms));
  const tapsList=['crouch','prone','jump','smoke','frag','melee','swap','reload','skill'];
@@ -27,12 +29,12 @@ const Net=(()=>{
  // Which game this is, who is in it and what they carry. It rides in every packet, so whoever arrives knows what to load.
  // [96, host ready, number of this start, campaign?, sides, mission, captures, difficulty, teams x4, seats x4 (0 in, -1 bot, -2 away), weapons x8, times put on his feet x4, facing x4]
  function head(){
-  const s=setup,P=match&&match.epoch===s.epoch?match.players:null;
+  const s=setup,P=(live||finished)&&match?.epoch===s.epoch?match.players:null;
   return[HEAD,P?1:0,s.epoch,s.mode==='city'?1:0,SIDE.indexOf(s.side),s.level,s.goal,s.diff,...s.teams,...[0,1,2,3].map(i=>P?(P[i].away?-2:P[i].seat<0?-1:0):s.seats[i]),...[0,1,2,3].flatMap(i=>P?P[i].gear:s.gear[i]),...[0,1,2,3].map(i=>P?P[i].born||0:0),...[0,1,2,3].map(i=>P?round(P[i].face||0):0)]
  }
  const bots=g=>g.city?City.pack(g):g.players.slice(4).map(o=>[BOT,0,o.id,...[o.x,o.z,o.y,o.a,o.pitch,o.hp,o.dead,o.inv].map(fine),o.gear[o.slot],o.stance,o.sprint?1:0,fine(o.load>0?1-o.load/o.loadTime:0),o.score,o.kills,o.deaths,fine(o.rev),fine(o.eye)]);
  function serialize(g){
-  if(!g)return{s:++seq,time:0,count:0,win:-1,players:[0,1,2,3].map(()=>[...fields.map(()=>0),0,0,'','','',0]),flag:[0,0,-1,0],meds:[],smoke:[],shots:[],fx:[head()],feed:[],audio:[]};
+  if(!g||g.epoch!==setup.epoch||!live&&!finished)return{s:++seq,time:0,count:0,win:-1,players:[0,1,2,3].map(()=>[...fields.map(()=>0),0,0,'','','',0]),flag:[0,0,-1,0],meds:[],smoke:[],shots:[],fx:[head()],feed:[],audio:[]};
   return {s:++seq,time:round(g.time),count:round(begin),win:g.winner?.id??-1,
    players:g.players.slice(0,4).map(o=>[...fields.map(k=>round(o[k]||0)),o.mag[0],o.mag[1],o.notice,o.killer||'',o.hitHue,o.sprint?1:0]),
    flag:[round(g.flag.x),round(g.flag.z),g.flag.owner?.id??-1,round(g.flag.delay)],
@@ -46,19 +48,20 @@ const Net=(()=>{
  function frame(f){
   if(!f||!Number.isFinite(f.s)||!Array.isArray(f.fx))return;const h=f.fx.find(a=>Array.isArray(a)&&a[0]===HEAD);if(!h||h.length<32)return;
   if(f.s>sample)health=now();const n=num(h[2]);
-  if(n!==mine){if(!busy&&n>mine&&f.s>sample){mine=n;sample=f.s;follow(h)}return}
+  if(n!==mine){if(!busy&&Visual.ready&&n>mine&&f.s>sample){mine=n;sample=f.s;follow(h)}return}
   if(!live||finished||!match||match.epoch!==n)return;
   if(h[1])applyFrame(match,f,h);else begin=Math.max(begin,1.5) // the host is still loading
  }
  function follow(h){
   playing=true;const seat=h.slice(12,16),gear=[0,1,2,3].map(i=>[num(h[16+2*i],0,9)|0,num(h[17+2*i],0,9)|0]),ids=[me,...[0,1,2,3].filter(i=>i!==me&&seat[i]===0)];
   evSeen=0;first=true;born=-1;ack=-1;lag=.15;clock=0;ownReset();
-  startGame({net:{epoch:h[2],mode:h[3]?'city':'red',side:SIDE[h[4]]||'free',level:num(h[5],0,City.MISSIONS.length-1)|0,goal:num(h[6],1,10)||3,diff:num(h[7],0,2)|0,teams:h.slice(8,12).map(v=>num(v,0,3)|0),gear,ids,me,host:false,away:seat.map((v,i)=>v===-2&&i!==me),countdown:3}}).then(()=>{if(match&&!host)match.predicted=me})
+  startGame({net:{epoch:h[2],mode:h[3]?'city':'red',side:SIDE[h[4]]||'free',level:num(h[5],0,City.MISSIONS.length-1)|0,goal:num(h[6],1,10)||3,diff:num(h[7],0,2)|0,teams:h.slice(8,12).map(v=>num(v,0,3)|0),gear,ids,me,host:false,away:seat.map((v,i)=>v===-2&&i!==me),countdown:3}})
  }
  function applyFrame(g,f,h){
-  if(f.s<=sample||!Array.isArray(f.players)||f.players.length!==4||!Array.isArray(f.flag))return;
+  if(f.s<=sample||!Array.isArray(f.players)||f.players.length!==4||!Array.isArray(f.flag)||
+   ![f.smoke,f.shots,f.feed,f.audio].every(rows=>Array.isArray(rows)&&rows.every(Array.isArray)))return;
   sample=f.s;{const d=num(f.time)-g.time;g.time+=Math.abs(d)>.35?d:d*.1}begin=num(f.count,0,4);
-  for(let i=0;i<4;i++){const o=g.players[i],w=[num(h[16+2*i],0,9)|0,num(h[17+2*i],0,9)|0];if(g.city)o.away=h[12+i]===-2;o.seat=h[12+i]===0||i===me?Math.max(0,o.seat):-1;if(o.gear[0]!==w[0]||o.gear[1]!==w[1]){o.gear=w;delete mineAt.mag}}
+  for(let i=0;i<4;i++){const o=g.players[i],a=num(h[16+2*i],0,9)|0,b=num(h[17+2*i],0,9)|0;if(g.city)o.away=h[12+i]===-2;o.seat=h[12+i]===0||i===me?Math.max(0,o.seat):-1;if(o.gear[0]!==a||o.gear[1]!==b){o.gear=[a,b];if(i===me)delete mineAt.mag}}
   const m=fields.length,told=f.fx.find(a=>Array.isArray(a)&&a[0]===ACK);let held=0;ack=-1;
   if(told){const k=num(told[2+me],0,1e9),t=trail[k%512];held=num(told[6+me],0,9);if(t&&t[0]===k){ack=k;const d=Ops.clamp((now()-t[1])/1000-held,.02,1.5);lag+=(d-lag)*(d>lag?.4:.04)}}
   g.players.slice(0,4).forEach((o,i)=>{
@@ -76,7 +79,7 @@ const Net=(()=>{
      let dx=vals.x-o.x,dz=vals.z-o.z,d=Math.hypot(dx,dz);
      if(d<2.65){
       let blend=d<.65?.024:.16,xx=o.x+dx*blend,zz=o.z+dz*blend;
-      if(!Ops.blocked(xx,zz,.34)){vals.x=xx;vals.z=zz}
+      if(!Ops.blocked(xx,zz,.34,o.y)){vals.x=xx;vals.z=zz}
      }
     }
     for(const k of['a','pitch','ads','kick','flash','rev','walk','moving','y','vy','eye'])vals[k]=o[k];
@@ -85,15 +88,18 @@ const Net=(()=>{
     if(fresh('slot'))hold('slot');if(fresh('stance'))hold('stance');if(fresh('mag'))mag=o.mag;
    }else if(local)ownReset();
    if(local&&num(h[24+i])!==born){born=num(h[24+i]);vals.a=num(h[28+i],-7,7);vals.pitch=0} // put on his feet somewhere: look the way the host turned him
-   if(!local&&!o.dead&&!vals.dead&&Ops.dist(o,vals)<3){
-    o.target={x:vals.x,z:vals.z,a:vals.a};vals.x=o.x;vals.z=o.z;vals.a=o.a;
+   const spawn=num(h[24+i]);
+   if(!local&&!first&&!o.dead&&!vals.dead&&o.born===spawn&&Ops.dist(o,vals)<3){
+    o.target={x:vals.x,y:vals.y,z:vals.z,a:vals.a,pitch:vals.pitch,eye:vals.eye};
+    for(const k of['x','y','z','a','pitch','eye'])vals[k]=o[k];
    }else o.target=null;
+   o.born=spawn;
    Object.assign(o,vals);o.slot=o.slot===1?1:0;o.sprint=!!a[m+5];o.stance=num(o.stance,0,2)|0;
    o.mag=mag;o.notice=String(a[m+2]||'').slice(0,64);o.killer=String(a[m+3]||'').slice(0,32);o.hitHue=String(a[m+4]||'');
   });
   const rows=f.fx.filter(a=>Array.isArray(a)&&a.length<64);if(g.city)City.unpack(g,rows);else for(const a of rows)if(a[0]===BOT&&g.players[a[2]]&&a[2]>3){
    const o=g.players[a[2]],w=num(a[11],0,9)|0,v={x:num(a[3]),z:num(a[4]),a:num(a[6])},dead=num(a[9]);if(o.gear[0]!==w){o.gear=[w,7];o.mag=[arms[w].mag,1]}o.slot=0;
-   if(!dead&&!o.dead&&Ops.dist(o,v)<3)o.target=v;else{Object.assign(o,v);o.target=null}
+   if(!first&&!dead&&!o.dead&&Ops.dist(o,v)<3)o.target=v;else{Object.assign(o,v);o.target=null}
    Object.assign(o,{y:num(a[5]),pitch:num(a[7]),hp:num(a[8]),dead,inv:num(a[10]),stance:num(a[12],0,2)|0,sprint:!!a[13],load:a[14]>0?1-num(a[14]):0,loadTime:1,score:num(a[15]),kills:num(a[16]),deaths:num(a[17]),rev:num(a[18]),eye:num(a[19])})}
   let [x,z,own,delay]=f.flag;Object.assign(g.flag,{x:num(x),z:num(z),owner:g.players[own]||null,delay:num(delay)});
   g.med.forEach((m,i)=>m.respawn=num(f.meds?.[i]));
@@ -124,7 +130,7 @@ const Net=(()=>{
  const company=()=>!host||[0,1,2,3].some(i=>i!==me&&remote[i]&&now()-lastSeen[i]<17000);
  function ingest(id,cmd){
   if(!cmd||!boy(id)||id===me||!Number.isFinite(cmd.n))return;const was=remote[id];
-  if(was&&cmd.n<=was.seq){if(!(cmd.n+300<was.seq||cmd.n<30&&now()-lastSeen[id]>2500))return;remote[id]=null} // he came back with a fresh page
+  if(was&&cmd.n<=was.seq){if(now()-lastSeen[id]<=2500||!(cmd.n+300<was.seq||cmd.n<30))return;remote[id]=null} // he came back with a fresh page
   const alone=!company();lastSeen[id]=now();
   let prev=remote[id]||{counters:cmd.e||[],b:cmd.b,once:{}};
   let once=prev.once;
@@ -157,7 +163,7 @@ const Net=(()=>{
     }else cmd[p.seat]={}
    }
    Ops.step(g,dt,cmd);
-   if(now()-stamp>=42){stamp=now();send(serialize(g))}
+   if(now()-stamp>=42){stamp=now();if(seats.some(s=>s.op!==me&&linked(s.op)))send(serialize(g))}
   }else{
    local=local[0];
    let p=g.players[me];
@@ -176,7 +182,8 @@ const Net=(()=>{
     trail[sent%512]=[sent,now(),clock,p.x-off[0],p.z-off[1]];
    }
    for(let o of g.players)if(o.target){
-    let k=Math.min(1,dt*18);o.x+=(o.target.x-o.x)*k;o.z+=(o.target.z-o.z)*k;o.a+=Ops.wrap(o.target.a-o.a)*k;
+    const t=o.target,k=1-Math.exp(-dt*20);o.x+=(t.x-o.x)*k;o.z+=(t.z-o.z)*k;o.a+=Ops.wrap(t.a-o.a)*k;
+    if(t.y!=null){o.y+=(t.y-o.y)*k;o.pitch+=(t.pitch-o.pitch)*k;o.eye+=(t.eye-o.eye)*k}
    }
   }
  }
@@ -205,7 +212,7 @@ const Net=(()=>{
  }
  const linked=id=>channels[id]?.readyState==='open';
  function unlink(id,gone){ // gone: he left the room. Otherwise only the link broke, and a new one may come
-  const pc=peers[id],c=channels[id];delete peers[id];delete channels[id];since[id]=0;if(c)c.onclose=c.onmessage=null;pc?.close();
+  const pc=peers[id],c=channels[id];delete peers[id];delete channels[id];since[id]=0;if(c)c.onclose=c.onmessage=null;if(pc){pc.ondatachannel=pc.onconnectionstatechange=null;pc.close()}
   if(!host){offered='';return}
   lastSeen[id]=gone?-1e6:Math.min(lastSeen[id],now()-13500);
   if(gone){remote[id]=null;linkedOnce[id]=false;used[id]='';if(match&&live&&playing)walkOut(match,match.players[id])}
@@ -213,9 +220,9 @@ const Net=(()=>{
  function attach(id,dc,stamp){
   channels[id]=dc;
   dc.onmessage=e=>{
-   if(stamp!==serial||typeof e.data!=='string'||e.data.length>28000)return;
+   if(stamp!==serial||channels[id]!==dc||typeof e.data!=='string'||e.data.length>28000)return;
    try{
-    let obj=JSON.parse(e.data);if(obj.ask){if(host)dc.send(JSON.stringify({re:obj.ask,...Meet.reply(obj.b)}));return}if(obj.re)return Meet.settle(obj);
+    let obj=JSON.parse(e.data);if(!obj||typeof obj!=='object')return;if(obj.ask){if(host&&session?.meet)dc.send(JSON.stringify({re:obj.ask,...Meet.reply(obj.b)}));return}if(obj.re){if(!host&&id===owner&&session?.meet)Meet.settle(obj);return}
     if(host)ingest(id,obj);else frame(obj)
    }catch(x){if(!faults++)console.warn('packet',x)}
   };
@@ -224,14 +231,14 @@ const Net=(()=>{
  function waitIce(pc){
   return new Promise(resolve=>{
    if(pc.iceGatheringState==='complete')return resolve();
-   let t=setTimeout(resolve,session?.meet?3000:1800);pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);resolve()}}
+   const done=()=>{clearTimeout(t);pc.onicegatheringstatechange=null;resolve()},t=setTimeout(done,session?.meet?3000:1800);
+   pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete')done()}
   })
  }
  async function link(id,sdp){
   if(!window.RTCPeerConnection||id===me||!boy(id))return;
-  let stamp=serial;
+  const stamp=serial;let pc=peers[id];
   try{
-   let pc=peers[id];
    if(pc&&!host&&sdp&&sdp!==offered){unlink(id);pc=null} // the host offers a new link
    if(pc){
     if(host&&sdp&&sdp!==used[id]&&pc.signalingState==='have-local-offer'){used[id]=sdp;await pc.setRemoteDescription({type:'answer',sdp})}
@@ -244,16 +251,19 @@ const Net=(()=>{
     attach(id,pc.createDataChannel('frames',{ordered:false,maxRetransmits:0}),stamp);
     await pc.setLocalDescription(await pc.createOffer())
    }else{
-    offered=sdp;pc.ondatachannel=e=>{if(serial===stamp)attach(id,e.channel,stamp)};
+    offered=sdp;pc.ondatachannel=e=>{if(serial===stamp&&peers[id]===pc)attach(id,e.channel,stamp)};
     await pc.setRemoteDescription({type:'offer',sdp});await pc.setLocalDescription(await pc.createAnswer())
    }
    await waitIce(pc);
    if(serial===stamp&&peers[id]===pc)await call(host?'offer':'answer',{target:id,sdp:pc.localDescription.sdp})
-  }catch{/* The HTTPS path remains when a direct link isn't possible. */}
+  }catch{if(stamp===serial&&peers[id]===pc)unlink(id)}
  }
  // Somebody has no direct path: from here the service passes every packet on, and it may let nobody new in after that
- async function door(){
-  if(started||session?.meet)return;const id=serial;await call('start');if(id!==serial)return;started=true;relay=true;clearTimeout(timer);timer=setTimeout(()=>pump(id),8)
+ function door(){
+  if(started||session?.meet)return;const id=serial;if(doorJob?.id===id)return doorJob.job;
+  const job=call('start').then(()=>{if(id!==serial)return;started=true;relay=true;clearTimeout(timer);timer=setTimeout(()=>pump(id),8)})
+   .finally(()=>{if(doorJob?.id===id)doorJob=null});
+  doorJob={id,job};return job
  }
  const missing=()=>seats.filter(s=>s.op!==me&&!linked(s.op));
  function keep(r){ // the host looks after the people in the room
@@ -263,14 +273,24 @@ const Net=(()=>{
  }
  // One beat of the room: look who is there while the door is open, carry packets once it is closed
  async function pump(id){
-  clearTimeout(timer);if(id!==serial||!session)return;const t0=now();let wait=825;
+  if(id!==serial||!session)return;
+  if(pumping===id){rerun=id;return}
+  pumping=id;clearTimeout(timer);
+  try{await pumpBeat(id)}finally{
+   if(pumping===id)pumping=0;
+   if(rerun===id){rerun=0;if(id===serial&&session){clearTimeout(timer);timer=setTimeout(()=>pump(id),8)}}
+  }
+ }
+ async function pumpBeat(id){
+  const t0=now();let wait=825;
   try{
    if(shut)wait=1000;
    else if(!started){
     const r=await call('lobby');if(id!==serial||!session)return;served=now();seats=r.seats;owner=r.owner;
     if(host)keep(r);else{if(!seats.some(s=>s.op===me))throw Object.assign(Error('Your seat was released. Join again with the code.'),{status:410});link(owner,seats.find(o=>o.op===me)?.offer)}
     if(r.phase===2)return lost('The room is closed.');if(r.phase===1)started=true;lobbyUI();wait=started?8:wanted?260:playing?1300:825
-   }else if(host){
+   }else if(host&&!setup)wait=100;
+   else if(host){
     const r=await call('host',{state:serialize(match),signals:!match||match.time<12}),G=r.seats||[];if(id!==serial||!session)return;served=now();
     for(const s of G){if(s.answer)link(s.op,s.answer);ingest(s.op,s.cmd)}
     if(G.length)seats=seats.filter(s=>s.op===me||G.some(q=>q.op===s.op));lobbyUI();
@@ -340,17 +360,17 @@ const Net=(()=>{
   try{
    let data=await call(create?'create':'join',{code,op:me,goal:config.goal,diff:config.diff,gear:config.gear[me]},{});
    let creds={...data,op:me};
-   if(id!==serial||(here?!live:menuPage!=='network')){creds.meet?Meet.quit(creds):call('leave',{},creds).catch(()=>{});return false}
+   if(id!==serial||(here?!live:menuPage!=='network')){if(creds.meet){if(id===serial)Meet.quit(creds)}else call('leave',{},creds).catch(()=>{});return false}
    session=creds;health=served=now();codeDraft='';roomStamp='';config.count=1;
    started=shut=playing=false;peers={};channels={};remote=[];lastSeen=[0,0,0,0];since={};linkedOnce={};used={};offered='';seats=[{op:me,gear:config.gear[me]}];owner=create?me:-1;setup=null;mine=-1;sample=-1;seq=sent=stamp=0;counter={};packet={};previousFire=false;carried=[0,0,0,0];audioList=[];heard=0;relay=true;wanted=0;
    pump(id);if(!here)lobbyUI(true);return true
-  }catch(e){message(e.message);return false}
-  finally{joining=false}
+  }catch(e){if(id===serial)message(e.message);return false}
+  finally{if(id===serial)joining=false}
  }
  function won(g){if(host)send(serialize(g))}
  function leaveRoom(){
   ++serial;clearTimeout(timer);
-  if(session?.meet)Meet.quit(session);else if(session)call('leave').catch(()=>{});
+  if(session?.meet)Meet.quit(session);else if(session)call('leave').catch(()=>{});else if(joining)Meet.close();
   session=null;playing=false;joining=false;started=shut=false;wanted=0;setup=null;seats=[];
   for(let i of[0,1,2,3]){const pc=peers[i],c=channels[i];if(c)c.onclose=c.onmessage=null;pc?.close()}peers={};channels={};remote=[]
  }

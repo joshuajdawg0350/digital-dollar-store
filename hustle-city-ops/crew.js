@@ -12,21 +12,32 @@ uniform sampler2D uGrain;uniform samplerCube uEnv;uniform vec3 uAmb,uAmbD;unifor
 vec3 envAt(vec3 r,float lod){vec3 c=textureLod(uEnv,r,lod).rgb;return c/max(1.02-c,.03);}
 vec3 ambient(vec3 n){float k=length(uAmbD);vec3 d=uAmbD/max(k,.01);float w=dot(n,d);return uAmb*mix(.92+.18*n.y,max(0.,w*.8+.42)*1.75,k)+vec3(.014,.021,.036);}
 vec3 shade(vec3 al,vec3 n,vec3 N,float ro,float me,float ao,vec3 V,vec3 w,float skin){
- vec3 E=ambient(n)*ao,S=vec3(0.),Ed=vec3(0.),Sd=vec3(0.);float a=max(ro*ro,.03),nv=clamp(dot(n,V),.03,1.);vec3 f0=mix(vec3(.04),al,me);
+ ro=clamp(ro,.095,.98);me=clamp(me,0.,1.);ao=clamp(ao,0.,1.);vec3 E=ambient(n)*ao,S=vec3(0.),Ed=vec3(0.),Sd=vec3(0.);float a=max(ro*ro,.03),nv=clamp(dot(n,V),.03,1.);vec3 f0=mix(vec3(.04),al,me);
  float ml=dot(n,moon.xyz);if(ml+skin*.3>0.){float s=moonlit(w,N);vec3 c=moonC.rgb*s;Ed+=c*max((ml+skin*.25)/(1.+skin*.25),0.);Sd+=c*max(ml,0.)*min(ggx(max(dot(n,normalize(moon.xyz+V)),0.),a),24.)*.3;}
  live(w,n,V,a,Ed,Sd);
  {vec3 D=normalize(uAmbD+vec3(0.,.02,0.));S+=uAmb*length(uAmbD)*ao*max(dot(n,D),0.)*min(ggx(max(dot(n,normalize(D+V)),0.),max(a,.05)),14.)*.3;}
  float so=clamp(pow(nv+ao,exp2(-12.*a-1.))-1.+ao,0.,1.),fr=pow(1.-nv,5.);vec3 F=f0+(max(vec3(1.-ro),f0)-f0)*fr;vec3 r=reflect(-V,n);
  vec3 R=envAt(r,ro*6.2)*(dot(uAmb,vec3(.4))*1.7+.06)*so;
  float a4=min(1.,ao*1.25+.1);
- return al*(1.-me*.85)*(E+Ed*a4)+R*F*(1.1-ro*.45)+(S+Sd*a4)*(f0+(1.-f0)*fr*.6);}
+ vec3 color=al*(1.-me*.88)*(E+Ed*a4)+R*F*(1.1-ro*.45)+(S+Sd*a4)*(f0+(1.-f0)*fr*.6);
+#if SPEC
+ if(me>.32&&skin<.1){
+  float coat=me*(1.-smoothstep(.38,.82,ro))*(.04+.96*fr);
+  color=mix(color,min(envAt(reflect(-V,N),.72+ro),vec3(3.2))*so+.36*(S+Sd),.68*coat);
+ }
+#endif
+ return color;}
 `;
 const DITHER=`if(uFade<1.){float h=fract(dot(floor(gl_FragCoord.xy),vec2(.7548777,.5698403)));if(h>uFade)discard;}`;
 const gearVS=`layout(location=0) in vec3 aP;layout(location=1) in vec2 aN;layout(location=2) in vec2 aU;layout(location=3) in vec2 aK;
-${V.FRAME}uniform mat4 uVP,uPart[8];uniform sampler2D uMat;out vec3 vW,vN,vO,vR;out vec2 vU;out vec4 vC;flat out vec3 vA;
+${V.FRAME}uniform mat4 uVP,uPart[8];uniform sampler2D uMat;out vec3 vW,vN,vO,vR;out vec2 vU;out vec4 vC;flat out vec3 vA,vGT,vGB;
 void main(){vec3 o=aP*.0001220703125;vec3 n=vec3(aN,1.-abs(aN.x)-abs(aN.y));if(n.z<0.)n.xy=(1.-abs(n.yx))*vec2(n.x>=0.?1.:-1.,n.y>=0.?1.:-1.);n=normalize(n);
- mat4 M=uPart[int(aK.y+.5)];vec4 w=M*vec4(o,1.);vW=w.xyz;vN=mat3(M)*n;vO=o;vU=aU;int m=int(aK.x+.5);vec4 a=texelFetch(uMat,ivec2(m,0),0),b=texelFetch(uMat,ivec2(m,1),0);vC=vec4(a.rgb*a.rgb,b.z);vR=vec3(b.x,b.y,floor(b.w*255./50.+.5));vec3 q=abs(n);vA=q.x>max(q.y,q.z)?vec3(1.,0.,0.):q.y>q.z?vec3(0.,1.,0.):vec3(0.,0.,1.);gl_Position=uVP*w;}`;
-const gearFS=`${V.FRAME}in vec3 vW,vN,vO,vR;in vec2 vU;in vec4 vC;flat in vec3 vA;out vec4 o;uniform sampler2D uGear;uniform float uFar,uFade;uniform vec4 uTint;uniform vec3 uHole;
+ mat4 M=uPart[int(aK.y+.5)];vec4 w=M*vec4(o,1.);vW=w.xyz;vN=mat3(M)*n;vO=o;vU=aU;int m=int(aK.x+.5);vec4 a=texelFetch(uMat,ivec2(m,0),0),b=texelFetch(uMat,ivec2(m,1),0);vC=vec4(a.rgb*a.rgb,b.z);vR=vec3(b.x,b.y,floor(b.w*255./50.+.5));vec3 q=abs(n);vA=q.x>max(q.y,q.z)?vec3(1.,0.,0.):q.y>q.z?vec3(0.,1.,0.):vec3(0.,0.,1.);
+ // Rotate the projected grain axes with the rigid part, including during reloads.
+ vGT=normalize(mat3(M)*(vA.x>.5?vec3(0.,0.,1.):vec3(1.,0.,0.)));
+ vGB=normalize(mat3(M)*(vA.y>.5?vec3(0.,0.,1.):vec3(0.,1.,0.)));
+ gl_Position=uVP*w;}`;
+const gearFS=`${V.FRAME}in vec3 vW,vN,vO,vR;in vec2 vU;in vec4 vC;flat in vec3 vA,vGT,vGB;out vec4 o;uniform sampler2D uGear;uniform float uFar,uFade;uniform vec4 uTint;uniform vec3 uHole;
 ${V.TONE}${V.LIGHT}${SHADE}
 void main(){if(uHole.z>0.&&distance(gl_FragCoord.xy,uHole.xy)<uHole.z)discard;${DITHER}
  vec3 N=normalize(vN),V=normalize(cam.xyz-vW),n=N,al=vC.rgb;float ao,we,ro=vR.x,me=vR.y;
@@ -37,9 +48,9 @@ void main(){if(uHole.z>0.&&distance(gl_FragCoord.xy,uHole.xy)<uHole.z)discard;${
  // right against the eye the finish blurs and the cheek shades it
  float cl=smoothstep(.06,.24,length(cam.xyz-vW));g=mix(vec4(.5,.5,.5,.3),g,cl);
 #if NORMAL
- if(uFar<.5&&vC.a<.1){vec3 t=vA.x>.5?vec3(0.,0.,1.):vec3(1.,0.,0.),b=vA.y>.5?vec3(0.,0.,1.):vec3(0.,1.,0.);vec4 h=vR.z>1.5&&vR.z<2.5?texture(uGrain,d*52.):g;vec2 q=vR.z<.5?vec2(0.):vR.z<1.5?(g.xy-.5)*.34:vR.z<2.5?(h.xy-.5)*1.4:(g.xy-.5)*vec2(.1,.3);n=normalize(N+(t*q.x+b*q.y)*.9);}
+ if(uFar<.5&&vC.a<.1){vec3 t=vGT-N*dot(N,vGT),b=vGB-N*dot(N,vGB);vec4 h=vR.z>1.5&&vR.z<2.5?texture(uGrain,d*52.):g;vec2 q=vR.z<.5?vec2(0.):vR.z<1.5?(g.xy-.5)*.34:vR.z<2.5?(h.xy-.5)*1.4:(g.xy-.5)*vec2(.1,.3);n=normalize(N+(t*q.x+b*q.y)*.9);}
 #endif
- float w=we*smoothstep(.22,.62,g.w),dirt=smoothstep(.75,.2,ao)*.4;vec3 bare=me>.3?mix(vec3(.34),max(al*1.7,vec3(.28)),.4):al*2.1+.03;al=mix(al*(1.-dirt*.5),bare,w*.75);ro=clamp(mix(ro+(g.z-.5)*.2,me>.3?.3:ro-.1,w*.7)+dirt*.15,.06,1.);
+ float w=we*smoothstep(.22,.62,g.w),dirt=(1.-smoothstep(.2,.75,ao))*.4;vec3 bare=me>.3?mix(vec3(.34),max(al*1.7,vec3(.28)),.4):al*2.1+.03;al=mix(al*(1.-dirt*.5),bare,w*.75);ro=clamp(mix(ro+(g.z-.5)*.2,me>.3?.3:ro-.1,w*.7)+dirt*.15,.06,1.);
  vec3 c=shade(al,n,N,ro,me,(ao*ao*.35+ao*.65)*mix(.35,1.,cl),V,vW,0.);c+=vC.rgb*vC.a*(2.6*uGlow+.05);c=mix(c,uTint.rgb,uTint.a*(.3+.7*pow(1.-max(dot(n,V),0.),2.)));
  o=vec4(tone(haze(c,vW)),1.);}`;
 const rigidDepthVS=`layout(location=0) in vec3 aP;layout(location=3) in vec2 aK;uniform mat4 uVP,uPart[8];void main(){gl_Position=uVP*(uPart[int(aK.y+.5)]*vec4(aP*.0001220703125,1.));}`;
@@ -53,11 +64,12 @@ ${V.TONE}${V.LIGHT}${SHADE}
 void main(){if(vO.y>uCut)discard;if(uHole.z>0.&&distance(gl_FragCoord.xy,uHole.xy)<uHole.z)discard;${DITHER}
  vec3 N=normalize(vN),V=normalize(cam.xyz-vW),n=N,uv=vec3(vU,uLay);vec3 al=texture(uCC,uv).rgb*.74,m=texture(uCM,uv).rgb;vec4 t=texture(uCN,uv);float ao=t.b;
 #if NORMAL
- {vec3 p1=dFdx(vW),p2=dFdy(vW);vec2 t1=dFdx(vU),t2=dFdy(vU);float D=t1.x*t2.y-t1.y*t2.x,s=D<0.?-1.:1.;vec3 T=normalize((p1*t2.y-p2*t1.y)*s+1e-12),B=normalize((p2*t1.x-p1*t2.x)*s+1e-12);vec2 q=(t.xy*2.-1.)/.98;float z=sqrt(max(0.,1.-dot(q,q)));
+ {vec3 p1=dFdx(vW),p2=dFdy(vW);vec2 t1=dFdx(vU),t2=dFdy(vU);float D=t1.x*t2.y-t1.y*t2.x,s=D<0.?-1.:1.;vec3 T=normalize((p1*t2.y-p2*t1.y)*s+1e-12),B=normalize((p2*t1.x-p1*t2.x)*s+1e-12);T=normalize(T-N*dot(T,N)+1.e-8);B=normalize(B-N*dot(B,N)-T*dot(B,T)+1.e-8);
+ vec2 q=(t.xy*2.-1.)/.98;float z=sqrt(max(0.,1.-dot(q,q)));
   vec4 g=texture(uGrain,vU*30.);n=normalize(T*q.x+B*q.y+N*max(z,.12)+(T*(g.x-.5)+B*(g.y-.5))*.3*(1.-m.g));}
 #endif
  float ro=m.r,me=m.g,em=m.b,mk=0.;
- for(int i=0;i<6;i++){float r=distance(vO,uHit[i].xyz)/max(abs(uHit[i].w),1e-4);if(uHit[i].w!=0.&&r<1.){float h=texture(uGrain,vO.xy*14.+vO.z*9.).a,k=smoothstep(1.,.55,r+h*.35);al=mix(al,vec3(.02,.018,.016),k*.8);float c=smoothstep(.42,.2,r+h*.1);al=mix(al,vec3(.42,.42,.44),c*step(0.,uHit[i].w));me=mix(me,.9,c*step(0.,uHit[i].w));ro=mix(ro,.45,c);em*=1.-k;mk=max(mk,k);}}
+ for(int i=0;i<6;i++){float r=distance(vO,uHit[i].xyz)/max(abs(uHit[i].w),1e-4);if(uHit[i].w!=0.&&r<1.){float h=texture(uGrain,vO.xy*14.+vO.z*9.).a,k=(1.-smoothstep(.55,1.,r+h*.35));al=mix(al,vec3(.02,.018,.016),k*.8);float c=(1.-smoothstep(.2,.42,r+h*.1));al=mix(al,vec3(.42,.42,.44),c*step(0.,uHit[i].w));me=mix(me,.9,c*step(0.,uHit[i].w));ro=mix(ro,.45,c);em*=1.-k;mk=max(mk,k);}}
  vec3 c=shade(al,n,N,ro,me,ao*ao*.4+ao*.6,V,vW,step(.45,al.r)*step(al.b,al.r*.75)*(1.-step(.02,me)));c+=al*em*(3.4*uGlow+.05);c=mix(c,uTint.rgb,uTint.a*(.25+.75*pow(1.-max(dot(n,V),0.),2.2)));
  o=vec4(tone(haze(c,vW)),1.);}`;
 // distant figures, mirror picture: colour kept in the corners
@@ -120,11 +132,11 @@ function programs(api,U){U.gear=api.prog(gearVS,gearFS,{},'gear');U.gearDepth=ap
 Object.assign(V.SLOT,{uMat:11,uGear:12,uGrain:13,uCC:9,uCN:10,uCM:14});
 hooks.init.push({load,setup,programs});
 // ------------------------------------------------------------------ drawing rigid gear
-const prb=new Float32Array(7),pm=new Float32Array(128);
+const prb=new Float32Array(7),pm=new Float32Array(128),partMatrix=new Float32Array(16);
 function light(q,x,y,z){V.probe(x,y,z,prb);gl.uniform3f(q.uAmb,prb[0],prb[1],prb[2]);gl.uniform3f(q.uAmbD,prb[3],prb[4],prb[5])}
 function begin(vp){const q=V.use(V.U.p.gear);V.bind(11,G.mat);V.bind(12,G.gear);V.bind(13,G.grain);gl.uniformMatrix4fv(q.uVP,false,vp);gl.uniform4f(q.uTint,0,0,0,0);gl.uniform1f(q.uFade,1);gl.uniform1f(q.uGlow,1);gl.uniform3f(q.uHole,0,0,0);gl.bindVertexArray(G.vao);return q}
 // o: far (use the light model), parts {k: matrix, or null to hide}
-function draw(q,name,world,o={}){const m=gear[name];if(!m)return;const L=o.far&&m.l?m.l:m.p;if(q.uFar)gl.uniform1f(q.uFar,o.far&&m.l?1:0);for(let k=0;k<8;k++)pm.set(o.parts&&o.parts[k]?mul(world,o.parts[k]):world,k*16);gl.uniformMatrix4fv(q.uPart,false,pm);
+function draw(q,name,world,o={}){const m=gear[name];if(!m)return;const L=o.far&&m.l?m.l:m.p;if(q.uFar)gl.uniform1f(q.uFar,o.far&&m.l?1:0);for(let k=0;k<8;k++)pm.set(o.parts&&o.parts[k]?mul(world,o.parts[k],partMatrix):world,k*16);gl.uniformMatrix4fv(q.uPart,false,pm);
  for(const[k,s,all,mid]of L){if(o.only!==undefined&&k!==o.only||o.parts&&o.parts[k]===null)continue;const n=mid!==undefined&&V.tier<1?mid:all;gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_INT,s*4);V.stats.draws++;V.stats.tris+=n/3}}
 // ------------------------------------------------------------------ skeleton
 const B={PEL:0,SPI:1,CHE:2,NEC:3,HEA:4,CLR:5,UAR:6,FOR:7,HAR:8,CLL:9,UAL:10,FOL:11,HAL:12,THR:13,SHR:14,FTR:15,THL:16,SHL:17,FTL:18,CP1:19,CP2:20};
@@ -142,7 +154,11 @@ function bend(a,t,l1,l2,pole){ // two-bone reach: middle joint and the point rea
  let d=sub(t,a),L=len(d);const M=(l1+l2)*.995;if(L>M){t=add(a,d,M/L);d=sub(t,a);L=M}L=max(L,abs(l1-l2)+.02);const u=nrm(d),c=(l1*l1+L*L-l2*l2)/(2*L),h=sqrt(max(0,l1*l1-c*c));let p=add(pole,u,-dot(pole,u));p=nrm(len(p)<1e-4?[0,0,1]:p);return{m:add(add(a,u,c),p,h),t,p}}
 // ------------------------------------------------------------------ per-player animation state
 const st=Array.from({length:16},(_,id)=>({id,ph:id*1.7,v:0,vx:0,vz:0,fy:0,px:0,pz:0,seen:false,B:new Float32Array(63*4),gun:M4(),gun2:null,kz:0,kzv:0,kp:0,kpv:0,kr:0,krv:0,since:9,shot:0,wi:-1,old:-1,sw:0,sx:0,sy:0,la:0,lp:0,land:0,landV:0,run:0,slide:0,crouch:0,fl:0,flA:0,hits:[],rag:null,step:0,air:0,throwT:0,melee:0,cape:[0,0,0,0],P:{},mis:0,bolt:0,side:0}));
-const reset=()=>{for(const s of st)Object.assign(s,{seen:false,rag:null,hits:[],kz:0,kzv:0,kp:0,kpv:0,since:9,wi:-1,mis:0})};
+const reset=()=>{
+ for(const s of st)Object.assign(s,{seen:false,rag:null,P:{},hits:[],gun2:null,parts:null,vx:0,vz:0,
+  kz:0,kzv:0,kp:0,kpv:0,kr:0,krv:0,land:0,landV:0,air:0,wasAir:0,run:0,slide:0,fl:0,throwT:0,sw:0,side:0,since:9,wi:-1,mis:0});
+ for(const f of fpv)Object.assign(f,{t:-1,camera:null,m:null,sx:0,sy:0,bob:0,run:0});
+};
 // weapon handling: kick back (m), nose rise, roll; hip place; place when seen from outside [x,y,z,chest turn]
 const HOLD=[
  {k:[1.0,.75,.5],hip:[.112,-.150,.270],tp:[.085,-.165,.215,.55],travel:.046,side:0},{k:[.75,.6,.6],hip:[.112,-.142,.300],tp:[.07,-.16,.27,.42],travel:.03,side:0},{k:[1.25,.8,.6],hip:[.128,-.176,.285],tp:[.11,-.205,.21,.6],travel:.046,side:0},
@@ -187,7 +203,7 @@ const LEG=['R','L'];
 function solve(g,p,s,dt){
  const w=weapon(p),wi=w.i,H=HOLD[wi],J=R0.J,o=s.B,P=s.P;
  // speed measured from what is seen, so that remote players move their feet too
- const ivx=dt>0?(p.x-s.px)/dt:0,ivz=dt>0?(p.z-s.pz)/dt:0;const jump=hypot(ivx,ivz)>30;s.px=p.x;s.pz=p.z;const k=1-exp(-dt*14);if(!jump){s.vx+=(ivx-s.vx)*k;s.vz+=(ivz-s.vz)*k}else s.vx=s.vz=0;const v=hypot(s.vx,s.vz);
+ const ivx=s.seen&&dt>0?(p.x-s.px)/dt:0,ivz=s.seen&&dt>0?(p.z-s.pz)/dt:0;const jump=hypot(ivx,ivz)>30;s.px=p.x;s.pz=p.z;const k=1-exp(-dt*14);if(!jump){s.vx+=(ivx-s.vx)*k;s.vz+=(ivz-s.vz)*k}else s.vx=s.vz=0;const v=hypot(s.vx,s.vz);
  const eye=p.eye,stand=clamp((eye-1.02)/.56,0,1),flat=clamp((1.02-eye)/.52,0,1);s.slide+=((p.slide>0?1:0)-s.slide)*(1-exp(-dt*13));const air=p.y>.03?1:0;s.air+=(air-s.air)*(1-exp(-dt*12));s.run+=((p.sprint||v>5.6?1:0)*(p.slide>0?0:1)-s.run)*(1-exp(-dt*9));
  // hips follow the walk, shoulders follow the aim
  const move=v>.3?atan2(s.vx,s.vz):p.a;let rel=wrap(move-p.a);const backward=abs(rel)>1.9;if(backward)rel=wrap(rel+PI);const hipT=v>.3?clamp(rel,-.95,.95)*(.75-.25*flat):0,go=clamp(v/1.2,0,1);
@@ -268,10 +284,10 @@ let last=0,clock=0,DT=0;
 function advance(g,views){
  let dt=clamp(g.time-last,0,.1);if(g.time<last-.5||g!==advance.g){reset();dt=0;advance.g=g}last=g.time;if(advance.fixed!=null)dt=advance.fixed;DT=dt;clock+=dt;
  for(const e of g.ev){if(seen.has(e))continue;seen.add(e);if(g.time-e.at>.5)continue;const p=g.players[e.id],s=st[e.id];if(e.type==='shot'&&s)kickOn(s,e.w);else if(e.type==='out'&&s&&s.P.pel)fallDown(g,p,s,e);else if(e.type==='flesh'&&s){s.fl=1;s.flA=Math.random()<.5?-1:1;markBody(p,s,e)}}
- for(const p of g.players){const s=st[p.id],w=weapon(p);if(p.away){s.seen=false;s.P={};s.rag=null;s.hits=[];continue}s.since+=dt;spring(s,'kz','kzv',330,25,dt);spring(s,'kp','kpv',250,20,dt);spring(s,'kr','krv',200,18,dt);s.fl*=exp(-dt*7);s.throwT=max(0,s.throwT-dt);
+ for(const p of g.players){const s=st[p.id],w=weapon(p);if(p.away){if(s.seen||s.rag){s.seen=false;s.P={};s.rag=null;s.hits=[];s.vx=s.vz=0}continue}s.since+=dt;spring(s,'kz','kzv',330,25,dt);spring(s,'kp','kpv',250,20,dt);spring(s,'kr','krv',200,18,dt);s.fl*=exp(-dt*7);s.throwT=max(0,s.throwT-dt);
   if(s.wi!==w.i){s.old=s.wi;s.wi=w.i;if(s.old>=0)s.sw=1;s.since=9}s.sw=max(0,s.sw-dt/.34);
   if(p.dead>0){if(!s.rag&&s.P.pel)fallDown(g,p,s,null);if(s.rag){const r=s.rag;r.t+=dt;if(r.t<4&&r.still<30){r.acc+=dt;let n=0;while(r.acc>1/60&&n++<5){r.acc-=1/60;ragStep(r)}}ragBones(s);for(const k of[r.gun,r.gun2])if(k){gunFall(k,dt,p,g);if(k.rest&&k.rt<1){k.rt=min(1,k.rt+dt*7);k.m=blendM(k.m,k.lie,k.rt)}}}continue}
-  if(s.rag){s.rag=null;s.seen=false;s.hits=[];s.px=p.x;s.pz=p.z}
+  if(s.rag){s.rag=null;s.seen=false;s.hits=[];s.vx=s.vz=0}
   if(p.y<=0&&s.wasAir>0){s.landV+=min(5,3+s.wasAir)*1.0}s.wasAir=p.y>0?min(3,(s.wasAir||0)+dt*4):0;spring(s,'land','landV',160,17,dt);
   solve(g,p,s,dt);if((p.big||1)!==1)grow(p,s)}
 }
@@ -292,7 +308,11 @@ const RGB=[[.32,.87,1],[1,.6,.27],[1,.33,.32],[.8,.58,1]];for(let i=4;i<16;i++)R
 const tail=p=>p.look===3||p.look===7;
 const shown=(p,s)=>s.P.pel&&!p.away&&(!p.dead||s.rag&&(!p.crew||s.rag.t<11));
 function drawCrew(c,g,me){
- const list=[];for(const p of g.players){const s=st[p.id];if(p.id===me.id&&!p.dead||!shown(p,s))continue;const P=s.P.pel,d=hypot(P[0]-c.x,P[2]-c.z),f=(P[0]-c.x)*c.f[0]+(P[2]-c.z)*c.f[2];if(f<-1.4)continue;list.push([d,p,s])}list.sort((a,b)=>a[0]-b[0]);if(!list.length)return;
+ const list=[];for(const p of g.players){const s=st[p.id];if(p.id===me.id&&!p.dead||!shown(p,s))continue;const P=s.P.pel,d=hypot(P[0]-c.x,P[2]-c.z),f=(P[0]-c.x)*c.f[0]+(P[2]-c.z)*c.f[2];if(f<-1.4)continue;
+  // Cull off-axis operators conservatively, allowing for a prone body or a long weapon.
+  const side=Math.abs((P[0]-c.x)*c.r[0]+(P[1]-c.y)*c.r[1]+(P[2]-c.z)*c.r[2]);
+  if(side>(Math.max(f,0)+2.8)*c.w/(2*c.focal)+2.5)continue;
+  list.push([d,p,s])}list.sort((a,b)=>a[0]-b[0]);if(!list.length)return;
  const near_=V.tier<1?5.5:V.tier<2?16:40,crowded=list.length>5?.62:1;
  for(const pass of[0,1]){const q=V.use(pass?V.U.p.far:V.U.p.skin);if(!pass){V.bind(9,G.cc,gl.TEXTURE_2D_ARRAY);V.bind(10,G.cn,gl.TEXTURE_2D_ARRAY);V.bind(14,G.cm,gl.TEXTURE_2D_ARRAY)}V.bind(13,G.grain);gl.uniformMatrix4fv(q.uVP,false,c.VP);gl.uniform1f(q.uGlow,1);if(!pass){gl.uniform1f(q.uCut,9);gl.uniform3f(q.uHole,0,0,0)}gl.bindVertexArray(pass?G.skinFar:G.skin);
   for(const[d,p,s]of list){if((d*max(1,c.focal/500)**-1>near_*(p.id>3?crowded:1))!==!!pass)continue;const m=crew[p.look??p.id][pass?'far':'m'],P=s.P.pel;light(q,P[0],P[1]+.35,P[2]);skinUniforms(q,s);gl.uniform1f(q.uFade,fadeOf(g,p,me));gl.uniform4f(q.uTint,...tintOf(g,p));if(!pass){gl.uniform1f(q.uLay,crew[p.look??p.id].layer);NOHIT.fill(0);s.hits.forEach((h,i)=>NOHIT.set(h,i*4));gl.uniform4fv(q.uHit,NOHIT)}gl.drawElements(gl.TRIANGLES,m[1],gl.UNSIGNED_INT,m[0]*4);V.stats.draws++;V.stats.tris+=m[1]/3}}
@@ -301,7 +321,7 @@ function guns(p,s){if(s.rag){const a=[[s.rag.gun.m,s.rag.gun.wi]];if(s.rag.gun2)
 function legs(c,g,p){ // your own legs and boots when you look down
  const s=st[p.id];if(p.dead||p.hideGun||c.f[1]>-.42||p.stance===2||!s.P.pel)return;const q=V.use(V.U.p.skin);V.bind(9,G.cc,gl.TEXTURE_2D_ARRAY);V.bind(10,G.cn,gl.TEXTURE_2D_ARRAY);V.bind(14,G.cm,gl.TEXTURE_2D_ARRAY);V.bind(13,G.grain);gl.uniformMatrix4fv(q.uVP,false,c.VP);gl.uniform1f(q.uGlow,1);gl.uniform1f(q.uCut,1.06);gl.uniform3f(q.uHole,0,0,0);gl.bindVertexArray(G.skin);const m=crew[p.look??p.id].m,P=s.P.pel;light(q,P[0],P[1]+.2,P[2]);skinUniforms(q,s);gl.uniform1f(q.uFade,1);gl.uniform4f(q.uTint,0,0,0,0);gl.uniform1f(q.uLay,crew[p.look??p.id].layer);NOHIT.fill(0);gl.uniform4fv(q.uHit,NOHIT);gl.drawElements(gl.TRIANGLES,m[1],gl.UNSIGNED_INT,m[0]*4);V.stats.draws++;V.stats.tris+=m[1]/3}
 function ghosts(c,g,me){ // Graham's scan: outlines through walls
- if(me.id!==0||!(me.active>0))return;const q=V.use(V.U.p.ghost);gl.uniformMatrix4fv(q.uVP,false,c.VP);gl.bindVertexArray(G.skinFar);gl.depthFunc(gl.GREATER);gl.blendFunc(gl.ONE,gl.ONE);for(const p of g.players){const s=st[p.id];if(p.id===me.id||p.dead||!s.P.pel||!Ops.scan(me,p))continue;skinUniforms(q,s);const k=RGB[p.id];gl.uniform4f(q.uTint,k[0]*.6+.1,k[1]*.6+.25,k[2]*.6+.3,.8);const m=crew[p.look??p.id].far;gl.drawElements(gl.TRIANGLES,m[1],gl.UNSIGNED_INT,m[0]*4)}gl.depthFunc(gl.LEQUAL);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
+ if(me.id!==0||!(me.active>0))return;const q=V.use(V.U.p.ghost);gl.uniformMatrix4fv(q.uVP,false,c.VP);gl.bindVertexArray(G.skinFar);gl.depthFunc(gl.GREATER);gl.blendFunc(gl.ONE,gl.ONE);for(const p of g.players){const s=st[p.id];if(!Ops.rival(me,p)||p.away||p.dead||!s.P.pel||!Ops.scan(me,p))continue;skinUniforms(q,s);const k=RGB[p.id];gl.uniform4f(q.uTint,k[0]*.6+.1,k[1]*.6+.25,k[2]*.6+.3,.8);const m=crew[p.look??p.id].far;gl.drawElements(gl.TRIANGLES,m[1],gl.UNSIGNED_INT,m[0]*4)}gl.depthFunc(gl.LEQUAL);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
 hooks.cast.push((M,g)=>{ // shadows of everyone, your own included
  let q=V.use(V.U.p.skinDepth);gl.uniformMatrix4fv(q.uVP,false,M);gl.bindVertexArray(G.skinFar);for(const p of g.players){const s=st[p.id];if(!shown(p,s)||p.id===3&&p.active>0)continue;skinUniforms(q,s);const m=crew[p.look??p.id].far;gl.drawElements(gl.TRIANGLES,m[1],gl.UNSIGNED_INT,m[0]*4)}
  q=V.use(V.U.p.gearDepth);gl.uniformMatrix4fv(q.uVP,false,M);gl.bindVertexArray(G.vao);for(const p of g.players){const s=st[p.id];if(!shown(p,s)||p.id===3&&p.active>0)continue;for(const[m,wi]of guns(p,s))draw(q,NAMES[wi],m,{far:true})}});
@@ -336,7 +356,8 @@ function fpPose(c,g,p){ // camera space: right, up, forward
 function toWorld(c,x,y,z,a,pt,r){const m=euler(x,y,z,a,pt,r),o=new Float32Array(16),X=c.r,Y=c.u,Z=c.f;for(const k of[0,4,8])for(let e=0;e<3;e++)o[k+e]=X[e]*m[k]+Y[e]*m[k+1]+Z[e]*m[k+2];o[12]=c.x+X[0]*x+Y[0]*y+Z[0]*z;o[13]=c.y+X[1]*x+Y[1]*y+Z[1]*z;o[14]=c.z+X[2]*x+Y[2]*y+Z[2]*z;o[15]=1;return o}
 function gunVP(c,focal){const n=.012,fr=6,P=new Float32Array([2*focal/c.w,0,0,0,0,2*focal/c.h,0,0,0,0,(fr+n)/(fr-n),1,0,0,-2*fr*n/(fr-n),0]);return mul(P,c.V)}
 function muzzle(c,g,p){ // where the flash and the tracer start, matched to the weapon as it is drawn
- const q=fpPose(c,g,p);const m=toWorld(c,q.x,q.y,q.z,q.a,q.pt,q.r);return screenFix(c,q.focal,at(m,q.A.muzzle))}
+ const f=fpv[p.id];if(f.camera===c&&f.m)return screenFix(c,f.focal,at(f.m,f.barrel));
+ const q=fpPose(c,g,p),m=toWorld(c,q.x,q.y,q.z,q.a,q.pt,q.r);return screenFix(c,q.focal,at(m,gear[NAMES[q.wi]].a.muzzle))}
 function screenFix(c,focal,w){const d=[w[0]-c.x,w[1]-c.y,w[2]-c.z],x=dot(d,c.r),y=dot(d,c.u),z=dot(d,c.f),k=focal/c.focal;return[0,1,2].map(i=>[c.x,c.y,c.z][i]+c.r[i]*x*k+c.u[i]*y*k+c.f[i]*z)}
 // one weapon on show in the menu
 function showDraw(c,g){const S=API.showcase,name=NAMES[S.i],m=gear[name],lo=m.lo,hi=m.hi,L=hypot(hi[2]-lo[2],(hi[1]-lo[1])*.5),want=S.wide?c.w*.44:c.w*.84,z=max(.42,L*c.focal/want),cx=(S.wide?-.225*c.w:0)/c.focal*z,cy=(S.wide?.03*c.h:.235*c.h)/c.focal*z,a=PI/2+.25+sin(S.a*1.1)*.62,mid=[(lo[0]+hi[0])/2,(lo[1]+hi[1])/2,(lo[2]+hi[2])/2];
@@ -344,10 +365,10 @@ function showDraw(c,g){const S=API.showcase,name=NAMES[S.i],m=gear[name],lo=m.lo
 let aimed=null; // the lit part of the sight waits until the street behind it has been drawn
 function own(c,g,p){aimed=null;
  if(p.id<0){if(API.showcase)showDraw(c,g);return}
- if(p.dead||p.hideGun)return;const q=fpPose(c,g,p),{s,f,A:A0,focal}=q,wi=q.wi,A=gear[NAMES[wi]].a,m=toWorld(c,q.x,q.y,q.z,q.a,q.pt,q.r),VPg=gunVP(c,focal),dpr=c.sc||1;f.m=m;f.focal=focal;
+ if(p.dead||p.hideGun)return;const q=fpPose(c,g,p),{s,f,A:A0,focal}=q,wi=q.wi,A=gear[NAMES[wi]].a,m=toWorld(c,q.x,q.y,q.z,q.a,q.pt,q.r),VPg=gunVP(c,focal),dpr=c.sc||1;f.m=m;f.focal=focal;f.barrel=A.muzzle;f.camera=c;
  // keep the lit surface on this side of the screen: the weapon always draws in front of the world
  gl.depthRange(0,.04);gl.enable(gl.CULL_FACE);
- const fade=p.id===3&&p.active>0?.38:1,tn=tintOf(g,p);tn[3]*=.30;const half=!q.cur;const parts=half?{}:moving(s,wi,p.mag[p.slot],q.u),sup=support(s,wi,q.u,wi===4&&!half?-.088*(s.pump||0):0);if(sup.mag!==undefined)parts[1]=sup.mag;if(wi===9&&p.mag[p.slot]===0&&q.u<0)parts[1]=null;if(wi===4&&!(q.u>=0))parts[1]=null;
+ const fade=p.id===3&&p.active>0?.38:1,tn=tintOf(g,p);tn[3]*=.12;const half=!q.cur;const parts=half?{}:moving(s,wi,p.mag[p.slot],q.u),sup=support(s,wi,q.u,wi===4&&!half?-.088*(s.pump||0):0);if(sup.mag!==undefined)parts[1]=sup.mag;if(wi===9&&p.mag[p.slot]===0&&q.u<0)parts[1]=null;if(wi===4&&!(q.u>=0))parts[1]=null;
  if(!q.scope&&A.ret)parts[5]=null;const vp=c.box,R=.415*min(vp[2],vp[3]),full=q.scope&&q.ads>.72,hole=q.scope&&q.ads>.72?[vp[0]+vp[2]/2,vp[1]+vp[3]/2,R*.985]:[0,0,0];if(q.scope&&q.ads>.35)parts[7]=null;if(full)parts[5]=null;
  const g2=wi===8?toWorld(c,-q.x,q.y+.004,q.z-.012,-q.a,q.pt,-q.r):null;
  let u=begin(VPg);gl.uniform1f(u.uFade,fade);gl.uniform4f(u.uTint,...tn);gl.uniform3f(u.uHole,...hole);light(u,m[12],m[13]+.05,m[14]);gl.uniform1f(u.uGlow,1);
