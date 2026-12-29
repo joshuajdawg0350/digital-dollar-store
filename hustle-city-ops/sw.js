@@ -1,7 +1,7 @@
 // This generation is activated only after all resources have been checked.
-const V="hustle-city-ops-f4bfd21e0c76",DIGEST={
+const V="hustle-city-ops-228b2bac1d0a",DIGEST={
  "app.webmanifest": "1970c43ca1d5217585fd77fb72f47f10f43c2ba29b5498fba4f7758c36f3a475",
- "arena.js": "bbf1fe2bc37d098d7e83dff0086285f0c7d6035a359990b07de582ca47596817",
+ "arena.js": "56ec103ea4e7046c584f441b9cd280577e20cfabfda555c1a75e71bca4cdecd5",
  "art/arena.bin": "5d9eb0685984fcd5084c9fdddfcfad6a7a495a8d2b9b8de57d5a349014b006aa",
  "art/body.woff2": "8ea4d7cc4d69c5da38d2fb8bb9c412bb2c084d0f1847baa3eaa5b1cca29bb796",
  "art/code.woff2": "bdd11db55e3c566dc263d4dd77e42c8815afc74e8d584def24f7ba4ef9551e2d",
@@ -54,19 +54,19 @@ const V="hustle-city-ops-f4bfd21e0c76",DIGEST={
  "art/sky.webp": "4b5b1675385c528f931f5ef196cc616b41860151e5effe01cf66547349e8526b",
  "art/strike.woff2": "cfe440fff76fa4088f4112ba8b310ce0eaf24026efa409bbcaaaed7781e3af68",
  "art/upper.bin": "34f23af73bf688a26d10acd0e7a9c080ebde2f761261f547b4fac877086d79eb",
- "city.js": "d21cc09c8de56559ce7d7dbfc61f5cc7ed339d80d7b0e1647c8b2c999e521e01",
+ "city.js": "e59a2f5ec5fe6bb9a18ca30092d8efd4dce6006f5734ca95951c50cdb51db1a7",
  "contact.js": "a04490d8e4e8643dfa0e1cf1148a9dabe5b2823971bbb7eb5aa75acc1a9f2a96",
  "crew.js": "7efabc416f7d393252563290e83e472ce61416bfcc3f5e1a99f0177a4411095f",
- "fx.js": "971adfc7f0b1b357453ee4e51f87df4f7a6a061a57e6031391e079b93176b289",
- "index.html": "fa0e41b12ac8df215e4b5c1236ddb11c56a90041f3e41fc78f976be4123ca6a6",
+ "fx.js": "3d9776471203748659ab89a5265c6471ad0d84a7e4501b235790b382d67dd031",
+ "index.html": "e2704223128a36bed2a270094b1ccf1617857f0f32a8c5c420650d685820f201",
  "load.js": "f95ffd3d0c49bb41273e47318b1b9a48df310ad027df11336b5426d2fc647742",
  "maps.js": "557d3d85737eb632f61f85e2a21b9f2949dfe481d555984346e1d13d00341d71",
  "meet.js": "b2941e7bb373943f49a16a177f63ccd9e62472f17ad47c9f2dd81ce666701188",
- "menu.js": "b73b5e418dfcc712dec51bb96b3759477a0230a34951b3cf92195b2fc1a07e19",
+ "menu.js": "7a2141f0fd0716923f050a8270f1f61d4fdca8f119588f5734e1707f723757c9",
  "net.js": "f984083d1fc89156873ef429524b33e8c734768f5474ef0f569586a56aeea594",
- "play.js": "fb689060efa5fb7a00db73bcf16f38736a6a8204e079a3c3e8b7f4d069a5692e",
+ "play.js": "37a00f7d2c1c69f91b686fc2f9fac015bded4d594e2a8df3c2031f90d5725787",
  "props.js": "3c359d71b8e8b7ebd4bf1ffd431ecb5cb78852448c8e18f74002606610abb308",
- "screen.css": "7ed8f0685969c473c30c780590aee351ae17f5471e1ae910d1f268138a67b832",
+ "screen.css": "35c218ed1e0628e9247d0adb220e622da64b7d1a96d3cc0b53c67bebb13b5d16",
  "snd/CREDITS.txt": "5ac3601809b70e60a80bcd0f6156704ea445fca8dfe342306214a485e33512db",
  "snd/atlas.mp3": "3b66884afedfa510e2e946eafbd4842f9411f18114167c84cb05487c17b5d6de",
  "snd/atlas_w.mp3": "3c9d2988d8f010ef0f625ee2d076f6d5410265e32ab6c994b5549886296097f4",
@@ -94,7 +94,7 @@ const V="hustle-city-ops-f4bfd21e0c76",DIGEST={
  "snd/volt.mp3": "b2b80a314aa75c2658f5836056de4dfdb8acafe47290316992b2bd93a0423367",
  "snd/volt_w.mp3": "5f2612fa5021efa88da2b1e1eac1af3ff7b0972957925afa864d701aabe1e881",
  "sound.js": "76cd93286f4d28e13a6af698007bd8f47102a4a756b219ab28effea2f47be0e7",
- "view.js": "548c8b5b3528faf9b6570f88497593a2c74912b1b0450ad34f864be194a8892c"
+ "view.js": "53926565000391a25a02f00f2b815f864d01e83b1a749b3a88163f1e5929a539"
 };
 const FILES=Object.keys(DIGEST);
 async function download(cache,path){

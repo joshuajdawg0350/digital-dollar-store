@@ -775,9 +775,15 @@ function buildWorld(){
 const mesh=(()=>{let grid=null;const S=1,O=26,NX=52,NY=7;
  function init(){grid=Array.from({length:NX*NX*NY},()=>[]);const{i16,idx}=world,ch=world.chunks;for(const c of ch){if(/^(city|far|tower|shaft|outer|ground)/.test(c.k))continue;for(let t=c.s;t<c.s+c.n;t+=3){let a=[1e9,1e9,1e9],b=[-1e9,-1e9,-1e9];for(let e=0;e<3;e++){const v=idx[t+e]*10;for(let k=0;k<3;k++){const q=i16[v+k]/256;if(q<a[k])a[k]=q;if(q>b[k])b[k]=q}}
    const x0=Math.max(0,Math.floor(a[0]+O)),x1=Math.min(NX-1,Math.floor(b[0]+O)),z0=Math.max(0,Math.floor(a[2]+O)),z1=Math.min(NX-1,Math.floor(b[2]+O)),y0=Math.max(0,Math.floor(a[1])),y1=Math.min(NY-1,Math.floor(b[1]));if((x1-x0+1)*(z1-z0+1)*(y1-y0+1)>400)continue;for(let y=y0;y<=y1;y++)for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++)grid[(y*NX+z)*NX+x].push(t)}}}
- function hit(x,y,z,dx,dy,dz,back,fwd){if(!grid)return null;const{i16,idx}=world;let best=back+fwd,r=null;x-=dx*back;y-=dy*back;z-=dz*back;const seen=new Set();for(let s=0;s<=best+.5;s+=.45){const cx=Math.floor(x+dx*s+O),cz=Math.floor(z+dz*s+O),cy=Math.floor(y+dy*s);if(cx<0||cz<0||cx>=NX||cz>=NX||cy<0||cy>=NY)continue;const k=(cy*NX+cz)*NX+cx;if(seen.has(k))continue;seen.add(k);
-   for(const t of grid[k]){const a=idx[t]*10,b=idx[t+1]*10,c=idx[t+2]*10,ax=i16[a]/256,ay=i16[a+1]/256,az=i16[a+2]/256,e1x=i16[b]/256-ax,e1y=i16[b+1]/256-ay,e1z=i16[b+2]/256-az,e2x=i16[c]/256-ax,e2y=i16[c+1]/256-ay,e2z=i16[c+2]/256-az,px=dy*e2z-dz*e2y,py=dz*e2x-dx*e2z,pz=dx*e2y-dy*e2x,det=e1x*px+e1y*py+e1z*pz;if(Math.abs(det)<1e-9)continue;const iv=1/det,sx=x-ax,sy=y-ay,sz=z-az,u=(sx*px+sy*py+sz*pz)*iv;if(u<0||u>1)continue;const qx=sy*e1z-sz*e1y,qy=sz*e1x-sx*e1z,qz=sx*e1y-sy*e1x,v=(dx*qx+dy*qy+dz*qz)*iv;if(v<0||u+v>1)continue;const w=(e2x*qx+e2y*qy+e2z*qz)*iv;if(w<.001||w>=best)continue;let nx=e2y*e1z-e2z*e1y,ny=e2z*e1x-e2x*e1z,nz=e2x*e1y-e2y*e1x;const l=Math.hypot(nx,ny,nz);if(l<1e-9)continue;nx/=l;ny/=l;nz/=l;if(nx*dx+ny*dy+nz*dz>0)continue;best=w;r={x:x+dx*w,y:y+dy*w,z:z+dz*w,nx,ny,nz,mat:i16[a+3]}}}return r}
- return{init,hit}})();
+ function hit(x,y,z,dx,dy,dz,back,fwd,opaque=false){if(!grid)return null;const{i16,idx}=world;let best=back+fwd,r=null;x-=dx*back;y-=dy*back;z-=dz*back;const seen=new Set();for(let s=0;s<=best+.5;s+=.45){const cx=Math.floor(x+dx*s+O),cz=Math.floor(z+dz*s+O),cy=Math.floor(y+dy*s);if(cx<0||cz<0||cx>=NX||cz>=NX||cy<0||cy>=NY)continue;const k=(cy*NX+cz)*NX+cx;if(seen.has(k))continue;seen.add(k);
+   for(const t of grid[k]){const a=idx[t]*10,b=idx[t+1]*10,c=idx[t+2]*10,ax=i16[a]/256,ay=i16[a+1]/256,az=i16[a+2]/256,e1x=i16[b]/256-ax,e1y=i16[b+1]/256-ay,e1z=i16[b+2]/256-az,e2x=i16[c]/256-ax,e2y=i16[c+1]/256-ay,e2z=i16[c+2]/256-az,px=dy*e2z-dz*e2y,py=dz*e2x-dx*e2z,pz=dx*e2y-dy*e2x,det=e1x*px+e1y*py+e1z*pz;if(Math.abs(det)<1e-9)continue;const iv=1/det,sx=x-ax,sy=y-ay,sz=z-az,u=(sx*px+sy*py+sz*pz)*iv;if(u<0||u>1)continue;const qx=sy*e1z-sz*e1y,qy=sz*e1x-sx*e1z,qz=sx*e1y-sy*e1x,v=(dx*qx+dy*qy+dz*qz)*iv;if(v<0||u+v>1)continue;const w=(e2x*qx+e2y*qy+e2z*qz)*iv;if(w<.001||w>=best)continue;if(opaque)return true;let nx=e2y*e1z-e2z*e1y,ny=e2z*e1x-e2x*e1z,nz=e2x*e1y-e2y*e1x;const l=Math.hypot(nx,ny,nz);if(l<1e-9)continue;nx/=l;ny/=l;nz/=l;if(nx*dx+ny*dy+nz*dz>0)continue;best=w;r={x:x+dx*w,y:y+dy*w,z:z+dz*w,nx,ny,nz,mat:i16[a+3]}}}return r}
+ // The impact grid also catches trim and facade geometry missing from
+ // collision boxes. Test either face for cover, and stop on the first hit.
+ function occludes(x,y,z,dx,dy,dz){
+  const length=Math.hypot(dx,dy,dz);
+  return length>.015&&!!hit(x,y,z,dx/length,dy/length,dz/length,0,length-.005,true)
+ }
+ return{init,hit,occludes}})();
 // ------------------------------------------------------------------ probes: light in the air, for people, weapons, smoke
 const probeHeights=[.35,1.05,1.75,3.1];
 function probe(x,y,z,o){const P=A.probes,fx=clamp(x+24,0,47.999),fz=clamp(z+24,0,47.999),H=probeHeights;let j=0;while(j<2&&y>H[j+1])j++;const fy=clamp((y-H[j])/(H[j+1]-H[j]),0,1),xi=fx|0,zi=fz|0,a=fx-xi,b=fz-zi;for(let k=0;k<7;k++)o[k]=0;
@@ -898,7 +904,7 @@ async function enter(){
  for(let i=0;i<n*n;i++){packed[2*i]=A.wetNoise[i];packed[2*i+1]=ao[i]}
  U.wet=tex({w:n,h:n,f:[gl.RG8,gl.RG,gl.UNSIGNED_BYTE],data:packed,mip:true});
  U.lm=tex({src:A.light});U.ld=tex({src:A.glow});await rest();U.sign=tex({src:paintSigns(),flip:true,pre:false,mip:true,aniso:8});U.paint=tex({src:road,mip:true,aniso:8,flip:false});await rest();
- buildWorld();await rest();mesh.init();A.indoor=!!place.roof;A.lamps=A.arena.head.lamps;A.cones=A.arena.head.cones;A.moon=A.arena.head.moon
+ buildWorld();await rest();mesh.init();Ops.place.occludes=mesh.occludes;A.indoor=!!place.roof;A.lamps=A.arena.head.lamps;A.cones=A.arena.head.cones;A.moon=A.arena.head.moon
 }
 function dropWorld(){for(const o of[world,signs,glass])if(o){gl.deleteVertexArray(o.vao);for(const b of o.buf||[])gl.deleteBuffer(b)}}
 async function setup(){

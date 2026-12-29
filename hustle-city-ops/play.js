@@ -424,7 +424,11 @@ function drawMap(H,g,p){
   x.strokeStyle='#151315';x.lineWidth=1.13;x.stroke();x.strokeStyle=l.from?'#ff8054':'#ffc752';x.lineWidth=.66;x.stroke()
  }
  for(const m of g.med)if(!m.respawn){x.fillStyle='#65ffa9';x.fillRect(m.x-1,m.z-.3,2,.6);x.fillRect(m.x-.3,m.z-1,.6,2)}
- if(p.route&&(g.city||!g.flag.delay)){x.beginPath();x.moveTo(p.x,p.z);for(const q of p.route)x.lineTo(q.x,q.z);x.strokeStyle='#ffce39';x.setLineDash([1.1,.7]);x.lineWidth=.7;x.stroke();x.setLineDash([])}
+ if(p.route&&(g.city||!g.flag.delay)){x.beginPath();x.moveTo(p.x,p.z);for(const q of p.route)x.lineTo(q.x,q.z);if(p.guided){
+  x.lineJoin='round';x.strokeStyle='#100d08';x.lineWidth=1.85;x.stroke();
+  x.strokeStyle='#ffcf35';x.lineWidth=1.07;x.stroke();
+  const turn=p.route[0];dot(turn.x,turn.z,1.14,'#38290c');dot(turn.x,turn.z,.81,'#fff6b6')
+ }else{x.strokeStyle='#ffce39';x.setLineDash([1.1,.7]);x.lineWidth=.7;x.stroke();x.setLineDash([])}}
  if(!g.flag.delay)dot(g.flag.x,g.flag.z,1.35+Math.sin(g.time*5)*.2,'#ffce39');
  if(g.city){Ops.gates.forEach(q=>{if(q.shut){x.fillStyle='#ffce39';x.fillRect(q.x-q.w/2,q.z-q.d/2,q.w,q.d)}});const c2=g.city,ring=(a,b,r)=>{x.beginPath();x.arc(a,b,r,0,Ops.TAU);x.lineWidth=.8;x.strokeStyle='#ffce39';x.stroke()};for(const q of c2.spots)if(!q.done)ring(q.x,q.z,1.7);for(const q of c2.cases)if(!q.gone)ring(q.x,q.z,1.3);if(c2.s&&(c2.s.do==='go'||c2.s.do==='hold'))ring(c2.s.at[0],c2.s.at[1],c2.s.at[2]);for(const r of g.rigs)if(r.hp>0)dot(r.x,r.z,r.boss?2.2:1,'#e9eef0')}
  for(const o of g.players)if(o!==p&&!Ops.gone(o)&&(!Ops.rival(p,o)||Ops.scan(p,o)||!Ops.hidden(g,p,o)&&(o.rev||Ops.canSee(g,p,o)))){if(o.crew){x.fillStyle=o.op.color;x.save();x.translate(o.x,o.z);x.rotate(.785);const r=KIND_BIG[o.crew]||1;x.fillRect(-r,-r,2*r,2*r);x.restore()}else dot(o.x,o.z,1.35,o.op.color)}
@@ -442,7 +446,7 @@ function drawReticle(H,g,p,c){ // spread cross, hit marks, where damage came fro
  if(p.hit>0){const q=clamp(p.hit/.18,0,1),o=(7+(1-q)*4)*s,l=7*s;x.globalAlpha=Math.min(1,q*1.6);for(const[w,col]of[[4*s,'rgba(4,10,16,.55)'],[2.2*s,p.hitHue||'#fff']])for(const a of[-1,1])for(const b of[-1,1])line(o*a,o*b,(o+l)*a,(o+l)*b,w,col);x.globalAlpha=1}
  if(p.hurt>0){const a=wrap(p.from-p.a)-Math.PI/2,r=62*s;x.globalAlpha=clamp(p.hurt*2.4,0,1);x.beginPath();x.arc(0,0,r,a-.42,a+.42);x.lineWidth=5*s;x.strokeStyle='#ff4a42';x.stroke();x.globalAlpha=1}
  if(p.load>0){const q=1-p.load/p.loadTime,r=24*s;x.beginPath();x.arc(0,0,r,0,Ops.TAU);x.lineWidth=4.5*s;x.strokeStyle='rgba(4,10,16,.5)';x.stroke();x.beginPath();x.arc(0,0,r,-Math.PI/2,-Math.PI/2+q*Ops.TAU);x.lineWidth=2.4*s;x.strokeStyle='#ffce39';x.stroke()}
- if(p.route&&p.route.length>1&&!p.aim&&(g.city||!g.flag.delay)&&begin<=0){const q=p.route.find(v=>Ops.dist(p,v)>1.05);const d=q?wrap(Ops.angle(p,q)-p.a):0;if(Math.abs(d)>.2){x.rotate(d);x.translate(0,-50*s);x.beginPath();x.moveTo(0,-6*s);x.lineTo(6.5*s,4*s);x.lineTo(0,1.4*s);x.lineTo(-6.5*s,4*s);x.closePath();x.lineWidth=2.4*s;x.strokeStyle='rgba(4,10,16,.6)';x.stroke();x.fillStyle='#ffce39';x.fill()}}
+ if(p.route&&(p.guided||p.route.length>1)&&!p.aim&&(g.city||!g.flag.delay)&&begin<=0){const q=p.guided?p.route[0]:p.route.find(v=>Ops.dist(p,v)>1.05);const d=q?wrap(Ops.angle(p,q)-p.a):0;if(Math.abs(d)>.2){x.rotate(d);x.translate(0,-50*s);x.beginPath();x.moveTo(0,-6*s);x.lineTo(6.5*s,4*s);x.lineTo(0,1.4*s);x.lineTo(-6.5*s,4*s);x.closePath();x.lineWidth=2.4*s;x.strokeStyle='rgba(4,10,16,.6)';x.stroke();x.fillStyle='#ffce39';x.fill()}}
 }
 const aimIco='<svg viewBox="0 0 24 24"><path d="M12 2 22 12 12 22 2 12z"/></svg>';
 const taskWord=(Y,q)=>q.crew?'':({use:'Switch ',wreck:'Gun case ',go:'',hold:'Hold ',boss:'',clear:''}[Y.s.do]||'');
@@ -451,22 +455,66 @@ function taskHud(H,g,p,Y){
  const s=Y.s;if(!s)return;show_(H.taskA.parentNode,begin<=0);put(H.taskA,Y.say||'');let t='',k=-1;
  if(s.do==='clear'){t=Y.left+' left';k=-1}else if(s.do==='use'){const n=Y.spots.filter(q=>q.done).length,on=Math.max(0,...Y.spots.filter(q=>!q.done).map(q=>q.k));t=(Y.spots.length>1?n+' of '+Y.spots.length+' done. ':'')+(on>0?'Stay there':'Stand at the switch');k=on}
  else if(s.do==='wreck'){const n=Y.cases.filter(q=>q.gone&&(q.step==null||q.step===Y.i)).length;t=Y.cases.filter(q=>!q.gone).length+' to go'}else if(s.do==='hold'){t=Y.near?clock((1-Y.hold)*s.sec)+' to go':'Get back into the ring';k=Y.hold}else if(s.do==='go')t=s.limit?clock(Y.clock)+' until the doors lock':'';else if(s.do==='boss')t=Y.boss&&Y.boss.p&&Y.boss.p.shield?'Beat his crew first':'';
+ if(p.guided){
+  if(s.do==='go'){
+   const entry=p.z< -12.2&&Math.abs(p.x)<4&&p.route?.[0]?.x< -1;
+   t=entry?'Left of the barrier · No jump':'Follow the gold arrows'
+  }else{
+   const done=Y.spots.filter(q=>q.done).length;
+   put(H.taskA,'Power switch '+Math.min(done+1,2)+' of 2');
+   const q=p.switchTarget;
+   if(q&&!q.done&&City.atSwitch(p,q)){k=q.k;t='Stay in the ring · '+Math.floor(k*100)+'%'}
+   else{k=-1;t='Follow the arrows'+(p.route?' · '+Math.ceil(p.routeLength)+' m':'')}
+  }
+  if(p.y>1||p.ascent)t='Return to street level'
+ }
  put(H.taskB,t);flip(H.taskB,'late',s.limit&&Y.clock<20||s.do==='hold'&&!Y.near);show_(H.taskC.parentNode,k>=0);if(k>=0)bar(H.taskC,k);
  const b=Y.boss,bk=b?b.k!=null?b.k:b.p?b.p.hp/b.p.max:b.rig.hp/b.rig.max:-1;show_(H.boss,b&&bk>0);if(b&&bk>0){put(H.bossA,b.name);bar(H.bossB,bk);flip(H.boss,'shut',b.p&&b.p.shield)}
  const L=Y.line,on=L&&L.until>g.time&&!p.dead&&begin<=0;show_(H.talk,on);if(on){put(H.talkA,L.who);put(H.talkB,L.text)}
  const code=typeof Net!=='undefined'&&Net.code&&Y.t<9999&&match.players.slice(0,4).some(o=>o.away)?Net.code:'';show_(H.code,!!code);if(code)put(H.code,'Room '+code)
+}
+// Draw the next reachable bend, never a marker pointing through a wall.
+function streetGuide(g,p,goal){
+ const c=g.city;
+ if(!goal||Ops.gone(p)||c.state!=='play'||p.y>1||p.ascent||
+    (c.s.do==='use'&&City.atSwitch(p,goal))){
+  p.route=null;p.renew=0;return
+ }
+ const changed=p.routeStep!==c.i||p.routeTargetX!==goal.x||p.routeTargetZ!==goal.z||p.routeLife!==p.born;
+ if(changed||!p.route||g.time>=p.renew||g.time+.14<p.renew||
+    Ops.dist(p,p.route[0])<.48||!Ops.visible(p,p.route[0],.339)){
+  p.route=City.streetRoute(c,p,goal);
+  p.routeStep=c.i;p.routeTargetX=goal.x;p.routeTargetZ=goal.z;
+  p.routeLife=p.born;p.renew=g.time+.10
+ }
+ let from=p,meters=0;
+ for(const q of p.route){meters+=Ops.dist(from,q);from=q}
+ p.routeLength=meters
 }
 function drawHud(H,g,p,c){
  const showPower=!!c.lens&&c.lens.opacity>.82;
  if(H.zoom.hidden===showPower){H.zoom.hidden=!showPower;H.zoom.style.display=showPower?'block':'none'}
  if(showPower)put(H.zoom,Visual.api.magnification(p)+'×'+(!H.touch&&H.index===0?'  B':''));
  const{s,v,root}=H,w=v.w,h=v.h,Y=g.city,home=!Y&&g.flag.owner===p,mate=!Y&&!home&&g.flag.owner&&!Ops.rival(p,g.flag.owner),goal=Y?City.goal(g,p):home?Ops.home(g,p):g.flag,gun=Ops.weapon(p);
- if(p.renew==null||p.renew<g.time||p.lastOwner!==g.flag.owner||p.renew>g.time+1){p.renew=g.time+.34;p.lastOwner=g.flag.owner;if(Y){const up=goal&&goal.crew&&goal.y>1.6?City.vantage(p,goal):null,t=up?[up.x,up.z]:goal&&!goal.soft&&!Ops.gone(p)?City.tidy(goal.x,goal.z,.4):null;p.route=t&&!(goal.y>5)&&Math.hypot(t[0]-p.x,t[1]-p.z)>1.4?Ops.routeFast(p,{x:t[0],z:t[1]}):null}else p.route=Ops.route(p,goal)}
+ const guide=!!(Y&&Y.n===0&&(Y.s?.do==='go'||Y.s?.do==='use'));
+ if(guide!==!!p.guided){p.guided=guide;p.renew=null;p.route=null}
+ if(guide)streetGuide(g,p,goal);
+ else if(p.renew==null||p.renew<g.time||p.lastOwner!==g.flag.owner||p.renew>g.time+1){p.renew=g.time+.34;p.lastOwner=g.flag.owner;if(Y){const up=goal&&goal.crew&&goal.y>1.6?City.vantage(p,goal):null,t=up?[up.x,up.z]:goal&&!goal.soft&&!Ops.gone(p)?City.tidy(goal.x,goal.z,.4):null;p.route=t&&!(goal.y>5)&&Math.hypot(t[0]-p.x,t[1]-p.z)>1.4?Ops.routeFast(p,{x:t[0],z:t[1]}):null}else p.route=Ops.route(p,goal)}
  if(H.nextMap==null||g.time>=H.nextMap||H.nextMap-g.time>.08){drawMap(H,g,p);H.nextMap=g.time+.06}drawReticle(H,g,p,c);
  // names above people you can see
  g.players.forEach((o,k)=>{const T=H.tags[k];if(!T)return;let on=false;if(o!==p&&!o.away&&(!o.dead||Y)){const pal=!Ops.rival(p,o),scan=pal||Ops.scan(p,o),sight=Ops.canSee(g,p,o);if(scan||sight){const q=Visual.project(c,o.x,Ops.gunY(o)+.40,o.z);if(q&&q.x>0&&q.x<w&&q.y>0&&q.y<h){on=true;move(T.t,q.x,q.y);bar(T.hp,o.dead?(o.help||0):o.hp/100);flip(T.t,'help',o.dead>0);flip(T.t,'far',!sight)}}}show_(T.t,on)});
  // objective
- const go=begin<=0&&!p.dead&&(Y?goal&&!goal.soft&&Y.state==='play':!g.flag.delay);show_(H.obj,go);if(go){const col=home?p.op.color:'#ffce39',d=Ops.dist(p,goal),b=wrap(Ops.angle(p,goal)-p.a),q=Visual.project(c,goal.x,home?2.3:Y?(goal.y>3?goal.y:goal.eye?Ops.gunY(goal)+.9:2.2):2.45,goal.z),off=!q||q.x<46*s||q.x>w-46*s,sd=b>0?1:-1;const tl=H.touch&&!H.port,x=off?(sd>0?w-34*s-v.ir:(tl?H.ms+52*s:34*s)+v.il):q.x,y=off?h*(tl?.30:.44):clamp(q.y-18*s,h*.24,h*.5-74*s);move(H.obj,x,Math.max((H.talk&&H.talk._s?(H.port?266:H.boss._s?150:116):66)*s+v.it,y));if(H.objC!==home){H.objC=home;H.objI.innerHTML=Y?aimIco:home?homeIco:flagIco;H.obj.style.setProperty('--c',col)}put(H.objT,(Y?taskWord(Y,goal):home?'Base ':mate?'Guard ':g.flag.owner?'Hunt ':'Flag ')+Math.ceil(d)+' m');flip(H.obj,'left',off&&sd<0);flip(H.obj,'right',off&&sd>0)}
+ const bend=guide&&p.route?.length>1,point=bend?p.route[0]:goal;
+ flip(H.obj,'guide',guide);
+ if(Y){
+  const arrow=bend&&Y.s.do==='use'?Math.sign(wrap(Ops.angle(point,p.route[1])-Ops.angle(p,point))):0;
+  if(H.arrow!==arrow){
+   H.arrow=arrow;
+   H.objI.innerHTML=arrow?'<svg viewBox="0 0 24 24" style="transform:scaleX('+arrow+')"><path d="M4 21V11a4 4 0 0 1 4-4h6V2l8 7-8 7v-5H9a1 1 0 0 0-1 1v9Z"/></svg>':aimIco;
+   H.objC=false
+  }
+ }
+ const go=begin<=0&&!p.dead&&(!guide||p.route)&&(Y?goal&&!goal.soft&&Y.state==='play':!g.flag.delay);show_(H.obj,go);if(go){const col=home?p.op.color:'#ffce39',d=Ops.dist(p,point),b=wrap(Ops.angle(p,point)-p.a),q=Visual.project(c,point.x,guide?1.55:home?2.3:Y?(goal.y>3?goal.y:goal.eye?Ops.gunY(goal)+.9:2.2):2.45,point.z),off=!q||q.x<46*s||q.x>w-46*s,sd=b>0?1:-1;const tl=H.touch&&!H.port,x=off?(sd>0?w-34*s-v.ir:(tl?H.ms+52*s:34*s)+v.il):q.x,y=off?h*(tl?.30:.44):clamp(q.y-18*s,h*.24,h*.5-74*s);move(H.obj,x,Math.max((H.talk&&H.talk._s?(H.port?266:H.boss._s?150:116):66)*s+v.it,y));if(!Y&&H.objC!==home){H.objC=home;H.objI.innerHTML=home?homeIco:flagIco;H.obj.style.setProperty('--c',col)}put(H.objT,(guide?(bend?(Y.s.do==='go'?'Gap ':'Turn '):Y.s.do==='go'?'Square ':'Switch '):Y?taskWord(Y,goal):home?'Base ':mate?'Guard ':g.flag.owner?'Hunt ':'Flag ')+Math.ceil(d)+' m');flip(H.obj,'left',off&&sd<0);flip(H.obj,'right',off&&sd>0)}
  // scores, or how the mission stands
  if(Y)taskHud(H,g,p,Y);else{H.cells.forEach(C=>{const t=C.t;put(C.n,t.p?t.p.score:Ops.teamScore(g,t.team));flip(C.c,'flag',g.flag.owner&&(t.p?g.flag.owner===t.p:g.flag.owner.team===t.team));flip(C.c,'out',t.p&&t.p.dead>0)});
  put(H.goal,(g.flag.delay?'Flag returning to the square':home?'Take it to your base':g.flag.owner?(mate?'Cover ':'')+g.flag.owner.op.name+(mate?', he has the flag':' has the flag'):'Get the flag')+', first to '+g.limit)}
@@ -474,13 +522,13 @@ function drawHud(H,g,p,c){
  for(let k=0;k<3;k++){const f=g.feed[k],e=H.feed[k],on=f&&f.end>g.time;show_(e,on);if(on){put(e,f.t);if(e._c!==f.c){e._c=f.c;e.style.color=f.c}}}
  const ladder=Ops.nextLadder(p);
  const help=begin>0?'':p.ascent?'Climbing':ladder?'Move into ladder  ·  '+ladder.title:
-   p.nt>0?p.notice:g.time<8?'Run into gold ladders to climb':'';
+   p.nt>0?p.notice:g.time<8&&!guide?'Run into gold ladders to climb':'';
  show_(H.note,!!help&&!p.dead);if(help)put(H.note,help);
  show_(H.act,p.active>0);if(p.active>0)put(H.act,p.op.skill+' '+p.active.toFixed(1)+' s');
  show_(H.state,p.stance>0&&!p.dead);if(p.stance)put(H.state,p.slide>0?'Sliding':p.stance===2?'Prone':'Crouched');
  if(!H.touch){put(H.gunN,gun.name);put(H.mag,p.mag[p.slot]);put(H.magM,' / '+gun.mag);put(H.gun2,Ops.arms[p.gear[1-p.slot]].name);flip(H.mag,'low',p.mag[p.slot]<=gun.mag*.25);
   const kb=locals.length===1;put(H.k1,(kb?'E  ':'')+p.op.skill+(p.ability?'  '+Math.ceil(p.ability)+' s':''));put(H.k2,(kb?'Q  ':'')+'Smoke'+(p.util?'  '+Math.ceil(p.util)+' s':''));put(H.k3,(kb?'G  ':'')+'Frag'+(p.frag?'  '+Math.ceil(p.frag)+' s':''));flip(H.k1,'wait',p.ability>0);flip(H.k2,'wait',p.util>0);flip(H.k3,'wait',p.frag>0)}
- show_(H.down,p.dead>0||Y&&Y.state==='fail');if(Y&&(p.dead>0||Y.state==='fail')){const alone=!City.up(g).length||Y.state==='fail';put(H.downA,alone?Y.why&&!p.dead?Y.why:'You’re down':'You’re down');put(H.downB,alone?'Back to the last checkpoint':p.help>0?'Hold on, help is here':'A friend can stand by you to help you up, or wait '+Math.ceil(p.dead)+' s')}else if(p.dead>0){put(H.downA,p.killer===p.op.name?'Your own blast':'Taken out by '+(p.killer||''));put(H.downB,'Back in '+Math.ceil(p.dead))}
+ show_(H.down,p.dead>0||Y&&Y.state==='fail');if(Y&&(p.dead>0||Y.state==='fail')){const alone=!City.up(g).length||Y.state==='fail';put(H.downA,alone?Y.why&&!p.dead?Y.why:'You’re down':'You’re down');put(H.downB,alone?(Y.s?.do==='clear'?'Checkpoint · '+Y.left+' left':'Back to the last checkpoint'):p.help>0?'Hold on, help is here':'A friend can stand by you to help you up, or wait '+Math.ceil(p.dead)+' s')}else if(p.dead>0){put(H.downA,p.killer===p.op.name?'Your own blast':'Taken out by '+(p.killer||''));put(H.downB,'Back in '+Math.ceil(p.dead))}
  show_(H.count,begin>0);if(begin>0)put(H.countN,Math.ceil(begin));
  const tab=!Y&&keys.has('Tab')&&locals.length===1;show_(H.table,tab);if(tab){const t='<table><tr><th></th><th>Flags</th><th>Kills</th><th>Deaths</th></tr>'+g.players.map(o=>`<tr style="color:${o.op.color}"><td>${o.op.name}</td><td>${o.score}</td><td>${o.kills}</td><td>${o.deaths}</td></tr>`).join('')+'</table>';if(H.table._h!==t){H.table._h=t;H.table.innerHTML=t}}
 }

@@ -26,7 +26,7 @@ const MISSIONS=[
 {id:'wake',map:'springfield',name:'Wake-up Call',where:'Springfield',start:[0,-20.4,0],rank:[150,240],
  brief:'The Landlord locked down Hustle City overnight. His Repo Crew is on your street, taking what they like. Start with your own block.',
  steps:[
-  {do:'go',at:[0,-8.6,2.6],say:'Get up the street to the square',foes:'collector 2',from:[[2.6,-4],[-2.8,-9.4],[2,2]],talk:'Rent is due, Hustle City. My crew is collecting.'},
+  {do:'go',at:[0,-8.6,2.6],say:'Reach the square',foes:'collector 2',from:[[2.6,-4],[-2.8,-9.4],[2,2]],talk:'Rent is due, Hustle City. My crew is collecting.'},
   {do:'clear',at:[0,-2],say:'Clear the square',foes:'collector 4,guard 2,collector 2',from:SQ,cap:4},
   {do:'use',at:[[-9,-16.6],[9,16.6]],say:'Switch the block’s power back on',foes:'collector 6,guard 3',from:SQ,cap:4,stream:1,talk:'Who is touching my switches?'},
   {do:'clear',at:[0,0],say:'Beat the last of them',foes:'guard 3,collector 3,heavy 1',from:SQ,cap:5}]},
@@ -112,8 +112,12 @@ function perch(g,q){
 }
 function enter(g,i,back){
  const c=g.city,m=c.m,s=m.steps[i],n=boys(g).length,at=s.at&&Array.isArray(s.at[0])?s.at:s.at?[s.at]:[];
+ // A wipe moves survivors back into the reinforcement queue. Keep their
+ // roles, perched marksmen and any unspawned enemies, even on a second wipe.
+ const retry=back&&c.i===i&&s.do==='clear'?
+  foes(g).map(p=>p.ai?.perch?[p.x,p.z,p.y]:p.crew).concat(c.queue):null;
  const had=back&&c.i===i?{spots:c.spots,cases:c.cases.filter(q=>q.step===i),hold:c.hold}:{spots:[],cases:[],hold:0}; // what is done stays done, also after a setback
- Object.assign(c,{i,s,t:0,state:'play',hold:had.hold*.6,near:0,next:Ops.solo(g)?1.25:.4,clock:s.limit||0,queue:roster(s.foes,n),boss:null,spots:[],cases:c.cases.filter(q=>q.step!==i),say:s.say,alarm:0});c.pool=s.stream?roster(s.foes,n):null;
+ Object.assign(c,{i,s,t:0,state:'play',hold:had.hold*.6,near:0,next:Ops.solo(g)?1.25:.4,clock:s.limit||0,queue:retry||roster(s.foes,n),boss:null,spots:[],cases:c.cases.filter(q=>q.step!==i),say:s.say,alarm:0});c.pool=s.stream?roster(s.foes,n):null;
  m.steps.forEach((q,k)=>{if(q.open!=null)gate(g,q.open,k<i)});
  if(s.do==='use')c.spots=at.map((q,k)=>{const[x,z]=tidy(q[0],q[1]);return{x,z,k:0,done:!!had.spots[k]?.done}});
  if(s.do==='wreck')c.cases=c.cases.concat(at.map((q,k)=>had.cases[k]?.gone?had.cases[k]:{x:q[0],z:q[1],hp:240*(1+.4*(n-1)),max:240*(1+.4*(n-1)),gone:false,step:i}));
@@ -122,11 +126,22 @@ function enter(g,i,back){
   c.later.length=0;
   for(const p of g.players)if(p.crew&&p.crew!=='gunner'){p.away=true;p.dead=1e9}
   for(const r of g.rigs)if(r.box){const k=boxes.indexOf(r.box);if(k>=0)boxes.splice(k,1)}
-  g.rigs.length=g.rockets.length=g.bullets.length=g.smoke.length=0;c.drums.forEach(d=>{if(d.gone){d.gone=false;d.hp=34}stand(d)});const f=from(g,i);for(const p of boys(g)){p.put=f;const ab=p.ability,k=p.slot;Ops.reset(p);p.ability=ab*.5;p.slot=k;p.inv=2.4}}
- if(s.top)for(const q of s.top){
+  g.rigs.length=g.rockets.length=g.bullets.length=g.smoke.length=0;c.drums.forEach(d=>{if(d.gone){d.gone=false;d.hp=34}stand(d)});const f=from(g,i);for(const p of boys(g)){p.put=f;const ab=p.ability,k=p.slot;Ops.reset(p);p.ability=ab*.5;p.slot=k;p.inv=2.4;
+   if(m.id==='wake'&&s.do==='use'){
+    const q=goal(g,p);
+    if(q)p.a=p.face=angle(p,streetRoute(c,p,q)[0])
+   }
+  }
+ }
+ // Any collectors still on the approach count towards the square's wave.
+ if(!back&&m.id==='wake'&&i===1)for(const p of foes(g)){
+  const j=c.queue.indexOf(p.crew);if(j!==-1)c.queue.splice(j,1)
+ }
+ if(!retry&&s.top)for(const q of s.top){
   if(Ops.solo(g)&&foes(g).length>=soloCap(g,s))c.queue.unshift(q);
   else perch(g,q)
  }
+ if(s.do==='clear')c.left=c.queue.length+foes(g).length;
  if(s.rig){bringRig(g,s,n);const r=c.boss.rig;if(c.kept>0)r.hp=r.max*min(1,c.kept+.12)} // a boss keeps most of the damage you did, also after a setback
 
  if(s.lord){const[x,z]=tidy(s.at[0],s.at[1]),p=recruit(g,'lord',[x,z],true),k=back&&c.round||1;p.max=s.hp*(1+.7*(n-1));p.hp=p.max*min([1,.66,.33][k-1],c.kept>0?c.kept+.12:1);c.boss={name:s.name,p,phase:k};if(k>1)arm(p,k)}
@@ -177,7 +192,7 @@ function run(g,dt){
  switch(s.do){
  case'go':c.near=0;if(s.limit){c.clock-=dt;if(c.clock<=0)return fail(g,'The doors are locked')}if(inside({x:s.at[0],z:s.at[1]},s.at[2])&&c.t>.6)return done(g);break;
  case'clear':if(!c.queue.length&&!F.length&&c.t>1)return done(g);break;
- case'use':for(const q of c.spots){if(q.done)continue;const n=inside(q,1.75);if(n){q.k=min(1,q.k+dt/(s.sec||2.4)*(1+.35*(n-1)));if(q.k>=1){q.done=true;g.emit('score',q);c.alarm=1}}else q.k=max(0,q.k-dt*.25)}if(c.spots.every(q=>q.done))return done(g);break;
+ case'use':for(const q of c.spots){if(q.done)continue;const n=B.filter(p=>atSwitch(p,q)).length;if(n){q.k=min(1,q.k+dt/(s.sec||2.4)*(1+.35*(n-1)));if(q.k>=1){q.done=true;g.emit('score',q);c.alarm=1}}else q.k=max(0,q.k-dt*.25)}if(c.spots.every(q=>q.done))return done(g);break;
  case'wreck':if(c.cases.every(q=>q.step!==c.i||q.gone))return done(g);break;
  case'hold':{const n=inside({x:s.at[0],z:s.at[1]},s.at[2]);c.near=n;if(n)c.hold+=dt/s.sec;if(c.hold>=1)return done(g);break}
  case'boss':if(c.boss&&c.boss.p){lord(g,dt);if(c.boss.p.dead)return done(g)}else if(c.boss&&g.rigs.every(r=>!r.boss||r.hp<=0)&&c.boss.fallT!=null&&(c.boss.fallT-=dt)<=0)return done(g);break
@@ -213,7 +228,9 @@ function wait(g,p,dt){ // called while one of the boys is down
  p.help=clamp((p.help||0)+dt*(by?by/2.3:-.4),0,1);if(p.help>=1){raise(g,p,p,.6);g.emit('heal',p)}else if(p.dead<=.2)raise(g,p,M[0],.6)
 }
 function fell(g,p,o,head,type){
- const c=g.city;if(o.crew){o.fellAt=g.time;c.kills++;if(head)c.heads++;for(const q of foes(g))if(dist(q,o)<9&&q.ai)q.ai.wary=2.4}else{o.help=0;c.falls=(c.falls||0)+1}
+ const c=g.city;if(o.crew){o.fellAt=g.time;c.kills++;
+ if(c.s.do==='clear')c.left=c.queue.length+foes(g).length;
+ if(head)c.heads++;for(const q of foes(g))if(dist(q,o)<9&&q.ai)q.ai.wary=2.4}else{o.help=0;c.falls=(c.falls||0)+1}
 }
 const GENTLE=[.5,.64,.74,.8,.86,.92,.96,1]; // the first missions forgive more, and so does playing alone (in toll)
 function toll(g,p,o,d,head){
@@ -258,7 +275,8 @@ function harm(g,q,d,p){
 }
 const setTimeoutSafe=(g,t,f)=>g.city.later.push({at:g.time+t,f});
 // what a rig can see: its own hull is not in its way
-const seesFrom=(r,o,x,y,z,h)=>{const i=r.box?boxes.indexOf(r.box):-1;if(i>=0)boxes.splice(i,1);const v=visible({x,z},o,0,y,h);if(i>=0)boxes.push(r.box);return v};
+const seesFrom=(g,r,o,x,y,z)=>Ops.shotLane(g,x,y,z,o,r.box)&&
+ !Ops.hidden(g,{x,z,y,eye:0,id:99,team:1},o);
 // ------------------------------------------------------------------ rigs: the truck, the gunship, watcher drones
 function bringRig(g,s,n){
  const hp=s.hp*(1+.7*(n-1))*[.8,1,1.2][g.diff];if(s.rig==='truck')g.rigs.push({kind:'truck',boss:true,x:s.path[0][0],y:1.1,z:s.path[0][1],a:s.face,tur:s.face,pit:0,hp,max:hp,path:s.path.slice(1),sp:0,mode:'drive',cd:2,n:0,guard:9,t:0,hurt:0});
@@ -266,25 +284,25 @@ function bringRig(g,s,n){
  g.city.boss={name:s.name,rig:g.rigs[g.rigs.length-1]}
 }
 function wreckRig(g,r){const c=g.city;Ops.blast(g,{kind:'rocket',p:g.players[0],x:r.x,y:r.y,z:r.z,dx:0,dy:0,dz:0});if(r.boss){c.boss.fallT=r.kind==='gunship'?3.4:2.4;c.pool=null;c.queue=[];r.mode='fall';r.vy=1;r.boom=.5}else r.mode='fall'}
-function burst(g,r,w,x,y,z,a,el,spread){const W=arms[w],seed=1+(random()*65000|0);mark(g,'rshot',{x,y,z,a,e:el,s:seed,q:spread,w,id:15});launch(g,gunner(g),W,x,y,z,a,el,seed,spread)}
+function burst(g,r,w,x,y,z,a,el,spread){const W=arms[w],seed=1+(random()*65000|0);mark(g,'rshot',{x,y,z,a,e:el,s:seed,q:spread,w,id:15});launch(g,gunner(g),W,x,y,z,a,el,seed,spread,r.box)}
 function rigs(g,dt){
  const c=g.city,L=c.later;for(let i=L.length-1;i>=0;i--)if(g.time>=L[i].at){const f=L.splice(i,1)[0];f.f()}
 for(let i=g.rigs.length-1;i>=0;i--){const r=g.rigs[i];r.t+=dt;r.cd-=dt;r.guard=max(0,r.guard-dt);r.hurt=max(0,r.hurt-dt*4);
-  let f=null,fd=1e9;for(const o of up(g)){const d=hypot(o.x-r.x,o.z-r.z)+(seesFrom(r,o,r.x,max(2,r.y||2),r.z,1.3)?0:12)+(Ops.hidden(g,{x:r.x,z:r.z,id:99,team:1},o)?25:0);if(d<fd){fd=d;f=o}}
+  let f=null,fd=1e9;for(const o of up(g)){const d=hypot(o.x-r.x,o.z-r.z)+(seesFrom(g,r,o,r.x,max(2,r.y||2),r.z)?0:25);if(d<fd){fd=d;f=o}}
   if(r.kind==='truck'){
    if(r.mode==='fall'){r.boom-=dt;if(r.boom<=0&&r.t<2.6){r.boom=.35;mark(g,'boom',{x:r.x+between(-1.2,1.2),y:1.4,z:r.z+between(-2,2),k:0,id:15});g.emit('boom',r)}continue}
    if(r.mode==='drive'){const q=r.path[0];r.sp=min(9,r.sp+dt*5);const d=hypot(q[0]-r.x,q[1]-r.z);if(d<r.sp*dt+.05){r.x=q[0];r.z=q[1];r.path.shift();if(!r.path.length){r.mode='fight';r.guard=.4;r.sp=0;r.box=hull(r);boxes.push(r.box);for(const o of g.players)if(!gone(o)&&o.x>r.box.l-.4&&o.x<r.box.r+.4&&o.z>r.box.b-.4&&o.z<r.box.t+.4)[o.x,o.z]=tidy(o.x,o.z)}}else{r.x+=(q[0]-r.x)/d*r.sp*dt;r.z+=(q[1]-r.z)/d*r.sp*dt;if(!r.crash&&abs(r.z)<24){r.crash=1;mark(g,'boom',{x:r.x,y:1.6,z:r.z-1,k:0,id:15});g.emit('boom',r)}for(const o of up(g))if(abs(o.x-r.x)<1.7&&abs(o.z-r.z)<3.5)Ops.hurt(g,gunner(g),o,240,false,'Truck',{a:r.a,f:1.8})}continue}
    if(f){const mz=[r.x+sin(r.tur)*2.2,2.26,r.z+cos(r.tur)*2.2],a=atan2(f.x-r.x,f.z-r.z),d=hypot(f.x-r.x,f.z-r.z);r.tur=wrap(r.tur+clamp(wrap(a-r.tur),-dt*.75,dt*.75));r.pit=atan2(f.y+f.eye-.3-2.26,d);
-    if(r.cd<=0){if(r.n<=0){r.n=(r.salvo||0)%3===2?-2:10;r.salvo=(r.salvo||0)+1}if(r.n>0){if(abs(wrap(a-r.tur))<.12&&seesFrom(r,f,mz[0],2.2,mz[2],f.y+f.eye-.2)){burst(g,r,2,...mz,r.tur+between(-.012,.012),r.pit,.05);if(--r.n<=0)r.cd=2.1;else r.cd=.1}else r.cd=.1}else{ // shells lobbed over cover
+    if(r.cd<=0&&seesFrom(g,r,f,...mz)&&seesFrom(g,r,f,r.x,2.26,r.z)){if(r.n<=0){r.n=(r.salvo||0)%3===2?-2:10;r.salvo=(r.salvo||0)+1}if(r.n>0){if(abs(wrap(a-r.tur))<.12){burst(g,r,2,...mz,r.tur+between(-.012,.012),r.pit,.05);if(--r.n<=0)r.cd=2.1;else r.cd=.1}else r.cd=.1}else{ // shells lobbed over cover
       const t=clamp(d/13,.5,1.7);g.rockets.push({kind:'frag',p:gunner(g),x:mz[0],y:2.6,z:mz[2],dx:(f.x+between(-1.4,1.4)-mz[0])/t,dz:(f.z+between(-1.4,1.4)-mz[2])/t,dy:6.13*t-2.4/t,t:t+.35});g.emit('throw',gunner(g));r.cd=.5;if(++r.n>=0)r.cd=2.2}}}
   }else if(r.kind==='gunship'){
    if(r.mode==='fall'){r.vy-=6*dt;r.y+=r.vy*dt;r.a+=dt*4.5;r.x+=r.vx*dt*.6;r.z+=r.vz*dt*.6;if(r.y<1.2){r.y=1.2;if(!r.down){r.down=1;mark(g,'boom',{x:r.x,y:1,z:r.z,k:1,id:15});g.emit('boom',r)}}else if((r.boom-=dt)<=0){r.boom=.3;mark(g,'boom',{x:r.x+between(-1,1),y:r.y,z:r.z+between(-1,1),k:0,id:15});g.emit('boom',r)}continue}
    r.w+=dt*.33;const cx=0,cz=-14,tx=cx+sin(r.w)*14,tz=cz+cos(r.w*1.0)*9,ty=8.2+sin(r.t*.5)*1.6;const k=1-Math.exp(-dt*(r.mode==='come'?.8:1.1));if(r.mode==='come'&&hypot(tx-r.x,tz-r.z)<7)r.mode='fight';r.vx+=((tx-r.x)*.9-r.vx)*k;r.vz+=((tz-r.z)*.9-r.vz)*k;r.x+=r.vx*dt;r.z+=r.vz*dt;r.y+=(ty-r.y)*k;
-   if(f){const a=atan2(f.x-r.x,f.z-r.z),d=hypot(f.x-r.x,f.z-r.z);r.a=wrap(r.a+clamp(wrap(a-r.a),-dt*1.5,dt*1.5));r.pit=atan2(f.y+1-r.y,d);if(r.mode==='fight'&&r.cd<=0){if(r.n===0){r.n=(r.salvo=(r.salvo||0)+1)%3===0?-2:16}const m=[r.x+sin(r.a)*2.3,r.y-.9,r.z+cos(r.a)*2.3];if(r.n>0){if(abs(wrap(a-r.a))<.2)burst(g,r,2,...m,r.a+between(-.02,.02),atan2(f.y+1-m[1],max(2,d-2.3)),.055);r.cd=.09;if(--r.n===0)r.cd=2.2}else{const e=atan2(.4-m[1],max(3,d-2.3)),cc=cos(e);g.rockets.push({kind:'rocket',p:gunner(g),x:m[0],y:m[1],z:m[2],dx:sin(a+between(-.07,.07))*20*cc,dz:cos(a+between(-.07,.07))*20*cc,dy:sin(e)*20,t:3,age:0});g.emit('fire',{x:m[0],z:m[2],id:-1},arms[9]);r.cd=.55;if(++r.n===0)r.cd=2.6}}}
+   if(f){const a=atan2(f.x-r.x,f.z-r.z),d=hypot(f.x-r.x,f.z-r.z);r.a=wrap(r.a+clamp(wrap(a-r.a),-dt*1.5,dt*1.5));r.pit=atan2(f.y+1-r.y,d);if(r.mode==='fight'&&r.cd<=0){if(r.n===0){r.n=(r.salvo=(r.salvo||0)+1)%3===0?-2:16}const m=[r.x+sin(r.a)*2.3,r.y-.9,r.z+cos(r.a)*2.3];if(!seesFrom(g,r,f,...m)||!seesFrom(g,r,f,r.x,r.y,r.z))continue;if(r.n>0){if(abs(wrap(a-r.a))<.2)burst(g,r,2,...m,r.a+between(-.02,.02),atan2(f.y+1-m[1],max(2,d-2.3)),.055);r.cd=.09;if(--r.n===0)r.cd=2.2}else{const e=atan2(.4-m[1],max(3,d-2.3)),cc=cos(e);g.rockets.push({kind:'rocket',p:gunner(g),x:m[0],y:m[1],z:m[2],dx:sin(a+between(-.07,.07))*20*cc,dz:cos(a+between(-.07,.07))*20*cc,dy:sin(e)*20,t:3,age:0});g.emit('fire',{x:m[0],z:m[2],id:-1},arms[9]);r.cd=.55;if(++r.n===0)r.cd=2.6}}}
   }else{ // a watcher drone
    if(r.mode==='fall'){r.y-=dt*7;if(r.y<.2)g.rigs.splice(i,1);continue}
    if(f){const a=atan2(f.x-r.x,f.z-r.z),d=hypot(f.x-r.x,f.z-r.z),want=6+r.s;r.a=wrap(r.a+clamp(wrap(a-r.a),-dt*3,dt*3));const vx=sin(a)*(d-want)*.7+cos(a)*sin(r.t*.8+r.s)*2.2,vz=cos(a)*(d-want)*.7-sin(a)*sin(r.t*.8+r.s)*2.2,l=max(1,hypot(vx,vz)/3.6);r.vx+=(vx/l-r.vx)*dt*2.4;r.vz+=(vz/l-r.vz)*dt*2.4;const nx=r.x+r.vx*dt,nz=r.z+r.vz*dt;if(!blocked(nx,r.z,.4,r.y-.3))r.x=nx;if(!blocked(r.x,nz,.4,r.y-.3))r.z=nz;const low=place.roof?2.35:3;r.y+=((low+sin(r.t*1.3+r.s)*.35)-r.y)*dt*1.6;
-    if(r.cd<=0){if(r.n<=0)r.n=4;const see=visible({x:r.x,z:r.z},f,0,r.y,f.y+f.eye-.2)&&!Ops.hidden(g,{x:r.x,z:r.z,id:99,team:1},f);if(see&&abs(wrap(a-r.a))<.2){burst(g,r,7,r.x+sin(r.a)*.4,r.y-.1,r.z+cos(r.a)*.4,r.a+between(-.03,.03),atan2(f.y+f.eye-.35-r.y,d),.05);r.cd=--r.n?.16:between(1.5,2.4)}else r.cd=.2}}
+    if(r.cd<=0){if(r.n<=0)r.n=4;const see=seesFrom(g,r,f,r.x,r.y,r.z)&&seesFrom(g,r,f,r.x+sin(r.a)*.4,r.y-.1,r.z+cos(r.a)*.4);if(see&&abs(wrap(a-r.a))<.2){burst(g,r,7,r.x+sin(r.a)*.4,r.y-.1,r.z+cos(r.a)*.4,r.a+between(-.03,.03),atan2(f.y+f.eye-.35-r.y,d),.05);r.cd=--r.n?.16:between(1.5,2.4)}else r.cd=.2}}
   }}
 }
 const drone=(g,x,z)=>g.rigs.push({kind:'drone',x,y:5.5,z,a:0,hp:42,max:42,mode:'fight',cd:1.6,n:0,t:random()*9,s:random()*3,guard:0,hurt:0,vx:0,vz:0});
@@ -307,10 +325,11 @@ const crowd=(g,p,o)=>{let n=0;for(const q of g.players)if(q!==p&&q.crew&&!q.dead
 function brain(g,p,dt){
  const k=KIND[p.crew],A=p.ai,cmd={};if(!A||!k)return cmd;const w=Ops.weapon(p),hard=g.diff;A.think-=dt;A.beat-=dt;A.t+=dt;A.wary=max(0,A.wary-dt);p.laser=0;
  if(g.city&&g.city.state==='fail'){p.stance=0;return cmd}
- if(A.think<=0){A.think=between(.22,.4);let b=null,bs=1e9,see=false;for(const o of up(g)){const v=canSee(g,p,o),s=dist(p,o)+(v?0:13)+(o===A.foe?-3:0);if(s<bs){bs=s;b=o;see=v}}
+ if(A.think<=0){A.think=between(.22,.4);let b=null,bs=1e9,see=false;for(const o of up(g)){const v=Ops.botSight(g,p,o),s=dist(p,o)+(v?0:13)+(o===A.foe?-3:0);if(s<bs){bs=s;b=o;see=v}}
   if(b!==A.foe)A.fresh=1;A.foe=b;if(see&&!A.sees)A.fresh=1;A.sees=see;if(b&&(see||b.rev>1)){A.x=b.x;A.z=b.z;A.seen=g.time}else if(b&&g.time-A.seen>5&&random()<.25){A.x=b.x+between(-3,3);A.z=b.z+between(-3,3)}
  }
  A.fresh=max(0,(A.fresh||0)-dt*(1.6+hard*.5));const o=A.foe;if(!o||o.dead){A.sees=false;return cmd}
+ if(A.sees&&!Ops.botSight(g,p,o))A.sees=false;
  const d=dist(p,o),see=A.sees,T={x:A.x,z:A.z};let goal=null,run=false,hide=false,fire=false;
  // ---- where to stand
  if(A.perch){hide=A.beat>0&&A.mode==='rest'}
@@ -334,15 +353,95 @@ function brain(g,p,dt){
   if(A.mode==='burst'&&random()<.25)A.spot=random()<.5?null:A.spot}fire=A.mode==='burst'&&see&&on&&A.fresh<.75&&d<k.far+9&&!(p.shield);cmd.aim=see&&d>8&&!k.rush}
  if(p.shield){fire=see&&on&&A.mode==='burst'&&A.t%4<1}
  cmd.fire=fire;if(!p.load&&p.mag[p.slot]<w.mag*.34&&(!see||A.mode==='rest'))cmd.reload=true;if(d<1.55&&see&&!p.melee&&p.cd<=.1&&random()<dt*2.4)cmd.melee=true;
- // ---- a frag for someone who won't come out
- if(k.frag&&!see&&(!Ops.solo(g)||o.hp>=38)&&g.time-A.seen>2.8&&g.time-A.seen<9&&g.city&&g.time>g.city.fragAt&&p.frag<=0&&!g.city.m.calm){const q=hypot(T.x-p.x,T.z-p.z);if(q>6.5&&q<17&&abs(wrap(atan2(T.x-p.x,T.z-p.z)-p.a))<.3){const s=q/14;p.pitch=clamp(((6.13*s*s-1.5)/s-4)/8,-.5,.7);cmd.frag=true;g.city.fragAt=g.time+(Ops.solo(g)?between(13,19):between(8,14)/(1+hard*.3))}}
+ // Never use a remembered location to lob a grenade at an unseen player.
+ if(k.frag&&see&&!fire&&A.fresh===0&&(!Ops.solo(g)||o.hp>=38)&&A.t%10<.22&&g.city&&g.time>g.city.fragAt&&p.frag<=0&&!g.city.m.calm){const q=d;if(q>6.5&&q<17&&abs(wrap(angle(p,o)-p.a))<.3){const s=q/14;p.pitch=clamp(((6.13*s*s-1.5)/s-4)/8,-.5,.7);cmd.frag=true;g.city.fragAt=g.time+(Ops.solo(g)?between(13,19):between(8,14)/(1+hard*.3))}}
  const want=hide&&!k.wall&&!A.perch?1:0;if(p.stance!==want&&p.slide<=0)p.stance=want;return cmd
 }
 // ------------------------------------------------------------------ where one of the boys should go next
 function goal(g,p){
  const c=g.city;if(!c||!c.s)return null;const s=c.s;let L=[];if(s.do==='use')L=c.spots.filter(q=>!q.done);else if(s.do==='wreck')L=c.cases.filter(q=>!q.gone);else if(s.do==='go'||s.do==='hold')L=[{x:s.at[0],z:s.at[1],r:s.at[2]}];else if(s.do==='boss')L=c.boss&&c.boss.p?[c.boss.p]:g.rigs.filter(r=>r.boss);
  if(!L.length&&s.do==='clear'){const F=foes(g);if(F.length&&(F.length<4||dist(p,nearestOf(p,F))>13))L=[nearestOf(p,F)];else if(s.at)L=[{x:s.at[0],z:s.at[1],soft:true}]}
+ if(c.n===0&&s.do==='use'&&L.length){
+  // Commit to a cabinet until it is powered. Running through the centre
+  // must not send the player back and forth between the two switches.
+  const here=L.find(q=>atSwitch(p,q));
+  p.switchTarget=here||(L.includes(p.switchTarget)?p.switchTarget:nearestOf(p,L));
+  return p.switchTarget
+ }
  return L.length?nearestOf(p,L):null
+}
+function atSwitch(p,q){
+ return !p.ascent&&p.y<1&&dist(p,q)<1.75&&visible(p,q,0,.65)
+}
+// Springfield on foot. Prefer a wide corner to a slit that just fits a bot.
+// Cache the reverse shortest paths for the three fixed destinations. The
+// only moving endpoint is the player, so detours reuse the same graph.
+function streetPlan(){
+ const nodes=[],links=[];
+ function add(x,z){
+  if(!blocked(x,z,.37)){
+   nodes.push({x,z});links.push([])
+  }
+ }
+ for(const b of boxes)if(b.kind!=='edge'){
+  for(const side of [-1,1])for(const end of [-1,1]){
+   const x=b.x+side*(b.w/2+.88),z=b.z+end*(b.d/2+.88);
+   if(!blocked(x,z,.64))add(x,z)
+  }
+ }
+ // Centre the approach in the opening, and enter both shop doors head on.
+ for(const [x,z] of [[-2.16,-13.55],[-2.16,-11.15],[-9.13,-9.4],[-9.13,-12],[-7.55,-8.5],[-6.93,-7.025],[-4.02,-7.025],[-8.24,-7.32],[-8.21,-2.94],[-4.05,-5.17],[1.9,-7.8],[2.2,-4.8],[0,0]]){
+  add(x,z);if(x)add(-x,-z)
+ }
+ for(let i=0;i<nodes.length;i++)for(let j=0;j<i;j++){
+  const cost=walkCost(nodes[i],nodes[j],true);
+  if(isFinite(cost)){links[i].push([j,cost]);links[j].push([i,cost])}
+ }
+ return {nodes,links,paths:new Map()}
+}
+function walkCost(a,b,strict=false){
+ const len=dist(a,b);
+ if(visible(a,b,.63))return len+.24;
+ if(visible(a,b,.46))return len*1.08+.63;
+ if(!strict&&visible(a,b,.3399))return len*1.22+1.8;
+ return Infinity
+}
+function streetRoute(c,p,q){
+ const plan=c.street||(c.street=streetPlan()),{nodes,links,paths}=plan,key=q.x+','+q.z;
+ let cached=paths.get(key);
+ if(!cached){
+  const cost=nodes.map(a=>walkCost(a,q)),next=nodes.map(()=>-1),used=new Uint8Array(nodes.length);
+  for(let i=0;i<nodes.length;i++){
+   let u=-1,best=Infinity;
+   for(let k=0;k<cost.length;k++)if(!used[k]&&cost[k]<best){u=k;best=cost[k]}
+   if(u<0)break;
+   used[u]=1;
+   for(const [v,t] of links[u])if(best+t<cost[v]){cost[v]=best+t;next[v]=u}
+  }
+  cached={cost,next};paths.set(key,cached)
+ }
+ const {cost,next}=cached;
+ let at=-1,best=walkCost(p,q);
+ for(let i=0;i<nodes.length;i++){
+  if(cost[i]+dist(p,nodes[i])>=best)continue;
+  const score=cost[i]+walkCost(p,nodes[i]);
+  if(score<best){at=i;best=score}
+ }
+ if(!isFinite(best))return Ops.route(p,q);
+ const out=[];
+ while(at>=0){out.push(nodes[at]);at=next[at]}
+ out.push(q);
+ // Don't aim back at a corner we just passed. Only skip it if the
+ // entire next leg is walkable, including the player's body radius.
+ while(out.length>1&&dist(p,out[0])<.68&&visible(p,out[1],.3401))out.shift();
+ // At a tight turn a 100 ms touch input can overshoot the pivot. Lead
+ // the player into the new lane as soon as a short diagonal fits.
+ if(out.length>1&&dist(p,out[0])<.77){
+  const [a,b]=out,t=min(.72/dist(a,b),1);
+  const lead={x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t};
+  if(t<1&&visible(p,lead,.38))out[0]=lead
+ }
+ return out
 }
 // Somebody stands on a roof or a stack: the nearest place on the ground with a clear line to him. The dots on the road lead there
 function vantage(p,o){
@@ -386,6 +485,6 @@ function unpack(g,rows){
  });
  const T=g.rigs.find(r=>r.kind==='truck'&&(r.mode==='fight'||r.mode==='fall'));if(T&&!c.hull){c.hull=hull(T);boxes.push(c.hull)}else if(!T&&c.hull){const i=boxes.indexOf(c.hull);if(i>=0)boxes.splice(i,1);c.hull=null}
 }
-return{regroup,MISSIONS,KIND,begin,follow,pack,unpack,goal,boys,up,foes,talk,enter,tidy,vantage,drone}
+return{streetRoute,atSwitch,regroup,MISSIONS,KIND,begin,follow,pack,unpack,goal,boys,up,foes,talk,enter,tidy,vantage,drone}
 })();
 if(typeof module!=='undefined')module.exports=City;

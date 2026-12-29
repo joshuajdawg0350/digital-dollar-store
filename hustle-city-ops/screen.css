@@ -186,6 +186,8 @@ td{padding:8px 8px 8px 0;border-top:1px solid var(--steel);vertical-align:top}
 .reticle{left:50%;top:50%;transform:translate(-50%,-50%)}
 .objective,.tag{left:0;top:0;width:0;height:0;will-change:transform}
 .objective .badge{position:absolute;left:calc(-13px*var(--s));top:calc(-13px*var(--s));width:calc(26px*var(--s));height:calc(26px*var(--s));background:var(--c,var(--gold));color:var(--ink);display:grid;place-items:center;font-size:calc(17px*var(--s))}
+.objective.guide span{padding:calc(4px*var(--s)) calc(7px*var(--s));border-radius:calc(5px*var(--s));background:rgba(4,13,19,.93);color:#ffe070;font-size:calc(15px*var(--s));font-variant-numeric:tabular-nums}
+.objective.guide .badge{box-shadow:0 0 0 2px #12130d,0 0 12px #ffb50070;border-radius:50%}
 .objective .badge svg{fill:currentColor;stroke:none}
 .objective span{position:absolute;left:0;top:calc(17px*var(--s));transform:translateX(-50%);white-space:nowrap;font-size:calc(14px*var(--s));color:var(--c,var(--gold))}
 .way{display:none;position:absolute;top:calc(-8px*var(--s));border:calc(8px*var(--s)) solid transparent}

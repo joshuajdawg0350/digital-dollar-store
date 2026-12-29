@@ -299,7 +299,23 @@ under(c,g,p){ // marks, floor signs, light shafts
  let q;if(decals.length){q=V.use(V.U.p.mark);V.bind(12,G.mark);const D=G.mk.d;let n=0;for(const m of decals){const d=(m.p[0]-c.x)*c.f[0]+(m.p[2]-c.z)*c.f[2];if(d<-1.5||hypot(m.p[0]-c.x,m.p[2]-c.z)>30||n>=NM)continue;const o=n*16;D[o]=m.p[0];D[o+1]=m.p[1];D[o+2]=m.p[2];D[o+3]=m.s;D[o+4]=m.n[0];D[o+5]=m.n[1];D[o+6]=m.n[2];D[o+7]=m.rot;D[o+8]=m.c[0];D[o+9]=m.c[1];D[o+10]=m.c[2];D[o+11]=m.a;D[o+12]=m.cell;D[o+13]=m.w;D[o+14]=m.e;D[o+15]=m.me;n++}if(n){gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-2,-4);gl.disable(gl.CULL_FACE);gl.bindVertexArray(G.mk.v);gl.bindBuffer(gl.ARRAY_BUFFER,G.mk.b);gl.bufferSubData(gl.ARRAY_BUFFER,0,D,0,n*16);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,n);gl.disable(gl.POLYGON_OFFSET_FILL);V.stats.draws++}}
  // markers on the ground: way to the goal, home ring, flag ring, kits
  const M=G.gm.d;let n=0;const mk=(x,z,s,col,a,rot,kind,y=.035)=>{if(n>=64)return;M.set([x,y,z,s,...col,a,rot,kind,0,0],n*12);n++};const f=g.flag,me=p,home=f.owner===me;
- if(me.seat>=0&&!me.dead){const R=me.route,col=home?RGB[me.id]:[1,.86,.45];if(R&&R.length&&(g.city||!f.delay)){let x=me.x,z=me.z,left=1.1-(T0*1.6%1.25),k=0,tot=0;for(const w of R){let dx=w.x-x,dz=w.z-z,L=hypot(dx,dz);if(L<.05)continue;dx/=L;dz/=L;while(left<L&&k<9){const t=tot+left;mk(x+dx*left,z+dz*left,.21,col,.62*clamp(1.4-t/9,0,1)*clamp(t/1.1,0,1),atan2(dx,dz),0);left+=1.25;k++}left-=L;tot+=L;x=w.x;z=w.z}}
+ if(me.seat>=0&&!me.dead){const R=me.route,col=home?RGB[me.id]:[1,.86,.45];if(R&&R.length&&(g.city||!f.delay)){
+   let x=me.x,z=me.z,k=0,tot=0;
+   const guide=me.guided,spacing=guide?1.07:1.25,ink=guide?[1.55,.93,.09]:col;
+   // Fixed, high-contrast chevrons with a pulse moving toward the next turn.
+   let left=guide?.67:1.1-(T0*1.6%1.25);
+   for(const w of R){
+    let dx=w.x-x,dz=w.z-z,L=hypot(dx,dz);if(L<.05)continue;dx/=L;dz/=L;
+    while(left<L&&k<(guide?16:9)){
+     const t=tot+left;
+     const alpha=guide?(.92+.22*cos(t*2.2-T0*5))*clamp(1.65-t/15,0,1):.62*clamp(1.4-t/9,0,1);
+     mk(x+dx*left,z+dz*left,guide?.44:.21,ink,alpha*clamp(t/1.1,0,1),atan2(dx,dz),0,guide?.065:.035);
+     left+=spacing;k++
+    }
+    left-=L;tot+=L;x=w.x;z=w.z;
+    if(guide&&w!==R[R.length-1]&&tot<14)mk(x,z,.51,ink,.85,0,1,.07)
+   }
+  }
   if(home){const b=Ops.home(g,me);mk(b.x,b.z,2.3,RGB[me.id],.95,0,1,.05)}}
  // contact shade: feet and bodies darken the ground they touch
  for(const o of g.players){const s=st[o.id];if(!s.P.pel||o.dead&&!s.rag||o.id===3&&o.active>0||hypot(o.x-c.x,o.z-c.z)>24)continue;const P=s.P;
