@@ -7209,7 +7209,7 @@ const bundles=new Inst(cacheGeometry,kitMat,48,scene);
 const drives=new Inst(diskGeo,kitMat,12,scene);
 const cashM=new Mat4(),stacks=[];
 function releaseCache(u,s){
-  const info=u.kind==='rogue'||u.kind==='boss',mine=s.by==='me'||s.by==='air';
+  const info=(u.kind==='rogue'||u.kind==='boss')&&!G.names.includes(u.name),mine=s.by==='me'||s.by==='air';
   if(u.burnt && !info)return;
   let [x,z]=clearSpot(clamp(u.pos.x,-82,82),clamp(u.pos.z,-38,198));
   if(!openSpot(x,z)) [x,z]=clearSpot(P.pos.x,P.pos.z);
@@ -7241,7 +7241,7 @@ function deposit(q){
     if(!G.lastFileT||G.time-G.lastFileT>2)award('+'+usd(n)+'  •  Cash collected');
     snd.play('tink',.26,1.37,{dry:true,gap:.15});
   }
-  if(q.file)G.lastFileT=G.time;
+  if(q.file){G.lastFileT=G.time;bank()}
 }
 function tickStacks(dt){
   let b=0,g=0;
@@ -7266,7 +7266,8 @@ function tickStacks(dt){
   }
   bundles.flush(b);drives.flush(g);
 }
-function infoNeeded(){return G.wave<=15 && (stacks.some(s=>s.file)||units.some(u=>!u.dead&&u.kind==='rogue')||G.queue.some(q=>q.kind==='rogue'))}
+const needsFile=u=>u.kind==='rogue'&&!G.names.includes(u.name);
+function infoNeeded(){return G.wave<=15 && (stacks.some(s=>s.file)||units.some(u=>!u.dead&&needsFile(u))||G.queue.some(needsFile))}
 
 function casing(x, y, z, vx, vy, vz, big) {
   bit(x, y, z, vx, vy, vz, big ? 0.05 : 0.028, big ? 0.05 : 0.028, big ? 0.13 : 0.075, 0.9, big ? 0xc8842c : 0xe0a63a).w = rnd(-30, 30);
@@ -8950,8 +8951,8 @@ function tickShots(dt) {
         else { s.vel.x *= -0.4; s.vel.z *= -0.4; }
       } else s.pos.addScaledVector(s.vel, dt);
       if (s.pos.y < 0.1) s.pos.y = 0.1;
-      if ((s.tick -= dt) <= 0) { s.tick = Math.max(0.07, s.fuse * 0.16); glow(s.pos.x, s.pos.y + 0.15, s.pos.z, s.team ? 0.8 : 0.4, 0.07, s.team ? 1.6 : 0.5, s.team ? 0.2 : 1.4, 0.2); if (s.team && hyp(s.pos.x - P.pos.x, s.pos.z - P.pos.z) < 6 && !s.warned) { s.warned = true; hudWarn(`Grenade!`); } }
-      if (s.fuse <= 0) { shots.splice(i, 1); explode(s.pos.x, Math.max(0.2, s.pos.y), s.pos.z, s.r, s.dmg, s.team, s.src); continue; }
+      if ((s.tick -= dt) <= 0) { s.tick = Math.max(0.07, s.fuse * 0.16); glow(s.pos.x, s.pos.y + 0.15, s.pos.z, s.team ? 0.8 : 0.4, 0.07, s.team ? 1.6 : 0.5, s.team ? 0.2 : 1.4, 0.2); }
+      if (s.fuse <= 0) { shots.splice(i, 1); explode(s.pos.x, Math.max(0.2, s.pos.y), s.pos.z, s.r, s.dmg, s.team, s.src,{frag:true}); continue; }
     } else if (wallHit || on) {
       s.pos.addScaledVector(shD, Math.max(0, hit - 0.12));
       shots.splice(i, 1);
@@ -9006,7 +9007,8 @@ function explode(x, y, z, r, dmg, team, src, o = {}) {
   blastScenery(x,y,z,r,dmg,team,src,fromTorch);
   /* and you: your own blasts only sting */
   const dp = hyp(P.pos.x - x, P.pos.y + 1 - y, P.pos.z - z);
-  if (P.hp > 0 && dp < r + 0.3) {
+  const dodged=o.frag&&team===1&&G.time<G.fragDodge;
+  if(!dodged && P.hp>0 && dp<r+.3){
     let f = clamp(1.1 - (dp / r) * 0.85, 0, 1);
     if (!clearLine(exA, cam.position)) f *= 0.3;
     if (team === 1) hurtMe(dmg * f, x, z, true, src); else if (team === 2) hurtMe(Math.min(46, dmg * 0.24) * f, x, z, true, null); else if (src === `me`) hurtMe(Math.min(15, dmg * 0.05) * f, x, z, true, `me`);
@@ -9177,11 +9179,16 @@ function markDroneGroup(anchor){
   }
   return group;
 }
+function droneMessage(text){
+ const e=$id('droneNote'); e.textContent=text;e.hidden=false;G.droneUntil=G.time+2;
+}
 function requestDrone(){
-  if(G.mode!=='play'||G.phase!=='fight'||G.down>0||G.outcome||briefT>0)return;
-  if(J.type==='jam'&&!J.of.cash&&!J.done){say('Destroy the jammers first',1.3);return}
-  if(flight){say('Drone in flight',1);return}
-  if(G.drones<=0){say('Drones restock next mission',1.5);return}
+  if(G.mode!=='play'||G.outcome||briefT>0)return;
+  if(G.down>0){droneMessage('Drone ready after medevac');return}
+  if(G.phase!=='fight'){droneMessage('Drone available during combat');return}
+  if(J.type==='jam'&&!J.of.cash&&!J.done){droneMessage('Destroy the jammers first');return}
+  if(flight){droneMessage('Drone in flight');return}
+  if(G.drones<=0){droneMessage('Drones restock next mission');return}
   cam.getWorldDirection(droneEye);
   let best=-1,pick=null;
   for(const f of foes){
@@ -9195,13 +9202,13 @@ function requestDrone(){
     if(dot<.86 || score<=best || !clearLine(cam.position,dronePoint,f.veh?f:null))continue;
     best=score;pick=f;
   }
-  if(!pick){say('Aim toward an enemy to send a drone',1.7);return}
+  if(!pick){droneMessage('No lock · Aim at a visible enemy within 80 m');return}
   const targets=markDroneGroup(pick);
   G.drones--;rememberStock();
   const dx=Math.cos(P.yaw),dz=Math.sin(P.yaw);
   flight={targets,t:0,count:0,down:0,hits:0,done:false,x:pick.pos.x,y:pick.pos.y+(pick.aimY||1.2),z:pick.pos.z,dx,dz};
   scene.add(drone);drone.rotation.y=-P.yaw;
-  snd.play('whoosh',.6,1.25);say('Drone  •  '+targets.length+' marked',.95);
+  snd.play('whoosh',.6,1.25);droneMessage('Drone  •  '+targets.length+' marked');
   tickDrone(0);
 }
 function droneVolley(f){
@@ -9239,9 +9246,9 @@ function droneVolley(f){
   f.done=true;
   if(!f.hits){
     G.drones=Math.min(3,G.drones+1);rememberStock();
-    say('Targets gone  •  Drone returned',1.5);
+    droneMessage('Targets gone · Drone returned');
   }else{
-    award(f.down?'Drone  •  '+f.down+' down':'Drone  •  Target damaged');
+    droneMessage(f.down?'Drone · '+f.down+' down':'Drone · Target damaged');
   }
 }
 function tickDrone(dt){
@@ -9568,7 +9575,7 @@ function rememberStock(){
   const stock={fuel:G.ammo[FLAME].mag,wonFuel:[...G.wonFuel]};
   if(G.save){
     Object.assign(G.save,stock,{drones:G.drones});
-    if(G.save.wave>1)store.set('ph_archive_save',JSON.stringify(G.save));
+    bank();
   }
   const act=savedAct();
   if(act){
@@ -9800,6 +9807,7 @@ let hudN = 0, cashWas = -1, cashShow = 0;
 function drawTags() {
   for (const u of units) {
     if (!u.tag) continue;
+    if(tagCovered(u)){u.tag.hidden=true;continue;}
     tagV.set(u.pos.x, u.pos.y + (2.34 - u.crouch * 0.36) * u.scale, u.pos.z);
     const d = tagV.distanceTo(cam.position);
     if (hudN % 6 === u.id % 6 || u.tagSee === undefined) u.tagSee = clearLine(cam.position, tagV);
@@ -9818,6 +9826,11 @@ function drawTags() {
   }
 }
 let wasCard = false;
+function imminentFrag(){
+ if(!playing()||G.phase!=='fight'||G.outcome||P.hp<=0||G.time<G.fragDodge)return false;
+ return shots.some(s=>s.type==='frag'&&s.team===1&&s.fuse>0&&s.fuse<=.65&&
+   P.shield<=s.fuse&&hyp(P.pos.x-s.pos.x,P.pos.y+1-s.pos.y,P.pos.z-s.pos.z)<s.r+.3);
+}
 function drawHud(dt) {
   hudN++;
   const g = GUNS[G.slot], a = G.ammo[G.slot], hp = clamp(Math.ceil(P.hp), 0, 100);
@@ -9872,8 +9885,16 @@ function drawHud(dt) {
     setText('autoTag',g.torch?'$0':g.shot?'Manual':'Auto');
     $id('autoTag').hidden=!(g.torch||g.shot||IN.auto);
   }
-  $id(`reloading`).style.opacity = +(G.reload > 0 || dry);
-  setText2($id(`reloading`).children[0], G.reload > 0 ? `Reloading` : `Empty: switch guns`);
+  const reloadTag=$id('reloading'),loading=G.reload>0;
+  reloadTag.hidden=!(loading||dry);
+  reloadTag.style.opacity=loading||dry?'1':'0';
+  setText2(reloadTag.children[0], loading?'Reloading':dry?'Empty: switch guns':'');
+  const danger=imminentFrag(),alert=$id('fragAlert');
+  if(danger && alert.hidden)snd.play('radio',.23,1.7,{gap:.55});
+  alert.hidden=!danger;
+  $id('warn').hidden=danger||!cues.warn;
+  $id('droneNote').hidden=G.time>=G.droneUntil||!playing()||!!G.outcome;
+  if($id('droneNote').hidden&&$id('droneNote').textContent)$id('droneNote').textContent='';
   $id(`reloading`).querySelector(`i`).style.width = (G.reload > 0 ? (1 - G.reload / g.reload) * 100 : 0) + `%`;
   compass(P.yaw);
   if (hudN % (COARSE ? 3 : 2) === 0 && G.mode === `play`) radar();
@@ -9894,8 +9915,8 @@ function drawHud(dt) {
     big.forEach((b, i) => { const e = bx.children[i]; setText2(e.querySelector(`b`), b.name || b.label); e.querySelector(`i`).style.width = clamp((b.hp / b.max) * 100, 0, 100) + `%`; });
     for (const p of [...$id(`feed`).children]) { p.t -= dt * 8; if (p.t < 0.5) p.style.opacity = 0; if (p.t <= 0) p.remove(); }
   }
-  drawTags();
   drawJob();
+  drawTags();
 }
 const setText2 = (e, v) => { if (e.textContent !== v) e.textContent = v; };
 
@@ -9972,7 +9993,7 @@ function resetGame() {
     ammo: GUNS.map((g) => ({ mag: g.mag, res: g.res })), slot: 3, last: 0, wave: 1, phase: `fight`, breakT: 0, queue: [], motor: [], left: 0, spawnT: 0, cash: 3000, earned: 0, claims: {}, kills: 0, squadKills: 0, rogues: 0, rogueN: 0, score: 0, shots: 0, hits: 0, streak: 0, streakT: 0, best: 0,
     time: 0, damage: 0, reload: 0, recoil: 0, flash: 0, cool: 0, swap: 0, spin: 0, heat: 0, firing: 0, fragT: 0, armoryT: 0, burstOn: false, outcome: null, endT: 0, fallen: 0, over: false, slow: 1, tips: null, cd: { strike: 0, squad: 0, hawk: 0 }, used: { strike: 0, squad: 0, hawk: 0 }, silWas: -1, bossOut: false, bossT: 0, call: 0, lowT: -30, idleT: 0, save: null, names: [], lives: G.diff.lives, stacks: 0, lastFileT: -15, downs: 0, fails: 0, failT: 0, down: 0, why: ``, shells: [], bossPending: 0, bossAt: null,
   });
-  G.tokens = G.diff.tokens; P.shield = 0; ourFlag.visible = false; clearJob();
+  G.droneUntil=0;G.fragDodge=0;G.missionAt=0;G.tokens = G.diff.tokens; P.shield = 0; ourFlag.visible = false; clearJob();
   Object.assign(P, { yaw: 0, pitch: 0.022, hp: 100, armor: 100, vx: 0, vy: 0, vz: 0, walk: 0, bob: 0, step: 0, aim: 0, safe: 9, moving: 0, sprint: 0, frags: 4, climb: 0, roll: 0, floor: 0, crouch: 0 });
   P.pos.set(0, 0, 56); P.sway.set(0, 0, 0); P.dirs.length = 0;
   cashWas = -1; cashShow = G.cash;
@@ -10016,22 +10037,53 @@ function tickTitle(dt) {
 }
 
 /* ---------- waves ---------- */
+const missionName=n=>WAVES[n-1]?.name??('Overtime '+(n-WAVES.length));
 const waveDef = () => WAVES[G.wave - 1] || overtime(G.wave - WAVES.length);
-function beginWave() {
+// Save the wallet and file ledger separately from transient fight state.
+// The retry allowance is the mission-entry allowance, just like Continue.
+const priorFiles=n=>WAVES.slice(0,n-1).reduce((a,w)=>a+w.rogues.length,0);
+function validSave(s){
+ if(!s||s.v!==4||!Number.isInteger(s.wave)||s.wave<1||s.wave>=500||
+   !Number.isFinite(s.cash)||!s.claims||!Array.isArray(s.names))return false;
+ const names=new Set(s.names),all=[...ROGUE_NAMES,'The Chairman'];
+ const before=s.wave>15?12:priorFiles(s.wave),through=s.wave>=15?12:priorFiles(s.wave+1);
+ return names.size===s.names.length && all.slice(0,before).every(n=>names.has(n)) &&
+   s.names.every(n=>all.slice(0,through).includes(n));
+}
+function bank(){
+ if(G.outcome==='win'||!G.wave||G.mode==='ready')return;
+ const wave=G.wave+Number(G.phase==='break'),entry=G.save?.wave===wave?G.save:null;
+ // The next mission is unlocked as soon as the victory bonus lands.
+ const s={v:4,wave,lives:entry?entry.lives:G.lives,downs:G.downs,fails:G.fails,
+   cash:G.cash,earned:G.earned,stacks:G.stacks,claims:{...G.claims},kills:G.kills,
+   squadKills:G.squadKills,rogues:G.names.length,names:[...G.names],rogueN:G.rogueN,
+   score:G.score,shots:G.shots,hits:G.hits,best:G.best,time:G.time,
+   drones:wave===G.wave?G.drones:3,fuel:G.ammo[FLAME].mag,wonFuel:[...G.wonFuel]};
+ if(!validSave(s))return;
+ G.save=s;store.set('ph_archive_save',JSON.stringify(s));
+}
+window.addEventListener('pagehide',()=>{if(G.mode==='play'&&!G.outcome)bank()});
+function beginWave(fromSave=false) {
   putOut();endPass();resetFocus();disengage();
   G.drones=(G.save?.wave===G.wave && Number.isInteger(G.save.drones))?clamp(G.save.drones,0,3):3;
   const w = waveDef(), few = COARSE ? 0.82 : 1, q = [];
   G.phase = `fight`; G.idleT = 0; G.bossOut = false;
   if (G.wave !== mercy.wave) G.mercy = Math.min(1, (G.mercy ?? 1) + 0.1);
 
-  G.save = { v: 4, fuel:G.ammo[FLAME].mag,wonFuel:[...G.wonFuel],drones:G.drones, lives: G.lives, stacks: G.stacks, downs: G.downs, fails: G.fails, wave: G.wave, cash: Math.max(G.cash, 2000), earned: G.earned, claims: { ...G.claims }, kills: G.kills, squadKills: G.squadKills, rogues: G.rogues, names: [...G.names], rogueN: G.rogueN, score: G.score, shots: G.shots, hits: G.hits, best: G.best, time: G.time };
+  G.missionAt=G.time;G.finishedTime=null;
+  const entryLives=G.lives;
+  G.save=null;
+  bank();
+  if(!fromSave || savedAct()?.wave!==G.wave){
+    if((G.wave-1)%PER_ACT===0 && G.wave<=WAVES.length)
+      store.set('ph_archive_act',JSON.stringify({...G.save,lives:Math.max(3,entryLives)}));
+  }
   for (const k of [`merc`, `rush`, `rocket`, `heavy`]) for (let i = 0; i < Math.round((w[k] || 0) * (k === `merc` ? few : 1)); i++) q.push({ kind: k });
   for (let i = q.length - 1; i > 0; i--) { const j = rint(0, i); [q[i], q[j]] = [q[j], q[i]]; }
   w.rogues.forEach((s, i) => q.splice(w.early ? i * 3 : Math.round(q.length * (0.24 + i * 0.4)), 0, { kind: `rogue`, suit: s, name: s }));
-  if (G.wave <= WAVES.length) for (let i = missingRogues(); i > 0; i--) q.splice(rint(1, Math.min(6, q.length)), 0, { kind: `rogue`, suit: pick([`navy`, `burgundy`, `black`]), name: `` });
-  G.queue = []; for (const o of q) if (o.kind === `rogue`) { o.name = ``; o.name = freeName() || pick(ROGUE_NAMES); G.queue.push(o); }
-  if (G.wave > 1) store.set(`ph_archive_save`, JSON.stringify(G.save)); else store.set(`ph_archive_save`, ``);
-  if ((G.wave - 1) % PER_ACT === 0 && G.wave <= WAVES.length) store.set(`ph_archive_act`, JSON.stringify({ ...G.save, lives: Math.max(3, G.lives) }));
+  // Same suits and spawns on retry. A recovered carrier cannot drop a different file.
+  let cursor=priorFiles(G.wave);
+  for(const o of q)if(o.kind==='rogue')o.name=ROGUE_NAMES[cursor++];
   if (G.wave===1&&!store.get(`ph_archive_tips`)) G.tips = TIPS.slice();
   G.queue = q;
   if(G.wave===1){
@@ -10046,9 +10098,14 @@ function beginWave() {
   if (w.boss) G.motor.push({ type: `boss`, t: 11 });
   G.spawnT = 0.4;
   beginJob(w);
-  G.bossOut = false; J.caught = 0;
+  G.bossOut=false;
+  J.caught=J.type==='hunt'?G.names.length-priorFiles(G.wave):0;
+  if(J.type==='boss' && G.names.includes('The Chairman')){
+    G.motor.length=G.queue.length=0;
+    J.stage=2;J.sites=[site(POLE.x,POLE.z,'Restore our files',6)];
+  }
   card(G.wave > WAVES.length ? `Free war` : (G.wave - 1) % PER_ACT === 0 ? ACTS[actOf(G.wave)] : `Mission ${G.wave} of ${WAVES.length}`, w.name, w.sub);
-  setText(`waveNo`, G.wave > WAVES.length ? `Overtime` : `Mission ${G.wave} / ${WAVES.length}`); setText(`waveName`, w.name);
+  setText(`waveNo`, G.wave > WAVES.length ? `Overtime` : `Mission ${G.wave} / ${WAVES.length}`); setText('waveName',missionName(G.wave));
   radioQ.length = 0;
   w.say.forEach((t) => radio(t));
   snd.tune(`start`);
@@ -10138,8 +10195,8 @@ function bumpStreak() {
 function onKill(u, s) {
   if (u.team === 0) { return; }
   const mine = s.by === `me` || s.by === `air`, big = u.kind === `rogue` || u.kind === `boss`, nm = u.name || u.label;
-  if(u.burnt){if(u.kind==='rogue')G.rogues++;if(!big)award('Burnt bills  •  $0')}
-  else if (u.kind === `rogue`) { G.rogues++; G.claims.big = (G.claims.big || 0) + 1; } else if (u.kind !== `boss`) G.claims[u.col] = (G.claims[u.col] || 0) + 1;
+  if(u.burnt){if(needsFile(u))G.rogues++;if(!big)award('Burnt bills  •  $0')}
+  else if (u.kind === `rogue`) { if(needsFile(u))G.rogues++; G.claims.big = (G.claims.big || 0) + 1; } else if (u.kind !== `boss`) G.claims[u.col] = (G.claims[u.col] || 0) + 1;
   releaseCache(u,s);
   if(mine){
     G.kills++;snd.kill(big);
@@ -10213,7 +10270,7 @@ function startWar(again) {
     spawnUnit(i % 4 === 1 ? `resmg` : `res`, x, z, { yaw: PI });
   }
   G.mode = `play`;
-  beginWave();
+  beginWave(!!s);
 }
 function step(dt) {
   G.time += dt;
@@ -10283,7 +10340,7 @@ function clearJob() {
   for (const m of bombProps) m.visible = false;
   for (const f of siteFx) f.ring.visible = f.beam.visible = false;
   for (let i = units.length - 1; i >= 0; i--) if (units[i].captive) { dropUnit(units[i]); units.splice(i, 1); }
-  J.sites = []; J.truck = null; J.done = false; J.fail = null; J.warned = 0; J.stage = 0;
+  J.lastHeld=null; J.sites = []; J.truck = null; J.done = false; J.fail = null; J.warned = 0; J.stage = 0;
 }
 function clearSpot(x, z) { for (let i = 0; i < 40; i++) { const a = i * 2.4, q = i * 0.3, u = x + Math.cos(a) * q, w = z + Math.sin(a) * q; if (openSpot(u, w)) return [u, w]; } return [x, z]; }
 function beginJob(w) {
@@ -10313,13 +10370,13 @@ function jobWays() {
   for(const it of items)if(it.bonus && it.bonus===G.wave && G.phase==='break')
     l.push({x:it.x,z:it.z,y:3.2,name:'Bonus  +1 flame',go:true});
   for(const q of stacks)if(q.file)l.push({x:q.x,z:q.z,y:2.65,name:q.file,go:true});
-  if (J.done||J.type==='clear'&&G.left<=3)for(const u of units)if(u.team&&!u.dead&&(!J.done||u.kind==='rogue'))l.push({x:u.pos.x,z:u.pos.z,y:3.5,name:u.name||u.label,bad:true});
+  if (J.done||J.type==='clear'&&G.left<=3)for(const u of units)if(u.team&&!u.dead&&(!J.done||needsFile(u)))l.push({x:u.pos.x,z:u.pos.z,y:3.5,name:u.name||u.label,bad:true});
 
   if(G.phase!=='fight'||J.done)return l;
   if(J.type==='boss'&&J.stage===0)for(const f of foes)if(f.boss||f.kind==='boss')l.push({x:f.pos.x,z:f.pos.z,y:5,name:f.name||'The Chairman',bad:true});
   if (J.type === `hold`) l.push({ x: J.base.x, z: J.base.z, y: J.base.y, name: J.base.name, bad: J.hp < 40 });
   else if (J.type === `convoy`) { if (J.truck) l.push({ x: J.truck.pos.x, z: J.truck.pos.z, y: 3.4, name: J.of.name, bad: J.truck.hp < J.truck.max * 0.35 }); }
-  else if (J.type === `hunt`) { for (const u of units) if (u.kind === `rogue` && !u.dead) l.push({ x: u.pos.x, z: u.pos.z, y: 3.3, name: u.name, far: true }); }
+  else if (J.type === `hunt`) { for (const u of units) if (needsFile(u) && !u.dead) l.push({ x: u.pos.x, z: u.pos.z, y: 3.3, name: u.name, far: true }); }
   else for (const s of J.sites) if (!s.done || s.fight) l.push({ x: s.x, z: s.z, y: J.type === `jam` ? 5.4 : 3, name: s.name, bad: s.fight, p: s.p });
   return l;
 }
@@ -10377,7 +10434,7 @@ function tickJob(dt) {
     if (J.stage === 1 && J.t <= 0) { J.done = true; return true; }
     return false;
   }
-  if (J.type === `take`) { for (const s of J.sites) if (workSite(s, J.need, dt, true)) { snd.tune(`win`); say(`${s.name} is ours`, 2); G.cash += 800; G.earned += 800; } }
+  if (J.type === `take`) { for (const s of J.sites) if (workSite(s, J.need, dt, true)) { J.lastHeld=s; snd.tune(`win`); say(`${s.name} is ours`, 2); G.cash += 800; G.earned += 800; } }
   else if (J.type === `free`) {
     J.t -= dt; late(60, `They are getting ready to move our people. Hurry!`);
     for (const s of J.sites) if (workSite(s, 2.6, dt, false)) { for (const u of s.men) u.captive = false; snd.tune(`pickup`); say(`${s.men.map((u) => u.name).join(` and `)} back in the fight`, 2.4); }
@@ -10435,23 +10492,22 @@ function missionWon() {
   }
   if (w.after) radio(w.after);
   if (G.wave < WAVES.length) radio(`Next: ${WAVES[G.wave].name}. ${WAVES[G.wave].sub}`);
-  G.call = 1.6;
+  G.call = 1.6;bank();
 }
 function failMission(why) {
   if (G.outcome || G.failT > 0) return false;
   G.why = why; G.lives--; G.fails++;
   if (G.lives < 0) { G.lives = 0; loseWar(why); return false; }
-  G.failT = 4.2; G.phase = `failed`; G.queue.length = G.motor.length = 0;
+  bank();G.failT = 4.2; G.phase = `failed`; G.queue.length = G.motor.length = 0;
   card(`Mission failed`, why, G.lives ? `One medevac spent, ${G.lives} left. Trying again` : `That was the last medevac. Trying again`);
   snd.tune(`lose`);
   return false;
 }
-function loseWar(why) { G.why = why; G.outcome = `lose`; G.endT = 0; }
+function loseWar(why) { G.finishedTime=G.time;bank();G.why = why; G.outcome = `lose`; G.endT = 0; }
 function tickFail(dt) {
   if (!(G.failT > 0) || (G.failT -= dt) > 0) return;
   G.failT = 0;
-  const keep = { ...G.save, lives: G.lives, fails: G.fails, downs: G.downs, cash: Math.max(G.save.cash, 3000) };
-  G.save = keep; startWar(true);
+  bank(); G.save.lives=G.lives; startWar(true);
 }
 /* going down costs a medevac; with none left the war is lost */
 function goDown() {
@@ -10463,27 +10519,102 @@ function goDown() {
   radio(G.lives ? `We got you, Hunter. Patching you up.` : `That was our last medevac, Hunter. Do not go down again.`);
 }
 const BEDS = [[0, 104], [0, 58], [-24, 60], [24, 66], [0, 78], [-46, 90], [46, 90], [0, 130], [-30, 6], [30, 6]];
+function rescueSpot(){
+ const fallen=P.pos;
+ const held=J.type==='take'?J.sites.filter(s=>s.done):[];
+ const squad=pals.filter(u=>u!==P&&!u.veh&&!u.fly&&!u.captive&&alive(u));
+ const anchors=held.map(s=>[s,s===J.lastHeld?0:6]);
+ for(const u of squad)anchors.push([u.pos,3]);
+ // Keep a local fallback for a wiped squad or allies still far behind.
+ anchors.push([fallen,anchors.length?18:0]);
+ let best=null,cost=Infinity;
+ for(const [a,base] of anchors){
+  for(const rad of [2.7,5.2,8.6])for(let i=0;i<10;i++){
+   const x=a.x+rad*Math.sin(i*2.4),z=a.z+rad*Math.cos(i*2.4);
+   if(!openSpot(x,z)||floorAt(x,z,1)>.4)continue;
+   if(shots.some(s=>s.team===1&&s.type==='frag'&&hyp(x-s.pos.x,z-s.pos.z)<s.r+1))continue;
+   if(pals.some(u=>u!==P&&alive(u)&&hyp(x-u.pos.x,z-u.pos.z)<(u.veh?4:1.15)))continue;
+   let enemy=25;
+   for(const u of foes)if(!u.fly&&alive(u))enemy=Math.min(enemy,hyp(x-u.pos.x,z-u.pos.z));
+   if(enemy<3)continue;
+   const score=base+rad+.53*hyp(x-fallen.x,z-fallen.z)+2.5*Math.max(0,10-enemy);
+   if(score<cost){cost=score;best=[x,z]}
+  }
+ }
+ if(best)return best;
+ const beds=BEDS.filter(([x,z])=>openSpot(x,z));
+ const score=([x,z])=>hyp(x-fallen.x,z-fallen.z)+40*Number(foes.some(f=>alive(f)&&hyp(x-f.pos.x,z-f.pos.z)<12));
+ return beds.sort((a,b)=>score(a)-score(b))[0]||clearSpot(fallen.x,fallen.z);
+}
 function tickDown(dt) {
   if (!(G.down > 0)) return;
   G.fallen += dt;
   if ((G.down -= dt) > 0) return;
   G.down = 0; G.fallen = 0;
-  const w = jobWays().find((q) => !q.go), g = w || { x: P.pos.x, z: P.pos.z };
-  let b = BEDS[0], bs = 1e9;
-  for (const [x, z] of BEDS) { let s = hyp(x - g.x, z - g.z); for (const f of foes) if (hyp(f.pos.x - x, f.pos.z - z) < 24) s += 40; if (!openSpot(x, z)) s += 15; if (s < bs) { bs = s; b = [x, z]; } }
-  const [x, z] = clearSpot(...b);
+  const ways=jobWays().filter(q=>!q.go),g=ways[0]||{x:P.pos.x,z:P.pos.z};
+  const [x,z]=rescueSpot();
+  G.fragDodge=0;P.floor=0;
   P.pos.set(x, 0, z); P.vx = P.vz = P.vy = 0; P.hp = P.armor = 100; P.shield = 4; P.yaw = Math.atan2(g.x - x, -(g.z - z)); P.pitch = 0;
   resupply(false); say(`Back in the fight`, 1.8); snd.tune(`pickup`);
 }
 
 function tickStill(u,dt){u.crouch=damp(u.crouch,1,7,dt);u.sp=u.flash=u.kickT=0;u.pitch=damp(u.pitch,.25,5,dt);}
-/* every politician is a different person: whoever got away turns up again in a later mission */
-function freeName() { const used = new Set(G.names); for (const u of units) if (u.kind === `rogue`) used.add(u.name); for (const o of G.queue) if (o.name) used.add(o.name); return ROGUE_NAMES.find((n) => !used.has(n)); }
-function missingRogues() { let n = 0; for (let i = 0; i < Math.min(G.wave - 1, WAVES.length); i++) n += WAVES[i].rogues.length; return Math.max(0, n - G.names.length - units.filter((u) => u.kind === `rogue` && !u.dead).length); }
-
 /* ---------- drawn every frame ---------- */
 const wayEl = [], wayV = V();
 for (let i = 0; i < 6; i++) { const e = document.createElement(`div`); e.className = `way`; e.hidden = true; e.innerHTML = `<b></b><span></span><i></i>`; $id(`markers`).append(e); wayEl.push(e); }
+const wayForward=V(),wayBoxes=[];
+function tagCovered(u){return wayBoxes.some(b=>b.unit===u.name)}
+function markerBearing(x,z){
+ const dx=x-cam.position.x,dz=z-cam.position.z;
+ // Positive on the right. Never perspective-divide a point behind the eye.
+ return Math.atan2(dx*(-wayForward.z)+dz*wayForward.x,dx*wayForward.x+dz*wayForward.z);
+}
+function placeWays(list){
+ const W=innerWidth,H=innerHeight,short=H<520,portrait=W<H;
+ const w=Math.min(138,Math.floor(W*.35)),h=short?31:39,gap=short?3:5,edge=w/2+9;
+ const top=Math.max(h/2+6,H*(short?.29:portrait?.28:.31));
+ const bot=Math.max(top,H*(short?.72:portrait?.65:.75));
+ wayBoxes.length=0;
+ cam.getWorldDirection(wayForward);
+ for(let i=0;i<wayEl.length;i++){
+  const e=wayEl[i],t=list[i];
+  e.hidden=!t;if(!t)continue;
+  const a=markerBearing(t.x,t.z),right=a>0,behind=Math.abs(a)>PI/2;
+  const d=hyp(t.x-P.pos.x,t.z-P.pos.z);
+  wayV.set(t.x,t.y,t.z).applyMatrix4(cam.matrixWorldInverse);
+  const rear=behind||wayV.z>=-.09;
+  if(!rear)wayV.applyMatrix4(cam.projectionMatrix);
+  const side=rear||Math.abs(wayV.x)>1;
+  const px=side?(right?W:0):(1+wayV.x)*W*.5,py=side?H*.45:(1-wayV.y)*H*.5;
+  const x0=clamp(px,edge,W-edge),y0=clamp(py-h*.76,top,bot);
+  let x=x0,y=y0,loss=Infinity;
+  // Nearest free label slot. Keep a displaced label pointing at the original pixel.
+  const trySlot=(u,v)=>{
+   if(u<edge||u>W-edge||v<top||v>bot)return;
+   if(wayBoxes.some(b=>Math.abs(u-b.x)<w+gap&&Math.abs(v-b.y)<h+gap))return;
+   let score=Math.abs(u-x0)*1.6+Math.abs(v-y0);
+   if(Math.abs(u-W*.5)<w*.5+17&&Math.abs(v-H*.5)<h*.5+18)score+=150;
+   if(score<loss){loss=score;x=u;y=v}
+  };
+  trySlot(x0,y0);
+  if(loss)for(const u of [x0,edge,W-edge,W*.5]){
+   for(let v=top;v<=bot;v+=h+gap)trySlot(u,v);
+  }
+  if(!Number.isFinite(loss))for(let v=h*.5+4;v<=H-h*.5;v+=h+gap){
+   trySlot(edge,v);trySlot(W-edge,v);
+  }
+  wayBoxes.push({x,y,unit:t.name});
+  const angle=side?(right?-PI/2:PI/2):Math.atan2(x-px,py-y);
+  const mx=-Math.sin(angle),my=Math.cos(angle);
+  const len=Math.min((w*.5+2)/Math.max(.001,Math.abs(mx)),(h*.5+2)/Math.max(.001,Math.abs(my)));
+  e.className='way navPin'+(t.go?' go':t.bad?' bad':'');
+  e.style.cssText='width:'+w+'px;height:'+h+'px;transform:translate3d('+Math.round(x-w/2)+'px,'+Math.round(y-h/2)+'px,0);opacity:'+(!side&&d<7&&!t.go?.62:1);
+  e.children[2].style.transform='translate(-50%,-50%) translate('+mx*len+'px,'+my*len+'px) rotate('+angle+'rad)';
+  setText2(e.children[0],t.name);
+  const turn=side?(rear?'Behind · ':'')+(right?'R ':'L ')+Math.round(Math.abs(a)*180/PI)+'°  ·  ':'';
+  setText2(e.children[1],turn+Math.round(d)+' m');
+ }
+}
 function drawJob() {
   const on = G.mode === `play` && !G.outcome;
   siteFx.forEach((f, i) => {
@@ -10494,18 +10625,7 @@ function drawJob() {
     f.ring.position.set(s.x, 0.02, s.z); f.ring.scale.set(r, 1, r); f.ring.rotation.y = G.time * 0.25; f.ring.material.color.setRGB(c[0], c[1], c[2]);
     f.beam.position.set(s.x, 13, s.z); f.beam.scale.set(r * 0.97, 1, r * 0.97); f.beam.material.color.setRGB(c[0] * k, c[1] * k, c[2] * k);
   });
-  const l = on ? jobWays() : [], W = innerWidth, H = innerHeight, mx = Math.min(86, W * 0.16), top = H * (H < 560 ? 0.3 : 0.37), bot = H * 0.62, side = [0, 0];
-  wayEl.forEach((e, i) => {
-    const w = l[i]; if (e.hidden !== !w) e.hidden = !w; if (!w) return;
-    const d = hyp(w.x - P.pos.x, w.z - P.pos.z);
-    wayV.set(w.x, w.y, w.z).project(cam);
-    let x = ((wayV.x + 1) * W) / 2, y = ((1 - wayV.y) * H) / 2; const back = wayV.z > 1, a = angDiff(P.yaw, Math.atan2(w.x - P.pos.x, -(w.z - P.pos.z))), off = back || x < mx || x > W - mx;
-    if (off) { x = a > 0 ? W - mx : mx; y = H * (H < 560 ? 0.27 : 0.42) + (side[+(a > 0)]++) * (H < 560 ? 33 : 44); } else y = clamp(y, top, bot);
-    e.className = `way` + (w.go ? ` go` : w.bad ? ` bad` : ``) + (off ? (a > 0 ? ` right` : ` left`) : ``);
-    e.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`;
-    setText2(e.children[0], w.name); setText2(e.children[1], `${Math.round(d)} m`);
-    e.style.opacity = !off && d < 7 && !w.go ? 0.35 : 1;
-  });
+  placeWays(on?jobWays():[]);
   if (hudN % 4 === 0) {
     const [a, b, p] = jobLine(), q = $id(`goal`);
     setText2(q.children[0], a); setText2(q.children[1], b); q.children[2].firstChild.style.width = clamp(p, 0, 1) * 100 + `%`; q.children[2].hidden = !p;
@@ -10551,20 +10671,31 @@ function briefing(){
  splash.hidden=false;
  $id('still').src=stills[G.wave];
  setText('sceneNo','MISSION  '+String(G.wave).padStart(2,'0')+'   /   15');
- setText('sceneTitle',w.name);
+ setText('sceneTitle',missionName(G.wave));
  setText('sceneTask',G.wave===1?(COARSE?((IN.floating?'Drag on the left to move. ':'Use the left stick to move. ')+'Swipe on the right to aim. '+(IN.auto?'Guns fire automatically. ':'Hold Fire to shoot. ')+'Walk to the green stack.'):'Keep shooting to knock the cash loose. Walk to the green stack to get our addresses back.'):w.sub+(w.rogues.length===1?' • Collect the marked file':''));
+ if(J.type==='boss'&&J.stage===2)setText('sceneTask','Master key saved · Hold the relay at the Capitol flagpole');
+ else if(w.rogues.length&&G.names.length>priorFiles(G.wave)){
+  const n=G.names.length-priorFiles(G.wave);
+  setText('sceneTask',J.type==='hunt'?n+' of 3 files saved · Recover the remaining files':(G.wave===1?'Clear Capitol Street':w.sub)+' · File already saved');
+ }
  document.body.classList.add('briefing');
 }
 function endBrief(){
  briefT=0;splash.hidden=true;document.body.classList.remove('briefing');
  last=performance.now();
 }
+for(let i=1;i<=WAVES.length;i++){
+ const opt=document.createElement('option');
+ opt.value=String(i);opt.textContent=String(i).padStart(2,'0')+'  ·  '+missionName(i);
+ $id('fileIndex').append(opt);
+}
+$id('fileIndex').onchange=e=>openFiles(Number(e.target.value)-1);
 function openFiles(n){
  selectedFile=(n+15)%15;
  const w=WAVES[selectedFile];
  $id('bookImage').src=stills[selectedFile+1];
  setText('bookNo','MISSION  '+String(selectedFile+1).padStart(2,'0')+'   /   15');
- setText('bookTitle',w.name);
+ setText('bookTitle',missionName(selectedFile+1));$id('fileIndex').selectedIndex=selectedFile;
  setText('bookStory',fieldNotes[selectedFile]);
  setText('bookTask',w.win);
  book.hidden=false;
@@ -10577,6 +10708,7 @@ $id('closeBook').onclick=closeFiles;
 splash.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();endBrief()});
 window.addEventListener('keydown',e=>{
  if(!book.hidden){
+    if(e.target===$id('fileIndex')&&e.code!=='Escape'){e.stopImmediatePropagation();return}
    e.stopImmediatePropagation();if(e.code==='ArrowRight')openFiles(selectedFile+1);if(e.code==='ArrowLeft')openFiles(selectedFile-1);if(e.code==='Escape')closeFiles();return;
  }
  if(briefT>0&&['Enter','Space','Escape'].includes(e.code)){e.preventDefault();e.stopImmediatePropagation();endBrief();}
@@ -10588,7 +10720,8 @@ function updateArchive(win){
  if(win)$id('endView').src=stills[16];
  if(e.hidden)return;
  const names=G.names.map(name=>archiveNames[name==='The Chairman'?11:ROGUE_NAMES.indexOf(name)]);
- setText('ledgerTotal','Files recovered   '+names.length+' / 12');
+ setText('ledgerTotal','Files   '+names.length+' / 12');
+ const balance=document.createElement('span');balance.textContent='Cash  '+usd(G.cash);$id('ledgerTotal').append(balance);
  setText('ledgerText',names.join('  ·  ')||'Walk to a green stack to collect your first file.');
 }
 
@@ -10602,20 +10735,26 @@ function dropInput() {
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, `0`)}`;
 function openMenu(kind = `pause`) {
   if (G.mode !== `ready` && !playing()) return;
+  if(playing() && !G.outcome)bank();
   endBrief(); wasMode = G.mode; setMode(kind); dropInput(); snd.hush(kind === `pause`);
   const win = kind === `win`, end = win || kind === `lose`;
   bountySheet(); updateArchive(win);
   $id(`options`).hidden = end; $id(`bounties`).hidden = !end && wasMode === `ready`;
   $id(`stars`).innerHTML = win ? stars().map((q) => `<span class="${q ? `` : `no`}">★</span>`).join(` `) : `★ ★ ★`;
-  $id(`heading`).textContent = win ? `Information restored` : end ? (G.wave > WAVES.length ? `Overtime over` : `The war is lost`) : wasMode === `ready` ? `Settings` : `Paused`;
+  $id(`heading`).textContent = win ? `Information restored` : end ? (G.wave > WAVES.length ? `Overtime over` : `Mission failed`) : wasMode === `ready` ? `Settings` : `Paused`;
   const d = $id(`description`);
   if (end) {
     const best = Math.max(G.earned, +(store.get(`ph_archive_best`) || 0));
     store.set(`ph_archive_best`, best);
-    d.innerHTML = (win ? `All 12 files are back with their owners.<br><span class="grade">★ Files returned &nbsp; ${stars()[1] ? `★` : `☆`} Collect 100 stacks (${G.stacks}) &nbsp; ${stars()[2] ? `★` : `☆`} Go down 3 times or less (${G.downs + G.fails})</span>` : `${G.why}. ${G.wave > WAVES.length ? `` : `Mission ${G.wave}: ${waveDef().name}.`}`) + `<span class="stat"><span>Your kills <b>${G.kills}</b></span><span>Reserves’ kills <b>${G.squadKills}</b></span><span>Politicians <b>${G.rogues}/12</b></span><span>Stacks collected <b>${G.stacks}</b></span><span>Best streak <b>${G.best}</b></span><span>Accuracy <b>${G.shots ? Math.round((G.hits / G.shots) * 100) : 0}%</b></span><span>Time <b>${clock(G.time)}</b></span></span>`;
-  } else d.textContent = wasMode === `ready` ? `Get our information back. Defeat the file carriers, pick up their green stacks and return all 12 files at the Capitol. You lose if you fall or fail a mission with no medevacs left.` : G.wave > WAVES.length ? waveDef().name : `Mission ${G.wave} of ${WAVES.length}: ${waveDef().name}`;
+    d.innerHTML = (win ? `All 12 files are back with their owners.<br><span class="grade">★ Files returned &nbsp; ${stars()[1] ? `★` : `☆`} Collect 100 stacks (${G.stacks}) &nbsp; ${stars()[2] ? `★` : `☆`} Go down 3 times or less (${G.downs + G.fails})</span>` : `${G.why}. ${G.wave > WAVES.length ? `` : `Mission ${G.wave}: ${missionName(G.wave)}.`}`) + `<span class="stat"><span>Your kills <b>${G.kills}</b></span><span>Reserves’ kills <b>${G.squadKills}</b></span><span>Politicians <b>${G.rogues}/12</b></span><span>Stacks collected <b>${G.stacks}</b></span><span>Best streak <b>${G.best}</b></span><span>Accuracy <b>${G.shots ? Math.round((G.hits / G.shots) * 100) : 0}%</b></span><span>${win?"Campaign":"Mission"} time <b>${clock(win?G.time:(G.finishedTime??G.time)-G.missionAt)}</b></span></span>`;
+  } else d.textContent = wasMode === `ready` ? `Get our information back. Defeat the file carriers, pick up their green stacks and return all 12 files at the Capitol. You lose if you fall or fail a mission with no medevacs left.` : G.wave > WAVES.length ? waveDef().name : `Mission ${G.wave} of ${WAVES.length}: ${missionName(G.wave)}`;
   if (!end && wasMode !== `ready` && waveDef().win) d.innerHTML += `<br><b class="how">Win:</b> ${waveDef().win} ${waveDef().lose ? `<b class="how bad">Fail:</b> ${waveDef().lose} ` : ``}<br>Failing or going down costs a medevac. You have ${G.lives}. With none left, the war is lost.`;
-  $id(`resume`).textContent = win ? `Keep fighting` : end ? (G.wave > WAVES.length ? `New war` : `Retry act ${actOf(savedAct()?.wave || 1) + 1}`) : wasMode === `ready` ? `Back` : `Back to the war`;
+  $id('resume').textContent=win?'Keep fighting':end?'Retry Mission':wasMode==='ready'?'Back':'Resume';
+  const act=savedAct(),reset=$id('actReset');
+  reset.hidden=kind!=='lose'||G.wave>WAVES.length||!act||actOf(act.wave)!==actOf(G.wave);
+  if(!reset.hidden)reset.textContent='Restart Act '+(actOf(act.wave)+1);
+  $id('quitMenu').hidden=end||wasMode==='ready';
+  $id('overlay').querySelector('section').scrollTop=0;
   $id(`restart`).textContent = end ? `Main menu` : `Restart war`;
   $id(`restart`).hidden = wasMode === `ready`;
   $id(`overlay`).hidden = false;
@@ -10642,24 +10781,50 @@ function go(fresh, again) {
 }
 function menuMain() {
   if (G.mode === `win`) { G.outcome = null; G.over = false; G.fallen = 0; G.slow = 1; G.phase = `break`; G.breakT = 5; G.call = 1; P.hp = P.armor = 100; clearJob(); resupply(true); go(false); say(`Overtime`, 2); }
-  else if (G.mode === `lose`) { const a = savedAct(); if (G.wave > WAVES.length || !a) go(true); else { G.save = a; go(true, true); } }
+  else if(G.mode==='lose')resumeMission(G.save);
   else if (wasMode === `ready`) { setMode(`ready`); $id(`overlay`).hidden = true; }
   else go(false);
 }
-function savedAct() { try { const a = JSON.parse(store.get(`ph_archive_act`) || `null`); return a && a.v === 4 && a.wave >= 1 && a.wave <= G.wave ? a : null; } catch { return null; } }
+function savedAct() { try { const a = JSON.parse(store.get(`ph_archive_act`) || `null`); return validSave(a)&&a.wave<=G.wave?a:null; } catch { return null; } }
 function toTitle() { $id(`overlay`).hidden = true; titleScene(); setMode(`ready`); showBest(); showSaved(); }
 /* the last wave you reached is kept on this device, so closing the page does not cost you the war */
 function showSaved() {
   let s = null;
   try { s = JSON.parse(store.get(`ph_archive_save`) || `null`); } catch {}
-  const ok = s && s.v === 4 && Array.isArray(s.names) && s.names.length === (s.wave>15?12:WAVES.slice(0,s.wave-1).reduce((a,w)=>a+w.rogues.length,0)) && s.wave > 1 && s.wave < 500 && Number.isFinite(s.cash) && s.claims, e = $id(`again`);
+  const ok=validSave(s),e=$id('again');
   e.hidden = !ok;
-  if (ok) { e.textContent = s.wave > WAVES.length ? `Continue overtime ${s.wave - WAVES.length}` : `Continue mission ${s.wave}: ${WAVES[s.wave - 1].name}`; e.onclick = () => { G.save = s; go(true, true); }; }
+  if (ok) { e.textContent = s.wave > WAVES.length ? `Continue overtime ${s.wave - WAVES.length}` : `Continue mission ${s.wave}: ${missionName(s.wave)}`; e.onclick = () => { resumeMission(s); }; }
 }
 function showBest() { const b = +(store.get(`ph_archive_best`) || 0), e = $id(`best`); const n = +(store.get(`ph_archive_stars`) || 0); e.hidden = !b; e.textContent = `Best haul ${usd(b)}` + (n ? `  •  War won ${`★`.repeat(n)}` : ``); }
-$id(`start`).onclick = () => go(true);
+const resetDialog=$id('confirmReset');
+let pendingReset=null;
+function confirmRestart(title,note,action){
+ if(resetDialog.open)return;
+ pendingReset=action;
+ setText('resetTitle',title+'?');setText('resetNote',note);setText('resetOK',title);
+ resetDialog.showModal();$id('resetCancel').focus();
+}
+$id('resetCancel').onclick=()=>{pendingReset=null;resetDialog.close()};
+resetDialog.oncancel=()=>{pendingReset=null};
+$id('resetOK').onclick=()=>{const run=pendingReset;pendingReset=null;resetDialog.close();if(run)run()};
+function resumeMission(s){
+ if(!validSave(s)){toTitle();return}
+ G.save=s;go(true,true);
+}
+function newCampaign(){
+ if(G.mode==='ready'&&$id('again').hidden){go(true);return}
+ confirmRestart('Restart war','This replaces your saved campaign, including cash and files. Start over at Mission 1?',()=>go(true));
+}
+$id('start').onclick=newCampaign;
+$id('quitMenu').onclick=()=>{if(G.mode==='pause'&&wasMode==='play'){bank();toTitle()}};
+$id('actReset').onclick=()=>{
+ const a=savedAct();
+ if(G.mode!=='lose'||!a||actOf(a.wave)!==actOf(G.wave))return;
+ confirmRestart('Restart Act '+(actOf(a.wave)+1),'Return to Mission '+a.wave+' with '+usd(a.cash)+' and '+a.names.length+'/12 files. Progress since the act began will be lost.',()=>resumeMission(a));
+};
+
 $id(`resume`).onclick = menuMain;
-$id(`restart`).onclick = () => { if (G.mode === `pause`) go(true); else toTitle(); };
+$id('restart').onclick=()=>G.mode==='pause'?newCampaign():toTitle();
 $id(`pause`).onclick = () => openMenu();
 
 function applySound() {
@@ -10740,9 +10905,10 @@ document.addEventListener(`pointerlockchange`, () => { if (document.pointerLockE
 window.addEventListener(`blur`, () => playing() && !G.outcome && openMenu());
 document.addEventListener(`visibilitychange`, () => { if (document.hidden && playing()) { G.outcome ? dropInput() : openMenu(); } });
 window.addEventListener(`keydown`, (e) => {
+  if(resetDialog.open)return;
   if (e.code === `KeyM` && !e.repeat) $id(`sound`).click();
   if (e.code === `Escape` || e.code === `KeyP`) { if (e.repeat) return; if (playing()) { if (!G.outcome) openMenu(); } else if (G.mode === `pause`) menuMain(); return; }
-  if (!playing()) { if (G.mode === `ready` && e.code === `Enter` && e.target === document.body) go(true); return; }
+  if (!playing()) { if (G.mode === `ready` && e.code === `Enter` && e.target === document.body) newCampaign(); return; }
   if ([`ArrowUp`, `ArrowDown`, `ArrowRight`, `ArrowLeft`, `Space`, `Tab`].includes(e.code)) e.preventDefault();
   IN.keys.add(e.code);
   if (e.repeat) return;
@@ -10750,7 +10916,13 @@ window.addEventListener(`keydown`, (e) => {
   else if (/^Digit[1-8]$/.test(e.code)) selectGun(e.code.slice(5) - 1);
 });
 window.addEventListener(`keyup`, (e) => IN.keys.delete(e.code));
-function jump() { if (playing() && P.pos.y <= P.floor + 0.02) P.vy = 5.9; }
+function jump(){
+ if(playing()&&P.hp>0&&!G.outcome&&P.pos.y<=P.floor+.02&&P.vy<=0){
+  P.vy=5.9;
+  // A jump lasts 0.74 seconds. Only a hostile thrown frag checks this window.
+  G.fragDodge=G.time+.75;
+ }
+}
 let wheelT = 0;
 window.addEventListener(`wheel`, (e) => { if (!playing()) return; const t = performance.now(); if (t - wheelT < 70 || !e.deltaY) return; wheelT = t; selectGun((G.slot + (e.deltaY > 0 ? 1 : GUNS.length - 1)) % GUNS.length); }, { passive: true });
 canvas.addEventListener(`contextmenu`, (e) => e.preventDefault());
@@ -10846,7 +11018,10 @@ firePad.addEventListener('pointerdown',e=>{
   grab(firePad,fireId);IN.trigger=IN.tap=true;firePad.classList.add('held');
 });
 const press=(id,fn)=>$id(id).addEventListener('pointerdown',e=>{
-  e.preventDefault();e.stopPropagation();if(!canTouch())return;
+  e.preventDefault();e.stopPropagation();if(!canTouch()){
+   if(id==='calls' && e.target.closest('button')?.dataset.call==='drone')requestDrone();
+   return;
+  }
   if(id!=='support')toggleSupport(false);fn(e);
 });
 press('support',()=>toggleSupport(!IN.support));
@@ -10858,6 +11033,7 @@ press('zoom',()=>{
 press('arsenal',e=>{
   const b=e.target.closest('button');if(b)selectGun(+b.dataset.gun);
 });
+$id('droneBtn').addEventListener('click',e=>{if(e.detail===0)requestDrone()});
 press('calls',e=>{
   const b=e.target.closest('button');
   if(b)b.dataset.call==='frag' ? throwFrag() : b.dataset.call==='drone' ? requestDrone() : callIn(b.dataset.call);
@@ -11530,6 +11706,47 @@ body:not([data-mode=play]) #lockLabel{display:none}
  #hud #ammo .weapon{display:none}
 }
 
+/* Campaign navigation and safe exits */
+#missionActions{display:flex;flex-flow:row wrap;align-items:center;justify-content:center;gap:6px 10px;margin:12px auto 0;max-width:100%;flex-shrink:0}
+#missionActions button,#confirmReset button{font:700 clamp(15px,1.15rem,20px)/1.1 var(--title);letter-spacing:.045em;padding:9px 14px;min-height:42px;white-space:nowrap;border:1px solid #738497;border-radius:5px;background:#14283d;color:#f5faff}
+#overlay #missionActions #resume{height:auto;min-width:0;margin:0;background:var(--gold);color:#0c1828;font-size:clamp(17px,1.3rem,23px);border-color:var(--gold)}
+#overlay #missionActions #restart{margin:0}
+body[data-mode=pause] #missionActions #restart,#missionActions #actReset{color:#ffb7a8;background:transparent;border-color:transparent;font-size:15px;order:4}
+#missionActions button:focus-visible,#confirmReset button:focus-visible{outline:2px solid #80ffe1;outline-offset:2px}
+#confirmReset{max-width:min(380px,92vw);text-align:center;margin:auto;background:#0c1b2e;border:1px solid #55798e;border-top:4px solid var(--gold);border-radius:8px;color:#fff;padding:22px 18px;font:600 17px/1.36 Barlow,sans-serif}
+#confirmReset h3{font:800 26px/1.1 var(--title);color:var(--gold);text-transform:uppercase}
+#confirmReset p{margin:12px 0 19px;text-transform:none}
+#confirmReset::backdrop{background:#020a18d9}
+#confirmReset #resetOK{color:#ffcec3;border-color:#bc6961;margin-left:8px}
+#fileIndex{display:block;width:100%;margin:8px auto 12px;padding:7px 9px;min-height:37px;background:#132942;color:white;border:1px solid #527181;border-radius:4px;font:700 16px var(--title);text-transform:uppercase}
+#fileIndex option{color:white;background:#132942}
+#fragAlert,#droneNote{position:absolute;left:50%;transform:translate(-50%,-50%);text-align:center;z-index:12;pointer-events:none;max-width:85vw;border-radius:5px;box-shadow:0 2px 8px #0005;padding:6px 12px;font:italic 800 clamp(15px,2.2vh,22px)/1.08 var(--title);text-transform:uppercase}
+#fragAlert{top:39%;background:#c71524;color:white;white-space:nowrap}
+#droneNote{top:57%;background:#082538f5;color:#88ffda;border:1px solid #6bc4b1;width:max-content}
+body:not([data-mode=play]) :is(#fragAlert,#droneNote){display:none}
+#markers .navPin{background:#071626c9;border:1px solid #cedaea40;border-radius:5px;align-content:center;will-change:transform;font:700 15px/1.04 var(--title);color:var(--gold)}
+#markers .navPin.go{color:#77ffc1}
+#markers .navPin.bad{color:#ffa697}
+#markers .navPin b{display:block;color:inherit;max-width:100%;padding:0 4px;box-sizing:border-box;min-width:0;text-overflow:ellipsis;overflow:hidden}
+#markers .navPin span{color:#fff;font-size:13px;letter-spacing:.01em}
+#markers .navPin i{position:absolute;left:50%;top:50%;margin:0;border:6px solid transparent;border-top:8px solid currentColor;border-bottom:0;filter:drop-shadow(0 1px 1px #001)}
+@media(max-height:519px){#markers .navPin{font-size:13px}#markers .navPin span{font-size:12px}}
+@media(pointer:coarse){
+ #overlay[data-panel=hands] section:has(#options:not([hidden])){overflow-y:auto}
+ #overlay[data-panel=hands] #missionActions{flex-wrap:nowrap;margin-top:6px}
+ #overlay[data-panel=game] #missionActions{order:0}
+ #missionActions button{padding:7px 9px}
+}
+@media(pointer:coarse) and (orientation:landscape){
+ #overlay[data-panel=hands] #missionActions{grid-column:2;grid-row:6/8;align-self:center;flex-direction:column;margin:auto;gap:4px}
+ #overlay[data-panel=hands] #defaults{grid-row:5;align-self:end}
+ #overlay[data-panel=hands] #touchGuide{grid-row:2/5;font-size:12px}
+ #overlay[data-panel=hands] #missionActions button{min-height:34px;padding:5px 9px}
+}
+#overlay:not([data-panel=hands]) #missionActions{position:sticky;bottom:0;z-index:2;background:#0c192bf7;box-shadow:0 0 0 6px #0c192bf7;padding-top:5px;border-top:1px solid #536373}
+#overlay #ledgerTotal{display:flex;flex-wrap:wrap;justify-content:space-between;gap:3px}
+#markers .navPin span{font-size:clamp(11px,3.4vw,13px)}
+@media(max-height:519px){#markers .navPin span{font-size:12px}}
 </style>
 </head>
 <body data-mode="ready">
@@ -11589,8 +11806,10 @@ body:not([data-mode=play]) #lockLabel{display:none}
   <div id="award" aria-live="polite"></div>
   <div id="streak"></div>
   <div id="notify" aria-live="polite"></div>
+  <div id="fragAlert" role="alert" hidden>Grenade! Jump</div>
+  <div id="droneNote" role="status" hidden></div>
   <div id="warn" aria-live="assertive"></div>
-  <div id="reloading"><span></span><div><i></i></div></div>
+  <div id="reloading" hidden><span></span><div><i></i></div></div>
   <div id="radio" aria-live="polite"><svg viewBox="0 0 24 24"><path d="M6 1h2v6h9a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1zm3 9v3h6v-3zm0 6v2h2v-2zm4 0v2h2v-2zm-4 3v2h2v-2zm4 0v2h2v-2z" fill-rule="evenodd"/></svg><p><b>RESERVE HQ</b><span id="radioText"></span></p></div>
   <div id="card"><small></small><strong></strong><span></span></div>
   <div id="welcome">
@@ -11631,7 +11850,7 @@ body:not([data-mode=play]) #lockLabel{display:none}
   <div id="fileCard">
     <img id="bookImage" alt="Mission location">
     <button id="closeBook" aria-label="Close mission files">×</button>
-    <div id="fileBody"><small id="bookNo"></small>
+    <div id="fileBody"><small id="bookNo"></small><select id="fileIndex" aria-label="Browse mission files"></select>
     <h3 id="bookTitle"></h3><p id="bookStory"></p><p id="bookTask"></p>
     <div id="paging"><button id="prevFile">‹ &nbsp; Previous</button><button id="nextFile">Next &nbsp; ›</button></div></div>
   </div></div>
@@ -11667,11 +11886,17 @@ body:not([data-mode=play]) #lockLabel{display:none}
       <p id="touchGuide" class="touchHelp mobileSetting"></p>
       <button id="defaults" class="mobileSetting touchOnly">Reset controls</button>
     </div>
-    <button id="resume" class="action">Resume</button>
-    <button id="restart">Restart war</button>
+    <div id="missionActions"><button id="resume" class="action">Resume</button>
+      <button id="quitMenu" hidden>Quit to Menu</button>
+      <button id="actReset" hidden></button>
+    <button id="restart">Restart war</button></div>
   </section>
 </div>
 
+<dialog id="confirmReset" aria-labelledby="resetTitle" aria-describedby="resetNote">
+<h3 id="resetTitle"></h3><p id="resetNote"></p>
+<button id="resetCancel" autofocus>Cancel</button><button id="resetOK">Restart</button>
+</dialog>
 <a id="ph-back" href="https://digitaldollarstore.org/arcade/inside.html" style="position:fixed;left:12px;bottom:12px;z-index:99999;display:inline-block;background:rgba(10,14,24,.82);color:#fff;font:700 15px/1 system-ui,sans-serif;padding:11px 16px;border-radius:999px;border:2px solid rgba(255,255,255,.55);text-decoration:none;-webkit-tap-highlight-color:transparent">&#8592; BACK</a>
 <script>
 (function(){
