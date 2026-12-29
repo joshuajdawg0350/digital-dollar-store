@@ -1,5 +1,5 @@
 // This generation is activated only after all resources have been checked.
-const V="hustle-city-ops-79b705f9b0ca",DIGEST={
+const V="hustle-city-ops-47dd4571c017",DIGEST={
  "app.webmanifest": "1970c43ca1d5217585fd77fb72f47f10f43c2ba29b5498fba4f7758c36f3a475",
  "arena.js": "bbf1fe2bc37d098d7e83dff0086285f0c7d6035a359990b07de582ca47596817",
  "art/arena.bin": "5d9eb0685984fcd5084c9fdddfcfad6a7a495a8d2b9b8de57d5a349014b006aa",
@@ -58,13 +58,13 @@ const V="hustle-city-ops-79b705f9b0ca",DIGEST={
  "contact.js": "a04490d8e4e8643dfa0e1cf1148a9dabe5b2823971bbb7eb5aa75acc1a9f2a96",
  "crew.js": "28ddd2e6c4f99091a04751b46ce6a75ff0eecde5745b4c54859ffa20c15d9913",
  "fx.js": "0b9c13600f4714517586061e1350eae68e281b41a493a5e6b0e79d50642b9f08",
- "index.html": "6328ebc381cc2359a41b3e735c24054e175ee56ce4dc85f0ba7ed16237357456",
+ "index.html": "bacd95768a61854b9e768aa29fb0aa7f0e14689bd7eff48340caddd211be7354",
  "load.js": "f95ffd3d0c49bb41273e47318b1b9a48df310ad027df11336b5426d2fc647742",
  "maps.js": "557d3d85737eb632f61f85e2a21b9f2949dfe481d555984346e1d13d00341d71",
  "meet.js": "b2941e7bb373943f49a16a177f63ccd9e62472f17ad47c9f2dd81ce666701188",
  "menu.js": "b73b5e418dfcc712dec51bb96b3759477a0230a34951b3cf92195b2fc1a07e19",
  "net.js": "f984083d1fc89156873ef429524b33e8c734768f5474ef0f569586a56aeea594",
- "play.js": "f86feace62f8a418236e41954801ffcaffa8fd71420dfdb330f467d9f859846d",
+ "play.js": "fb689060efa5fb7a00db73bcf16f38736a6a8204e079a3c3e8b7f4d069a5692e",
  "props.js": "3c359d71b8e8b7ebd4bf1ffd431ecb5cb78852448c8e18f74002606610abb308",
  "screen.css": "7ed8f0685969c473c30c780590aee351ae17f5471e1ae910d1f268138a67b832",
  "snd/CREDITS.txt": "5ac3601809b70e60a80bcd0f6156704ea445fca8dfe342306214a485e33512db",

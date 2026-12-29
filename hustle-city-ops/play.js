@@ -160,6 +160,8 @@ function sightAt(v,p,x,y){
  return Math.hypot(x-a.x-u*dx,y-a.y-u*dy)<=a.r+(b.r-a.r)*u
 }
 function touchLayout(){
+ // Resizing cancels fingers, but a completed aim tap belongs to the operator.
+ const aimed=new Set(zones.filter((z,i)=>taps[i]?.aim).map(z=>z.v.p));
  for(const p of locals)p.sightRoom=null;
  const parent=$('touch');parent.innerHTML='';zones.length=0;fingers.clear();
  if(!live||!(touchDevice()||firstTouch||location.hash==='#touch'))return;
@@ -198,7 +200,7 @@ function touchLayout(){
   buttons.support.setAttribute('aria-expanded','false');
   buttons.fire.insertAdjacentHTML('beforeend','<b class="autotag">AUTO</b>');
   buttons.fire.querySelector('b').hidden=!config.autoFire;
-  zones[i]={div,v,u,s,left,top,rad,stick,nub,buttons,port};taps[i]=fresh();
+  zones[i]={div,v,u,s,left,top,rad,stick,nub,buttons,port};taps[i]=fresh();taps[i].aim=aimed.has(p)&&!p.dead&&!p.away;
   div.addEventListener('pointerdown',e=>{
    if(paused||!live||p.dead)return;
    e.preventDefault();const tx=e.clientX-v.x,ty=e.clientY-v.y,t=taps[i];
