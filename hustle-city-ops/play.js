@@ -66,7 +66,7 @@ function clear(){
 clear();
 function look(i,dx,dy,factor){
  const p=locals[i],t=taps[i];if(!p||p.dead||paused||!live)return;
- const speed=(Ops.weapon(p).zoom>=2.3?.26:.5)*config.adsSpeed*.01;
+ const speed=(Ops.weapon(p).zoom>=2.3?.26:.5)*config.adsSpeed*.01*Ops.weapon(p).zoom/Visual.api.magnification(p);
  const s=config.sens*.01*factor*(1+p.ads*(speed-1));
  const shift=Math.hypot(dx,dy)*s;
  if(shift>.0001){t.pull+=shift;if(t.pull>.033||shift>.023){t.lock=t.focus=null;t.dwell=0;t.auto=false;t.pull=0;t.wait=.29}}
@@ -84,7 +84,7 @@ function track(i,p,t,c,dt){
  if(t.born!==p.born||t.slot!==p.slot){t.born=p.born;t.slot=p.slot;t.lock=t.focus=null;t.dwell=0}
  t.wait=Math.max(0,t.wait-dt);t.pull=Math.max(0,t.pull-.055*dt);
  if(t.wait){t.lock=t.focus=null;t.dwell=0;return}
- const zoom=1+(w.zoom-1)*p.ads, focal=(v.w/v.h<.84?v.h*.563:Math.max(v.h*.724,v.w*.468))*zoom;
+ const zoom=1+(Visual.api.magnification(p)-1)*p.ads, focal=(v.w/v.h<.84?v.h*.563:Math.max(v.h*.724,v.w*.468))*zoom;
  const hf=Math.atan(.5*v.w/focal)*.96,vf=Math.atan(.5*v.h/focal)*.96;
  const lock=config.lockOn,auto=touch?config.autoFire:config.mouseFire;
  const help=config.assist,limit=(touch?.107:t.device==='pad'?.065:.01732)*(1-p.ads*(w.zoom>2.3?.65:.28));
@@ -243,6 +243,7 @@ function keydown(e){
  if(!live||paused||e.ctrlKey||e.metaKey||e.target.tagName==='INPUT')return;
  e.preventDefault();keys.add(k);if(e.repeat)return;
  if(['Digit1','Digit2'].includes(k)&&locals[0].slot!==Number(k.slice(-1))-1)actions[0].swap=true;
+ if(k==='KeyB'){Visual.api.changePower(locals[0]);return}
  if(k==='KeyX'){actions[0].swap=true;return}
  if(k==='KeyE'){actions[0].skill=true;return}
  if(k==='KeyM'&&locals.length===1){config.sound=!config.sound;drawCards();return}
@@ -338,6 +339,12 @@ function buildHud(){
   const p=locals[i],w=v.w,h=v.h,port=w<h,touch=!!zones[i],s=Math.min(1.34,port?w/397:Math.min(w/795,h/418));
   const root=el('div','view'+(port?' port':'')+(touch?' touch':'')+(locals.length>1?' shared':''),hudRoot);root.style.cssText=`left:${v.x}px;top:${v.y}px;width:${w}px;height:${h}px;--s:${s};--op:${p.op.color};--l:${v.il}px;--r:${v.ir}px;--t:${v.it}px;--b:${v.ib}px`;
   const H={index:i,root,v,p,s,port,touch,tags:[],feed:[],mapN:0};
+  const zoom=H.zoom=el('button','',touch?zones[i].div:root);
+  zoom.type='button';zoom.hidden=true;zoom.setAttribute('aria-label','Change scope magnification');
+  const radius=.415*Math.min(w,h);
+  zoom.style.cssText='position:absolute;display:none;top:'+Math.round(h/2-radius*.66)+'px;left:'+Math.round(w/2+radius*.82)+'px;transform:translate(-50%,-50%);width:auto;min-width:48px;height:38px;padding:0 9px;pointer-events:auto;touch-action:none;z-index:5;background:#07121ced;color:#f9d184;border:1px solid #c4d9e36b;border-radius:6px;font:700 16px Ops,sans-serif;letter-spacing:.04em';
+  zoom.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(live&&!paused)Visual.api.changePower(p)});
+  zoom.addEventListener('click',e=>{if(e.detail===0&&live&&!paused)Visual.api.changePower(p)});
   const map=el('div','map',root),ms=Math.round(Math.min(port?94:116,h*.24/s)*s);map.style.width=map.style.height=ms+'px';H.map=el('canvas','',map);H.map.width=H.map.height=Math.round(ms*reticleDpr);H.ms=ms;
   const me=el('div','me',root);if(touch)me.style.width=ms+'px';H.hpN=el('b','',me);el('span','',me,p.op.name);H.hp=el('i','',el('div','hp',me));if(touch)me.style.top=`calc(var(--t) + ${10*s+ms+3*s}px)`;
   const sc=el('div','scores',root);if(port)sc.style.left=`calc(var(--l) + ${ms+20*s}px)`;H.cells=[];if(match.city)sc.remove();else{H.cells=sidesOf(match,p).map(t=>{const c=el('div','cell'+(t.own?' own':'')+(t.wide?' wide':''),sc);c.style.setProperty('--c',t.color);el('span','',c,t.name);const n=el('b','',c),f=el('i','',c,flagIco);return{c,n,f,t}});if(H.cells.length===2)sc.classList.add('two');H.goal=el('div','goal',sc)}
@@ -408,6 +415,9 @@ function taskHud(H,g,p,Y){
  const code=typeof Net!=='undefined'&&Net.code&&Y.t<9999&&match.players.slice(0,4).some(o=>o.away)?Net.code:'';show_(H.code,!!code);if(code)put(H.code,'Room '+code)
 }
 function drawHud(H,g,p,c){
+ const showPower=!!c.lens&&c.lens.opacity>.82;
+ if(H.zoom.hidden===showPower){H.zoom.hidden=!showPower;H.zoom.style.display=showPower?'block':'none'}
+ if(showPower)put(H.zoom,Visual.api.magnification(p)+'×'+(!H.touch&&H.index===0?'  B':''));
  const{s,v,root}=H,w=v.w,h=v.h,Y=g.city,home=!Y&&g.flag.owner===p,mate=!Y&&!home&&g.flag.owner&&!Ops.rival(p,g.flag.owner),goal=Y?City.goal(g,p):home?Ops.home(g,p):g.flag,gun=Ops.weapon(p);
  if(p.renew==null||p.renew<g.time||p.lastOwner!==g.flag.owner||p.renew>g.time+1){p.renew=g.time+.34;p.lastOwner=g.flag.owner;if(Y){const up=goal&&goal.crew&&goal.y>1.6?City.vantage(p,goal):null,t=up?[up.x,up.z]:goal&&!goal.soft&&!Ops.gone(p)?City.tidy(goal.x,goal.z,.4):null;p.route=t&&!(goal.y>5)&&Math.hypot(t[0]-p.x,t[1]-p.z)>1.4?Ops.routeFast(p,{x:t[0],z:t[1]}):null}else p.route=Ops.route(p,goal)}
  if(H.nextMap==null||g.time>=H.nextMap||H.nextMap-g.time>.08){drawMap(H,g,p);H.nextMap=g.time+.06}drawReticle(H,g,p,c);

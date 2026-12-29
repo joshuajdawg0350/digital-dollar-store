@@ -5,6 +5,7 @@
 const Visual=(()=>{
 const {actors,boxes,bases,panes,place,TAU,clamp,gunY,weapon,wrap}=Ops;
 let gl,cv,ready=false,loading=null,A={},fbo={},U={},world,signs,glass,quadV,frameU,camera=null,tierNow=-1,lost=false;
+const glLimits={scope:0,viewport:0};
 const F=new Float32Array(136),stats={draws:0,tris:0};
 const hooks={cast:[],solid:[],soft:[],prep:[],init:[],mirror:[]}; // crew.js and fx.js plug in here
 const tierSet=[
@@ -82,13 +83,15 @@ float penumbra(highp sampler2DShadow mapD, vec3 q,float size){
 #endif
 }
 float moonlit(vec3 p,vec3 n){
- float slope=1.-abs(dot(moon.xyz,n));
- vec3 q=(SM*vec4(p+n*(.012+.047*slope),1.)).xyz*.5+.5;
+ float slope=1.-clamp(abs(dot(moon.xyz,n)),0.,1.);
+ vec3 q=(SM*vec4(p,1.)).xyz*.5+.5;
+ vec3 bias=(mat3(SM)*n)*(.5*68.*(.16+.86*slope));
+ bias.z-=.105+.19*slope;
  if(any(lessThan(q,vec3(.003)))||any(greaterThan(q,vec3(.997))))return 1.;
  // Keep fine contact detail on moving bodies using the smaller kernel.
- float s=penumbra(uSh,q-vec3(0.,0.,.00019+.00018*slope),float(SMSIZE));
+ float s=penumbra(uSh,q+bias/float(SMSIZE),float(SMSIZE));
  if(s<.001)return 0.;
- vec3 r=q-vec3(0.,0.,.00026+.00032*slope);
+ vec3 r=q+bias/float(DMSIZE);
 #if MOONTAPS>1
  vec2 e=vec2(.69/float(DMSIZE),0.);
  float t=.25*(texture(uShD,r+vec3(e+e.yx,0.))+texture(uShD,r+vec3(e-e.yx,0.))+
@@ -106,7 +109,7 @@ vec3 diffuseLight(float nl,float tissue){
  vec3 width=vec3(.42,.205,.105);
  vec3 diffuse=max(vec3(0.),nl+width)/((1.+width)*(1.+width));
  float through=pow(max(-nl,0.),3.)*mix(.018,.34,max(0.,tissue-1.));
- return mix(vec3(lambert),diffuse,.58)+vec3(1.,.21,.078)*through;
+ return mix(vec3(lambert),mix(vec3(lambert),diffuse,.58)+vec3(1.,.21,.078)*through,min(tissue,1.));
 }
 float occ(vec4 a,float r,float s){float o=step(a.x+.03,r)*smoothstep(-.012,.012,a.y-s);float b=step(a.z+.03,r)*smoothstep(-.012,.012,a.w-s);return 1.-max(o,b);}
 float polar(int i,vec3 p,vec3 d){float row=Lc[i].w;if(row<0.)return 1.;vec2 h=-d.xz;float r=max(length(h),.02),a=atan(h.x,h.y)*81.4873309+512.;int k=int(a);float f=fract(a),s=(p.y-Lp[i].y)/r;
@@ -118,7 +121,7 @@ void live(vec3 p,vec3 n,vec3 V,float ro,inout vec3 E,inout vec3 S,float tissue){
 #endif
  }
 #if SEARCH
- if(beamP.w>0.){vec3 d=beamP.xyz-p;float r=length(d);vec3 l=d/r;float c=-dot(l,beamD.xyz),e=smoothstep(beamD.w,beamD.w+.0045,c);if(e>0.){float nl=dot(n,l);if(nl>0.||tissue>0.){vec4 q=BM*vec4(p+n*.05,1.);q.xyz/=q.w;q.xyz=q.xyz*.5+.5;float s=texture(uShB,vec3(q.xy,q.z-.00012));vec3 k=beamC.rgb*(beamP.w*e*s);E+=k*diffuseLight(nl,tissue);k*=max(0.,nl);
+ if(beamP.w>0.){vec3 d=beamP.xyz-p;float r=length(d);vec3 l=d/r;float c=-dot(l,beamD.xyz),e=smoothstep(beamD.w,beamD.w+.0045,c);if(e>0.){float nl=dot(n,l);if(nl>0.||tissue>0.){vec4 q=BM*vec4(p+n*.05,1.);q.xyz/=q.w;q.xyz=q.xyz*.5+.5;float s=penumbra(uShB,vec3(q.xy,q.z-.00008),768.);vec3 k=beamC.rgb*(beamP.w*e*s);E+=k*diffuseLight(nl,tissue);k*=max(0.,nl);
 #if SPEC
   S+=k*min(ggx(max(dot(n,normalize(l+V)),0.),max(ro,.14)),10.)*.25;
 #endif
@@ -148,7 +151,7 @@ void main(){vec3 p=aP.xyz*.00390625;vec3 n=vec3(aN,1.-abs(aN.x)-abs(aN.y));if(n.
  vPane=vec3(float((bits>>1)&1),float((bits>>2)&1),(bits&8)!=0?1.+float(bits>>4)/16.:0.);
  vW=p;vN=n;vL=aL;vC=aC;vS=aS;gl_Position=VP*vec4(p,1.);}`;
 const worldFS=`${FRAME}in vec2 vCover;in vec3 vPane;in vec3 vW;in vec3 vN;in vec3 vT;in vec2 vL;in vec4 vC;in vec2 vS;out vec4 o;
-uniform sampler2DArray uAlb,uRel;uniform sampler2D uLm,uLd,uPaint,uWet,uRefl;uniform samplerCube uEnv;
+uniform sampler2D uPool;uniform sampler2DArray uAlb,uRel;uniform sampler2D uLm,uLd,uPaint,uWet,uRefl;uniform samplerCube uEnv;
 ${TONE}
 #if LITE==0
 ${LIGHT}
@@ -198,7 +201,26 @@ void main(){
 #endif
  float metal=layer>4.5&&layer<7.5||layer>10.5&&layer<13.5?1.:0.;
 #if GROUND
- float pud=smoothstep(.5,.72,wet+(ro-.75)*.35-pv*.06-fl*.7),damp=(1.-fl)*mix(.55,1.,wet);al*=mix(1.,.58,damp*.8);ro=mix(mix(ro,.42,damp*.75),.05,pud);n=normalize(mix(n,vec3(0.,1.,0.),pud*.94));metal=0.;
+ float pud=smoothstep(.50,.72,wet+(ro-.75)*.14-pv*.065)*(1.-fl);
+ float damp=(1.-fl)*mix(.38,1.,wet);
+ al*=mix(1.,.58,damp*.8);ro=mix(mix(ro,.42,damp*.75),.064,pud);metal=0.;
+ // The same wave field bends the reflected ray and focuses the transmitted light.
+ // World coordinates keep the phase identical across cameras and split screens.
+ float dist=length(cam.xyz-vW),nearPool=1.-smoothstep(5.,17.,dist);
+ float flux=0.;vec2 ripple=vec2(0.);
+ if(pud*nearPool>.002){
+  vec2 flow=g*.49+vec2(.027,-.017)*cam.w;
+  vec3 wave=textureGrad(uPool,flow,.49*gx,.49*gy).xyz;
+  ripple=wave.xy-.5;flux=wave.z*(255./96.)-1.;
+#if NORMAL
+  mat2 turn=mat2(.8,.6,-.6,.8);
+  vec3 wave2=textureGrad(uPool,turn*g*.77-vec2(.016,.034)*cam.w,turn*gx*.77,turn*gy*.77).xyz;
+  ripple+=.56*(wave2.xy-.5)*turn;
+  flux=.74*flux+.52*(wave2.z*(255./96.)-1.);
+#endif
+ }
+ vec3 poolNormal=normalize(vec3(ripple.x*.046*nearPool,1.,ripple.y*.046*nearPool));
+ n=normalize(mix(n,poolNormal,pud*.975));
 #endif
  float em=vC.a;
 #if FACADE
@@ -224,20 +246,6 @@ void main(){
  E*=mix(1.,clamp((g1+.12)/(g0+.12),.25,1.9),clamp(k*1.1,0.,1.));
 #endif
  vec3 S=vec3(0.);
-#if GROUND && NORMAL
- // Short, intersecting capillary waves. Use their slopes for the reflection
- // and the same surface's curvature to focus light onto the pavement below.
- float water=pud*pud*(1.-smoothstep(.035,.142,max(length(gx),length(gy))))*(1.-surface.g);
- float focus=0.;
- if(water>.005){
-  vec3 phase=vec3(dot(g,vec2(11.,3.)),dot(g,vec2(-4.,14.)),dot(g,vec2(7.,-8.)))+cam.w*vec3(1.43,-1.8,.88);
-  vec3 slopes=cos(phase);
-  n=normalize(n+water*vec3(dot(slopes,vec3(.010,-.004,.007)),0.,dot(slopes,vec3(.003,.014,-.008))));
-  vec3 h=sin(phase);
-  float xx=dot(h,vec3(.19,.022,.095)),zz=dot(h,vec3(.014,.32,.116)),xz=dot(h,vec3(.05,-.092,-.1));
-  focus=water*clamp(1./max(.36,(1.+xx)*(1.+zz)-xz*xz)-1.,-.45,1.4);
- }
-#endif
 #if LITE==0
  float nv=clamp(dot(n,V),.02,1.);
  vec3 f0=mix(vec3(.04),clamp(al*1.6,0.,.7),metal*.55);
@@ -255,9 +263,7 @@ void main(){
 #endif
  }
  live(vW,n,V,ro*ro,E,S);
-#if GROUND && NORMAL
- E*=1.+.34*focus*smoothstep(.04,.3,dot(E,vec3(.24,.67,.09)));
-#endif
+
  // Keep specular energy out of diffuse. The high mip is the district's sky and bounced light.
  vec3 c=al*E*(1.-.56*metal);
 #if SPEC && !GROUND
@@ -265,21 +271,27 @@ void main(){
 #endif
  float fr=pow(1.-nv,5.);
 #if GROUND
+ // Damp asphalt scatters the reflected light. Water uses an air/water F0 of .020.
+ vec3 ray=reflect(-V,n);
+ vec3 rf=envAt(ray,mix(4.,1.,pud))*clamp(dot(lm,vec3(.5)),.15,1.);
 #if MIRROR
- // Project the perturbed world normal onto this camera's axes, including roll.
- vec2 su=(gl_FragCoord.xy-view.xy)*view.zw;float far=length(cam.xyz-vW);
- vec3 slope=vec3(n.x,0.,n.z);
- vec2 offset=(VP*vec4(slope,0.)).xy*mix(.041,.19,pud)*min(1.,5./max(far,.1));
- vec2 margin=min(su,1.-su);
- float edge=smoothstep(.002,.052,min(margin.x,margin.y));
- vec2 ur=clamp(su+offset*edge,.001,.999);
- float bl=mix(2.7,.16,pud)+.6*smoothstep(10.,28.,far);
- vec3 rf=textureLod(uRefl,ur,bl).rgb;rf=rf/max(1.-rf,.025);
-#else
- vec3 rf=envAt(reflect(-V,n),mix(4.,1.,pud))*clamp(dot(lm,vec3(.5)),.15,1.);
+ vec2 center=(gl_FragCoord.xy-view.xy)*view.zw;
+ vec4 proj=VP*vec4(ray*vec3(1.,-1.,1.),0.);
+ vec2 shift=clamp((proj.xy/max(proj.w,.2)*.5+.5)-center,vec2(-.043),vec2(.043));
+ vec2 su=center+shift*mix(.31,.58,pud)*min(1.,7./max(dist,.1));
+ float lod=mix(2.65,.18,pud)+.55*(1.-nearPool);
+ vec2 edge=min(su,1.-su);
+ float valid=smoothstep(.001,.043,min(edge.x,edge.y))*smoothstep(.06,.28,proj.w);
+ vec3 plane=textureLod(uRefl,clamp(su,.002,.998),lod).rgb;
+ plane=plane/max(1.-plane,.035);
+ rf=mix(rf,plane,valid);
 #endif
- float kr=mix((.035+.42*fr)*damp,.0204+.9796*fr,pud)*(1.-surface.g*.86);
- c=mix(c*(1.-pud*.21),rf,kr);
+ float waterF=.020+.980*pow(1.-clamp(dot(poolNormal,V),0.,1.),5.);
+ float kr=mix((.033+.31*fr)*damp,waterF,pud);
+ // Redistribute incident light only on the submerged pavement. No emissive pattern.
+ float focus=clamp(flux*1.52,-.22,.55)*pud*pud*nearPool*(1.-surface.g);
+ c*=vec3(1.)+focus*vec3(.84,.96,1.);
+ c=mix(c*(1.-.22*pud),min(rf,vec3(12.)),kr)*(1.-surface.g*.82);
 #else
 #if SPEC
  if(gloss>.01){vec3 rr=envAt(reflect(-V,n),1.+ro*5.);float lum=clamp(dot(lm,vec3(.45))+.06,.0,1.2);c+=rr*lum*(f0+(max(vec3(1.-ro),f0)-f0)*fr)*((1.-ro*.6)*.9*gloss);}
@@ -427,7 +439,7 @@ in vec2 v;out vec4 o;uniform sampler2D uT;uniform vec2 uP;void main(){vec3 a=tex
 const blurFS=`in vec2 v;out vec4 o;uniform sampler2D uT;uniform vec2 uP;void main(){vec3 c=texture(uT,v).rgb*.227;c+=(texture(uT,v+uP*1.385).rgb+texture(uT,v-uP*1.385).rgb)*.316;c+=(texture(uT,v+uP*3.23).rgb+texture(uT,v-uP*3.23).rgb)*.0703;o=vec4(c,1.);}`;
 const copyFS=`in vec2 v;out vec4 o;uniform sampler2D uT;uniform vec2 uP;void main(){o=.25*(texture(uT,v+uP*vec2(-1.,-1.))+texture(uT,v+uP*vec2(1.,-1.))+texture(uT,v+uP*vec2(-1.,1.))+texture(uT,v+uP));}`;
 const postFS=`in vec2 v;out vec4 o;uniform sampler2D uT,uB,uB2;uniform vec2 uP;uniform vec4 uFx;uniform vec4 uView;
-uniform vec2 uBlur;
+uniform vec2 uBlur,uCrop;uniform float uClarity;
 vec2 safeUV(vec2 p){return clamp(p,uView.xy+.51*uP,uView.xy+uView.zw-.51*uP);}
 #if SSR
 uniform highp sampler2D uDepth;uniform vec3 uProj,uUp,uAxisX,uAxisZ;
@@ -464,7 +476,7 @@ vec3 screenReflection(vec3 color,vec2 p,float mask){
    if(gap>t-prev+.12)break;
    float weight=(1.-smoothstep(.04,t-prev+.14,gap))*smoothstep(.01,.09,border)*(1.-smoothstep(6.,10.,t*(pane?.364:1.)));
    vec3 refl=textureLod(uT,safeUV(at),0.).rgb;
-   return mix(color,refl,.34*mask*weight);
+   return mix(color,refl,(pane?.34:.105)*mask*weight);
   }
   prev=t;
  }
@@ -472,7 +484,10 @@ vec3 screenReflection(vec3 color,vec2 p,float mask){
 }
 #endif
 float lu(vec3 c){return dot(c,vec3(.299,.587,.114));}
-void main(){vec2 p=safeUV(v);vec4 sample0=texture(uT,p);vec3 m=sample0.rgb;
+void main(){
+ vec2 mapped=(v-.5)*uCrop+.5;
+ if(any(lessThan(mapped,vec2(0.)))||any(greaterThan(mapped,vec2(1.)))){o=vec4(.005,.009,.014,1.);return;}
+ vec2 p=safeUV(mapped);vec4 sample0=texture(uT,p);vec3 m=sample0.rgb;
  // edge smoothing on the scaled picture, with a light sharpen in flat areas
  vec3 a=texture(uT,safeUV(p+uP*vec2(-.75,-.75))).rgb,b=texture(uT,safeUV(p+uP*vec2(.75,-.75))).rgb,c=texture(uT,safeUV(p+uP*vec2(-.75,.75))).rgb,d=texture(uT,safeUV(p+uP*vec2(.75,.75))).rgb;
  float la=lu(a),lb=lu(b),lc=lu(c),ld=lu(d),lm=lu(m),lo=min(lm,min(min(la,lb),min(lc,ld))),hi=max(lm,max(max(la,lb),max(lc,ld)));
@@ -487,6 +502,14 @@ void main(){vec2 p=safeUV(v);vec4 sample0=texture(uT,p);vec3 m=sample0.rgb;
 #if SSR
  m=screenReflection(m,p,1.-sample0.a);
 #endif
+ // Local contrast is bounded by the aperture's neighbourhood. Keep wires
+ // and silhouettes clear without ringing against the night sky.
+ if(uClarity>0.){
+  vec3 base=.25*(a+b+c+d);
+  vec3 detail=clamp(sample0.rgb-base,vec3(-.065),vec3(.065));
+  m=mix(m,sample0.rgb,.29*uClarity)+detail*(.32*uClarity);
+  m=clamp(m,0.,1.);
+ }
  // Limit the shutter to six pixels per side and protect the reticle and UI.
  float len=length(uBlur/uP);
  if(len>.7){
@@ -502,16 +525,20 @@ void main(){vec2 p=safeUV(v);vec4 sample0=texture(uT,p);vec3 m=sample0.rgb;
 #else
  vec3 gl=texture(uB,p).rgb*.55+texture(uB2,p).rgb*.75;
 #endif
- if(uView.z<.999||uView.w<.999)gl*=smoothstep(1.,21.,margin);m=1.-(1.-m)*(1.-min(gl*uFx.x,vec3(.92)));
+ if(uView.z<.999||uView.w<.999)gl*=smoothstep(1.,21.,margin);m=1.-(1.-m)*(1.-min(gl*uFx.x*(1.-.44*uClarity),vec3(.92)));
  vec2 q=(p-uView.xy)/uView.zw*2.-1.;float vg=dot(q,q);
  // grade: cool shadows, warm lights
  float l=lu(m);m=mix(m,m*vec3(.93,1.,1.09),(1.-smoothstep(0.,.5,l))*.55);m=mix(m,m*vec3(1.05,1.,.94),smoothstep(.35,1.,l)*.5);m=mix(vec3(l),m,1.08*uFx.z);
  m*=1.-.2*smoothstep(.35,1.9,vg);m=mix(m,vec3(m.r*.75+.12,m.g*.22,m.b*.22),clamp(uFx.y*smoothstep(.55,2.1,vg),0.,.72));m+=uFx.w;
- float n=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);m+=(n-.5)*.018;o=vec4(m,1.);}`;
+ // Stable interleaved dither at roughly one 8-bit step, independent of the frame clock.
+ float n=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));m+=(n-.5)*.005;o=vec4(m,1.);}`;
 const glassVS=`layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;${FRAME}out vec3 vW;out vec3 vN;void main(){vW=aP;vN=aN;gl_Position=VP*vec4(aP,1.);}`;
 const glassFS=`${FRAME}in vec3 vW;in vec3 vN;out vec4 o;uniform samplerCube uEnv;${TONE}${LIGHT}
-void main(){vec3 N=normalize(vN),V=normalize(cam.xyz-vW);if(dot(N,V)<0.)N=-N;float f=.045+.95*pow(1.-max(dot(N,V),0.),5.);vec3 r=reflect(-V,N);float w=sin(vW.x*9.+vW.y*3.)*.004;r=normalize(r+w);vec3 c=textureLod(uEnv,r,.6).rgb;c=c/max(1.02-c,.03);vec3 E=vec3(0.),S=vec3(0.);live(vW,N,V,.02,E,S);float ml=dot(N,moon.xyz);if(ml>0.)S+=moonC.rgb*moonlit(vW,N)*min(ggx(max(dot(N,normalize(moon.xyz+V)),0.),.03),20.)*.2;
- c=c*f*1.6+S*.5;c=haze(c,vW);float opacity=clamp(f*.9+.07,0.,1.);o=vec4(tone(c)*opacity,opacity);}`;
+void main(){vec3 N=normalize(vN),V=normalize(cam.xyz-vW);if(dot(N,V)<0.)N=-N;float f=.042+.958*pow(1.-clamp(dot(N,V),0.,1.),5.);vec3 r=reflect(-V,N);float w=sin(vW.x*9.+vW.y*3.)*.004;r=normalize(r+w);vec3 c=textureLod(uEnv,r,.6).rgb;c=c/max(1.02-c,.03);vec3 E=vec3(0.),S=vec3(0.);live(vW,N,V,.02,E,S);float ml=dot(N,moon.xyz);if(ml>0.)S+=moonC.rgb*moonlit(vW,N)*min(ggx(max(dot(N,normalize(moon.xyz+V)),0.),.03),20.)*.2;
+ // Premultiply exactly once. The transmitted view occupies the remaining coverage.
+ float opacity=.055+.945*f;
+ c=(c*f+S*(.04+.45*f))/opacity;
+ o=vec4(tone(haze(c,vW))*opacity,opacity);}`;
 // ------------------------------------------------------------------ GL helpers
 function prog(vs,fs,defs,name){
  const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const h=gl.createShader(t);gl.shaderSource(h,HEAD(defs)+s);gl.compileShader(h);gl.attachShader(p,h);p[t]=h}
@@ -524,7 +551,7 @@ function finish(P){ // checks are deferred so that the driver can compile in par
  for(const type of[gl.VERTEX_SHADER,gl.FRAGMENT_SHADER]){gl.detachShader(p,p[type]);gl.deleteShader(p[type]);delete p[type]}
  if(P.u.uTile)gl.uniform1fv(P.u.uTile,A.arena.head.tile);P.done=true;return P
 }
-const SLOT={uAlb:0,uRel:1,uLm:2,uLd:3,uSh:4,uShD:5,uShB:6,uPolar:7,uEnv:8,uPaint:9,uWet:10,uRefl:11,uSign:12,uSky:13,uMoon:14,uVapor:15,uDepth:12,uT:15,uB:14,uB2:13,uTex:12,uTex2:13};
+const SLOT={uAlb:0,uRel:1,uLm:2,uLd:3,uSh:4,uShD:5,uShB:6,uPolar:7,uEnv:8,uPaint:9,uWet:10,uRefl:11,uSign:12,uSky:13,uMoon:14,uVapor:15,uPool:15,uDepth:12,uT:15,uB:14,uB2:13,uTex:12,uTex2:13};
 function use(P){if(P.done)gl.useProgram(P.p);else finish(P);return P.u}
 function bind(slot,tex,target=gl.TEXTURE_2D){gl.activeTexture(gl.TEXTURE0+slot);gl.bindTexture(target,tex)}
 function tex(o){ // {w,h,f:[internal,format,type],data,min,mag,wrap,mip}
@@ -622,7 +649,57 @@ function paintRoad(n){ // red: white paint, green: yellow paint, blue: surface (
  x.globalCompositeOperation='multiply';for(let i=0;i<5200;i++){x.fillStyle=rn()<.5?'#6060ff':'#a0a0ff';x.fillRect(rn()*48-24,rn()*48-24,.03+rn()*.34,.02+rn()*.07)}for(let i=0;i<60;i++){x.strokeStyle='#8c8cff';x.lineWidth=.12+rn()*.16;x.beginPath();const h=rn()<.5,q=(rn()-.5)*6.6;x.moveTo(h?-24:q,h?q:-24);x.lineTo(h?24:q+rn()-.5,h?q+rn()-.5:24);x.stroke()}
  return c
 }
-function noiseField(n,f,oct,seed,tile=false){const o=new Float32Array(n*n);const g=(x,y)=>{if(tile){x%=f;y%=f}let h=(x*374761393+y*668265263+seed*1274126177)|0;h=Math.imul(h^h>>>13,1274126177);return((h^h>>>16)>>>0)/4294967296};let am=1,su=0;for(let k=0;k<oct;k++){for(let y=0;y<n;y++){const v=y/n*f,yi=v|0,b=v-yi,bb=b*b*(3-2*b);for(let x=0;x<n;x++){const u=x/n*f,xi=u|0,a=u-xi,aa=a*a*(3-2*a),q=g(xi,yi),w=g(xi+1,yi),e=g(xi,yi+1),r=g(xi+1,yi+1);o[y*n+x]+=am*(q+(w-q)*aa+(e-q)*bb+(q-w-e+r)*aa*bb)}}su+=am;am*=.5;f*=2}for(let i=0;i<o.length;i++)o[i]/=su;return o}
+// Seed each octave separately. The quintic kernel keeps slopes and curvature
+// continuous. Stop at Nyquist, including on the smaller equipment textures.
+function noiseField(n,f,oct,seed,tile=false,persistence=.5){
+ const out=new Float32Array(n*n),fade=x=>x*x*x*(10+x*(6*x-15));
+ let sum=0,amp=1;
+ for(let k=0;k<oct&&f<=n/2;k++,f*=2){
+  const side=f+1,grid=new Float32Array(side*side);
+  const salt=Math.imul(seed,1274126177)^Math.imul(k+1,0x9e3779b1);
+  for(let y=0;y<=f;y++)for(let x=0;x<=f;x++){
+   let h=Math.imul(tile?x%f:x,374761393)+Math.imul(tile?y%f:y,668265263)+salt|0;
+   h=Math.imul(h^h>>>13,1274126177);grid[y*side+x]=((h^h>>>16)>>>0)/4294967296;
+  }
+  const mix=new Float32Array(n),index=new Uint16Array(n);
+  for(let i=0;i<n;i++){const v=(i+.5)*f/n;index[i]=v|0;mix[i]=fade(v-index[i])}
+  for(let y=0;y<n;y++){
+   const j=side*index[y],t=mix[y];
+   for(let x=0;x<n;x++){
+    const i=j+index[x],u=mix[x],a=grid[i]+(grid[i+1]-grid[i])*u,b=grid[i+side]+(grid[i+side+1]-grid[i+side])*u;
+    out[y*n+x]+=amp*(a+t*(b-a));
+   }
+  }
+  sum+=amp;amp*=persistence
+ }
+ for(let i=0;i<out.length;i++)out[i]/=sum||1;
+ return out
+}
+// Refract a grid of vertical rays through periodic waves once at setup.
+// Store signed slope and receiver irradiance together for filtered moving water.
+function poolField(){
+ const n=192,N=n*n,depth=23,dx=new Float32Array(N),dz=new Float32Array(N);
+ const flux=new Float32Array(N),pixels=new Uint8Array(4*N);
+ const waves=[[6,3,.046,1.2],[-5,8,.041,.7],[4,-9,.029,.43],[9,7,.027,2.3],[12,-3,.018,.5],[-2,-14,.016,2.8],[13,11,.01,.38]];
+ for(const [u,v,s,phase]of waves){
+  const h=s/Math.hypot(u,v);
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+   const i=x+y*n,w=Math.cos((x*u+y*v)*TAU/n+phase)*h;dx[i]+=w*u;dz[i]+=w*v
+  }
+ }
+ for(let i=0;i<N;i++){
+  // Shallow-angle Snell refraction. Splat bilinearly across tile boundaries.
+  const t=depth*(1-1/1.333),x=n+i%n-dx[i]*t,y=n+Math.floor(i/n)-dz[i]*t;
+  const a=Math.floor(x),b=Math.floor(y),fx=x-a,fy=y-b,r=b%n*n,s=(b+1)%n*n,j=a%n,k=(a+1)%n;
+  flux[r+j]+=(1-fx)*(1-fy);flux[r+k]+=fx*(1-fy);flux[s+j]+=(1-fx)*fy;flux[s+k]+=fx*fy
+ }
+ for(let i=0;i<N;i++){
+  pixels[4*i]=clamp(Math.round(127.5+dx[i]*860),0,255);
+  pixels[4*i+1]=clamp(Math.round(127.5+dz[i]*860),0,255);
+  pixels[4*i+2]=clamp(Math.round(96*flux[i]),0,255);pixels[4*i+3]=255
+ }
+ return {w:n,h:n,data:pixels}
+}
 // ------------------------------------------------------------------ static geometry
 function buildWorld(){
  const{head:h,out:b}=A.arena;const make=(q,n,ix,st)=>{const s=st?24:20,buf=new ArrayBuffer(n*s),i16=new Int16Array(buf),i8=new Int8Array(buf),u8=new Uint8Array(buf),u16=new Uint16Array(buf);
@@ -685,21 +762,32 @@ async function travel(name){
 async function enter(){
  // Reuse the existing wetness fetch for the Blender contact term. No extra pass or sampler.
  const n=384,packed=new Uint8Array(n*n*2);
- if(!A.wetNoise){
-  const a=noiseField(n,9,4,3),b=noiseField(n,30,2,8);A.wetNoise=new Uint8Array(n*n);
-  for(let i=0;i<n*n;i++)A.wetNoise[i]=clamp((a[i]*1.5-.25)*.8+b[i]*.25,0,1)*255;
+ // Use the same map mask for surface shading, steps and impacts. The floor
+ // channel is kept separate from lane markings and the baked contact texture.
+ const road=paintRoad(2048),canvas=document.createElement('canvas');canvas.width=canvas.height=n;
+ const ctx=canvas.getContext('2d',{alpha:false});ctx.drawImage(road,0,0,n,n);
+ const surface=ctx.getImageData(0,0,n,n).data,seed=({springfield:3,harbor:37,garage:51,power:73,roof:95})[A.map]||3;
+ const a=noiseField(n,9,5,seed),b=noiseField(n,30,3,seed+5);
+ A.wetNoise=new Uint8Array(n*n);A.wetFloor=new Uint8Array(n*n);
+ for(let i=0;i<n*n;i++){
+  const blue=surface[4*i+2]/255,inside=blue>.22&&blue<.78;
+  const wet=inside?0:clamp(1.17*a[i]+.29*b[i]-.215,0,1);
+  A.wetNoise[i]=Math.round(wet*255);
+  A.wetFloor[i]=wet>(blue>=.78?.675:.61)?1:0
  }
  const ao=await Load.inflate(Uint8Array.from(atob(groundBake[A.map]),c=>c.charCodeAt(0)));
  if(ao.length!==n*n)throw Error('Ground lighting: '+A.map);
  for(let i=0;i<n*n;i++){packed[2*i]=A.wetNoise[i];packed[2*i+1]=ao[i]}
  U.wet=tex({w:n,h:n,f:[gl.RG8,gl.RG,gl.UNSIGNED_BYTE],data:packed,mip:true});
- U.lm=tex({src:A.light});U.ld=tex({src:A.glow});await rest();U.sign=tex({src:paintSigns(),flip:true,pre:false,mip:true,aniso:8});U.paint=tex({src:paintRoad(2048),mip:true,aniso:8,flip:false});await rest();
+ U.lm=tex({src:A.light});U.ld=tex({src:A.glow});await rest();U.sign=tex({src:paintSigns(),flip:true,pre:false,mip:true,aniso:8});U.paint=tex({src:road,mip:true,aniso:8,flip:false});await rest();
  buildWorld();await rest();mesh.init();A.indoor=!!place.roof;A.lamps=A.arena.head.lamps;A.cones=A.arena.head.cones;A.moon=A.arena.head.moon
 }
 function dropWorld(){for(const o of[world,signs,glass])if(o){gl.deleteVertexArray(o.vao);for(const b of o.buf||[])gl.deleteBuffer(b)}}
 async function setup(){
  gl=cv.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,powerPreference:'high-performance',preserveDrawingBuffer:false});
  if(!gl)throw Error('This browser needs WebGL 2. Open the game in Chrome or Safari with graphics acceleration on.');
+ glLimits.scope=Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),gl.getParameter(gl.MAX_TEXTURE_SIZE));
+ glLimits.viewport=Math.min(...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
  A.aniso=gl.getExtension('EXT_texture_filter_anisotropic');A.anisoMax=A.aniso?gl.getParameter(A.aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT):1;A.par=gl.getExtension('KHR_parallel_shader_compile');gl.getExtension('OES_texture_float_linear');
  frameU=gl.createBuffer();gl.bindBuffer(gl.UNIFORM_BUFFER,frameU);gl.bufferData(gl.UNIFORM_BUFFER,F.byteLength,gl.DYNAMIC_DRAW);gl.bindBufferBase(gl.UNIFORM_BUFFER,0,frameU);quadV=gl.createVertexArray();
  // material arrays: 4 x 4 sheet cut into 16 layers
@@ -707,6 +795,7 @@ async function setup(){
   for(let i=0;i<16;i++){x.drawImage(im,(i%4)*n,(i>>2)*n,n,n,0,0,n,n);gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,i,n,n,1,gl.RGBA,gl.UNSIGNED_BYTE,c)}gl.generateMipmap(gl.TEXTURE_2D_ARRAY);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_T,gl.REPEAT);return t};
  U.alb=sheet(A.matter,true);await rest();U.rel=sheet(A.relief,false);await rest();
  U.sky=tex({src:A.sky,wrap:gl.REPEAT,wrapT:gl.CLAMP_TO_EDGE,mip:true});
+ U.pool=tex({...poolField(),mip:true,wrap:gl.REPEAT});
  const clouds=noiseField(384,9,6,137,true);
  U.vapor=tex({w:384,h:384,f:[gl.R8,gl.RED,gl.UNSIGNED_BYTE],data:Uint8Array.from(clouds,x=>Math.round(x*255)),mip:true,wrap:gl.REPEAT});U.moon=tex({src:A.moonI});await rest();
 
@@ -738,9 +827,9 @@ function updateWorldPrograms(){
 }
 function bakeSun(){
  // moon camera: orthographic, covers the arena, sees casters far behind it
- const[r,u,f]=frameOf([-A.moon[0],-A.moon[1],-A.moon[2]]),V=look(A.moon[0]*70,A.moon[1]*70,A.moon[2]*70,r,u,f);let ex=0,ey=0;for(const x of[-24,24])for(const z of[-24,24])for(const y of[0,11]){ex=Math.max(ex,Math.abs(r[0]*x+r[1]*y+r[2]*z));ey=Math.max(ey,Math.abs(u[0]*x+u[1]*y+u[2]*z))}
- const n=2,fr=130,O=new Float32Array([1/ex,0,0,0,0,1/ey,0,0,0,0,2/(fr-n),0,0,0,-(fr+n)/(fr-n),1]);A.SM=mul(O,V);
- gl.bindFramebuffer(gl.FRAMEBUFFER,fbo.sun.f);gl.viewport(0,0,T.sm,T.sm);gl.disable(gl.SCISSOR_TEST);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.depthFunc(gl.LEQUAL);gl.clearDepth(1);gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.6,3);gl.disable(gl.CULL_FACE);const q=use(U.p.depth);gl.uniformMatrix4fv(q.uM,false,A.SM);gl.bindVertexArray(world.vao);for(const c2 of world.chunks)if(c2.k!=='ground'&&c2.k!=='outer')gl.drawElements(gl.TRIANGLES,c2.n,gl.UNSIGNED_INT,c2.s*4);
+ const[r,u,f]=frameOf([-A.moon[0],-A.moon[1],-A.moon[2]]),V=look(A.moon[0]*70,A.moon[1]*70,A.moon[2]*70,r,u,f);let ex=0,ey=0;for(const x of[-24,24])for(const z of[-24,24])for(const y of[0,12]){ex=Math.max(ex,Math.abs(r[0]*x+r[1]*y+r[2]*z));ey=Math.max(ey,Math.abs(u[0]*x+u[1]*y+u[2]*z))}
+ ex+=.85;ey+=.85;const n=2,fr=130,O=new Float32Array([1/ex,0,0,0,0,1/ey,0,0,0,0,2/(fr-n),0,0,0,-(fr+n)/(fr-n),1]);A.SM=mul(O,V);
+ gl.bindFramebuffer(gl.FRAMEBUFFER,fbo.sun.f);gl.viewport(0,0,T.sm,T.sm);gl.disable(gl.SCISSOR_TEST);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.depthFunc(gl.LEQUAL);gl.clearDepth(1);gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.3,3);gl.disable(gl.CULL_FACE);const q=use(U.p.depth);gl.uniformMatrix4fv(q.uM,false,A.SM);gl.bindVertexArray(world.vao);for(const c2 of world.chunks)if(c2.k!=='ground'&&c2.k!=='outer')gl.drawElements(gl.TRIANGLES,c2.n,gl.UNSIGNED_INT,c2.s*4);
  gl.disable(gl.POLYGON_OFFSET_FILL);gl.bindFramebuffer(gl.FRAMEBUFFER,null)
 }
 function binds(){bind(0,U.alb,gl.TEXTURE_2D_ARRAY);bind(1,U.rel,gl.TEXTURE_2D_ARRAY);bind(2,U.lm);bind(3,U.ld);bind(4,fbo.sun.t);bind(5,fbo.dyn.t);bind(6,fbo.beam.t);bind(7,U.polar);if(U.env)bind(8,U.env,gl.TEXTURE_CUBE_MAP);bind(9,U.paint);bind(10,U.wet);bind(12,U.sign);bind(13,U.sky);bind(14,U.moon);bind(15,U.vapor)}
@@ -768,10 +857,10 @@ function cull(m,maxD,c){ // frustum planes from the matrix
  vis.sort((a,b)=>a.d-b.d);return vis
 }
 // small parts (bolts, latches, brackets) are drawn only where they are big enough to see: a = big parts, b = without the tiniest, n = all
-const fine=k=>tierNow>1?k.n:tierNow?(k.d<22?k.n:k.b):k.d<7?k.n:k.d<20?k.b:k.a,rough=k=>k.d<8?k.b:k.a;
+const fine=k=>tierNow>1||camera?.scoped&&k.d<40?k.n:tierNow?(k.d<22?k.n:k.b):k.d<7?k.n:k.d<20?k.b:k.a,rough=k=>k.d<8?k.b:k.a;
 function drawChunks(l,f,much=fine){for(const k of l)if(f(k)){const n=much(k);gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_INT,k.s*4);stats.draws++;stats.tris+=n/3}}
 function sceneLite(VP,g,all){ // cheap picture for the wet ground and the surroundings map
- use(U.p.lite);gl.bindVertexArray(world.vao);const c=camera||{x:0,y:2,z:0};drawChunks(all?world.chunks:cull(VP,62,c),k=>all||k.k!=='ground'&&k.k!=='outer',all?k=>k.n:rough);
+ use(U.p.lite);gl.bindVertexArray(world.vao);const c=camera||{x:0,y:2,z:0};drawChunks(all?world.chunks:cull(VP,62,c),k=>all||k.k!=='ground'&&k.k!=='outer'&&k.hi[1]>.001,all?k=>k.n:rough);
  if(!all)gl.disable(gl.CULL_FACE);const q=use(U.p.skyLite);gl.uniformMatrix4fv(q.uInv,false,invert(VP));gl.uniform1f(q.uSkyA,skyA());gl.depthFunc(gl.LEQUAL);gl.bindVertexArray(quadV);gl.drawArrays(gl.TRIANGLES,0,3);
  if(!all)gl.enable(gl.CULL_FACE);use(U.p.signLite);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1.5,-3);gl.depthMask(false);gl.bindVertexArray(signs.vao);gl.drawElements(gl.TRIANGLES,signs.n,gl.UNSIGNED_INT,0);gl.disable(gl.POLYGON_OFFSET_FILL);gl.disable(gl.BLEND);gl.depthMask(true)
 }
@@ -795,8 +884,19 @@ function viewBox(v,w,h){
  return[x,h-bottom,r-x,bottom-top]
 }
 const reflectY=new Float32Array([1,0,0,0,0,-1,0,0,0,0,1,0,0,0,0,1]);
+// Each local player remembers their optical setting per weapon. No zoom
+// state is serialized, and the aim ray and weapon data remain unchanged.
+const powers={3:[3.6,6,10],5:[1.85,3,5],6:[2.35,4,8]},rings=new WeakMap();
+function magnification(p){
+ const w=weapon(p);return powers[w.i]?.[rings.get(p)?.[w.i]||0]??w.zoom
+}
+function changePower(p){
+ if(!p||p.dead||p.ads<.72)return;
+ const wi=weapon(p).i;if(!powers[wi])return;
+ const dial=rings.get(p)||{};dial[wi]=((dial[wi]||0)+1)%powers[wi].length;rings.set(p,dial)
+}
 function setView(p,v,g){
- const w=v.w,h=v.h,asp=w/h,W=weapon(p),z=1+(W.zoom-1)*p.ads;let focal=Math.max(h*.724,w*.468)*z;if(asp<.84)focal=h*.563*z;if(p.lens)focal=Math.max(h,w*.5)*p.lens;
+ const w=v.w,h=v.h,asp=w/h,W=weapon(p),z=1+(magnification(p)-1)*p.ads;let focal=Math.max(h*.724,w*.468)*z;if(asp<.84)focal=h*.563*z;if(p.lens)focal=Math.max(h,w*.5)*p.lens;
  const k=p.view||{},dead=p.dead>0;let x=p.x+(k.x||0),y=dead?(k.dy??.35):gunY(p)+(k.y||0),zz=p.z+(k.z||0),pitch=(dead?(k.dp??-.1):p.pitch)+(k.p||0),a=p.a+(k.a||0),roll=k.r||0;
  const ca=Math.cos(a),sa=Math.sin(a),cp=Math.cos(pitch),sp=Math.sin(pitch),f=[sa*cp,sp,ca*cp];let r=[ca,0,-sa],u=cross(f,r);if(roll){const c=Math.cos(roll),s=Math.sin(roll),r2=r.map((q,i)=>q*c+u[i]*s);u=u.map((q,i)=>q*c-r[i]*s);r=r2}
  const V=look(x,y,zz,r,u,f),n=.045,fr=260,P=new Float32Array([2*focal/w,0,0,0,0,2*focal/h,0,0,0,0,(fr+n)/(fr-n),1,0,0,-2*fr*n/(fr-n),0]);
@@ -812,17 +912,41 @@ function begin(g,views){ // once per frame, before the views
  lights.sort((a,b)=>b.I*b.r-a.I*a.r);const n=Math.min(lights.length,T.lights);let up=false;for(let i=0;i<n;i++){const l=lights[i];l.row=l.shadow?i:-1;if(l.shadow){polarRow(i,l,g);up=true}}
  if(up){bind(7,U.polar);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,512,n,gl.RGBA,gl.FLOAT,polarD,0)}
  // moving casters: moon and searchlight
- gl.disable(gl.SCISSOR_TEST);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.5,3);
+ gl.disable(gl.SCISSOR_TEST);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.15,3);
  gl.bindFramebuffer(gl.FRAMEBUFFER,fbo.dyn.f);gl.viewport(0,0,T.dm,T.dm);gl.clear(gl.DEPTH_BUFFER_BIT);for(const h of hooks.cast)h(A.SM,g);
  if(heli.on>0){gl.bindFramebuffer(gl.FRAMEBUFFER,fbo.beam.f);gl.viewport(0,0,768,768);gl.clear(gl.DEPTH_BUFFER_BIT);const q=use(U.p.depth);gl.uniformMatrix4fv(q.uM,false,heli.M);gl.bindVertexArray(world.vao);for(const c of world.chunks){if(c.sort||/^(city|far|tower|shaft)/.test(c.k))continue;const dx=c.cx-heli.tx,dz=c.cz-heli.tz;if(Math.hypot(dx,dz)<c.r+4.5)gl.drawElements(gl.TRIANGLES,c.b,gl.UNSIGNED_INT,c.s*4)}for(const h of hooks.cast)h(heli.M,g)}
  gl.disable(gl.POLYGON_OFFSET_FILL)
 }
+// At full eye relief, spend samples inside a square around the field stop.
+ // Render the actual scene once. The viewport is expanded around the same
+ // optical axis, so the HUD and world-space impacts still project identically.
+function lensTarget(c,v,p){
+ const M=fbo.main,w=weapon(p);
+ c.scoped=!p.hideGun&&!p.dead&&!!powers[w.i]&&p.ads>.72;
+ if(!c.scoped||hooks.solid.some(h=>h.transition?.(p))||p.ads<.94||p.swap>0||v.w!==innerWidth||v.h!==innerHeight)return M;
+ const native=.83*Math.min(cv.width,cv.height),minDim=Math.min(M.w,M.h);
+ const cap=[640,1024,1440,2048][tierNow];
+ const n=32*Math.ceil(Math.min(cap,Math.max(minDim*1.14,native*[1.09,1.2,1.36,1.53][tierNow]))/32);
+ if(n<minDim*.92||n<128)return M;
+ const sz=Math.min(n,glLimits.scope);
+ if(sz<128)return M;
+ const result=ensureTarget('optic',sz,sz,T.mirror?'sample':true);
+ if(!result.tested){
+  gl.bindFramebuffer(gl.FRAMEBUFFER,result.f);
+  result.ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;result.tested=true
+ }
+ if(!result.ok)return M;
+ const k=sz/(.88*Math.min(v.w,v.h)),width=Math.round(v.w*k/2)*2,height=Math.round(v.h*k/2)*2;
+ if(Math.max(width,height)>glLimits.viewport)return M;
+ c.crop=[width/sz,height/sz];c.box=[(sz-width)/2,(sz-height)/2,width,height];
+ return result
+}
 function render(g,p,v,scale){
- const c=camera=setView(p,v,g),M=fbo.main,box=c.box=viewBox(v,M.w,M.h),sr=p.id===0&&p.active>0?(5-p.active)*14:0;
+ const c=camera=setView(p,v,g),M=lensTarget(c,v,p),box=c.box??(c.box=viewBox(v,M.w,M.h)),sr=p.id===0&&p.active>0?(5-p.active)*14:0;
  v.camera=c;const beam=heli.on>0?heli:null;let R;
  // Render and filter only this view's reflection. Reuse the storage for equally sized views.
  if(T.mirror){
-  const w=Math.max(16,Math.ceil((v.w/innerWidth)*M.w/T.mirror)),h=Math.max(16,Math.ceil((v.h/innerHeight)*M.h/T.mirror));
+  const w=Math.max(16,Math.ceil((v.w/innerWidth)*fbo.main.w/T.mirror)),h=Math.max(16,Math.ceil((v.h/innerHeight)*fbo.main.h/T.mirror));
   const b=[0,0,w,h],m={...c,mirrored:true,y:-c.y,f:[c.f[0],-c.f[1],c.f[2]],VP:mul(c.VP,reflectY)};
   R=ensureTarget(v.w===innerWidth?'ref':'refSplit',w,h,true,{min:gl.LINEAR_MIPMAP_LINEAR});
   gl.bindFramebuffer(gl.FRAMEBUFFER,R.f);gl.viewport(...b);gl.disable(gl.SCISSOR_TEST);setFrame(m,b,g.time,0,beam);binds();
@@ -835,7 +959,7 @@ function render(g,p,v,scale){
  gl.clearColor(.01,.015,.03,1);gl.depthMask(true);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.BLEND);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);
  for(const h2 of hooks.solid)h2.first&&h2.first(c,g,p);
  for(const h2 of hooks.solid)h2.own&&h2.own(c,g,p);for(const h2 of hooks.solid)h2.draw&&h2.draw(c,g,p);binds();gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);gl.depthMask(true);gl.disable(gl.BLEND);
- cull(c.VP,1e9,c);use(U.p.world);gl.bindVertexArray(world.vao);drawChunks(vis,k=>k.k!=='ground');if(R)bind(11,R.t);use(U.p.ground);gl.bindVertexArray(world.vao);drawChunks(vis,k=>k.k==='ground');gl.disable(gl.CULL_FACE);
+ cull(c.VP,1e9,c);use(U.p.world);gl.bindVertexArray(world.vao);drawChunks(vis,k=>k.k!=='ground');if(R)bind(11,R.t);bind(15,U.pool);use(U.p.ground);gl.bindVertexArray(world.vao);drawChunks(vis,k=>k.k==='ground');bind(15,U.vapor);gl.disable(gl.CULL_FACE);
  {const q=use(U.p.sky);gl.uniformMatrix4fv(q.uInv,false,invert(c.VP));gl.uniform1f(q.uSkyA,skyA());gl.bindVertexArray(quadV);gl.drawArrays(gl.TRIANGLES,0,3)}
  gl.enable(gl.BLEND);gl.depthMask(false);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1.5,-3);use(U.p.sign);gl.bindVertexArray(signs.vao);gl.drawElements(gl.TRIANGLES,signs.n,gl.UNSIGNED_INT,0);gl.disable(gl.POLYGON_OFFSET_FILL);
  for(const h2 of hooks.soft)h2.under&&h2.under(c,g,p);
@@ -846,14 +970,23 @@ function render(g,p,v,scale){
 }
 function pass(P,t,to,px,py,k){const q=use(P);bind(15,t);gl.bindFramebuffer(gl.FRAMEBUFFER,to?to.f:null);if(to)gl.invalidateFramebuffer(gl.FRAMEBUFFER,[gl.COLOR_ATTACHMENT0]);gl.viewport(0,0,to?to.w:cv.width,to?to.h:cv.height);if(q.uP)gl.uniform2f(q.uP,px,py);gl.bindVertexArray(quadV);if(k)k(q);gl.drawArrays(gl.TRIANGLES,0,3)}
 function end(list){ // glow, smoothing, scaling. list: per view {v,hurt,sat,flash}
- gl.disable(gl.SCISSOR_TEST);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);const M=fbo.main;gl.bindFramebuffer(gl.FRAMEBUFFER,M.f);if(!M.z)gl.invalidateFramebuffer(gl.FRAMEBUFFER,[gl.DEPTH_ATTACHMENT]);
+ gl.disable(gl.SCISSOR_TEST);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);const M=list[0]?.v.camera?.crop?fbo.optic:fbo.main;gl.bindFramebuffer(gl.FRAMEBUFFER,M.f);if(!M.z)gl.invalidateFramebuffer(gl.FRAMEBUFFER,[gl.DEPTH_ATTACHMENT]);
  pass(U.p.bright,M.t,fbo.b1,1/M.w,1/M.h);pass(U.p.blur,fbo.b1.t,fbo.b1t,1/fbo.b1.w,0);pass(U.p.blur,fbo.b1t.t,fbo.b1,0,1/fbo.b1.h);if(tierNow>0){pass(U.p.copy,fbo.b1.t,fbo.b2,1/fbo.b1.w,1/fbo.b1.h);pass(U.p.blur,fbo.b2.t,fbo.b2t,1.3/fbo.b2.w,0);pass(U.p.blur,fbo.b2t.t,fbo.b2,0,1.3/fbo.b2.h)}
  if(M.z)bind(12,M.z);bind(14,fbo.b1.t);bind(13,tierNow>0?fbo.b2.t:fbo.b1.t);const W=innerWidth,H=innerHeight;gl.enable(gl.SCISSOR_TEST);for(const e of list){const v=e.v;gl.scissor(...viewBox(v,cv.width,cv.height));pass(U.p.post,M.t,null,1/M.w,1/M.h,q=>{gl.uniform4f(q.uFx,config.soft?.39:.74,e.hurt||0,e.sat??1,e.flash||0);gl.uniform4f(q.uView,v.x/W,1-(v.y+v.h)/H,v.w/W,v.h/H);
- const c=v.camera,blur=e.blur;
+ const c=v.camera,blur=c.lens?null:e.blur,dx=c.crop?.[0]||1,dy=c.crop?.[1]||1;
+ gl.uniform2f(q.uCrop,dx,dy);gl.uniform1f(q.uClarity,c.lens?c.lens.opacity:0);
  gl.uniform2f(q.uBlur,blur?blur[0]*c.focal/W:0,blur?blur[1]*c.focal/H:0);
- if(q.uProj){gl.uniform3f(q.uProj,c.focal/v.w,c.focal/v.h,c.y);gl.uniform3f(q.uUp,c.r[1],c.u[1],c.f[1]);gl.uniform3f(q.uAxisX,c.r[0],c.u[0],c.f[0]);gl.uniform3f(q.uAxisZ,c.r[2],c.u[2],c.f[2])}})}gl.disable(gl.SCISSOR_TEST);gl.enable(gl.DEPTH_TEST)
+ if(q.uProj){gl.uniform3f(q.uProj,dx*c.focal/v.w,dy*c.focal/v.h,c.y);gl.uniform3f(q.uUp,c.r[1],c.u[1],c.f[1]);gl.uniform3f(q.uAxisX,c.r[0],c.u[0],c.f[0]);gl.uniform3f(q.uAxisZ,c.r[2],c.u[2],c.f[2])}})}
+ // Composite etched marks and the eyepiece at final display density,
+ // independently of adaptive resolution, bloom and blur.
+ for(const {v} of list)if(v.camera.lens){
+  const box=viewBox(v,cv.width,cv.height);
+  gl.viewport(...box);gl.scissor(...box);
+  for(const h of hooks.solid)h.optic?.(v.camera.lens,box)
+ }
+ gl.disable(gl.SCISSOR_TEST);gl.enable(gl.DEPTH_TEST)
 }
 function restore(){ready=false;lost=true;U={};fbo={};return loading=setup().catch(e=>{loading=null;throw e})}
-const api={get gl(){return gl},get U(){return U},get A(){return A},get T(){return T},get tier(){return tierNow},get camera(){return camera},hooks,prog,use,bind,tex,mul,travel,prefetch,look,cross,dot,nrm,frameOf,invert,FRAME,TONE,LIGHT,probe,addLight,lights,stats,mesh,heli,noiseField,fbo:()=>fbo,worldVAO:()=>world.vao,SLOT};
+const api={magnification,changePower,powers,get gl(){return gl},get U(){return U},get A(){return A},get T(){return T},get tier(){return tierNow},get camera(){return camera},hooks,prog,use,bind,tex,mul,travel,prefetch,look,cross,dot,nrm,frameOf,invert,FRAME,TONE,LIGHT,probe,addLight,lights,stats,mesh,heli,noiseField,fbo:()=>fbo,worldVAO:()=>world.vao,SLOT};
 return{init,travel,prefetch,render,begin,end,resize,project,setTier,warm,warmed,restore,api,get ready(){return ready},get tier(){return tierNow},tiers:tierSet,stats,heli}
 })();

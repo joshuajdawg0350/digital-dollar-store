@@ -57,7 +57,7 @@ void main(){vec4 t=texture(uTex,u);float a=t.a*vC.a;if(a<.01)discard;vec2 q=t.gb
 const bitVS=`layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in vec4 aC;layout(location=3) in vec4 iA;layout(location=4) in vec4 iB;layout(location=5) in vec4 iD;layout(location=6) in vec4 iE;${V.FRAME}out vec3 vW,vN;out vec4 vC;flat out vec3 vE;
 void main(){vec4 p=vec4(aP,1.);vW=vec3(dot(iA,p),dot(iB,p),dot(iD,p));vN=vec3(dot(iA.xyz,aN),dot(iB.xyz,aN),dot(iD.xyz,aN));vC=vec4(aC.rgb*(aC.a>=1.5?vec3(iE.w):vec3(1.)),aC.a);vE=iE.rgb;gl_Position=VP*vec4(vW,1.);}`;
 const bitFS=`${V.FRAME}in vec3 vW,vN;in vec4 vC;flat in vec3 vE;out vec4 o;${V.TONE}${V.LIGHT}
-void main(){vec3 N=normalize(vN),V=normalize(cam.xyz-vW);if(dot(N,V)<0.)N=-N;float me=fract(vC.a)*1.02;vec3 S=vec3(0.),E=vE*(.7+.5*N.y);float ml=dot(N,moon.xyz);if(ml>0.){float s=moonlit(vW,N);E+=moonC.rgb*s*ml;S+=moonC.rgb*s*min(ggx(max(dot(N,normalize(moon.xyz+V)),0.),.06),20.)*.3;}live(vW,N,V,.08,E,S);vec3 al=vC.rgb;float f=pow(1.-max(dot(N,V),0.),3.);vec3 c=al*E*(1.-me*.5)+me*(al*vE*(.8+1.6*max(reflect(-V,N).y,0.))+al*S)+f*vE*.12;o=vec4(tone(haze(c,vW)),1.);}`;
+void main(){vec3 N=normalize(vN),V=normalize(cam.xyz-vW);if(dot(N,V)<0.)N=-N;float me=fract(vC.a)*1.02;vec3 S=vec3(0.),E=vE*(.7+.5*N.y);float ml=dot(N,moon.xyz);if(ml>0.){float s=moonlit(vW,N);E+=moonC.rgb*s*ml;S+=moonC.rgb*s*min(ggx(max(dot(N,normalize(moon.xyz+V)),0.),.06),20.)*.3;}live(vW,N,V,.08,E,S);vec3 al=vC.rgb;float f=pow(1.-clamp(dot(N,V),0.,1.),5.);vec3 c=al*E*(1.-me*.5)+me*(al*vE*(.8+1.6*max(reflect(-V,N).y,0.))+al*S)+f*vE*.12;o=vec4(tone(haze(c,vW)),1.);}`;
 const bitDepthVS=`layout(location=0) in vec3 aP;layout(location=3) in vec4 iA;layout(location=4) in vec4 iB;layout(location=5) in vec4 iD;uniform mat4 uVP;void main(){vec4 p=vec4(aP,1.);gl_Position=uVP*vec4(dot(iA,p),dot(iB,p),dot(iD,p),1.);}`;
 const haloVS=`layout(location=0) in vec4 iP;layout(location=1) in vec4 iC;layout(location=2) in vec4 iN;${V.FRAME}uniform vec3 uR,uU;uniform vec2 uK;out vec2 u;out vec3 vC;void main(){vec2 c=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vec3 d=cam.xyz-iP.xyz;float r=length(d);d/=r;float f=1.;if(dot(iN.xyz,iN.xyz)>.1)f=smoothstep(-.05,.65,dot(iN.xyz,d));
  float b=floor(iN.w+.5);if(b==1.)f*=smoothstep(.55,1.,sin(cam.w*4.6+iP.x*3.+iP.z));if(b==2.)f*=step(.62,fract(cam.w*.55+iP.x*.13));
@@ -109,7 +109,7 @@ function glow(o){if(glows.length>420*q3)glows.splice(0,40);glows.push(Object.ass
 function flashLight(x,y,z,r,c,I,life,shadow=true,pw=2){lamps2.push({x,y,z,r,c,I,life,t:0,shadow,pw})}
 function mark(p,n,s,cell,c,o={}){V.probe(p[0]+n[0]*.3,p[1]+n[1]*.3,p[2]+n[2]*.3,prb);const e=o.raw?-1:(prb[0]+prb[1]+prb[2])/3+.03,l=o.raw?1:3/(prb[0]+prb[1]+prb[2]+.09);decals.push({p,n,s,cell,c:o.raw?c:[c[0]**2*(prb[0]+.03)*l,c[1]**2*(prb[1]+.03)*l,c[2]**2*(prb[2]+.03)*l],rot:o.rot??random()*TAU,w:o.w||1,a:o.a??1,e,me:o.me||0,t:0,of:o.of});if(decals.length>NM-4)decals.shift()}
 function bit(kind,x,y,z,vx,vy,vz,tone=1,own=null){const B=bits[kind];if(B.list.length>=60)B.list.shift();const f=nrm([sg(),sg()*.4,sg()]),r=nrm(cross([.1,1,.2],f)),u=cross(f,r);B.list.push({m:axes(r,u,f,[x,y,z]),v:[vx,vy,vz],w:[sg()*26,sg()*26,sg()*26],t:0,n:0,rest:false,tone,own,E:null,kind})}
-const wetAt=(x,z)=>abs(x)<4.2||abs(z)<4.2||hypot(x,z)<6;
+const wetAt=(x,z)=>abs(x)<24&&abs(z)<24&&!!V.A.wetFloor?.[Math.floor((z+24)*8)*384+Math.floor((x+24)*8)];
 // ------------------------------------------------------------------ what each kind of event throws out
 const FLASH=[ // size, brightness, light colour, light radius, smoke, tongue length
  [.17,1,[1,.70,.36],8,.5,.42],[.13,.8,[1,.72,.40],6.5,.35,.30],[.22,1.15,[1,.68,.32],9,.7,.55],[.32,1.6,[1,.70,.36],11,1.2,.85],[.36,1.7,[1,.62,.28],11,1.6,.95],[.17,1,[1,.72,.38],8,.5,.40],[.26,1.5,[.42,.72,1],11,.25,.7],[.19,1.05,[1,.70,.36],7,.55,.36],[.14,.85,[1,.70,.36],6.5,.35,.30],[.42,1.6,[1,.66,.32],11,2.2,.6]];
@@ -133,7 +133,7 @@ function impactFX(g,e){
  const w=arms[e.w],big=clamp(w.dmg/45,.55,1.7)*(w.pellets>1?.62:1),d=[e.dx,e.dy,e.dz];let P=[e.x,e.y,e.z],N=[e.nx,e.ny,e.nz];const hit=V.mesh.hit(e.x,e.y,e.z,d[0],d[1],d[2],.75,.6);let m=e.m;if(hit){P=[hit.x,hit.y,hit.z];N=[hit.nx,hit.ny,hit.nz]}
  // roofs, lintels and lamps have no drawn box behind them now and then: stay on the solid
  e.px=P[0];e.py=P[1];e.pz=P[2];const near=nearest(P),k=near<14?1:near<26?.6:.3,[x,y,z]=P,red=m===1&&(!hit||hit.mat===4),R=nrm(sub(d,[N[0]*2*dot(d,N),N[1]*2*dot(d,N),N[2]*2*dot(d,N)])),c=m===1&&!red?[.55,.53,.49]:DUST[m];
- const wet=m===4&&wetAt(x,z),ion=e.w===6;
+ const wet=m===4&&abs(y)<.09&&wetAt(x,z),ion=e.w===6;
  if(m===3){ // glass
   mark(P,N,.115*big+.05,HOLE.glass,[.9,.97,1],{me:.4});for(let i=0;i<7*k*q3;i++)bit('shard',x+N[0]*.03,y+sg()*.05,z+N[2]*.03,N[0]*rnd(2,.4)+sg(),rnd(1.4,-.2),N[2]*rnd(2,.4)+sg(),1);for(let i=0;i<4*q3;i++)glow({x,y,z,vx:N[0]*3+sg()*3,vy:sg()*2+1,vz:N[2]*3+sg()*3,s:.005,st:.012,life:.16,c:[.8,.95,1.1],I:2.2,drag:3,grav:9,k:CELL.spark});puff({x,y,z,vx:N[0]*.7,vy:.1,vz:N[2]*.7,s:.05,g:.5,life:.45,a:.16,c})}
  else{
@@ -178,7 +178,7 @@ function boomFX(g,e){const{x,y,z}=e,k=q3,gr=y<.7,c=[1.7,.82,.28];flashLight(x,ma
 const shake=new Array(16).fill(0);
 function waveFX(g,e){const p=g.players[e.id],c=RGB[e.id],[x,z]=[e.x,e.z];flashLight(x,1.1,z,7,c,9,.5,false);for(let i=0;i<20*q3;i++){const a=i/20*TAU;if(e.id===3)puff({x:x+cos(a)*.25,y:rnd(1.6,.1),z:z+sin(a)*.25,vx:cos(a)*1.3,vy:.35,vz:sin(a)*1.3,s:.2,g:.75,life:rnd(1.3,.7),a:.42,c:[.30,.20,.42],drag:3});else glow({x:x+cos(a)*.4,y:rnd(1.5,.1),z:z+sin(a)*.4,vx:cos(a)*rnd(5,2),vy:sg()*1.4+.8,vz:sin(a)*rnd(5,2),s:.012,st:.03,life:rnd(.55,.25),c,I:3.4,drag:3.5,k:CELL.spark})}
  if(e.id===1)for(let i=0;i<8*q3;i++)puff({x:x-sin(p.a)*i*.35,y:.1,z:z-cos(p.a)*i*.35,vx:sg()*.4,vy:.3,vz:sg()*.4,s:.12,g:.7,life:.8,a:.24,c:[.45,.42,.4]})}
-function stepFX(p,foot,v){const s=st[p.id],P=s.P['an'+(foot?'L':'R')];if(!P||q3<.6)return;const near=nearest(P);if(near>13)return;const[x,,z]=P;if(wetAt(x,z)){for(let i=0;i<(v>5?5:2);i++)glow({x:x+sg()*.05,y:.03,z:z+sg()*.05,vx:sg()*.9+s.vx*.3,vy:rnd(1.9,.6),vz:sg()*.9+s.vz*.3,s:.006,st:.016,life:rnd(.3,.14),c:[.42,.5,.62],I:.8,grav:9.8,k:CELL.spark})}else if(v>4.8)puff({x,y:.05,z,vx:sg()*.2,vy:.12,vz:sg()*.2,s:.05,g:.4,life:.6,a:.12,c:[.42,.40,.38]})}
+function stepFX(p,foot,v){const s=st[p.id],P=s.P['an'+(foot?'L':'R')];if(!P||q3<.6)return;const near=nearest(P);if(near>13)return;const[x,,z]=P;if(abs(p.y)<.09&&wetAt(x,z)){for(let i=0;i<(v>5?5:2);i++)glow({x:x+sg()*.05,y:.03,z:z+sg()*.05,vx:sg()*.9+s.vx*.3,vy:rnd(1.9,.6),vz:sg()*.9+s.vz*.3,s:.006,st:.016,life:rnd(.3,.14),c:[.42,.5,.62],I:.8,grav:9.8,k:CELL.spark})}else if(v>4.8)puff({x,y:.05,z,vx:sg()*.2,vy:.12,vz:sg()*.2,s:.05,g:.4,life:.6,a:.12,c:[.42,.40,.38]})}
 let viewers=[];const nearest=p=>{let d=1e9;for(const v of viewers)d=min(d,hypot(p[0]-v.x,p[2]-v.z));return d};
 const seen=new WeakSet();let win=null,winT=0;
 const heli3={};
@@ -295,5 +295,5 @@ over(c,g,p){
  tracers(c,g,me,buf);gl.disable(gl.CULL_FACE);flushSprites(c,buf)}});
 // colour and direction added by the live lights at a point (for smoke)
 function litBy(x,y,z){let r=0,g=0,b=0,dx=0,dy=0,dz=0;for(let i=0;i<min(4,V.lights.length);i++){const l=V.lights[i],X=l.x-x,Y=l.y-y,Z=l.z-z,d2=X*X+Y*Y+Z*Z;if(d2>l.r*l.r)continue;const w=1-d2/(l.r*l.r),k=min(1.1,l.I*w*w/(d2+.8)*.5),d=sqrt(d2)+.05;r+=l.c[0]*k;g+=l.c[1]*k;b+=l.c[2]*k;const m=min(1,k*.6)/d;dx+=X*m;dy+=Y*m;dz+=Z*m}return[r,g,b,dx,dy,dz]}
-return Object.assign(api,{CELL,trails,muzzleFX,enter,shake,stepFX,clear,puff,glow,flashLight,dropMag,sheet:()=>G,bits,decals,puffs,glows,step,onPop(f){works.pop=f}})
+return Object.assign(api,{CELL,trails,muzzleFX,enter,shake,stepFX,wetAt,clear,puff,glow,flashLight,dropMag,sheet:()=>G,bits,decals,puffs,glows,step,onPop(f){works.pop=f}})
 })();
