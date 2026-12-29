@@ -12587,6 +12587,19 @@ function raceStride(state,mark,dt){
 
   }
   function La(a) { if(!ageOK)return;
+    if(W==="vaultCode"){
+      const deck=pe("panel"),selected=Number(deck.dataset.padDigit)||0;
+      if(["w","a","s","d"].includes(a)){
+        const pos=Dt(selected+({w:-3,a:-1,s:3,d:1})[a],0,10);
+        deck.dataset.padDigit=String(pos);
+        deck.querySelectorAll("button").forEach((el,i)=>el.classList.toggle("codeSelected",pos===i));
+        return
+      }
+      if(a==="padEnter"){ke[selected]?.[1]();return}
+      if(/^[0-9]$/.test(a))ke[a==="0"?9:+a-1]?.[1]();
+      else if(a==="escape")pt();
+      return
+    }
     if(W==="handoff"){if(["enter"," ","escape"].includes(a))finishDrop();return}
     if(ended){if(W==="over"&&a==="1")ke[0]?.[1]();return}
     if(!started&&W&&['w','a','s','d','enter',' ','escape'].includes(a))return hcStep(a);
@@ -13163,115 +13176,262 @@ function previewStore(shop,wing){
   function ease(t){t=Dt(t,0,1);return t*t*(3-2*t)}
   function farmsRoom(room){
     const scene=room.scene;
-    const steel=new Vn({color:0x7891a0,metalness:.44,roughness:.36}),
-      edge=new Vn({color:0xcadce5,metalness:.56,roughness:.24}),
-      gold=new Vn({color:0xf3b563,metalness:.48,roughness:.3}),
-      ink=0x101d2a,panel=0x233446,light=H(0xffe0a2),led=H(0xff8853),mint=H(0x74ffdc);
     const box=(p,c,x,y,z,w,h,d)=>k(p,A,c,x,y,z,w,h,d);
     const slab=(...args)=>box(scene,...args);
+    const disc=new Jo(1,1,1,80),bolt=new Jo(1,1,1,8);
     const face=(p,c,x,y,z,r,d,n=32)=>{
       const obj=k(p,n===8?bolt:disc,c,x,y,z,r,d,r);
       obj.rotation.x=Ke/2;return obj
     };
-    const disc=new Jo(1,1,1,52),bolt=new Jo(1,1,1,8);
-    const label=(p,txt,x,y,z,w,h,col="#ffc679",yaw=0)=>k(p,N,j(txt,"#0d1e2c",col),x,y,z,w,h,1,yaw);
-    // Recessed steel frame, moving slab and geared handwheel.
-    const door=new pn(),wheel=new pn(),pins=[];
+    const label=(p,txt,x,y,z,w,h,col="#cce6ed",yaw=0)=>k(p,N,j(txt,"#101b25",col),x,y,z,w,h,1,yaw);
+    // A shared satin grain and broad reflected strip lights for the windowless room.
+    let seed=7461;
+    const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
+    const grain=texCity(512,256,g=>{
+      g.fillStyle="#dcdcdc";g.fillRect(0,0,512,256);
+      for(let n=0;n<4200;n++){
+        g.fillStyle=rnd()>.5?"#ffffff2c":"#4b4a4715";
+        g.fillRect(rnd()*590-80,rnd()*256,8+rnd()*115,.7)
+      }
+    });
+    function brushed(tint,metal,rough,reflect){
+      const m=new Li({color:tint,metalness:metal,roughness:rough,map:grain,...lacquer,normalScale:new _t(.036,.085),clearcoat:.19,clearcoatRoughness:.32,envMapIntensity:.38});
+      m.onBeforeCompile=sh=>{
+        sh.uniforms.steelSheen={value:reflect};
+        sh.fragmentShader="uniform float steelSheen;\n"+sh.fragmentShader.replace("#include <opaque_fragment>",[
+          "vec3 eyeN=normalize(vViewPosition);",
+          "vec3 rayV=inverseTransformDirection(reflect(-eyeN,normal),viewMatrix);",
+          "float band=abs(rayV.x+.39*rayV.y);",
+          "float ceiling=1.-smoothstep(.015,.155,abs(rayV.y-.37));",
+          "float stripe=1.-smoothstep(.024,.24,abs(band-.47));",
+          "float f=.24+.76*pow(1.-max(0.,dot(eyeN,normal)),2.);",
+          "outgoingLight+=diffuseColor.rgb*steelSheen*(vec3(.25,.32,.41)*(.39+f+stripe*.9)+vec3(.88,.78,.61)*ceiling*.39);",
+          "#include <opaque_fragment>"
+        ].join("\n"))
+      };
+      m.customProgramCacheKey=()=>"vault-satin-2";
+      return m
+    }
+    const steel=brushed(0x859198,.67,.37,.75),edge=brushed(0xc9d0d1,.79,.22,1.16),
+      gold=brushed(0xe7b368,.73,.33,.84),panel=brushed(0x424c55,.43,.43,.51),
+      ink=0x11161b,led=H(0xff9556),mint=H(0x7de1ca),light=new Gn({color:new $e().setRGB(2.4,2.34,2.14)});
+    const door=new pn(),wheel=new pn(),pins=[],hardware=new pn();
     scene.add(door);door.position.set(-1.37,0,-9.42);
-    door.add(wheel);wheel.position.set(1.37,1.54,.36);
+    door.add(hardware,wheel);wheel.position.set(1.37,1.54,.53);
+    const center=1.37;
     for(let side of [-1,1]){
       slab(panel,side*3.71,2,-9.42,4.59,4.3,.38);
-      slab(steel,side*1.52,1.63,-9.4,.23,3.26,.66);
-      slab(led,side*1.54,1.56,-9.045,.044,2.99,.035);
-      slab(ink,side*1.91,1.84,-9.12,.23,1.65,.19);
-      slab(mint,side*1.91,1.84,-9.009,.096,1.42,.046);
-      for(let n=0;n<3;n++){
-        let y=.52+1.02*n;
-        let rod=k(door,O,edge,1.37+side*1.23,y,.195,.087,.54,.087);
+      for(let c=0;c<4;c++){
+        slab(steel,side*(2.26+c*1.06),1.95,-9.205,1.045,3.84,.065);
+        for(const h of [.21,3.72])face(scene,panel,side*(2.63+c*1.06),h,-9.157,.035,.03,8)
+      }
+      slab(ink,side*1.58,1.66,-9.4,.44,3.38,.71);
+      slab(edge,side*1.57,1.67,-9.39,.32,3.35,.79);
+      slab(panel,side*1.58,1.66,-8.975,.18,3.24,.053);
+      slab(light,side*3.86,1.98,-9.13,.055,3.28,.08);
+      for(let n=0;n<4;n++){
+        let y=.41+.75*n;
+        let rod=k(door,O,edge,center+side*1.23,y,.185,.076,.54,.076);
         rod.rotation.z=Ke/2;pins.push([rod,side]);
-        box(door,ink,1.37+side*1.07,y,.21,.164,.3,.17);
+        box(hardware,panel,center+side*1.07,y,.21,.165,.262,.19);
+        face(hardware,gold,center+side*1.07,y,.318,.043,.031,8)
       }
     }
-    slab(panel,0,3.72,-9.42,2.86,1.03,.38);
-    slab(steel,0,3.21,-9.42,3.27,.2,.62);
-    label(scene,room.shop.kind===3?"CROWN   /   VAULT":"FARMS   /   0"+(room.shop.kind+1),0,3.64,-9.18,2.68,.5);
-    box(door,steel,1.37,1.56,0,2.75,3.12,.31);
-    box(door,ink,1.37,1.56,.156,2.42,2.84,.052);
-    box(door,panel,1.37,1.56,.185,2.33,2.75,.03);
-    for(let [r,z,c] of [[.94,.21,steel],[.86,.24,ink],[.78,.257,panel],[.54,.28,edge],[.49,.3,ink],[.44,.32,steel]])
-      face(door,c,1.37,1.54,z,r,.044);
-    for(let n=0;n<20;n++){
-      const th=n*Ke/10;
-      face(door,n%5?edge:gold,1.37+.705*ze(th),1.54+.705*wt(th),.3,.045,.064,8);
+    for(const y of [.55,2.53]){
+      k(scene,O,steel,-1.39,y,-8.98,.15,.68,.15);
+      for(let d of [-1,1])k(scene,O,edge,-1.39,y+d*.27,-8.98,.16,.085,.16);
+      box(hardware,steel,.21,y,.25,.47,.32,.18)
+    }
+    slab(panel,0,3.72,-9.42,3.6,1.03,.38);
+    slab(edge,0,3.25,-9.42,3.49,.2,.79);
+    label(scene,room.shop.kind===3?"CROWN   /   PRIVATE":"FARMS   /   SECURE",0,3.69,-9.17,2.32,.42,"#dec396");
+    box(hardware,steel,center,1.56,0,2.75,3.12,.31);
+    box(hardware,ink,center,1.56,.156,2.59,2.95,.035);
+    box(hardware,panel,center,1.56,.184,2.52,2.88,.03);
+    for(let [r,z,c] of [[1.19,.212,ink],[1.15,.235,edge],[1.08,.26,steel],[1.015,.28,panel],[.876,.303,ink],[.837,.329,edge],[.79,.35,steel],[.59,.373,panel],[.558,.399,edge],[.496,.42,steel],[.28,.45,ink],[.244,.478,edge]])
+      face(hardware,c,center,1.54,z,r,.043);
+    for(let n=0;n<32;n++){
+      const th=n*Ke/16,dx=ze(th),dy=wt(th);
+      face(hardware,ink,center+.946*dx,1.54+.946*dy,.316,.052,.048,8);
+      face(hardware,edge,center+.946*dx,1.54+.946*dy,.344,.034,.052,8);
+      box(hardware,ink,center+.718*dx,1.54+.718*dy,.386,.011,n%4?.036:.084,.014).rotation.z=-th
     }
     for(let n=0;n<6;n++){
-      if(n<3)box(wheel,gold,0,0,.074,.064,1.06,.078).rotation.z=n*Ke/3;
-      face(wheel,ink,.503*ze(n*Ke/3),.503*wt(n*Ke/3),.123,.065,.16,8);
+      const th=n*Ke/3;
+      box(wheel,edge,.31*ze(th),.31*wt(th),.012,.052,.47,.082).rotation.z=-th;
+      face(wheel,gold,.515*ze(th),.515*wt(th),.055,.048,.098,8)
     }
-    face(wheel,gold,0,0,.135,.188,.15);
-    face(wheel,ink,0,0,.218,.122,.046,8);
-    let status=label(door,"LOCKED",1.37,2.735,.219,1.19,.31,"#ff9469");
-    for(let dx of [-1,1])box(door,led,1.37+dx*.84,2.736,.22,.22,.047,.036);
-    // Actual room beyond the threshold. The aisle stays clear back to the street.
-    slab(ink,0,2,-16.45,7.9,4.25,.32);
+    for(let n=0;n<48;n++){
+      const th=n*Ke/24;
+      box(wheel,gold,.52*ze(th),.52*wt(th),.031,.072,.058,.062).rotation.z=-th
+    }
+    face(wheel,edge,0,0,.043,.18,.17);face(wheel,panel,0,0,.144,.134,.049);
+    face(wheel,gold,0,0,.185,.079,.052,8);
+    const status=label(door,"ENTER CODE",center,2.853,.24,1.02,.225,"#ffcb88");
+    // Separate illuminated reader to the right of the hinge assembly.
+    slab(ink,2.05,1.51,-9.052,.47,.78,.18);
+    slab(steel,2.05,1.49,-8.948,.42,.71,.042);
+    slab(led,2.05,1.73,-8.914,.31,.089,.032);
+    for(let n=0;n<12;n++)slab(panel,1.937+.113*(n%3),1.585-.116*Math.floor(n/3),-8.894,.093,.09,.053);
+    const padDigits=shelfCard("readerKeys",240,320,(g,w,h)=>{
+      g.fillStyle="#0c151d";g.fillRect(0,0,w,h);
+      g.textAlign="center";g.font="bold 42px monospace";
+      Array.from("123456789*0#").forEach((digit,i)=>{
+        const x=i%3*80,y=Math.floor(i/3)*80;
+        g.fillStyle="#384250";g.fillRect(x+3,y+3,74,74);
+        g.fillStyle="#d8efff";g.fillText(digit,x+40,y+54)
+      })
+    },true);
+    k(scene,N,padDigits,2.05,1.411,-8.862,.342,.463,1);
+    batchShop(hardware);
+    slab(ink,0,2,-16.48,7.9,4.25,.32);
     slab(panel,0,4.16,-12.89,8,.19,7.3);
-    slab(0x1c2c3b,0,-.093,-12.86,7.8,.18,7.35);
-    for(let n=0;n<8;n++)slab(steel,0,.001,-9.4-n,7.585,.006,.019);
-    for(let side of [-1,1]){
-      slab(ink,3.85*side,2,-12.86,.32,4.2,7.23);
-      slab(steel,3.62*side,1.56,-13,.14,3.12,6.47);
-      for(let x=1;x<=3;x++)slab(x===1?gold:steel,x*side,.005,-12.85,.025,.012,7);
-      slab(light,side*1.48,4.05,-12.83,.13,.045,6.61);
-      slab(mint,side*3.48,.18,-13,.05,.055,6.52);
-      for(let n=0;n<8;n++){
-        let z=-10.21-.79*n;
-        slab(ink,side*3.53,1.59,z,.06,3.02,.036);
-        for(let y=0;y<5;y++)slab(y===2?gold:ink,side*3.48,.55+y*.563,z-.37,.108,.074,.24);
+    for(const d of [-1,1])slab(ink,3.92*d,2,-12.86,.32,4.2,7.23);
+    // Suspended luminaire coffers, return-air slots, exposed ceiling seams.
+    for(let n=0;n<6;n++){
+      const z=-10.14-n*1.1;
+      slab(steel,0,4.029,z,7.29,.06,1.08);
+      for(let d of [-1,1]){
+        slab(ink,d*1.51,3.996,z,.82,.055,1.047);
+        slab(light,d*1.51,3.957,z,.69,.026,.94);
+        slab(steel,d*2.97,3.89,z,.17,.25,1.12)
       }
-      for(let n=0;n<6;n++)slab(panel,side*3.525,.265+n*.563,-13,.075,.032,6.55);
-      for(let n=0;n<4;n++){
-        slab(steel,side*(.46+n*.884),1.77,-16.18,.85,3.54,.2);
-        for(let row=0;row<7;row++){
-          slab(ink,side*(.46+n*.884),.29+row*.49,-16.062,.807,.45,.062);
-          slab(row===3?gold:edge,side*(.46+n*.884),.29+row*.49,-16.023,.24,.047,.025)
-        }
-      }
-      slab(led,side*3.36,1.71,-15.95,.064,3.18,.082);
+      for(let i=-3;i<=3;i++)slab(panel,i*.069,3.983,z,.038,.047,.92)
     }
-    label(scene,room.shop.kind===3?"C R O W N   /   B A N K":"H C   /   F A R M S",0,2.76,-15.85,3.58,.66,"#a1ffe2");
-    label(scene,"EXIT   →",0,3.64,-9.68,2.49,.46,"#a1ffe2",Ke);
+    const tile=brushed(0x585f61,.26,.28,.6);
+    // A low-cost blurred image of the recessed lights, mirrored below the stone.
+    const baseFinish=tile.onBeforeCompile;
+    tile.onBeforeCompile=sh=>{
+      baseFinish(sh);
+      sh.fragmentShader=sh.fragmentShader.replace("#include <opaque_fragment>",[
+        "vec3 floorP=cameraPosition-inverseTransformDirection(vViewPosition,viewMatrix)*length(vViewPosition);",
+        "vec2 lampP=floorP.xz+(floorP.xz-cameraPosition.xz)*3.96/max(.32,cameraPosition.y);",
+        "float panelZ=abs(fract((lampP.y+10.14)/1.1+.5)-.5);",
+        "float strip=(1.-smoothstep(.14,.97,abs(abs(lampP.x)-1.51)))*(1.-smoothstep(.28,.7,panelZ));",
+        "float endFade=smoothstep(-16.6,-15.4,lampP.y)*(1.-smoothstep(-10.,-9.,lampP.y));",
+        "float sides=min(3.48-abs(floorP.x),floorP.z+15.98);",
+        "outgoingLight=(outgoingLight+vec3(.125,.121,.114)*strip*endFade)*mix(.31,1.,smoothstep(.0,.64,sides));",
+        "#include <opaque_fragment>"
+      ].join("\n"))
+    };
+    tile.customProgramCacheKey=()=>"vault-stone-1";
+    const footprint=new Gn({transparent:true,depthWrite:false,map:texCity(128,128,g=>{
+      const fade=g.createRadialGradient(64,64,4,64,64,64);
+      fade.addColorStop(0,"#000d");fade.addColorStop(.45,"#0009");fade.addColorStop(1,"#0000");
+      g.fillStyle=fade;g.fillRect(0,0,128,128)
+    })});
+    slab(ink,0,-.093,-12.86,7.8,.18,7.35);
+    for(let x=-3;x<=3;x++)for(let i=0;i<7;i++)slab(tile,x*1.04,.001,-9.92-i*1.038,1.032,.012,1.031);
+    for(const d of [-1,1]){
+      slab(gold,d*1.39,.009,-12.96,.036,.007,6.66);
+      slab(panel,d*1.67,1.71,-9.78,.51,3.49,.26)
+    }
+    label(scene,"EXIT",0,3.58,-9.68,1.53,.39,"#a1ffe2",Ke);
+    // Nine modular deposit cabinets. Each face uses a separate numbered brass label.
+    const plaque=texCity(1024,1024,(g,w,h)=>{
+      g.fillStyle="#806449";g.fillRect(0,0,w,h);
+      g.textAlign="center";g.font="bold 24px monospace";
+      for(let i=0;i<384;i++){
+        const x=i%12*85,y=Math.floor(i/12)*32;
+        g.fillStyle="#ddc694";g.fillRect(x+1,y+1,83,30);
+        g.fillStyle="#372e27";g.fillText(String(i+1).padStart(3,"0"),x+42,y+24)
+      }
+    });
+    const idPlate=new a0({map:plaque,emissive:0x251a09,emissiveIntensity:.52});
+    // Use the instance index to select one region of the shared label atlas.
+    idPlate.onBeforeCompile=sh=>{
+      sh.vertexShader=sh.vertexShader.replace("#include <uv_vertex>",[
+        "#include <uv_vertex>",
+        "float cellID=float(gl_InstanceID);",
+        "vMapUv=vec2((mod(cellID,12.)*85.+2.+uv.x*81.)/1024.,1.-(floor(cellID/12.)*32.+30.-uv.y*28.)/1024.);"
+      ].join("\n"))
+    };
+    const plaques=new as(N,idPlate,360);scene.add(plaques);
+    const brassLock=new Jo(1,1,1,12);
+    let serial=0;
+    for(let side of [0,1,-1]){
+      let yaw=-side*Ke/2;
+      const group=new pn();scene.add(group);group.rotation.y=yaw;
+      group.position.set(side*3.51,0,side?-12.88:-15.99);group.updateMatrixWorld(true);
+      const panelBox=(mat,x,y,z,w,h,d)=>box(group,mat,x,y,z,w,h,d);
+      const unit=side?.511:.574;
+      const width=unit*12;
+      panelBox(ink,0,1.98,-.17,width+.1,3.98,.32);
+      panelBox(steel,0,3.71,.006,width,.42,.09);
+      panelBox(panel,0,.149,.02,width,.286,.1);
+      panelBox(gold,0,.29,.06,width,.022,.08);
+      panelBox(edge,0,3.49,.06,width,.044,.086);
+      for(let i=0;i<4;i++){
+        const x=(i-1.5)*unit*4;
+        panelBox(steel,x,1.96,.041,.044,3.35,.17)
+      }
+      for(let col=0;col<12;col++)for(let row=0;row<10;row++){
+        const x=(col-5.5)*unit,y=3.305-row*.316;
+        const out=((side===0&&row===6&&col===9)||(side===1&&col===4&&row===3)||(side===-1&&col===7&&row===5))?.22:0;
+        const w=unit-(col%4===0||col%4===3?.042:.018);
+        const dx=x+(col%4===0?.009:col%4===3?-.009:0);
+        if(out){
+          panelBox(ink,dx,y,-.003,w,.31,.06);
+          for(const d of [-1,1])panelBox(panel,dx+d*(w*.5-.027),y-.04,.133,.03,.19,.27);
+          panelBox(steel,dx,y-.12,.13,w,.025,.28)
+        }
+        // Chamfered reveal, twin key escutcheons, steel bail and cast shadow.
+        panelBox(panel,dx,y,.034+out,w,.30,.073);
+        panelBox(rnd()<.19?edge:steel,dx,y,.074+out,w-.018,.282,.022);
+        panelBox(edge,dx,y+.135,.087+out,w-.02,.011,.012);
+        panelBox(ink,dx,y-.045,.086+out,.174,.043,.008);
+        panelBox(edge,dx,y-.034,.121+out,.18,.025,.042);
+        for(const d of [-1,1]){
+          panelBox(panel,dx+.082*d,y-.034,.104+out,.023,.037,.05);
+          k(group,brassLock,gold,dx+d*.154,y+.059,.097+out,.033,.027,.033).rotation.x=Ke/2;
+          panelBox(ink,dx+d*.154,y+.059,.113+out,.008,.031,.005)
+        }
+        const plate=new Mt().makeScale(.148,.055,1).setPosition(dx,y+.061,.089+out);
+        plaques.setMatrixAt(serial++,plate.premultiply(group.matrixWorld))
+      }
+      for(let col=-1;col<=1;col++){
+        const id=side===0?"B":side>0?"C":"A";
+        label(group,id+"   /   0"+(col+2),col*4*unit,3.71,.068,.77,.184,"#ffe1ac")
+      }
+      batchShop(group);
+    }
+    plaques.computeBoundingSphere();
     let loot=[];
     for(const [x,z,value] of room.shop.kind===3?[[0,-14.96,100000],[-2.39,-13.59,75000],[2.47,-12.52,75000]]:[[0,-14.96,180],[-2.39,-13.59,90],[2.47,-12.52,90]]){
       const stack=new pn(),stand=new pn();
       scene.add(stand);stand.position.set(x,0,z);stand.add(stack);
-      box(stand,ink,0,.46,0,1.43,.92,.93);
-      box(stand,steel,0,.93,0,1.5,.09,.98);
-      box(stand,gold,0,.82,0,1.454,.038,.954);
-      for(let side of [-1,1])box(stand,panel,side*.64,.43,0,.062,.84,.95);
-      for(let row=0;row<2;row++)for(let col=-1;col<=1;col++){
-        let count=(value===180?5:3)+(col+row+2)%3;
-        let bundle=new pn();stack.add(bundle);
-        bundle.position.set(col*.42,.984,.207-row*.418);bundle.rotation.y=ze((row+1)*7+col)*.16;
-        const h=count*.073;
-        box(bundle,0xa1b89a,0,h/2,0,.365,h,.292);
-        for(let n=1;n<=count;n++)box(bundle,0x4d765a,0,.073*n,0,.37,.016,.30);
-        box(bundle,0xffe1a5,0,h/2,0,.081,h+.038,.31)
+      const shadow=k(stand,N,footprint,0,.016,0,2.52,1.75,1);
+      shadow.rotation.x=-Ke/2;
+      box(stand,panel,0,.89,0,1.46,.147,.94);
+      box(stand,edge,0,.969,0,1.48,.023,.97);
+      box(stand,steel,0,.24,0,1.37,.076,.86);
+      for(let d of [-1,1])for(let q of [-1,1]){
+        k(stand,O,edge,.64*d,.57,.378*q,.039,.79,.039);
+        k(stand,bolt,ink,.64*d,.117,.378*q,.098,.067,.098).rotation.z=Ke/2
       }
-      for(let unit of [...stack.children]){
-        unit.updateMatrix();
-        for(let part of [...unit.children]){
-          part.applyMatrix4(unit.matrix);stack.add(part)
-        }
-        unit.removeFromParent()
+      const note=shelfCard("vault-note",256,128,g=>{
+        g.fillStyle="#b1bfa0";g.fillRect(0,0,256,128);
+        g.lineWidth=4;g.strokeStyle="#465e52";g.strokeRect(8,7,240,114);
+        g.fillStyle="#628373";g.beginPath();g.ellipse(124,64,41,50,0,0,Ke*2);g.fill();
+        g.font="bold 24px serif";g.fillStyle="#314b41";g.fillText("100",15,34);g.fillText("100",192,110);
+        g.font="bold 12px serif";g.fillText("HUSTLE CITY",154,44)
+      });
+      for(let row=0;row<3;row++)for(let col=-1;col<=1;col++){
+        const h=.105+.039*((col+row+3)%4);
+        const bx=col*.405,bz=(row-1)*.26;
+        box(stack,0xbac2a7,bx,.984+h*.5,bz,.37,h,.209);
+        for(let n=1;n<4;n++)box(stack,0x6b846b,bx,.984+n*h/4,bz,.372,.007,.212);
+        k(stack,N,note,bx,.986+h,bz,.37,.21,1).rotation.x=-Ke/2;
+        box(stack,row%2?0xe3c081:0xd3d8d5,bx,.986+h*.5,bz,.066,h+.012,.217)
       }
       batchShop(stack);batchShop(stand);
       const inward=-Math.sign(x);
-      label(stack,"$"+value,inward*.73,.58,inward?0:.49,inward?.79:.82,.29,"#acffcd",inward*Ke/2);
-      const glow=k(stack,new Sa(.87,.906,48),mint,0,.024,0,1,1,1);
+      label(stack,"$"+value.toLocaleString("en-US"),inward*.739,.865,inward?0:.48,.66,.136,"#acffcd",inward*Ke/2);
+      const glow=k(stack,new Sa(.819,.834,48),mint,0,.024,0,1,1,1);
       glow.rotation.x=-Ke/2;
       loot.push({x,z,value,stack,glow,id:"cash",name:"Bag $"+value})
     }
-    const lamp=new o0(0xffcb81,0,10);
+    const lamp=new o0(0xffedcf,0,10);
     lamp.position.set(0,3.4,-13.61);scene.add(lamp);
     const strips=[],trail=H(0x74ffdc).clone();
     const route=room.shop.kind===3?[[0,4.84,0],[0,3.19,0],[0,1.54,0],[0,-.11,0],[0,-1.76,0],[0,-3.41,0],[0,-5.06,0],[0,-6.71,0],[0,-8.36,0],[0,-10.01,0],[0,-11.66,0],[0,-13.31,0]]:[[0,5.51,0],[.29,4.03,.48],[1.16,2.8,.69],[2.35,1.53,1.05],[3.61,.07,0],[3.61,-1.43,0],[3.61,-3.3,0],[2.84,-4.72,-.93],[1.27,-5.66,-.93],[0,-7.33,0],[0,-9.24,0],[0,-10.75,0],[0,-12.44,0]];
@@ -13289,7 +13449,7 @@ function previewStore(shop,wing){
   function resetFarms(room){
     const v=room.vault;if(!v)return;
     v.job=null;v.open=false;v.door.rotation.y=v.wheel.rotation.z=v.lamp.intensity=0;
-    v.status.material=j("LOCKED","#0d1e2c","#ff9469");v.led.color.set(0xff8853);
+    v.status.material=j("ENTER CODE","#0d1e2c","#ff9469");v.led.color.set(0xff8853);
     for(let [pin,sign] of v.pins)pin.position.x=1.37+sign*1.23;
     v.loot.forEach(l=>{l.taken=false;l.stack.visible=true;l.stack.position.y=0;l.stack.scale.setScalar(1)});
     v.guides.visible=false
@@ -13300,7 +13460,7 @@ function previewStore(shop,wing){
       if(remaining){pt();bt("Farms restocks in "+remaining+"s");return}
       nu();
       zn("farmsPlan",Bt.shop.name+"   /   Back room","Rob the store?",
-        "Open the vault in the back room. Bag cash inside and reach the front door within 60 seconds. Take up to $360. Heat rises 25%. Your stored cash stays safe.",
+        "Solve the vault riddles in the back room. Bag cash inside and reach the front door within 60 seconds. Take up to $360. Heat rises 25%. Your stored cash stays safe.",
         [["Start robbery",startFarms],["Walk away",pt]])
     }]
   }
@@ -13322,8 +13482,64 @@ function previewStore(shop,wing){
     if(ee.position.z<-5)beginDoor(v);
     Jt()
   }
+// The save stores clue IDs, the current slot and the hint state.
+const safeClues=[
+ [0,"I’m a ring that adds nothing. Put me after a 5 and it becomes 50.","Count the corners on a circle."],
+ [1,"Multiply me by myself and I don’t change. I’m bigger than zero.","How many moons does Earth have?"],
+ [2,"We see everything together but never see each other without a mirror. How many eyes?","Count a pair."],
+ [3,"I’m the fewest straight sides you can use to fence in a yard.","Picture a triangle."],
+ [4,"A car has me at the corners. A deck has me in suits.","Count hearts, clubs, spades and diamonds."],
+ [5,"I’m halfway from nothing to ten. Double me and you need two digits.","Add two and three."],
+ [6,"Turn me upside down and I’m three bigger.","The other way up, I’m 9."],
+ [7,"I’m the total on opposite faces of a standard die. You can never see both at once.","One hides a six."],
+ [8,"Lay me on my side and I never end. Stand me up and I have two loops.","Think of the infinity symbol."],
+ [9,"I’m the last stop before the odometer needs another wheel. I’m one digit.","One less than ten."],
+ [0,"There were six bills in my pocket. I spent half and gave the rest away. How many are left?","I gave away everything I had left."],
+ [1,"How many times can you take ten from fifty before you’re taking it from forty?","After the first subtraction, what’s left?"],
+ [2,"I’m the only even prime. Every other even number answers to me.","Half of four."],
+ [3,"A grandfather, his son and his grandson each rent a box. How many boxes for these two fathers and two sons?","The middle man is both a father and a son."],
+ [4,"Fold a bill in half, then in half again. How many layers are in your hand?","Each fold doubles the layers."],
+ [5,"Two US coins total 30 cents. One isn’t a nickel. How many cents is the smaller one worth?","The quarter is the one that isn’t a nickel."],
+ [6,"Roll me, and one face looks up while another looks down. How many faces on my cube?","Four around the sides, plus top and bottom."],
+ [7,"My name is odd. Take away its first letter and what’s left is even. What digit am I?","Put one letter in front of EVEN."],
+ [8,"A red sign stops the getaway car without saying a word. How many corners does it have?","An octagon has this many sides."],
+ [9,"I’m a square one step below ten. Turn me over and I lose three.","Three times three."]
+];
+function codePanel(v){
+ const job=v.job;
+ if(!job||job.started||Bt?.vault!==v)return;
+ if(!Array.isArray(job.clues)||job.clues.length!==4||!job.clues.every(i=>Number.isInteger(i)&&safeClues[i])){
+   const pool=safeClues.map((_,i)=>i);job.clues=[];
+   while(job.clues.length<4){
+     const idx=pool.splice(Math.floor(Math.random()*pool.length),1)[0];
+     if(!job.clues.some(i=>safeClues[i][0]===safeClues[idx][0]))job.clues.push(idx)
+   }
+   job.solved=0;job.hint=false
+ }
+ const slot=job.solved=Number.isInteger(job.solved)&&job.solved>=0&&job.solved<4?job.solved:0;
+ const [answer,question,hint]=safeClues[job.clues[slot]];
+ function key(d){
+   if(W!=="vaultCode"||Bt?.vault!==v||job!==v.job||slot!==job.solved)return;
+   if(d===answer){
+     job.solved++;job.hint=false;farmsTone(480+80*slot);
+     if(job.solved===4){pt();beginDoor(v);Jt();return}
+   }else{
+     job.hint=true;job.left-=2;farmsTone(136);
+     if(job.left<=0){pt();finishFarms(false,"Time up");return}
+   }
+   codePanel(v)
+ }
+ const slots=job.clues.map((id,i)=>'<span class="'+(i===slot?'live':i<slot?'done':'')+'">'+(i<slot?safeClues[id][0]:i===slot?'?':'–')+'</span>').join('');
+ zn("vaultCode",Bt.shop.kind===3?"Crown Bank   /   Vault":"Farms   /   Vault","Crack the code",
+   '<section aria-live="polite"><div class="codeSlots">'+slots+'</div><div class="riddle">'+question+'</div><div class="codeHelp">'+(job.hint?'−2s · '+hint:'One digit per clue · Wrong guesses cost 2s')+'</div><div class="clockHold">'+Math.ceil(job.left)+'s left · Clock paused</div></section>',
+   [...[1,2,3,4,5,6,7,8,9,0].map(d=>[String(d),()=>key(d)]),["Step back",pt]]);
+ pe("panel").dataset.padDigit="0";
+ Jt()
+}
+
   function beginDoor(v){
     const run=v.job;if(run.started)return;
+    if(run.solved!==4)return codePanel(v);
     fx("lock");
     run.started=true;run.opening=.001;Ht.set(0,0,0);
     v.status.material=j("OPENING","#0d1e2c","#ffc679");
@@ -13383,7 +13599,7 @@ function previewStore(shop,wing){
       v.wheel.rotation.z=-ease(r/.93)*Ke*2.4;
       v.door.rotation.y=ease((r-1.02)/1.55)*1.56;
       for(let [pin,sign] of v.pins)pin.position.x=1.37+sign*(1.23-.32*ease((r-.55)/.49));
-      v.lamp.intensity=30*ease((r-.83)/.98);
+      v.lamp.intensity=48*ease((r-.83)/.98);
       if(last<1&&r>=1){kr("hit",.43);v.led.color.set(0x77ffce);v.status.material=j("OPEN","#0d1e2c","#77ffce")}
       if(r>=2.57){v.open=true;kr("hit",.42);farmsTone(640)}
     }
@@ -13416,9 +13632,9 @@ function previewStore(shop,wing){
   function farmsHud(){
     const v=Bt.vault,job=v.job,a=ee.position;
     const action=farmsAction(),back=canCashOut(),secs=Math.ceil(job.left);
-    let prompt=action?.id==="safe"?"Open vault":action?.id==="exit"?(back?"Escape · $"+job.bag:"Abandon") :action?.name;
+    let prompt=action?.id==="safe"?"Crack code":action?.id==="exit"?(back?"Escape · $"+job.bag:"Abandon") :action?.name;
     let hint=!job.started&&a.z< -2.4?"Open the vault.":!job.started?"Through the right doorway. Open the vault.":!v.open?"Vault opening…":!back?"Go inside and bag cash.":job.bag===(Bt.shop.kind===3?250000:360)?"Follow gold arrows to the front door.":"Take more or follow gold arrows out.";
-    if(Bt.shop.kind===3)hint=!job.started?"Approach the vault past the tellers.":!v.open?"Vault opening…":back?"Return to the front exit.":"Bag all three bundles.";
+    if(Bt.shop.kind===3)hint=!job.started?(action?.id==="safe"?"Solve four riddles.":"Approach the vault past the tellers."):!v.open?"Vault opening…":back?"Return to the front exit.":"Bag all three bundles.";
     pe("quest").innerHTML='<small>'+Bt.shop.name+' &nbsp; / &nbsp; ROBBERY</small><h2 style="color:'+(secs<13?"#ff886f":"#ffd18b")+'">'+secs+'s &nbsp; · &nbsp; $'+job.bag+'</h2>'+hint;
     pe("prompt").textContent=prompt?(phoneView()?"Double-tap stick":"F")+" · "+prompt:"";
     pe("keys").textContent="WASD move · F interact · E leave · P pause";
@@ -14149,7 +14365,8 @@ function batchShop(scene){
     y=jt(y,(3.78-1.88)/lt(.1,un));
     let C = W === "talk"||W==="stock";
     const opening=Bt.vault?.job?.started&&!Bt.vault.open;
-    (opening ? (e.position.set(0,1.72,innerWidth<innerHeight?-4.72:-5.78),e.lookAt(0,1.77,-9.27))
+    const vaultPan=opening?ease((Bt.vault.job.opening-.65)/1.94):0;
+    (opening ? (e.position.set(.41-.32*vaultPan,1.66, (innerWidth<innerHeight?-4.72:-5.88)-1.3*vaultPan),e.lookAt(-.08,1.64,-9.41))
       : C && Qe?.actor
       ? (b===3?(e.position.set(-2.15,1.65,-.98),e.lookAt(-4.33,1.34,-1.23)):
           (e.position.set(-.327,1.573,.92),e.lookAt(-.88,1.365,-1.03)))
@@ -16033,7 +16250,7 @@ function coverAlly(state,start,end,enemy){
       "heistConfirm",
       "Optional job  /  Midas",
       "$250,000 \xB7 All or nothing",
-      "Open the vault, take all three bundles and reach the street in 60 seconds. Keep a 65 m lead for 5 seconds. Capture or a destroyed car ends your run.",
+      "Solve the vault riddles, take all three bundles and reach the street in 60 seconds. Keep a 65 m lead for 5 seconds. Capture or a destroyed car ends your run.",
 
 
 
@@ -21108,7 +21325,7 @@ function bankRescue(reason){
  if(ie){du(ie);ie.upgrade(false);ie.brake(false);showCabin(null);ie=null;ee.visible=true}
  if(on){on.enemy.actor.gun&&(on.enemy.actor.gun.visible=false);on=null;Ha(2)}
  wp(H0[3]);startFarms();
- zn('rescue','Crown Bank · Last chance',reason,'Midas has a getaway car. Follow the arrows, open the vault, take all three bundles and get outside. Escape the police to keep your list. Failure ends the run.',[['Start robbery',pt]]);
+ zn('rescue','Crown Bank · Last chance',reason,'Midas has a getaway car. Follow the arrows, solve four riddles for the vault code, take all three bundles and get outside. Escape the police to keep your list. Failure ends the run.',[['Start robbery',pt]]);
  Jt();return true
 }
 
@@ -22018,7 +22235,7 @@ function ringMove(b,angle,speed,side,dt){
     block("exitStore",!!Bt&&!W&&!(robbery&&act?.id==="exit"&&phoneView()));
     uiPanel.classList.toggle("raiding",!!robbery);
     if(robbery){
-      pe("use").textContent=act?.id==="safe"?"OPEN":act?.id==="cash"?"BAG $"+act.value:act?.id==="exit"?(canCashOut()?"ESCAPE":"ABANDON"):"";
+      pe("use").textContent=act?.id==="safe"?"CODE":act?.id==="cash"?"BAG $"+act.value:act?.id==="exit"?(canCashOut()?"ESCAPE":"ABANDON"):"";
       uiPanel.classList.toggle("grab",!!act)
     }else uiPanel.classList.remove("grab");
     block("rightStick",visible&&!Xn);
@@ -22725,7 +22942,9 @@ function polishStone(o){
       }
     }
     if(room.vault){
-      let fill=new o0(0xffc070,12,6,1.65);fill.position.set(-1.6,2.83,-11.85);scene.add(fill)
+      let fill=new o0(0xe3efff,26,8,1.72);fill.position.set(-1.45,3.23,-11.82);
+      const edgeFill=new o0(0xffdfb7,21,6,1.62);edgeFill.position.set(1.65,2.84,-7.58);
+      scene.add(fill,edgeFill)
     }
     fitFront(room);
     return room
@@ -23336,7 +23555,7 @@ function gamepadTick(){
    const horiz=p.axes[0]||0;
    if(driving&&!press(14)&&!press(15))roadStick=Math.sign(horiz)*Dt((ot(horiz)-.085)/.915,0,1);
    check(!driving&&horiz<-.23||press(14),"a");check(!driving&&horiz>.23||press(15),"d");
-   check(press(0),W?(!started?'enter':'1'):'f');check(press(1),W||table.active?'escape':' ');check(press(2),!W&&table.active?'b':'h');check(press(3),!W&&table.active?'v':'n');check(press(4),'b');check(press(5),'q');check(press(8),'m');check(press(9),'p');
+   check(press(0),W==="vaultCode"?"padEnter":W?(!started?'enter':'1'):'f');check(press(1),W||table.active?'escape':' ');check(press(2),!W&&table.active?'b':'h');check(press(3),!W&&table.active?'v':'n');check(press(4),'b');check(press(5),'q');check(press(8),'m');check(press(9),'p');
    if(!W&&ot(p.axes[2])>.17)turnAim(p.axes[2]*.046);
    if(!W&&ot(p.axes[3])>.17)un=Dt(un+.018*p.axes[3],-.48,.9)
  }
@@ -24592,4 +24811,27 @@ body #ui #panel[data-screen=carlock] button:last-child{grid-column:1/-1;font-siz
 body #ui #panel[data-screen=carlock] button b{display:none}
 body #ui #stick.pressed{transition:none!important;z-index:18}
 body #ui #stick.pushed{border-color:#a5edff!important;box-shadow:0 0 14px #0077ff9c}
-</style><style>body:has(#panel[data-screen=carlock]) #ui>:not(#panel),body:has(#panel[data-screen=carlock]) #jdArcadeBack{display:none!important}</style>
+</style><style>body:has(#panel[data-screen=carlock]) #ui>:not(#panel),body:has(#panel[data-screen=carlock]) #jdArcadeBack{display:none!important}</style><style>body:has(#panel[data-screen=vaultCode]) #ui>:not(#panel),body:has(#panel[data-screen=vaultCode]) #jdArcadeBack{display:none!important}
+body #ui #panel[data-screen=vaultCode]{box-sizing:border-box;width:min(94vw,420px)!important;max-height:96dvh!important;background:linear-gradient(130deg,#172331,#0b131f 60%,#12232c)!important;border:1px solid #7694aa;border-radius:17px;padding:20px!important;color:#f0f7ff;text-align:center;box-shadow:0 24px 64px #000a;overflow:auto}
+body #ui #panel[data-screen=vaultCode] small{font:700 11px system-ui;letter-spacing:2px;text-transform:uppercase;color:#93c7ff}
+body #ui #panel[data-screen=vaultCode] h2{font-size:30px;margin:6px 0 12px}
+.codeSlots{display:flex;gap:8px;justify-content:center}
+.codeSlots span{background:#050c12;border:1px solid #35485b;color:#667f92;font:700 29px monospace;width:19%;line-height:1.7;border-radius:6px}
+.codeSlots .done{color:#72ffcf}
+.codeSlots .live{color:#fff;background:#123e68;border-color:#77caff}
+.riddle{font:600 17px/1.35 system-ui;min-height:4.1em;display:grid;align-items:center;margin:9px 0}
+.codeHelp{font:500 14px/1.3 system-ui;color:#a4d5ff;min-height:2.6em}
+.clockHold{font:600 12px system-ui;color:#a0b3c6}
+body #ui #panel[data-screen=vaultCode]>div:last-child{display:grid!important;grid-template-columns:repeat(3,1fr);gap:7px}
+body #ui #panel[data-screen=vaultCode] button{margin:0;min-height:46px;justify-content:center;font:700 22px system-ui;border:1px solid #49637d;color:white;background:linear-gradient(#29405b,#152638);border-radius:7px;touch-action:manipulation;width:100%;padding:4px}
+body #ui #panel[data-screen=vaultCode] button:active{background:#1674ce}
+body #ui #panel[data-screen=vaultCode] button b{display:none}
+body #ui #panel[data-screen=vaultCode] button:last-child{grid-column:span 2;font:600 14px system-ui;color:#b8d9fc}
+@media(min-aspect-ratio:5/4) and (max-height:660px){
+body #ui #panel[data-screen=vaultCode]{display:grid!important;width:min(95vw,690px)!important;grid-template-columns:1.25fr 1fr;gap:0 18px;padding:14px!important;align-items:center}
+body #ui #panel[data-screen=vaultCode]>div:last-child{grid-column:2;grid-row:1/4;margin:0!important}
+body #ui #panel[data-screen=vaultCode] h2{font-size:23px;margin:4px}
+.riddle{font-size:15px;margin:6px 0}.codeSlots span{font-size:22px}.codeHelp{font-size:13px}
+}
+body #ui #panel[data-screen=vaultCode] button.codeSelected{outline:2px solid #7dfae3;background:#0d4981}
+</style>
