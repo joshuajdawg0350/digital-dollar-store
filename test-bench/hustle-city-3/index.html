@@ -5280,6 +5280,15 @@ const fracture=new a0({alphaTest:.43,map:texCity(256,256,(g)=>{
  g.closePath();g.fillStyle=['#505253','#17181b','#353438','#26262a'][p];g.fill()}
 },35)});
 
+  const upperShell=new Vn({roughness:.66,metalness:.14,map:texCity(256,512,(g,w,h)=>{
+   g.fillStyle="#343a47";g.fillRect(0,0,w,h);
+   for(let y=0;y<h;y+=32)for(let x=0;x<w;x+=32){
+     g.fillStyle=(x+y)%96?"#494b54":"#424751";g.fillRect(x+1,y+1,31,30);
+     g.fillStyle="#252b37";g.fillRect(x+5,y+5,22,20);
+     g.fillStyle="#334258";g.fillRect(x+6,y+7,20,16);
+     g.fillStyle="#5d6471";g.fillRect(x+4,y+25,24,2)
+   }
+  })});
   for (let a = -120; a <= 120; a += 48)
     for (let u = -120; u <= 120; u += 48) {
       re(concrete[Math.abs((a+3*u)/48)%4], a, 0.008, u, 33.66, 0.215, 33.66);
@@ -5360,7 +5369,14 @@ const fracture=new a0({alphaTest:.43,map:texCity(256,256,(g)=>{
         }
         let G = Nt(a, u) === 0 ? 16.56 : 10.55 + 12 * (X + (Nt(a, u) === 2 ? 1 : 0));
         facadesHC.push({a,u,b,G,cut});
-        C(4735293, 0, (G+(cut?5.52:0))/2, 9.66, 26.72, G-(cut?5.52:0), 7.32);
+        C(upperShell, 0, (G+(cut?5.52:0))/2, 9.66, 26.72, G-(cut?5.52:0), 7.32);
+        C(0x303541,0,G+.045,9.66,26.72,.09,7.32);
+        if(G>20){
+          const bay=(b%2?1:-1)*6.3;
+          C(0x282e39,bay,G+.18,9.67,4.5,.26,2.42);
+          C(0x566371,bay,G+.78,9.67,4.32,1.06,2.28);
+          for(let dx of [-1,1])C(0x161f2a,bay+dx,G+1.33,9.67,1.54,.08,1.53)
+        }
         let K = a + I * 14.6 + L * 15.4,
           de = u - L * 14.6 + I * 15.4;
         (ve(me, K, 3.37, de, 0.085, 6.7),
@@ -6451,6 +6467,9 @@ _.material.onBeforeCompile=sh=>{
     vapor+=warm*(1.-dense)*(.032+.82*bright+.49*skyDusk)*(.32+b.g)*(.22+.78*skyDay);
     vapor=mix(vapor,vec3(.42,.173,.192)+vec3(.57,.322,.147)*b.g,skyDusk*.31);
     background=mix(background,lit,cirrus*.55);
+    float silver=clamp(4.*dense*(1.-dense),0.,1.);
+    vapor+=warm*silver*(.065+.44*bright)*(.18+.82*skyDay)*(.48+tufts);
+    vapor*=1.-.19*dense*(1.-b.g);
     background=mix(background,vapor,dense*.97);
     background=mix(background,grey,.36*skyCover);
     diffuseColor.rgb=mix(low,background,smoothstep(-.145,.105,ray.y));`)
@@ -6649,7 +6668,7 @@ function updateWeather(day,inside=false){
  const bank=mist*(.69+.36*lowland+.16*wt(hour*1.31+S.weatherDay*2.1)),
        vapor=Dt(bank+rain*.419+wet*(.34+.094*(1-day)),0,1);
  wetAir.haze.value=vapor;
- s.fog.density=.0039+.00184*(1-day)+.0021*cover+.0054*rain+.014*bank+.0039*wet;
+ s.fog.density=.0035+.0012*(1-day)+.0016*cover+.0039*rain+.009*bank+.0025*wet;
  s.fog.color.lerp(atmosphereTint.set(0x6685a7),vapor*(.44-.28*day));
  m.shadow.intensity=Dt(1-.34*cover-.22*vapor,.5,1);
  s.fog.color.lerp(atmosphereTint.set(0x8496ad),mist*.31);
@@ -8558,6 +8577,30 @@ function crownDress(root,bones,variant){
  root.cabinColor=variant?0x126469:0x171b27;
 }
 const crownLights=[];
+function skylineGlass(mat){
+  // Static frames and recessed blinds share a single draw per tint.
+  mat.onBeforeCompile=sh=>{
+    sh.uniforms.towerDay=skyscape.skyDay;sh.uniforms.towerDusk=skyscape.skyDusk;
+    sh.uniforms.towerWet=skyscape.skyWet;
+    const vary="varying vec2 hcPane; varying float hcShade;\n";
+    sh.vertexShader=vary+sh.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
+      hcPane=uv;
+      hcShade=fract(dot(instanceMatrix[3].xyz,vec3(.137,.343,.211)));`);
+    sh.fragmentShader=vary+"uniform float towerDay,towerDusk,towerWet;\n"+sh.fragmentShader.replace("#include <opaque_fragment>",`
+      vec2 edgeDist=min(hcPane,1.-hcPane);
+      float frame=smoothstep(.015,.057,min(edgeDist.x,edgeDist.y));
+      float inside=smoothstep(.04,.27,hcPane.y)*(.68+.32*hcShade);
+      float parallax=hcPane.x+normalize(vViewPosition).x*.095;
+      float blind=smoothstep(.015,.063,abs(parallax-.24-.51*hcShade));
+      float facing=clamp(dot(normalize(vViewPosition),normal),0.,1.);
+      float sheen=.12+.62*pow(1.-facing,3.)+.12*towerWet;
+      vec3 sky=mix(vec3(.025,.066,.145),vec3(.23,.46,.72),towerDay)+vec3(.34,.11,.05)*towerDusk;
+      outgoingLight=outgoingLight*(.18+.82*frame)*(.48+.52*inside)*(.67+.33*blind)+sky*sheen*frame;
+      #include <opaque_fragment>`);
+  };
+  mat.customProgramCacheKey=()=>"hc-skyline-glazing-1";
+  return mat
+}
 function crownSkyline(){
  // Fit the 11 towers to the game's 48 m blocks above the existing shops.
  const lots=[[-24,-24],[24,-24],[-24,-72],[24,-72],[-24,-120],[24,-120],[72,-120],[-72,-72],[72,-72],[-24,24],[24,24]];
@@ -8578,13 +8621,17 @@ function crownSkyline(){
    if(idx===0&&h>20)byMat[0].push([x,(y0-h/2+4)/2,z,w,y0-h/2-4,d]);
  }
  for(const [i,parts] of byMat.entries()){
-   const mat=new Vn({color:palette[i],metalness:i===2?.62:.23,roughness:i===2?.21:.55,emissive:i>2?palette[i]:0,emissiveIntensity:.2});
+   const mat=new Vn({color:palette[i],metalness:i===2?.62:.23,roughness:i===2?.21:.55,emissive:i>2?palette[i]:0,emissiveIntensity:.2,...(i<2?{...lacquer,normalScale:new _t(.11,.11)}:{})});
    if(i>2)crownLights.push(mat);
    if(windows[i].length){
-     const panes=new as(N,mat,windows[i].length),pose=new Mt(),size=new Sn();
+     const glazing=skylineGlass(new Li({...lacquer,normalScale:new _t(.025,.025),color:0x284667,
+       metalness:.41,roughness:.19,clearcoat:.72,clearcoatRoughness:.16,envMapIntensity:.54,
+       emissive:i>2?palette[i]:0,emissiveIntensity:.18}));
+     if(i>2)crownLights.push(glazing);
+     const panes=new as(N,glazing,windows[i].length),pose=new Mt(),size=new Sn();
      windows[i].forEach(([x,y,z,w,h,yaw],id)=>panes.setMatrixAt(id,
         pose.makeRotationY(yaw).scale(size.set(w,h,1)).setPosition(x,y,z)));
-     panes.receiveShadow=true;panes.computeBoundingSphere();s.add(panes)
+     panes.name="Crown glazing "+i;panes.receiveShadow=true;panes.computeBoundingSphere();s.add(panes)
    }
    if(!parts.length)continue;
    const tower=new as(A,mat,parts.length),matrix=new Mt();
@@ -17413,7 +17460,7 @@ float chin=(1.-smoothstep(-.15,-.112,position.y))*smoothstep(.08,.58,position.z)
             float opticalDepth=0.;
             for(int i=0;i<4;i++){
               float y=start.y+shortRay.y*(float(i)+.5)*.25;
-              opticalDepth+=exp(-.23*max(0.,y));
+              opticalDepth+=.82*exp(-.23*max(0.,y))+.18*exp(-.023*max(0.,y));
             }
             return 1.-exp(-mistDensity*distanceToSurface*opticalDepth*.25);
           }
@@ -17447,6 +17494,10 @@ float chin=(1.-smoothstep(-.15,-.112,position.y))*smoothstep(.08,.58,position.z)
               color*=1.-shade*.48*(1.-emissive);
               float mirror=room>.5?.21:wet*.53;
               vec3 worldNormal=(cameraWorld*vec4(normal,0.)).xyz;
+              if(room<.5&&world.y>14.&&abs(worldNormal.y)<.14&&-point.z<27.&&emissive<.17){
+                vec4 glassHit=traceReflection(uvScreen,point,normal);
+                color=mix(color,glassHit.rgb,glassHit.a*(.055+.095*wet)*smoothstep(14.,21.,world.y));
+              }
               if(mirror>.025&&worldNormal.y>.92&&abs(world.y)<.26&&-point.z<33.){
                 vec4 reflected=traceReflection(uvScreen,point,normal);
                 float fresnel=pow(1.-clamp(dot(normal,normalize(-point)),0.,1.),3.);
@@ -19102,7 +19153,11 @@ function rack(){
       if(ot(player.x-ce(player.x))>10&&ot(player.z-ce(player.z))>10)e.position.y=jt(4.57,e.position.y);
     }
     e.position.y=lt(e.position.y,.41);
-    if(kick>0){e.position.x+=jt(.09,kick*.056)*ze(Ae*97);target.y+=kick*.14}
+    if(kick>0){
+      const shake=jt(.09,kick*.056)*ze(Ae*97);
+      e.position.x+=ie?shake*wt(rt):shake;if(ie)e.position.z-=shake*ze(rt);
+      target.y+=kick*(ie?.082:.14)
+    }
     e.lookAt(target);_.position.copy(e.position)
   }
 // Keep each garment panel and edge loop intact. The grid steps use original
@@ -20869,7 +20924,7 @@ function bankRescue(reason){
       // A direct intersection with the figure counts even at point blank range.
       if(angle>1.48||angle>cone&&center>.34){
         // Prefer an aimed shot. Otherwise turn toward the closest clear target.
-        if(!directed&&!Gi(q)&&d<nearest&&clearLine(origin,q)){around=q;nearest=d}
+        if(!ie&&!directed&&!Gi(q)&&d<nearest&&clearLine(origin,q)){around=q;nearest=d}
         continue
       }
       const score=angle+.009*d-(sticky?.19:0)-(center<.29?.093:0);
@@ -20907,15 +20962,31 @@ function bankRescue(reason){
       knockdown(q.actor);q.hp=undefined;lockOnto(null)
     }
   }
+  function windowMuzzle(car,point){
+    const p=car.position,sn=ze(car.rotation.y),cs=wt(car.rotation.y);
+    const dx=point?point.x-p.x:-ze(rt),dz=point?point.z-p.z:-wt(rt);
+    const side=(dx*cs-dz*sn)>.001?1:-1;
+    const front=Dt(-(dx*sn+dz*cs)/lt(.01,Hi(dx,dz)),-1,1);
+    const reach=car.bike?.38:1.08,offset=(car.bike?.43:.17)+.27*front;
+    return Ci(p.x+side*reach*cs-offset*sn,p.y+(car.bike?1.43:car.lineName==="Summit"?1.49:car.muscle?1.19:1.29),p.z-side*reach*sn-offset*cs)
+  }
   function freeShot(){
     if(!draw)return;
     trackLock();
     const firing=shotPending&&draw>=1&&!reload&&Ae>=shootTime;
     if(firing&&!locked)lockOnto(chooseLock());
     let target=locked,from=Mn().clone().add(Ci(0,1.29+(ie?0:ee.body.position.y),0));
-    if(ie&&!ie.bike)from.add(Ci(-1.009*wt(ie.rotation.y),.024,1.009*ze(ie.rotation.y)));
+    if(ie)from=windowMuzzle(ie,target);
     let end=target?chest(target):openRay(from);
     if(firing){
+      if(ie){
+        const dist=from.distanceTo(end),speed=jt(1,ot(nt)/35);
+        const spread=dist*(.002+.007*speed+.007*kick+.005*ot(Fe.steer||0));
+        const prev=end.clone(),lateral=(Math.random()-Math.random())*spread;
+        end.x+=lateral*(prev.z-from.z)/lt(.01,dist);end.z-=lateral*(prev.x-from.x)/lt(.01,dist);
+        end.y+=(Math.random()-Math.random()+kick*.39)*spread;
+        if(target&&end.distanceTo(prev)>.29)target=null
+      }
       const actual=firstInPath(from,end,target);
       if(actual&&actual!==target){target=lockOnto(actual);end=chest(actual)}
     }
@@ -20930,7 +21001,15 @@ function bankRescue(reason){
     if(!firing||!consumeShot())return;
     const contact=stopRay(from,end);
     if(contact!==end){target=null;lockOnto(null);aimPoint=contact}
-    Wr(s,from,contact);
+    if(ie){
+      // A brief streak and a separate flash on solid contact, never at open-air range.
+      const near=from.clone().lerp(contact,.035),far=from.clone().lerp(contact,.60);
+      const streak=_i(s,J,near.toArray(),far.toArray(),.009);
+      const hit=contact!==end||target||from.distanceTo(contact)<41;
+      const spark=Fn(s,za,contact.x,contact.y,contact.z,.057,.045,.057);
+      spark.visible=!!hit;
+      vl.push({m:streak,glow:spark,life:.055});reportFX(from,false)
+    }else Wr(s,from,contact);
     if(!ln){S.streetHeat=jt(100,S.streetHeat+(target?19:7));if(ie)troubleUntil=Ae+1.3}
     if(target)resolveStreetHit(target,end);
     for(let p of l0)if(Gt(p.position)<16&&p!==target?.actor)p.flee=Ae+3.4;
@@ -21745,7 +21824,7 @@ function ringMove(b,angle,speed,side,dt){
       }
       if(a?.bout)pe("prompt").textContent="Double-tap left · Fight "+a.name.split(" ·")[0]
     }
-    if(tailCity&&!W){hudLabel(pe("quest"),"<small>"+(tailCity.fast?"COYOTE  /  HIGHWAY PATROL":tailCity.bank?"CROWN BANK":"CITY PATROL")+"</small><h2>"+(tailCity.blocked>.12?"Pull away!":"Lose the patrol")+"</h2>"+(tailCity.blocked>.12?"Caught in "+Math.ceil(4-tailCity.blocked)+"s":tailCity.left<tailCity.duration?"Hold your lead · "+Math.ceil(tailCity.left)+"s":"Lead "+Ii(tailCity.gap||0)+" / "+tailCity.range+" m"));pe("pin").textContent="";pe("auto").style.display="none"}
+    if(tailCity&&!W){hudLabel(pe("quest"),"<small>"+(tailCity.fast?"COYOTE  /  HIGHWAY PATROL":tailCity.bank?"CROWN BANK":"CITY PATROL")+"</small><h2>"+(tailCity.launch?"Pull away":tailCity.blocked>.12?"Pull away!":"Lose the patrol")+"</h2>"+(tailCity.launch?"Get moving before patrol closes in":tailCity.blocked>.12?"Caught in "+Math.ceil(4-tailCity.blocked)+"s":tailCity.left<tailCity.duration?"Hold your lead · "+Math.ceil(tailCity.left)+"s":"Lead "+Ii(tailCity.gap||0)+" / "+tailCity.range+" m"));pe("pin").textContent="";pe("auto").style.display="none"}
 
     if(!ie&&!W&&!Bt&&!Yt&&!on&&!It&&!tableOn&&!ln){
       let routePanel=pe("route"),px=parseFloat(routePanel.style.left),py=parseFloat(routePanel.style.top);
@@ -21912,7 +21991,8 @@ function groupPaint(){
       batch.castShadow=false;batch.count=0;
       for(let j=0;j<list.length;j++){
         const piece=list[j],p=piece.position,scale=piece.scale,span=Math.max(Math.abs(scale.x),Math.abs(scale.y),Math.abs(scale.z));
-        const cutoff=windowMats.includes(piece.material)?(p.y>3?61:43):span>=300?600:span>16&&scale.y>7?310:span>7?114:span>3?64:span>1.1?34:span>.35?32:30;
+        const upperPanel=p.y>12&&geo===N&&scale.y>5.9&&scale.x>7;
+        const cutoff=upperPanel?211:windowMats.includes(piece.material)?(p.y>3?61:43):span>=300?600:span>16&&scale.y>7?310:span>7?114:span>3?64:span>1.1?34:span>.35?32:30;
         const solid=cast&&scale.y>.19&&p.y>.13&&span>.24&&span<210;
         if(solid)size.set(geo,(size.get(geo)||0)+1);
         const item={entry,code:j,x:p.x,y:p.y,z:p.z,bound:span*radius,cutoff,solid,tint:batch.instanceColor?piece.material.color:null,matrix:piece.matrix};
@@ -23317,6 +23397,8 @@ function tailStart(bank=false,saved=null){
  const p=ie.position,zAxis=ot(wt(ie.rotation.y))>.66,d=-Math.sign(zAxis?wt(ie.rotation.y):ze(ie.rotation.y))||1;
  const axis=zAxis?"z":"x",side=zAxis?"x":"z",lane=ce(p[side])+(zAxis?-2:2)*d;
  const facing=zAxis?(d===1?Ke:0):-d*Ke/2,empty=bodyBox(ie,400,400,0);
+ const start=saved?saved.launch:{x:p.x,z:p.z,time:0};
+ tailCity.launch=start&&[start.x,start.z,start.time].every(Number.isFinite)?start:null;
  tailCity.fast=saved?.fast??(bank||S.taken%5===4||dayShift()||onExpress(p));
  for(let [idx,c] of cruisers.entries()){
    if(c===coyote&&!tailCity.fast)continue;
@@ -23342,13 +23424,13 @@ function tailStart(bank=false,saved=null){
    // Search behind the player in the direction of travel. If the road ends
    // or every slot is occupied, the existing patrol stays on its route.
    for(let step=0;step<=30;step++){
-     const offset=step<=3?-step*2:step*2-6;
+     const offset=step*2;
      let along=p[axis]-d*(14+idx*10+offset);
      if(ot(along)>194||ot(along-ce(along))<11.75)continue;
      let x=zAxis?lane:along,z=zAxis?along:lane;
      if(!clear(x,z,facing))continue;
      c.position.set(x,0,z);c.rotation.y=facing;
-     Object.assign(c,{axis,dir:d,velocity:Dt(ot(nt)*.58,0,18),parked:0,claim:null,turn:null,choice:null,indicator:-1});
+     Object.assign(c,{axis,dir:d,velocity:0,parked:0,claim:null,turn:null,choice:null,indicator:-1});
      break
    }
  }
@@ -23359,10 +23441,23 @@ function tailTick(dt){
  const chase=tailCity;
  if(!chase||gn||ended||!ie)return;
  if(xi(ie)<=0)return endRun("wreck");
+ if(chase.launch){
+   const start=chase.launch,p=ie.position;
+   start.time+=dt;
+   if(start.time<1.15||Hi(p.x-start.x,p.z-start.z)<10)return;
+   chase.launch=null;
+   bt("Police in pursuit · Pull over or lose them");
+ }
  if(onExpress(ie.position)&&!chase.fast){chase.fast=true;bt("Coyote joined the chase")}
  const gap=Math.min(...cruisers.map(c=>c===coyote&&!chase.fast?Infinity:Gt(c.position)));
  chase.gap=gap;
- chase.blocked=gap<7&&ot(nt)<2?chase.blocked+dt:0;
+ const stopped=ot(nt)<2&&cruisers.some(c=>{
+   if(c===coyote&&!chase.fast||c.velocity>2.4)return false;
+   const dx=ie.position.x-c.position.x,dz=ie.position.z-c.position.z;
+   const along=-dx*ze(c.rotation.y)-dz*wt(c.rotation.y);
+   return along>0&&along<7&&ot(dx*wt(c.rotation.y)-dz*ze(c.rotation.y))<6
+ });
+ chase.blocked=stopped?chase.blocked+dt:0;
  if(chase.blocked>=4)return endRun("caught");
  chase.left=gap>=chase.range?chase.left-dt:chase.duration;
  if(chase.left>0)return;
@@ -23376,7 +23471,7 @@ function waitForGap(c,axis,side,line,lane,gap,d,limit){
  if(c.claim&&c.claim.line===line&&c.claim.axis===axis)return limit;
  const turning=c.choice.turn,stop=c.lineName==="Shuttle"?12.38:11.69,
      x=axis==='x'?line:lane,z=axis==='x'?lane:line;
- if(gap<=10.3||gap<=stop+2.6&&signalAt(+(axis==='x'))===2){
+ if(gap<=10.3||gap<=stop+2.6&&(signalAt(+(axis==='x'))===2||c.police&&tailCity&&(c!==coyote||tailCity.fast))){
    let blocked=false;
    for(let car of Pe){
      if(c===car)continue;
@@ -23410,10 +23505,20 @@ function laneAround(c,axis,side,lane,target,d){
  return aim
 }
 
+// Use longitudinal closing distance, even with the suspect on the shoulder.
+function patrolSpeed(c,player,axis,side,d){
+ const p=c.position,ahead=(player[axis]-p[axis])*d,offset=ot(player[side]-p[side]);
+ const maxSpeed=c===coyote?48:36;
+ if(offset>9||ahead< -1)return jt(maxSpeed,10+Gt(p)*.52+ot(nt)*.65);
+ const speed=lt(0,-d*nt*(axis==='x'?ze(ie.rotation.y):wt(ie.rotation.y)));
+ const room=lt(0,ahead-5.85);
+ return jt(maxSpeed,Math.sqrt(speed*speed+30*room),lt(0,speed+1.45*(room-.32*speed)));
+}
 function roadTraffic(dt,player){
  for(let c of Pe){
    const p=c.position,axis=c.axis,side=axis==='x'?'z':'x',d=c.dir,h=axis==='x',police=!!(tailCity&&c.police&&(c!==coyote||tailCity.fast));
    let lane=ce(p[side]),line=ce(p[axis]+d*22),gap=(line-p[axis])*d,edge=d*line>=192;
+   if(police&&tailCity.launch){c.velocity=0;c.brake(true);continue}
    if(c.turn){turnTraffic(c,dt,side);continue}
    if(!c.choice||c.choice.line!==line){
      let nd=ot(lane)>=192?-Math.sign(lane):Ai()>.5?1:-1;
@@ -23437,7 +23542,7 @@ function roadTraffic(dt,player){
    let target=lane+(h?1:-1)*d*(c.parked?5.47:2);
    if(!c.parked)target=laneAround(c,axis,side,lane,target,d);
    let old=p[side],oldY=c.rotation.y;p[side]+=Dt((target-old)*jt(dt*2.7,1),-dt*2.4,dt*2.4);
-   let limit=police?Dt(Gt(p)*1.13+ot(nt)*.72,9,c===coyote?48:36):opt.turn&&gap<15?6:c.pace;
+   let limit=police?patrolSpeed(c,player,axis,side,d):opt.turn&&gap<15?6:c.pace;
    if(police&&opt.turn)limit=jt(limit,Math.sqrt(7*7+32*lt(0,gap-9)));
    if(!police&&ot(lane)<192&&ot(line)<192&&lane!==0&&signalAt(+h)!==2&&gap>10.3)limit=jt(limit,lt(0,(gap-(c.lineName==="Shuttle"?14.2:12.9))*2.8));
    if(c.claim&&((c.claim.line!==line||c.claim.axis!==axis)&&lt(ot(c.claim.x-p.x),ot(c.claim.z-p.z))>10.7))c.claim=null;
