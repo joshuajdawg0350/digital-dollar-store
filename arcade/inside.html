@@ -277,6 +277,7 @@
     <p class="sub">Every Hustle City game in one room — Hustle City 3, the street games, the drag strip, the dice, the slots, Cosmic Bowling, Farms, Spades and Hold'em.
       <b>Walk in and play them all, right in your browser.</b> Nothing to download, nothing to install.</p>
     <nav class="tstrip" aria-label="Jump to a game">
+      <a href="#g-hustle-city-ops"><img src="../assets/arcade-cover-hustle-city-ops.webp" alt="" loading="lazy"><span>Hustle City Ops</span></a>
       <a href="#g-hc3"><img src="../assets/arcade-cover-hustle-city-3.webp" alt="Hustle City 3 — cover" loading="lazy"><span>Hustle City 3</span></a>
       <a href="#g-war-game"><img src="assets/war-game-cover.jpg" alt="Politician Hunter: All-Out War — cover" loading="lazy"><span>Politician Hunter</span></a>
       <a href="#hoverboard"><img src="../assets/hoverboard-cover.jpg" alt="Hoverboard — cover" loading="lazy"><span>Hoverboard</span></a>
@@ -390,6 +391,16 @@
   </div>
 
   <div class="grid" id="gameGrid">
+    <article class="cab" id="g-hustle-city-ops">
+      <img class="cover full" src="../assets/arcade-cover-hustle-city-ops.webp" alt="Hustle City Ops rooftop crew" width="1600" height="900" loading="lazy">
+      <div class="body"><h3>Hustle City Ops</h3>
+      <span class="badge new">NEW</span>
+      <p>Run the campaign solo or bring your crew. Climb to the rooftops, tap your scope to aim, or race for the flag in four-player RED OPS.</p>
+      <div class="doors">
+        <a class="play locked" data-game="hustleCityOps" href="#passPanel">🔒 PLAY — DAY PASS</a>
+      </div></div>
+    </article>
+
     <article class="cab" id="g-hc3">
       <video class="cover fit" src="../assets/hc3-scotty-g.mp4" poster="../assets/arcade-cover-hustle-city-3.webp" autoplay muted loop playsinline aria-label="Hustle City 3 commercial — Big Body Scotty"></video>
       <div class="body"><h3>Hustle City 3</h3>
@@ -751,6 +762,7 @@ const ARCADE_CONFIG = {
   PASS_KEY: "hcArcadePassUntil",
   OWNER_KEY: "hcArcadeOwner",
   DOORS: {
+    hustleCityOps: "https://digitaldollarstore.org/hustle-city-ops/",
     hc1:           "https://jdawgsindustries.com/games/hc1-demo/",
     hc2:           "https://jdawgsindustries.com/games/hc2-demo/",
     craps:         "https://jdawgsindustries.com/hustle-city-craps/",
