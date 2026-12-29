@@ -101,10 +101,19 @@ function begin(g,n,step=0){
 }
 const stand=d=>{if(!d.box&&!d.gone){d.box={x:d.x,z:d.z,w:.62,d:.62,h:.9,kind:'fuel',side:0,o:{},l:d.x-.31,r:d.x+.31,b:d.z-.31,t:d.z+.31};boxes.push(d.box)}},fell_=d=>{const i=boxes.indexOf(d.box);if(i>=0)boxes.splice(i,1);d.box=null};
 function startOf(m){return Array.isArray(m.start)?{x:m.start[0],z:m.start[1],a:m.start[2]}:Ops.starts[m.start]}
+function soloCap(g,s){
+ const cap=g.diff===0?2:g.diff===2?4:g.city.n<2?2:3;
+ return min(s.cap||5,s.rig?2:cap)
+}
+function perch(g,q){
+ const p=recruit(g,'marksman',q);
+ if(p){p.floor=p.y=q[2];p.ai.perch=true}
+ return p
+}
 function enter(g,i,back){
  const c=g.city,m=c.m,s=m.steps[i],n=boys(g).length,at=s.at&&Array.isArray(s.at[0])?s.at:s.at?[s.at]:[];
  const had=back&&c.i===i?{spots:c.spots,cases:c.cases.filter(q=>q.step===i),hold:c.hold}:{spots:[],cases:[],hold:0}; // what is done stays done, also after a setback
- Object.assign(c,{i,s,t:0,state:'play',hold:had.hold*.6,near:0,next:.4,clock:s.limit||0,queue:roster(s.foes,n),boss:null,spots:[],cases:c.cases.filter(q=>q.step!==i),say:s.say,alarm:0});c.pool=s.stream?roster(s.foes,n):null;
+ Object.assign(c,{i,s,t:0,state:'play',hold:had.hold*.6,near:0,next:Ops.solo(g)?1.25:.4,clock:s.limit||0,queue:roster(s.foes,n),boss:null,spots:[],cases:c.cases.filter(q=>q.step!==i),say:s.say,alarm:0});c.pool=s.stream?roster(s.foes,n):null;
  m.steps.forEach((q,k)=>{if(q.open!=null)gate(g,q.open,k<i)});
  if(s.do==='use')c.spots=at.map((q,k)=>{const[x,z]=tidy(q[0],q[1]);return{x,z,k:0,done:!!had.spots[k]?.done}});
  if(s.do==='wreck')c.cases=c.cases.concat(at.map((q,k)=>had.cases[k]?.gone?had.cases[k]:{x:q[0],z:q[1],hp:240*(1+.4*(n-1)),max:240*(1+.4*(n-1)),gone:false,step:i}));
@@ -114,7 +123,10 @@ function enter(g,i,back){
   for(const p of g.players)if(p.crew&&p.crew!=='gunner'){p.away=true;p.dead=1e9}
   for(const r of g.rigs)if(r.box){const k=boxes.indexOf(r.box);if(k>=0)boxes.splice(k,1)}
   g.rigs.length=g.rockets.length=g.bullets.length=g.smoke.length=0;c.drums.forEach(d=>{if(d.gone){d.gone=false;d.hp=34}stand(d)});const f=from(g,i);for(const p of boys(g)){p.put=f;const ab=p.ability,k=p.slot;Ops.reset(p);p.ability=ab*.5;p.slot=k;p.inv=2.4}}
- if(s.top)for(const q of s.top){const p=recruit(g,'marksman',q);if(p){p.floor=p.y=q[2];p.ai.perch=true}}
+ if(s.top)for(const q of s.top){
+  if(Ops.solo(g)&&foes(g).length>=soloCap(g,s))c.queue.unshift(q);
+  else perch(g,q)
+ }
  if(s.rig){bringRig(g,s,n);const r=c.boss.rig;if(c.kept>0)r.hp=r.max*min(1,c.kept+.12)} // a boss keeps most of the damage you did, also after a setback
 
  if(s.lord){const[x,z]=tidy(s.at[0],s.at[1]),p=recruit(g,'lord',[x,z],true),k=back&&c.round||1;p.max=s.hp*(1+.7*(n-1));p.hp=p.max*min([1,.66,.33][k-1],c.kept>0?c.kept+.12:1);c.boss={name:s.name,p,phase:k};if(k>1)arm(p,k)}
@@ -135,7 +147,8 @@ function recruit(g,kind,at,immediate=false){
 }
 function nearest(g,p){let b=null,d=1e9;for(const o of up(g)){const q=dist(p,o);if(q<d){d=q;b=o}}return b}
 function arrive(g,kind){ // out of sight, not on top of anyone
- const s=g.city.s,L=s.from||SQ,B=up(g),F=foes(g);let best=null,bs=-1e9;for(const q of L){const at=tidy(q[0],q[1]),o={x:at[0],z:at[1]};let d=99,seen=0;for(const b of B){d=min(d,dist(o,b));if(visible(b,o,0,1.5,1.3))seen=1}if(F.some(f=>dist(f,o)<1.1))continue;const v=(seen?-18:0)+(d<7?-30+d:0)-abs(d-15)*.45+random()*9;if(v>bs){bs=v;best=at}}
+ const s=g.city.s,L=s.from||SQ,B=up(g),F=foes(g);let best=null,bs=-1e9;for(const q of L){const at=tidy(q[0],q[1]),o={x:at[0],z:at[1]};let d=99,seen=0;for(const b of B){d=min(d,dist(o,b));if(visible(b,o,0,1.5,1.3))seen=1}if(F.some(f=>dist(f,o)<1.1))continue;const space=Ops.solo(g)?max(0,10-d)*9:0;
+  const v=(seen?-18:0)+(d<7?-30+d:0)-space-abs(d-15)*.45+random()*9;if(v>bs){bs=v;best=at}}
  return best?recruit(g,kind,best):null
 }
 // ------------------------------------------------------------------ one moment of a mission, on the host
@@ -146,8 +159,19 @@ function run(g,dt){
  if(c.state!=='play')return;
  const B=up(g),F=foes(g);if(!B.length)return fail(g,'Your crew is down');
  // reinforcements
- c.next-=dt;const cap=min(10,(s.cap||5)+boys(g).length-1);
- if(c.next<=0){if(!c.queue.length&&c.pool&&s.stream&&!c.quiet&&F.length<cap)c.queue=c.pool.slice();if(c.queue.length&&F.length<cap){const k=c.queue[0];const p=arrive(g,k);if(p){c.queue.shift();F.push(p)}c.next=c.pool?between(1.9,3.4)*[1.35,1,.75][g.diff]/(1+.35*(boys(g).length-1)):F.length<2?.35:between(.7,1.5)}else c.next=.3}
+ const solo=Ops.solo(g);
+ c.next-=dt;const cap=solo?soloCap(g,s):min(10,(s.cap||5)+boys(g).length-1);
+ if(c.next<=0){
+  if(!c.queue.length&&c.pool&&s.stream&&!c.quiet&&F.length<cap)c.queue=c.pool.slice();
+  if(c.queue.length&&F.length<cap){
+   const k=c.queue[0],p=Array.isArray(k)?perch(g,k):arrive(g,k);
+   if(p){c.queue.shift();F.push(p)}
+   if(solo){
+    const interval=c.pool?between(3.4,4.9):between(1.6,2.55);
+    c.next=p?interval*[1.15,1,.84][g.diff]+(B[0].hp<38?1.25:0):.35
+   }else c.next=c.pool?between(1.9,3.4)*[1.35,1,.75][g.diff]/(1+.35*(boys(g).length-1)):F.length<2?.35:between(.7,1.5)
+  }else c.next=solo?.85:.3
+ }
  c.left=c.queue.length+F.length;rigs(g,dt);if(c.state!=='play')return;
  const inside=(o,r)=>B.filter(p=>!p.ascent&&p.y<1&&hypot(p.x-o.x,p.z-o.z)<r).length;
  switch(s.do){
@@ -311,7 +335,7 @@ function brain(g,p,dt){
  if(p.shield){fire=see&&on&&A.mode==='burst'&&A.t%4<1}
  cmd.fire=fire;if(!p.load&&p.mag[p.slot]<w.mag*.34&&(!see||A.mode==='rest'))cmd.reload=true;if(d<1.55&&see&&!p.melee&&p.cd<=.1&&random()<dt*2.4)cmd.melee=true;
  // ---- a frag for someone who won't come out
- if(k.frag&&!see&&g.time-A.seen>2.8&&g.time-A.seen<9&&g.city&&g.time>g.city.fragAt&&p.frag<=0&&!g.city.m.calm){const q=hypot(T.x-p.x,T.z-p.z);if(q>6.5&&q<17&&abs(wrap(atan2(T.x-p.x,T.z-p.z)-p.a))<.3){const s=q/14;p.pitch=clamp(((6.13*s*s-1.5)/s-4)/8,-.5,.7);cmd.frag=true;g.city.fragAt=g.time+between(8,14)/(1+hard*.3)}}
+ if(k.frag&&!see&&(!Ops.solo(g)||o.hp>=38)&&g.time-A.seen>2.8&&g.time-A.seen<9&&g.city&&g.time>g.city.fragAt&&p.frag<=0&&!g.city.m.calm){const q=hypot(T.x-p.x,T.z-p.z);if(q>6.5&&q<17&&abs(wrap(atan2(T.x-p.x,T.z-p.z)-p.a))<.3){const s=q/14;p.pitch=clamp(((6.13*s*s-1.5)/s-4)/8,-.5,.7);cmd.frag=true;g.city.fragAt=g.time+(Ops.solo(g)?between(13,19):between(8,14)/(1+hard*.3))}}
  const want=hide&&!k.wall&&!A.perch?1:0;if(p.stance!==want&&p.slide<=0)p.stance=want;return cmd
 }
 // ------------------------------------------------------------------ where one of the boys should go next

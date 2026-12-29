@@ -318,7 +318,7 @@ function route(p,q){
 function spread(s,i){for(const[a,b]of[[[0,0],[0,.6]],[[1.15,-.5],[.8,.2]],[[-1.15,-.5],[-.8,.2]],[[0,-1.3],[0,1.4]]][i%4]){const x=s.x+Math.cos(s.a)*a+Math.sin(s.a)*b,z=s.z-Math.sin(s.a)*a+Math.cos(s.a)*b;if(!blocked(x,z,.4))return{x,z,a:s.a}}return{x:s.x,z:s.z,a:s.a}}
 function reset(p,init=false){
  let pos=p.base==null?spread(p.put||starts[0]||{x:0,z:0,a:0},p.id):p.pair==null?bases[p.base]:spread({...bases[p.base],a:angle(bases[p.base],mid)-.085},p.pair);
- Object.assign(p,{x:pos.x,z:pos.z,y:0,vy:0,floor:0,ascent:null,ladderExit:null,lowDeck:false,a:pos.a??angle(pos,mid)-.085,pitch:0,hp:100,dead:0,inv:init?0:2.15,
+ Object.assign(p,{x:pos.x,z:pos.z,y:0,vy:0,floor:0,ascent:null,ladderExit:null,pressUntil:0,lowDeck:false,a:pos.a??angle(pos,mid)-.085,pitch:0,hp:100,dead:0,inv:init?0:2.15,
  stance:0,slide:0,sprint:false,ads:0,aim:false,eye:1.58,walk:0,moving:0,vx:0,vz:0,help:0,kick:0,flash:0,hit:0,hitHue:'',hurt:0,from:0,
  heal:0,cd:0,load:0,burst:0,bloom:0,swap:0,melee:0,mag:p.gear.map(i=>arms[i].mag),slot:0,active:0,rev:0,
  util:0,frag:0,born:(p.born||0)+1,face:pos.a??angle(pos,mid)-.085,botPath:[],retarget:0,foe:null,wait:.4,duel:0,juke:1,notice:'',nt:0,climb:0,shots:0,smk:0,slow:0,stuck:0,since:0,advance:0,locked:false});
@@ -339,6 +339,9 @@ function game(humans=[0],gears,limit=3,diff=1,emit=()=>{},opt={}){
  if(!matrix&&!city)navBuild();
  return {players,humans:humans.map(i=>players[i]),limit,diff,mode:city?'city':'red',side,teams,time:0,flag:{x:0,z:0,owner:null,reset:0,delay:city?1e9:0},smoke:[],ev:[],en:0,bullets:[],rockets:[],rigs:[],feed:[],med:meds.map(m=>({...m,respawn:0})),winner:null,emit};
 }
+// Re-evaluate each step so a second local player or a room immediately
+// restores the shared difficulty, even when the match began offline.
+const solo=g=>g.humans.length===1&&!g.epoch;
 const weapon=p=>arms[p.gear[p.slot]],gunY=p=>p.y+p.eye;
 function notice(p,t,sec=1.55){p.notice=t;p.nt=sec}
 function event(g,t,c='#fff'){g.feed.unshift({t,c,end:g.time+3.6});g.feed.length=Math.min(4,g.feed.length)}
@@ -385,10 +388,10 @@ function hurt(g,p,o,d,head=false,type='',push=null){
  if(botHit)d*=g.city?[.15,.24,.4][g.diff]:[.53,.81,1][g.diff];
  if(g.city&&g.city.hurt)d=g.city.hurt(g,p,o,d,head);
  if(d<=0)return;
- if(botHit)d*=.75;
+ if(botHit)d*=.75*(solo(g)?[.74,.80,.90][g.diff]:1);
  o.hp-=d;o.hurt=.52;o.from=angle(o,p);
  const delay=g.city?3.4:5.5;
- o.heal=botHit?Math.max(o.heal,delay*.75):delay;
+ o.heal=botHit?Math.max(o.heal,solo(g)?(g.city?1.55:2.15):delay*.75):delay;
  if(p!==o){p.hit=.18;p.hitHue=head?'#ffda57':'#fff';g.emit('hit',p)}
  if(o.hp>0){if(o.seat>=0)g.emit('hurt',o);return}
  o.hp=0;o.dead=o.crew?1e9:g.city?g.city.down:3.4;o.deaths++;o.active=0;o.killer=p.name||p.op.name;
@@ -598,6 +601,38 @@ function botInput(g,p,dt){
  cmd.moveX=Math.sin(heading)*m;cmd.moveZ=Math.cos(heading)*m;
  cmd.run=!enemy||carrying&&d>13;return cmd;
 }
+// Keep one pursuer close. Other opponents can still flank, take cover,
+// contest a flag, and fight one another. No change to human input.
+function soloSpacing(g,p,c){
+ const o=g.humans[0];
+ if(gone(o)||!rival(p,o))return;
+ const city=!!g.city,focus=city?p.ai?.foe:p.foe,d=dist(p,o);
+ const wantsAttack=focus===o&&(c.fire||c.melee||c.frag);
+ const close=d<7.5&&d>.01&&g.flag.owner!==p&&(!city||!p.ai?.perch)&&
+   (city?p.ai?.sees:focus===o||g.flag.owner===o);
+ if(!wantsAttack&&!close)return;
+ let attackers=0,behind=false;
+ for(const q of g.players){
+  if(q===p||q.seat>=0||gone(q)||!rival(q,o))continue;
+  if(q.pressUntil>g.time)attackers++;
+  if(!close||q.ai?.perch||(city?!q.ai?.sees:q.foe!==o&&g.flag.owner!==o))continue;
+  const r=dist(q,o);
+  if(r<d||r===d&&q.id<p.id)behind=true
+ }
+ if(behind){
+  const nx=(o.x-p.x)/d,nz=(o.z-p.z)/d,mx=c.moveX||0,mz=c.moveZ||0;
+  // Ease off the inward component, keeping tangential motion intact.
+  const inward=mx*nx+mz*nz,limit=clamp((d-6.3)*.64,-.68,.85);
+  const excess=Math.max(0,inward-limit);
+  c.moveX=mx-nx*excess;c.moveZ=mz-nz*excess;c.run=false;
+  if(c.melee)c.melee=false
+ }
+ if(wantsAttack){
+  const maxFire=g.diff===0||o.hp<38?1:2;
+  if(attackers>=maxFire){c.fire=c.frag=c.melee=false}
+  else if(!p.load&&!p.swap)p.pressUntil=g.time+.32
+ }
+}
 function update(g,p,c,dt){
  if((p.ascent||p.seat>=0&&(c.jump||c.moveX||c.moveZ))&&climbLadder(g,p,c,dt))return;
  if(c.skill)enable(g,p);
@@ -663,7 +698,7 @@ function update(g,p,c,dt){
  if(p.climb>0){const back=Math.min(p.climb,(p.climb*(c.fire?1.6:7.5)+(c.fire?.004:.05))*dt);p.climb-=back;p.pitch-=back}
  p.pitch=clamp(p.pitch,-1.38,1.25);p.a=wrap(p.a);
  p.vx=(p.x-x)/dt;p.vz=(p.z-z)/dt;
- if(!p.heal&&!p.crew)p.hp=Math.min(100,p.hp+dt*(g.city?17:10));
+ if(!p.heal&&!p.crew)p.hp=Math.min(100,p.hp+dt*(p.seat>=0&&solo(g)?(g.city?24:17):(g.city?17:10)));
  if(g.predicted==null&&!p.crew)for(let m of g.med)if(!p.ascent&&p.y<1&&m.respawn<=0&&p.hp<95&&dist(p,m)<1.16){
   p.hp=Math.min(p.hp+50,100);m.respawn=16;notice(p,'50 health back');g.emit('heal',p)
  }
@@ -692,6 +727,7 @@ function step(g,dt,inputs=[]){
   p.kick=Math.max(0,p.kick-dt*3.95);p.bloom=Math.max(0,p.bloom-dt*1.71);
   if(p.load>0&&(p.load-=dt)<=0){p.load=0;p.mag[p.slot]=weapon(p).mag;g.emit('click',p)}
   let c=p.crew&&g.brain?g.brain(g,p,dt):p.seat<0?botInput(g,p,dt):(inputs[g.predicted!=null?0:p.seat]||{});
+  if(p.seat<0&&solo(g))soloSpacing(g,p,c);
   update(g,p,c,dt);
   if(g.predicted!=null)continue;
   if(!g.city&&!f.owner&&!f.delay&&!p.ascent&&p.y<1&&dist(f,p)<1.35&&visible(p,f)){
@@ -707,7 +743,7 @@ function step(g,dt,inputs=[]){
   }
  }
 }
-return {fixtures,platforms,ladders,steel,highWalls,floorAt,nextLadder,routeFast,plan:again=>{if(again){nodes=[];matrix=null}if(!matrix)navBuild()},rival,gone,home,teamScore,spread,reset,CREW,reload,hurt,blast,canStand:blocked,notice,say:event,gunY,navNodes:()=>nodes,actors,arms,boxes,solids,panes,surf,starts,gates,place,useMap,shut,trace,launch,event:event2,body,bases,meds,mid,clamp,wrap,dist,angle,rotate,ray,visible,blocked,route,weapon,hidden,scan,canSee,game,step,TAU};
+return {solo,fixtures,platforms,ladders,steel,highWalls,floorAt,nextLadder,routeFast,plan:again=>{if(again){nodes=[];matrix=null}if(!matrix)navBuild()},rival,gone,home,teamScore,spread,reset,CREW,reload,hurt,blast,canStand:blocked,notice,say:event,gunY,navNodes:()=>nodes,actors,arms,boxes,solids,panes,surf,starts,gates,place,useMap,shut,trace,launch,event:event2,body,bases,meds,mid,clamp,wrap,dist,angle,rotate,ray,visible,blocked,route,weapon,hidden,scan,canSee,game,step,TAU};
 })();
 Ops.useMap('springfield');
 if(typeof module!=='undefined')module.exports=Ops;
