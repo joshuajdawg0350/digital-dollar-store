@@ -430,10 +430,9 @@ function drawHud(H,g,p,c){
  put(H.goal,(g.flag.delay?'Flag returning to the square':home?'Take it to your base':g.flag.owner?(mate?'Cover ':'')+g.flag.owner.op.name+(mate?', he has the flag':' has the flag'):'Get the flag')+', first to '+g.limit)}
  put(H.hpN,Math.ceil(p.hp));bar(H.hp,p.hp/100);flip(root,'weak',p.hp<31&&!p.dead);
  for(let k=0;k<3;k++){const f=g.feed[k],e=H.feed[k],on=f&&f.end>g.time;show_(e,on);if(on){put(e,f.t);if(e._c!==f.c){e._c=f.c;e.style.color=f.c}}}
- const ladder=Ops.nextLadder(p),dev=taps[H.index]?.device,
-  key=dev==='pad'?'A / ×':dev==='mouse'||!zones[H.index]?['Space','.','U','Num 1'][H.index]:'Climb',
-  help=begin>0?'':p.ascent?'Climbing':ladder?key+'  ·  '+ladder.title:
-   p.nt>0?p.notice:g.time<8?'Gold ladders  ·  '+(key==='Climb'?'Tap Jump':key+' to climb'):'';
+ const ladder=Ops.nextLadder(p);
+ const help=begin>0?'':p.ascent?'Climbing':ladder?'Move into ladder  ·  '+ladder.title:
+   p.nt>0?p.notice:g.time<8?'Run into gold ladders to climb':'';
  show_(H.note,!!help&&!p.dead);if(help)put(H.note,help);
  show_(H.act,p.active>0);if(p.active>0)put(H.act,p.op.skill+' '+p.active.toFixed(1)+' s');
  show_(H.state,p.stance>0&&!p.dead);if(p.stance)put(H.state,p.slide>0?'Sliding':p.stance===2?'Prone':'Crouched');

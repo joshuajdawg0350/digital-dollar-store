@@ -46,6 +46,37 @@ for(const name of ['springfield','harbor','garage','power','roof']){
   }
   assert(p.y<l.to-.2&&p.vy===0&&!O.blocked(p.x,p.z,.34,p.y),label+' descent '+[p.x,p.z,p.y,p.floor]);
   down++;
+  // Approach using only the same world-space movement sent by the stick,
+  // keyboard and remote guests. Start before the climb trigger.
+  for(const [i,o] of g.humans.entries()){
+   O.reset(o);
+   const side=[0,.24,-.24,0][i],gap=1.52;
+   Object.assign(o,{x:l.x-l.dx*gap+l.dz*side,z:l.z-l.dz*gap-l.dx*side,
+    a:Math.atan2(l.dx,l.dz),y:l.from,floor:l.from});
+   assert(!O.blocked(o.x,o.z,.34,o.y)&&O.floorAt(o.x,o.z,o.y)===o.y,label+' run-up '+i);
+  }
+  const forward=g.humans.map((_,i)=>({moveX:l.dx,moveZ:l.dz,run:i!==1}));
+  const grabbed=new Set();
+  for(let i=0;i<145;i++){
+   O.step(g,1/60,g.humans.map((o,j)=>!grabbed.has(o)||o.ascent?forward[j]:{}));
+   for(const o of g.humans)if(o.ascent){
+    assert.equal(o.ascent.id,l.id,label+' wrong ladder');
+    grabbed.add(o);
+   }
+  }
+  assert.equal(grabbed.size,4,label+' automatic climb');
+  for(const o of g.humans){
+   assert.equal(o.floor,l.to,label+' automatic landing');
+   assert.equal(o.ascent,null,label+' incomplete climb');
+  }
+  // A pass along the wall and a retreat near the rungs must not latch.
+  for(const [i,o] of g.humans.entries()){
+   O.reset(o);Object.assign(o,{x:l.bx,z:l.bz,y:l.from,floor:l.from});
+  }
+  for(let n=0;n<4;n++){
+   O.step(g,1/60,[{moveX:l.dz,moveZ:-l.dx},{moveX:-l.dz,moveZ:l.dx},{moveX:-l.dx,moveZ:-l.dz},{}]);
+   for(const o of g.humans)assert.equal(o.ascent,null,label+' accidental climb');
+  }
  }
  assert(districtShot,name);
  console.log(name,O.ladders.length,'routes passed')

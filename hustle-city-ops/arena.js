@@ -171,21 +171,32 @@ function floorAt(x,z,y,r=.342){
  }
  return f
 }
-function nextLadder(p){
+function nextLadder(p,move=null){
  if(p.dead||p.ascent||p.seat<0||p.y>p.floor+.04)return null;
  let found=null,d=1.24;
  for(const l of ladders){
-  if(Math.abs(p.y-l.from)>.05||(p.x-l.x)*l.dx+(p.z-l.z)*l.dz>-.12)continue;
+  if(Math.abs(p.y-l.from)>.05)continue;
+  const x=l.x-p.x,z=l.z-p.z,gap=x*l.dx+z*l.dz;
+  if(gap<.12)continue;
+  if(move){
+   // Use the actual stick/key direction, even when the wall has stopped the player.
+   // Walk across the ladder or away from it without triggering a climb.
+   const side=x*l.dz-z*l.dx;
+   if(gap>1.06||Math.abs(side)>.73)continue;
+   const mx=move.moveX||0,mz=move.moveZ||0,inward=mx*l.dx+mz*l.dz,across=mx*l.dz-mz*l.dx;
+   if(inward<.14||inward<Math.abs(across)*.72||side*across<-.29*inward)continue;
+  }
   const r=Math.hypot(p.x-l.bx,p.z-l.bz);
   if(r<d&&!trace(p.x,p.y+.68,p.z,l.bx-p.x,0,l.bz-p.z,1)){found=l;d=r}
  }
  return found
 }
 function climbLadder(g,p,c,dt){
- if(!p.ascent&&c.jump){
-  const l=nextLadder(p);
+ if(!p.ascent){
+  const l=nextLadder(p,c.jump?null:c);
   if(l){
    p.ascent={id:l.id,t:0,x:p.x,z:p.z};
+   p.ladderExit=null;
    p.stance=p.burst=p.sprint=p.slide=p.vx=p.vz=p.vy=p.kick=p.climb=0;
    p.aim=false;g.emit('jump',p)
   }
@@ -202,6 +213,8 @@ function climbLadder(g,p,c,dt){
  p.eye+=((place.roof?1.02:1.58)-p.eye)*Math.min(1,dt*14);
  if(t===1){
   p.ascent=null;p.y=p.floor=l.to;p.x=l.tx;p.z=l.tz;p.moving=0;
+  // Ease out of a held run on landing, especially on the narrow cargo decks.
+  p.ladderExit=(c.moveX||0)*l.dx+(c.moveZ||0)*l.dz>.1?{id:l.id,at:g.time}:null;
   g.emit('land',p)
  }
  return true
@@ -305,7 +318,7 @@ function route(p,q){
 function spread(s,i){for(const[a,b]of[[[0,0],[0,.6]],[[1.15,-.5],[.8,.2]],[[-1.15,-.5],[-.8,.2]],[[0,-1.3],[0,1.4]]][i%4]){const x=s.x+Math.cos(s.a)*a+Math.sin(s.a)*b,z=s.z-Math.sin(s.a)*a+Math.cos(s.a)*b;if(!blocked(x,z,.4))return{x,z,a:s.a}}return{x:s.x,z:s.z,a:s.a}}
 function reset(p,init=false){
  let pos=p.base==null?spread(p.put||starts[0]||{x:0,z:0,a:0},p.id):p.pair==null?bases[p.base]:spread({...bases[p.base],a:angle(bases[p.base],mid)-.085},p.pair);
- Object.assign(p,{x:pos.x,z:pos.z,y:0,vy:0,floor:0,ascent:null,lowDeck:false,a:pos.a??angle(pos,mid)-.085,pitch:0,hp:100,dead:0,inv:init?0:2.15,
+ Object.assign(p,{x:pos.x,z:pos.z,y:0,vy:0,floor:0,ascent:null,ladderExit:null,lowDeck:false,a:pos.a??angle(pos,mid)-.085,pitch:0,hp:100,dead:0,inv:init?0:2.15,
  stance:0,slide:0,sprint:false,ads:0,aim:false,eye:1.58,walk:0,moving:0,vx:0,vz:0,help:0,kick:0,flash:0,hit:0,hitHue:'',hurt:0,from:0,
  heal:0,cd:0,load:0,burst:0,bloom:0,swap:0,melee:0,mag:p.gear.map(i=>arms[i].mag),slot:0,active:0,rev:0,
  util:0,frag:0,born:(p.born||0)+1,face:pos.a??angle(pos,mid)-.085,botPath:[],retarget:0,foe:null,wait:.4,duel:0,juke:1,notice:'',nt:0,climb:0,shots:0,smk:0,slow:0,stuck:0,since:0,advance:0,locked:false});
@@ -586,7 +599,7 @@ function botInput(g,p,dt){
  cmd.run=!enemy||carrying&&d>13;return cmd;
 }
 function update(g,p,c,dt){
- if((p.ascent||p.seat>=0&&c.jump)&&climbLadder(g,p,c,dt))return;
+ if((p.ascent||p.seat>=0&&(c.jump||c.moveX||c.moveZ))&&climbLadder(g,p,c,dt))return;
  if(c.skill)enable(g,p);
  if(c.swap)switchWeapon(g,p);
  if(c.reload)reload(g,p);
@@ -635,6 +648,11 @@ function update(g,p,c,dt){
  if(!p.load&&p.mag[p.slot]===0&&p.cd<.28)reload(g,p);
  let speed=4.55*w.speed*(p.sprint?1.44:1)*(p.stance===2?.29:p.stance===1?.61:1)*(1-.29*p.ads)*(p.id===1&&p.active?1.31:1)*(p.slow?.59:1)*(g.flag.owner===p?.91:1)*(p.pace||1);
  if(p.slide>0){mx=Math.sin(p.slideA);mz=Math.cos(p.slideA);speed=5+8*p.slide}
+ if(p.ladderExit){
+  const l=ladders[p.ladderExit.id],elapsed=g.time-p.ladderExit.at;
+  if(!l||elapsed<0||elapsed>=.38||p.floor!==l.to||mx*l.dx+mz*l.dz<.7*mag||mag<.1||c.jump||p.slide>0)p.ladderExit=null;
+  else speed*=Math.pow(elapsed/.38,2);
+ }
  let x=p.x,z=p.z;
  slideMove(p,mx*speed*dt,mz*speed*dt);
  if(!p.ai?.perch&&p.y>.9)p.floor=floorAt(p.x,p.z,p.y);

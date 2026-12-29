@@ -1,7 +1,7 @@
 // This generation is activated only after all resources have been checked.
-const V="hustle-city-ops-d1b14729523e",DIGEST={
+const V="hustle-city-ops-4f74f8c35416",DIGEST={
  "app.webmanifest": "1970c43ca1d5217585fd77fb72f47f10f43c2ba29b5498fba4f7758c36f3a475",
- "arena.js": "f95edc07142f740e3e31415fd1f18d8a2caf49bbfcb2d70ca892f1bb225e67d2",
+ "arena.js": "272bb4d858b1334a5516c7a08a69d038b07c424cf91b03f04157c9d3e64c68bf",
  "art/arena.bin": "5d9eb0685984fcd5084c9fdddfcfad6a7a495a8d2b9b8de57d5a349014b006aa",
  "art/body.woff2": "8ea4d7cc4d69c5da38d2fb8bb9c412bb2c084d0f1847baa3eaa5b1cca29bb796",
  "art/code.woff2": "bdd11db55e3c566dc263d4dd77e42c8815afc74e8d584def24f7ba4ef9551e2d",
@@ -58,13 +58,13 @@ const V="hustle-city-ops-d1b14729523e",DIGEST={
  "contact.js": "a04490d8e4e8643dfa0e1cf1148a9dabe5b2823971bbb7eb5aa75acc1a9f2a96",
  "crew.js": "9a56d57123fd7eb63512c028b60f913090d69d9427f2eba5584a809ab7bfb04a",
  "fx.js": "0b9c13600f4714517586061e1350eae68e281b41a493a5e6b0e79d50642b9f08",
- "index.html": "98d9c99a1f73545e00133eea1ade0cf828727a9ee0133f17fc54457cc230ee94",
+ "index.html": "d1415d49a1712c71d96d141b275d40b913698f9335178d78dd0366ca877ecd76",
  "load.js": "f95ffd3d0c49bb41273e47318b1b9a48df310ad027df11336b5426d2fc647742",
  "maps.js": "557d3d85737eb632f61f85e2a21b9f2949dfe481d555984346e1d13d00341d71",
  "meet.js": "b2941e7bb373943f49a16a177f63ccd9e62472f17ad47c9f2dd81ce666701188",
- "menu.js": "c15f730e6a7877626c13eac972ba90d8141652644afe6a2e0a9e2291a0b5ffed",
+ "menu.js": "1aff46b153418151cacea53f4a12fe05a41ce4ad5998d349fc4b0a73e9e67337",
  "net.js": "f984083d1fc89156873ef429524b33e8c734768f5474ef0f569586a56aeea594",
- "play.js": "4d203d61d59d6029662691ce0aa15190dda45ff5a8c5f9627402f9ed3b476352",
+ "play.js": "866324e515f778564631b8fb997ef06eab8917812dc2c001beacdf3752c3f0cf",
  "props.js": "3c359d71b8e8b7ebd4bf1ffd431ecb5cb78852448c8e18f74002606610abb308",
  "screen.css": "e1ba2b0d57fcbc6b859868d4b6d26e0c734f2b469b0a5de6a84cd9c71315a5fc",
  "snd/CREDITS.txt": "5ac3601809b70e60a80bcd0f6156704ea445fca8dfe342306214a485e33512db",
