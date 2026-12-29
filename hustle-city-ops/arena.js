@@ -42,6 +42,184 @@ function solidOf(b,x0,y0,z0,x1,y1,z1,m){
 }
 function part(b,...a){const o=solidOf(b,...a);solids.push(o);return o}
 const boxOf=(kind,x,z,w,d,h,side=0,o={})=>({x,z,w,d,h,kind,side,o,l:x-w/2,r:x+w/2,b:z-d/2,t:z+d/2});
+// Upper decks share one set of measurements for movement, shot traces and rendering.
+// y and h are absolute heights above the street. An ascent always has a landing.
+const platforms=[],highWalls=[],ladders=[],steel=[],fixtures=[];
+function highGround(name){
+ for(const a of[platforms,highWalls,ladders,steel,fixtures])a.length=0;
+ const beam=(x,y,z,w,h,d,style=0,angle=0)=>steel.push({x,y,z,w,h,d,style,angle});
+ const block=(x,z,w,d,y,h,style,walk=false)=>{
+  const b=part({x:0,z:0,side:0},x-w/2,y,z-d/2,x+w/2,h,z+d/2,2);
+  highWalls.push(b);if(walk)platforms.push(b);
+  beam(x,(y+h)*.5,z,w,h-y,d,style)
+ };
+ // Measured against packed meshes in Blender. These pieces already have artwork.
+ function fixture(side,l,b,r,t,bottom,top){
+  const c=part({x:0,z:0,side},l,bottom,b,r,top,t,2);
+  fixtures.push(c);highWalls.push(c)
+ }
+ function deck(x,z,w,d,top,tower=false){
+  const fascia=name==="springfield"&&!tower, h=top+(tower?0:fascia?.45:.075);
+  block(x,z,w,d,h-(tower?.21:fascia?.47:.12),h,1,true);
+  for(const s of[-1,1]){
+   beam(x,h+.005,z+s*(d/2-.075),w-.09,.011,.077,2);
+   beam(x+s*(w/2-.075),h+.005,z,.077,.011,d-.19,2);
+   for(const l of[-1,1]){
+    const a=x+s*(w/2-.095),b=z+l*(d/2-.095);
+    if(d<2.4&&!tower)continue;
+    // Half walls shield prone or crouched players and leave clear firing lanes.
+    const span=tower?Math.min(name==='springfield'?.40:.78,(Math.min(w,d)-1.24)*.5):Math.min(1.35,Math.min(w,d)*.19);
+    block(a-s*span*.5,b,span+.1,.14,h,h+1.08,0);
+    block(a,b-l*span*.5,.14,span+.1,h,h+1.08,0);
+    beam(a-s*span*.5,h+1.10,b,span+.16,.055,.17,4);
+    beam(a,h+1.10,b-l*span*.5,.17,.055,span+.16,4);
+    beam(a,h+.55,b,.19,1.16,.19,4);
+    beam(a,h+1.16,b,.12,.07,.12,tower?5:3);
+   }
+  }
+  return h
+ }
+ function ladder(x,z,dx,dz,from,to,title){
+  const l={id:ladders.length,x,z,dx,dz,from,to,title,bx:x-dx*.66,bz:z-dz*.66,tx:x+dx*.87,tz:z+dz*.87};
+  ladders.push(l);
+  const rail=(offset,y,w,h,d,style,inset=-.16)=>beam(x+dz*offset+dx*inset,y,z-dx*offset+dz*inset,dz?w:d,h,dz?d:w,style);
+  const rise=to-from,n=Math.ceil(rise/.305);
+  for(const side of[-1,1]){
+   rail(side*.41,from+rise/2+.34,.081,rise+.68,.10,2);
+   rail(side*.41,from+rise/2+.3,.028,rise+.54,.016,3,-.22);
+   rail(side*.41,to+.7,.107,.09,.12,4);
+   for(let y=to-.16;y>from;y-=1.12)rail(side*.41,y,.123,.095,.265,4,-.08)
+  }
+  for(let i=1;i<=n;i++){
+   rail(0,from+rise*i/n-.04,.81,.057,.086,4);
+   if(i%3===0||i===1)rail(0,from+rise*i/n-.037,.53,.032,.016,3,-.209)
+  }
+  rail(0,to+.01,.87,.014,.31,2,.175);
+ }
+ function tower(x,z,h,dx,dz,rise=3.65,w=3.66,d=3.66){
+  const top=deck(x,z,w,d,h+rise,true);
+  for(const s of[-1,1])for(const t of[-1,1]){
+   const a=x+s*(w/2-.18),b=z+t*(d/2-.18);
+   block(a,b,.17,.17,h,top-.18,4);
+   beam(a,h+.154,b,.29,.31,.29,0);
+   beam(a,top-.325,b,.24,.24,.24,2);
+   beam(a,top-.49,b,.224,.06,.224,3);
+   // Diagonal knee braces on each upright.
+   beam(a-s*.38,top-.62,b,.11,1.06,.11,4,-s*.7854)
+  }
+  ladder(x-dx*w/2,z-dz*d/2,dx,dz,h,top,'Sniper tower');
+ }
+ if(name==='springfield'){
+  for(let i=0;i<4;i++){
+   const turn=(x,z)=>{const p=rotate(x,z,i);return[p.x,p.z]};
+   const h=deck(...turn(-11,-14.56),i%2?7.88:7.56,i%2?7.56:7.88,4.46);
+   fixture(i,-12.50,-15.65,-10.75,-14.35,h,5.41);
+   fixture(i,-13.90,-13.20,-13.2,-11.40,h,5.11);
+   fixture(i,-9.24,-16.66,-8.75,-16.12,h,5.4);
+   fixture(i,-13.1,-11.28,-8.70,-11.16,h,6.0);
+   ladder(...turn(-11,-18.5),...turn(0,1),0,h,'Shop roof');
+   ladder(...turn(-7.22,-13.52),...turn(-1,0),0,h,'Shop roof');
+   tower(...turn(-11.3,-14.13),h,...turn(-1,0));
+  }
+ }else if(name==='harbor'){
+  for(const [x,z,dz,dx]of[[-12.2,-13.2,1,1],[13.2,14.2,-1,-1],[10.6,-18.6,-1,0],[-15.4,17.8,1,0]]){
+   const h=deck(x,z,4.8,1.8,2.38);
+   ladder(x-(dx||1)*1.45,z-dz*.9,0,dz,0,h,'Cargo deck');
+   if(dx)tower(x+dx*.69,z,h,dx,0,4.14,2.5,1.84)
+  }
+  const h=deck(0,0,23.8,11.8,5.5);
+  for(const s of[-1,1])ladder(11.9*s,s*1.36,-s,0,0,h,'Shed roof');
+ }else if(name==='garage'){
+  for(const [x,z,dir]of[[-20.4,-14.6,1],[-10.4,3.8,-1],[-4.9,12.2,-1],[4.9,-6.4,1],[20.4,14.6,-1],[10.6,-11.8,1]]){
+   const h=deck(x,z,4.3,1.9,1.42);
+   ladder(x,z-dir*.95,0,dir,0,h,'Firing platform');
+   for(const s of[-1,1]){
+    const a=x+1.97*s;
+    beam(a,h-.67,z,.11,1.31,.18,4);
+    block(a,z+.42*dir,.135,.79,h,h+.92,0);
+    beam(a,h+.94,z+.42*dir,.17,.065,.88,2)
+   }
+  }
+ }else if(name==='power'){
+  const h=deck(0,16.175,20.4,13.65,4.46);
+  for(const s of[-1,1]){
+   ladder(s*6,9.35,0,1,0,h,'Control roof');
+   const t=deck(s*10.8,-14.6,2.5,3.4,3.2);
+   ladder(s*10.8,-16.3,0,1,0,t,'Switchyard deck')
+  }
+  fixture(0,-4.6,9.35,4.6,9.61,h,6.1);
+  fixture(0,-9.26,22.85,9.26,22.96,h,4.86);
+  tower(0,13.1,h,0,-1,4.52)
+ }else if(name==='roof'){
+  const h=deck(-18.5,-18.6,9,8.8,3.75);
+  fixture(0,-20.22,-20.42,-16.98,-17.18,h,8.12);
+  ladder(-19,-14.2,0,-1,0,h,'Stairwell roof');
+  ladder(-14,-19.1,-1,0,0,h,'Stairwell roof');
+  const t=deck(-15.6,12.5,14.8,21,4.25);
+  ladder(-15.5,2,0,1,0,t,'Penthouse roof');
+  ladder(-8.2,17,-1,0,0,t,'Penthouse roof');
+  tower(-11.6,6.55,t,0,1,4.25)
+ }
+}
+function containsXZ(b,x,z,r){return x>b.l-r&&x<b.r+r&&z>b.b-r&&z<b.t+r}
+function floorAt(x,z,y,r=.342){
+ if(y<.9)return 0;
+ let f=0;
+ for(let i=0,n=boxes.length;i<n+highWalls.length;i++){
+  const b=i<n?boxes[i]:highWalls[i-n];
+  if(b.h>f&&b.h<=y+.006&&containsXZ(b,x,z,r))f=b.h
+ }
+ return f
+}
+function nextLadder(p,move=null){
+ if(p.dead||p.ascent||p.seat<0||p.y>p.floor+.04)return null;
+ let found=null,d=1.24;
+ for(const l of ladders){
+  if(Math.abs(p.y-l.from)>.05)continue;
+  const x=l.x-p.x,z=l.z-p.z,gap=x*l.dx+z*l.dz;
+  if(gap<.12)continue;
+  if(move){
+   // Use the actual stick/key direction, even when the wall has stopped the player.
+   // Walk across the ladder or away from it without triggering a climb.
+   const side=x*l.dz-z*l.dx;
+   if(gap>1.06||Math.abs(side)>.73)continue;
+   const mx=move.moveX||0,mz=move.moveZ||0,inward=mx*l.dx+mz*l.dz,across=mx*l.dz-mz*l.dx;
+   if(inward<.14||inward<Math.abs(across)*.72||side*across<-.29*inward)continue;
+  }
+  const r=Math.hypot(p.x-l.bx,p.z-l.bz);
+  if(r<d&&!trace(p.x,p.y+.68,p.z,l.bx-p.x,0,l.bz-p.z,1)){found=l;d=r}
+ }
+ return found
+}
+function climbLadder(g,p,c,dt){
+ if(!p.ascent){
+  const l=nextLadder(p,c.jump?null:c);
+  if(l){
+   p.ascent={id:l.id,t:0,x:p.x,z:p.z};
+   p.ladderExit=null;
+   p.stance=p.burst=p.sprint=p.slide=p.vx=p.vz=p.vy=p.kick=p.climb=0;
+   p.aim=false;g.emit('jump',p)
+  }
+ }
+ const a=p.ascent;if(!a)return false;
+ const l=ladders[a.id],rise=l.to-l.from;
+ const t=a.t=Math.min(1,a.t+dt/(.47+rise*.194));
+ const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
+ const grab=smooth(t/.21),up=smooth((t-.09)/.74),over=smooth((t-.78)/.22);
+ p.x=a.x+(l.bx-a.x)*grab+l.dx*(.14*up+1.39*over);
+ p.z=a.z+(l.bz-a.z)*grab+l.dz*(.14*up+1.39*over);
+ p.y=l.from+rise*up+.045*Math.sin(Math.PI*over);p.vy=0;
+ p.walk+=dt*10;p.moving=.5;p.ads=Math.max(0,p.ads-dt*7);if(place.roof){p.stance=1;p.lowDeck=true}
+ p.eye+=((place.roof?1.02:1.58)-p.eye)*Math.min(1,dt*14);
+ if(t===1){
+  p.ascent=null;p.y=p.floor=l.to;p.x=l.tx;p.z=l.tz;p.moving=0;
+  // Ease out of a held run on landing, especially on the narrow cargo decks.
+  p.ladderExit=(c.moveX||0)*l.dx+(c.moveZ||0)*l.dz>.1?{id:l.id,at:g.time}:null;
+  g.emit('land',p)
+ }
+ return true
+}
+
 function useMap(name){
  for(const l of[boxes,bases,meds,solids,panes,starts,gates])l.length=0;
  nodes=[];matrix=null;first=null;const extra=[],m={pad:null,roof:0,box:(...a)=>boxes.push(boxOf(...a)),base:(x,z)=>bases.push({x,z}),med:(x,z)=>meds.push({x,z}),start:(x,z,a)=>starts.push({x,z,a}),
@@ -49,7 +227,7 @@ function useMap(name){
  CITY.list[name](m);
  for(const b of boxes)CITY.shell(b,(...a)=>part(b,...a),panes);
  for(const[o,x0,y0,z0,x1,y1,z1,t]of extra)part(o,x0,y0,z0,x1,y1,z1,t);
- Object.assign(place,{name,roof:m.roof,pad:m.pad});gates.forEach((g,i)=>shut(i,true));return place
+ Object.assign(place,{name,roof:m.roof,pad:m.pad});highGround(name);gates.forEach((g,i)=>shut(i,true));return place
 }
 // A gate is a wall while it is down and nothing at all once it is up
 function shut(i,on){
@@ -74,9 +252,9 @@ function trace(x,y,z,dx,dy,dz,max){
 function ray(x,y,z,dx,dy,dz,max=100,pad=0){
  // Slab intersection. Distances are measured along the supplied vector.
  let ix=1/(dx||1e-10),iz=1/(dz||1e-10),iy=1/(dy||1e-10);
- for(let i=0;i<boxes.length;i++){
-  let w=boxes[i],a=(w.l-pad-x)*ix,b=(w.r+pad-x)*ix,c=(w.b-pad-z)*iz,d=(w.t+pad-z)*iz,
-   e=-y*iy,f=(w.h-y)*iy, lo=Math.max(0,Math.min(a,b),Math.min(c,d),Math.min(e,f)),
+ for(let i=0,n=boxes.length,end=n+(Math.max(y,y+dy*max)>1.35?highWalls.length:0);i<end;i++){
+  let w=i<n?boxes[i]:highWalls[i-n],a=(w.l-pad-x)*ix,b=(w.r+pad-x)*ix,c=(w.b-pad-z)*iz,d=(w.t+pad-z)*iz,
+   e=((w.y||0)-y)*iy,f=(w.h-y)*iy, lo=Math.max(0,Math.min(a,b),Math.min(c,d),Math.min(e,f)),
    hi=Math.min(Math.max(a,b),Math.max(c,d),Math.max(e,f));
   if(hi>=lo&&lo<max)max=lo;
  }return max;
@@ -84,6 +262,9 @@ function ray(x,y,z,dx,dy,dz,max=100,pad=0){
 function visible(a,b,pad=0,h=.4,k=h){return ray(a.x,h,a.z,b.x-a.x,k-h,b.z-a.z,1,pad)>=.99999}
 function blocked(x,z,r=.35,y=0){
  if(Math.abs(x)>23-r||Math.abs(z)>23-r)return true;
+ if(y>0)for(const b of highWalls)if(y<b.h-.001&&y+1.76>b.y&&containsXZ(b,x,z,r))return true;
+ // A closed freight gate seals its entire cross-yard lane, including the stacks.
+ if(y>2.9&&place.name==='harbor')for(const g of gates)if(g.shut&&Math.abs(z-g.z)<.91+r)return true;
  for(let b of boxes)if(y<b.h&&x>b.l-r&&x<b.r+r&&z>b.b-r&&z<b.t+r)return true;
  return false;
 }
@@ -137,7 +318,7 @@ function route(p,q){
 function spread(s,i){for(const[a,b]of[[[0,0],[0,.6]],[[1.15,-.5],[.8,.2]],[[-1.15,-.5],[-.8,.2]],[[0,-1.3],[0,1.4]]][i%4]){const x=s.x+Math.cos(s.a)*a+Math.sin(s.a)*b,z=s.z-Math.sin(s.a)*a+Math.cos(s.a)*b;if(!blocked(x,z,.4))return{x,z,a:s.a}}return{x:s.x,z:s.z,a:s.a}}
 function reset(p,init=false){
  let pos=p.base==null?spread(p.put||starts[0]||{x:0,z:0,a:0},p.id):p.pair==null?bases[p.base]:spread({...bases[p.base],a:angle(bases[p.base],mid)-.085},p.pair);
- Object.assign(p,{x:pos.x,z:pos.z,y:0,vy:0,a:pos.a??angle(pos,mid)-.085,pitch:0,hp:100,dead:0,inv:init?0:2.15,
+ Object.assign(p,{x:pos.x,z:pos.z,y:0,vy:0,floor:0,ascent:null,ladderExit:null,pressUntil:0,lowDeck:false,a:pos.a??angle(pos,mid)-.085,pitch:0,hp:100,dead:0,inv:init?0:2.15,
  stance:0,slide:0,sprint:false,ads:0,aim:false,eye:1.58,walk:0,moving:0,vx:0,vz:0,help:0,kick:0,flash:0,hit:0,hitHue:'',hurt:0,from:0,
  heal:0,cd:0,load:0,burst:0,bloom:0,swap:0,melee:0,mag:p.gear.map(i=>arms[i].mag),slot:0,active:0,rev:0,
  util:0,frag:0,born:(p.born||0)+1,face:pos.a??angle(pos,mid)-.085,botPath:[],retarget:0,foe:null,wait:.4,duel:0,juke:1,notice:'',nt:0,climb:0,shots:0,smk:0,slow:0,stuck:0,since:0,advance:0,locked:false});
@@ -153,34 +334,45 @@ function game(humans=[0],gears,limit=3,diff=1,emit=()=>{},opt={}){
   reset(p,true);return p;
  });
  if(side==='crew')for(let i=4;i<(city?16:8);i++){
-  const op=CREW[i&3],p={id:i,look:[4,5,5,5][i&3],op,seat:-1,gear:[op.weapon,7],kills:0,deaths:0,score:0,ability:0,team:1,away:city,crew:city?'none':'',base:city?null:2+(i-4>>1),pair:city?null:i&1};
+  const op=CREW[i&3],p={id:i,look:[4,5,6,4][i&3],op,seat:-1,gear:[op.weapon,7],kills:0,deaths:0,score:0,ability:0,team:1,away:city,crew:city?'none':'',base:city?null:2+(i-4>>1),pair:city?null:i&1};
   reset(p,true);if(city)p.dead=1e9;players.push(p)}
  if(!matrix&&!city)navBuild();
  return {players,humans:humans.map(i=>players[i]),limit,diff,mode:city?'city':'red',side,teams,time:0,flag:{x:0,z:0,owner:null,reset:0,delay:city?1e9:0},smoke:[],ev:[],en:0,bullets:[],rockets:[],rigs:[],feed:[],med:meds.map(m=>({...m,respawn:0})),winner:null,emit};
 }
+// Re-evaluate each step so a second local player or a room immediately
+// restores the shared difficulty, even when the match began offline.
+const solo=g=>g.humans.length===1&&!g.epoch;
 const weapon=p=>arms[p.gear[p.slot]],gunY=p=>p.y+p.eye;
 function notice(p,t,sec=1.55){p.notice=t;p.nt=sec}
 function event(g,t,c='#fff'){g.feed.unshift({t,c,end:g.time+3.6});g.feed.length=Math.min(4,g.feed.length)}
 function flagHome(g,delay=0){Object.assign(g.flag,{x:0,z:0,owner:null,reset:0,delay})}
 // Events drive everything seen and heard. The host numbers them, guests replay them once.
-// shot: player, weapon, muzzle, heading, pitch, seed | flesh: victim, point, direction, head | out: victim, direction, force
+// shot: player, weapon, muzzle, heading, pitch, seed | flesh: victim, point, direction, hit flags | out: victim, direction, force
+// Keep the same packet shape. flesh.h bit 0 is a head hit, upper bits are the shooter id + 1 for a finishing bullet on a bot.
 // boom: point, kind | wave: player | imp: local only, a bullet meeting the world
 const NETEV=['shot','flesh','out','boom','wave','rshot'];
 function event2(g,type,o){o.type=type;o.at=g.time;if(NETEV.includes(type))o.n=++g.en;g.ev.push(o);if(g.ev.length>260)g.ev.splice(0,90);return o}
-function cloud(g,x,z){
- g.smoke.push({x,z,t:7});g.emit('smoke',{x,z});
+function cloud(g,x,z,y){
+ y=floorAt(x,z,y+.05,.05);
+ g.smoke.push({x,z,y,t:7});g.emit('smoke',{x,z,y});
 }
 // Mates neither hurt nor block each other. Someone who isn't playing (away) isn't in the world.
 const rival=(p,o)=>p!==o&&p.team!==o.team,gone=o=>o.dead>0||o.away;
 function screened(g,p,o){
  for(let s of g.smoke){
   const dx=o.x-p.x,dz=o.z-p.z,u=clamp(((s.x-p.x)*dx+(s.z-p.z)*dz)/(dx*dx+dz*dz||.01),0,1);
-  if(Math.hypot(s.x-p.x-u*dx,s.z-p.z-u*dz)<3.15&&dist(p,o)>1.6)return true;
+  const dy=gunY(p)+u*((o.eye?gunY(o):o.y)-gunY(p))-(s.y||0)-1.15;
+  if(Math.hypot(s.x-p.x-u*dx,s.z-p.z-u*dz,dy*1.3)<3.15&&dist(p,o)>1.6)return true;
  }return false;
 }
 function scan(p,o){return p.id===0&&p.active>0&&dist(p,o)<27}
 function hidden(g,p,o){return !scan(p,o)&&(screened(g,p,o)||(o.id===3&&o.active>0&&dist(p,o)>1.75))}
-function canSee(g,p,o){return !o.dead&&!o.away&&!hidden(g,p,o)&&visible(p,o,0,gunY(p),gunY(o)-.06)}
+function canSee(g,p,o){
+ if(o.dead||o.away||hidden(g,p,o))return false;
+ const y=gunY(p),h=gunY(o)-.06;
+ if(!visible(p,o,0,y,h))return false;
+ return p.y<.95&&o.y<.95||!trace(p.x,y,p.z,o.x-p.x,h-y,o.z-p.z,.9999)
+}
 function enable(g,p){
  if(p.ability>0||p.dead||p.id>3)return;
  p.active=p.op.duration;p.ability=p.op.cool;
@@ -192,18 +384,27 @@ function hurt(g,p,o,d,head=false,type='',push=null){
  if(g.predicted!=null)return;
  if(o.dead||o.away||o.inv>0||g.winner||p!==o&&p.team===o.team)return;
  if(o.id===2&&o.active>0)d*=.62;
- if(p.seat<0&&o.seat>=0)d*=g.city?[.15,.24,.4][g.diff]:[.53,.81,1][g.diff];
+ const botHit=p.seat<0&&o.seat>=0;
+ if(botHit)d*=g.city?[.15,.24,.4][g.diff]:[.53,.81,1][g.diff];
  if(g.city&&g.city.hurt)d=g.city.hurt(g,p,o,d,head);
  if(d<=0)return;
- o.hp-=d;o.hurt=.52;o.from=angle(o,p);o.heal=g.city?3.4:5.5;
+ if(botHit)d*=.75*(solo(g)?[.74,.80,.90][g.diff]:1);
+ o.hp-=d;o.hurt=.52;o.from=angle(o,p);
+ const delay=g.city?3.4:5.5;
+ o.heal=botHit?Math.max(o.heal,solo(g)?(g.city?1.55:2.15):delay*.75):delay;
  if(p!==o){p.hit=.18;p.hitHue=head?'#ffda57':'#fff';g.emit('hit',p)}
  if(o.hp>0){if(o.seat>=0)g.emit('hurt',o);return}
  o.hp=0;o.dead=o.crew?1e9:g.city?g.city.down:3.4;o.deaths++;o.active=0;o.killer=p.name||p.op.name;
- if(p!==o){p.kills++;p.hitHue='#ff5b50';p.hit=.36;notice(p,(head?'Headshot on ':'Took out ')+o.op.name);g.emit('kill',p)}
+ const finish=push?.bullet&&p.seat>=0&&o.seat<0&&(o.id>=4||!g.city&&g.humans.length===1);
+ if(finish){
+  push.bullet.h|=(p.id+1)<<1;
+  push.f=Math.max(push.f,1.05); // Give light rounds enough impulse for the existing backwards fall.
+ }
+ if(p!==o){p.kills++;p.hitHue='#ff5b50';p.hit=.36;notice(p,(head?'Headshot on ':'Took out ')+o.op.name);g.emit('kill',p,finish?push.bullet:undefined)}
  if(!g.city||!o.crew)event(g,p===o?o.op.name+' went down':g.city?o.op.name+' is down':p.op.name+'   /   '+(type||weapon(p).name)+'   /   '+o.op.name,g.city?o.op.color:p.op.color);
  if(g.city)g.city.fell(g,p,o,head,type);
  if(g.flag.owner===o){
-  Object.assign(g.flag,{x:o.x,z:o.z,owner:null,reset:16,delay:.3});
+  if(o.y>.95)flagHome(g,1.45);else Object.assign(g.flag,{x:o.x,z:o.z,owner:null,reset:16,delay:.3});
   event(g,'Flag dropped','#ffdb51');g.emit('drop',o);
  }
  const pa=push?push.a:angle(p,o);event2(g,'out',{id:o.id,x:o.x,y:o.y,z:o.z,a:pa,f:push?push.f:Math.min(1.6,.5+d/90),s:o.stance})
@@ -218,12 +419,12 @@ function switchWeapon(g,p){
 function blast(g,r){
  if(g.predicted!=null)return;
  let {p,x,z,y,kind}=r;
- if(kind==='smoke'){cloud(g,x,z);return}
+ if(kind==='smoke'){cloud(g,x,z,y);return}
  let radius=kind==='frag'?5.8:4.65;g.emit('boom',r);event2(g,'boom',{x,y,z,k:kind==='frag'?1:0,id:p.id});
  if(g.city)g.city.blast(g,p,x,y,z,radius,kind==='frag'?144:138);
  for(let o of g.players){
- if(o.away)continue;let d=Math.hypot(o.x-x,o.z-z,gunY(o)*.71-y);
- if(d<radius&&visible(r,o,0,Math.max(.08,y),gunY(o)-.12))
+ if(o.away)continue;let d=Math.hypot(o.x-x,o.z-z,o.y+o.eye*.71-y);
+ if(d<radius&&visible(r,o,0,Math.max(.08,y),gunY(o)-.12)&&!trace(x,y,z,o.x-x,gunY(o)-.12-y,o.z-z,.99))
  hurt(g,p,o,(p===o?.65:1)*(kind==='frag'?144:138)*(1-d/radius),false,kind==='frag'?'Frag':'Comet X',{a:Math.atan2(o.x-x,o.z-z),f:1.9*(1.25-d/radius)})
  }
 }
@@ -309,8 +510,8 @@ function flight(g,b,dt){
    const go=b.go+far;b.x=x;b.y=y;b.z=z;
    if(g.predicted==null){
     const w=b.w,fall=clamp(1-(go-w.range)*.043,w.pellets>1?.1:.52,1);
-    event2(g,'flesh',{id:who.id,x,y,z,a:Math.atan2(b.dx,b.dz),h:head?1:0,w:w.i});
-    hurt(g,b.p,who,w.dmg*fall*(head?1.48:1)*(b.n?.35:1),head,w.name,{a:Math.atan2(b.dx,b.dz),f:clamp(w.dmg*w.pellets/70,.45,1.7)});
+    const bullet=event2(g,'flesh',{id:who.id,x,y,z,a:Math.atan2(b.dx,b.dz),h:head?1:0,w:w.i});
+    hurt(g,b.p,who,w.dmg*fall*(head?1.48:1)*(b.n?.35:1),head,w.name,{bullet,a:bullet.a,f:clamp(w.dmg*w.pellets/70,.45,1.7)});
     if(w.i===6)who.slow=.85;
    }
    return false
@@ -340,13 +541,13 @@ function shoot(g,p){
  p.bloom=Math.min(1,p.bloom+.26);p.kick=Math.min(1,p.kick+(w.delay>.3?.91:.39));
  // recoil moves the real aim; it settles back when the trigger is released
  const hold=(1-.3*p.ads)*(p.stance?.76:1)*(bot?.35:1),up=w.climb*hold*(.85+Math.random()*.3);
- p.pitch=clamp(p.pitch+up,-1.08,1.04);p.climb+=up;p.a+=w.sway*hold*(Math.random()*2-1+.35*sin(p.shots*.7));
+ p.pitch=clamp(p.pitch+up,-1.38,1.25);p.climb+=up;p.a+=w.sway*hold*(Math.random()*2-1+.35*sin(p.shots*.7));
 }
 function bash(g,p){
  if(p.melee||p.cd>.25)return;
  p.inv=0;p.melee=.51;p.cd=.5;p.load=0;if(p.id===3)p.active=0;g.emit('swing',p);
  let target=null,best=2.22;
- for(let o of g.players)if(rival(p,o)&&!gone(o)&&dist(p,o)<best&&Math.abs(wrap(angle(p,o)-p.a))<.92&&visible(p,o,0,gunY(p),gunY(o))){target=o;best=dist(p,o)}
+ for(let o of g.players)if(rival(p,o)&&!gone(o)&&Math.abs(o.y-p.y)<1.25&&dist(p,o)<best&&Math.abs(wrap(angle(p,o)-p.a))<.92&&visible(p,o,0,gunY(p),gunY(o))){target=o;best=dist(p,o)}
  if(target){if(g.predicted==null)event2(g,'flesh',{id:target.id,x:target.x-sin(p.a)*.25,y:gunY(target)-.32,z:target.z-cos(p.a)*.25,a:p.a,h:0,w:10});hurt(g,p,target,80,false,'Melee',{a:p.a,f:1.1})}
 }
 
@@ -400,7 +601,40 @@ function botInput(g,p,dt){
  cmd.moveX=Math.sin(heading)*m;cmd.moveZ=Math.cos(heading)*m;
  cmd.run=!enemy||carrying&&d>13;return cmd;
 }
+// Keep one pursuer close. Other opponents can still flank, take cover,
+// contest a flag, and fight one another. No change to human input.
+function soloSpacing(g,p,c){
+ const o=g.humans[0];
+ if(gone(o)||!rival(p,o))return;
+ const city=!!g.city,focus=city?p.ai?.foe:p.foe,d=dist(p,o);
+ const wantsAttack=focus===o&&(c.fire||c.melee||c.frag);
+ const close=d<7.5&&d>.01&&g.flag.owner!==p&&(!city||!p.ai?.perch)&&
+   (city?p.ai?.sees:focus===o||g.flag.owner===o);
+ if(!wantsAttack&&!close)return;
+ let attackers=0,behind=false;
+ for(const q of g.players){
+  if(q===p||q.seat>=0||gone(q)||!rival(q,o))continue;
+  if(q.pressUntil>g.time)attackers++;
+  if(!close||q.ai?.perch||(city?!q.ai?.sees:q.foe!==o&&g.flag.owner!==o))continue;
+  const r=dist(q,o);
+  if(r<d||r===d&&q.id<p.id)behind=true
+ }
+ if(behind){
+  const nx=(o.x-p.x)/d,nz=(o.z-p.z)/d,mx=c.moveX||0,mz=c.moveZ||0;
+  // Ease off the inward component, keeping tangential motion intact.
+  const inward=mx*nx+mz*nz,limit=clamp((d-6.3)*.64,-.68,.85);
+  const excess=Math.max(0,inward-limit);
+  c.moveX=mx-nx*excess;c.moveZ=mz-nz*excess;c.run=false;
+  if(c.melee)c.melee=false
+ }
+ if(wantsAttack){
+  const maxFire=g.diff===0||o.hp<38?1:2;
+  if(attackers>=maxFire){c.fire=c.frag=c.melee=false}
+  else if(!p.load&&!p.swap)p.pressUntil=g.time+.32
+ }
+}
 function update(g,p,c,dt){
+ if((p.ascent||p.seat>=0&&(c.jump||c.moveX||c.moveZ))&&climbLadder(g,p,c,dt))return;
  if(c.skill)enable(g,p);
  if(c.swap)switchWeapon(g,p);
  if(c.reload)reload(g,p);
@@ -413,15 +647,22 @@ function update(g,p,c,dt){
   if(p.stance){p.stance=0;p.slide=0}
   else{
    p.stance=1;
-   if((p.sprint||c.run)&&mag>.48&&p.y===0){p.slide=.62;p.slideA=Math.atan2(mx,mz);g.emit('slide',p)}
+   if((p.sprint||c.run)&&mag>.48&&p.y<=p.floor+.001){p.slide=.62;p.slideA=Math.atan2(mx,mz);g.emit('slide',p)}
   }
  }
  if(c.prone){p.stance=p.stance===2?0:2;p.slide=0}
- if(c.jump&&p.y===0){
+ // Crouch on low-clearance garage racks to keep heads and sights under the crossbeams.
+ const overhead=place.roof&&p.y>1.1;
+ if(overhead&&p.stance!==2){p.stance=1;p.lowDeck=true}
+ if(!overhead&&p.lowDeck){if(p.stance===1)p.stance=0;p.lowDeck=false}
+ if(c.jump&&!overhead&&p.y<=p.floor+.001){
   if(!p.stance||p.slide>0){p.vy=5.15;g.emit('jump',p)}
   p.stance=0;p.slide=0
  }
- const ground=p.floor||0;p.vy-=14*dt;p.y+=p.vy*dt;if(p.y<ground){if(p.vy<-3.2)g.emit('land',p);p.y=ground;p.vy=0}
+ if(!p.ai?.perch)p.floor=floorAt(p.x,p.z,p.y);
+ const ground=p.floor||0;p.vy-=14*dt;p.y+=p.vy*dt;
+ if(place.roof&&p.y>place.roof-1.80){p.y=place.roof-1.80;p.vy=Math.min(0,p.vy)}
+ if(p.y<ground){if(p.vy<-3.2)g.emit('land',p);p.y=ground;p.vy=0}
  p.aim=!!(c.aim&&p.load<=0&&!p.melee&&p.swap<=0);
  p.ads=clamp(p.ads+(p.aim?1:-1)*dt*(w.i===3?4.6:7.3),0,1);
  p.sprint=!!(c.run&&mag>.4&&!p.aim&&!c.fire&&p.stance===0);
@@ -442,17 +683,23 @@ function update(g,p,c,dt){
  if(!p.load&&p.mag[p.slot]===0&&p.cd<.28)reload(g,p);
  let speed=4.55*w.speed*(p.sprint?1.44:1)*(p.stance===2?.29:p.stance===1?.61:1)*(1-.29*p.ads)*(p.id===1&&p.active?1.31:1)*(p.slow?.59:1)*(g.flag.owner===p?.91:1)*(p.pace||1);
  if(p.slide>0){mx=Math.sin(p.slideA);mz=Math.cos(p.slideA);speed=5+8*p.slide}
+ if(p.ladderExit){
+  const l=ladders[p.ladderExit.id],elapsed=g.time-p.ladderExit.at;
+  if(!l||elapsed<0||elapsed>=.38||p.floor!==l.to||mx*l.dx+mz*l.dz<.7*mag||mag<.1||c.jump||p.slide>0)p.ladderExit=null;
+  else speed*=Math.pow(elapsed/.38,2);
+ }
  let x=p.x,z=p.z;
  slideMove(p,mx*speed*dt,mz*speed*dt);
+ if(!p.ai?.perch&&p.y>.9)p.floor=floorAt(p.x,p.z,p.y);
  let moved=Math.hypot(x-p.x,z-p.z);
  if(moved<.15*dt&&mag>.35)p.stuck+=dt;else p.stuck=0;
  p.eye+=([1.58,1.02,.5][p.stance]-p.eye)*Math.min(1,dt*17);
  p.walk+=moved*2.53;p.moving+=(clamp(moved/dt/5,0,1)-p.moving)*dt*10;
  if(p.climb>0){const back=Math.min(p.climb,(p.climb*(c.fire?1.6:7.5)+(c.fire?.004:.05))*dt);p.climb-=back;p.pitch-=back}
- p.pitch=clamp(p.pitch,-1.08,1.04);p.a=wrap(p.a);
+ p.pitch=clamp(p.pitch,-1.38,1.25);p.a=wrap(p.a);
  p.vx=(p.x-x)/dt;p.vz=(p.z-z)/dt;
- if(!p.heal&&!p.crew)p.hp=Math.min(100,p.hp+dt*(g.city?17:10));
- if(g.predicted==null&&!p.crew)for(let m of g.med)if(m.respawn<=0&&p.hp<95&&dist(p,m)<1.16){
+ if(!p.heal&&!p.crew)p.hp=Math.min(100,p.hp+dt*(p.seat>=0&&solo(g)?(g.city?24:17):(g.city?17:10)));
+ if(g.predicted==null&&!p.crew)for(let m of g.med)if(!p.ascent&&p.y<1&&m.respawn<=0&&p.hp<95&&dist(p,m)<1.16){
   p.hp=Math.min(p.hp+50,100);m.respawn=16;notice(p,'50 health back');g.emit('heal',p)
  }
 }
@@ -480,22 +727,23 @@ function step(g,dt,inputs=[]){
   p.kick=Math.max(0,p.kick-dt*3.95);p.bloom=Math.max(0,p.bloom-dt*1.71);
   if(p.load>0&&(p.load-=dt)<=0){p.load=0;p.mag[p.slot]=weapon(p).mag;g.emit('click',p)}
   let c=p.crew&&g.brain?g.brain(g,p,dt):p.seat<0?botInput(g,p,dt):(inputs[g.predicted!=null?0:p.seat]||{});
+  if(p.seat<0&&solo(g))soloSpacing(g,p,c);
   update(g,p,c,dt);
   if(g.predicted!=null)continue;
-  if(!g.city&&!f.owner&&!f.delay&&dist(f,p)<1.35&&visible(p,f)){
+  if(!g.city&&!f.owner&&!f.delay&&!p.ascent&&p.y<1&&dist(f,p)<1.35&&visible(p,f)){
    f.owner=p;f.reset=0;p.inv=0;
    event(g,p.op.name+' took the flag','#ffdf5e');notice(p,'You have the flag',2.3);g.emit('take',p);
   }
   if(f.owner===p){
    f.x=p.x;f.z=p.z;
-   if(dist(p,home(g,p))<2.15){
+   if(!p.ascent&&p.y<1&&dist(p,home(g,p))<2.15){
     p.score++;event(g,p.op.name+' captured the flag',p.op.color);notice(p,'Flag captured');g.emit('score',p);
     flagHome(g,1.7);if(teamScore(g,p.team)>=g.limit){g.winner=p;return}
    }
   }
  }
 }
-return {routeFast,plan:again=>{if(again){nodes=[];matrix=null}if(!matrix)navBuild()},rival,gone,home,teamScore,spread,reset,CREW,reload,hurt,blast,canStand:blocked,notice,say:event,gunY,navNodes:()=>nodes,actors,arms,boxes,solids,panes,surf,starts,gates,place,useMap,shut,trace,launch,event:event2,body,bases,meds,mid,clamp,wrap,dist,angle,rotate,ray,visible,blocked,route,weapon,hidden,scan,canSee,game,step,TAU};
+return {solo,fixtures,platforms,ladders,steel,highWalls,floorAt,nextLadder,routeFast,plan:again=>{if(again){nodes=[];matrix=null}if(!matrix)navBuild()},rival,gone,home,teamScore,spread,reset,CREW,reload,hurt,blast,canStand:blocked,notice,say:event,gunY,navNodes:()=>nodes,actors,arms,boxes,solids,panes,surf,starts,gates,place,useMap,shut,trace,launch,event:event2,body,bases,meds,mid,clamp,wrap,dist,angle,rotate,ray,visible,blocked,route,weapon,hidden,scan,canSee,game,step,TAU};
 })();
 Ops.useMap('springfield');
 if(typeof module!=='undefined')module.exports=Ops;

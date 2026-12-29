@@ -21,7 +21,7 @@ svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.9;stroke-l
 /* ---------- loading */
 #load{position:fixed;inset:0;z-index:40;background:var(--ink);transition:opacity .45s}
 #load.gone{opacity:0;pointer-events:none}
-.poster{position:absolute;inset:0;background:url(art/cover.webp) 50% 24%/cover}
+.poster{position:absolute;inset:0;background:url(art/cover.webp?v=12) 50% 24%/cover}
 .poster::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 48%,rgba(8,18,28,.9) 92%)}
 .plate{position:absolute;left:calc(var(--l) + 24px);right:calc(var(--r) + 24px);bottom:calc(var(--b) + 26px);max-width:520px}
 .plate strong{font:900 clamp(44px,13vmin,92px)/.86 Strike,Impact,sans-serif;display:block}
@@ -234,7 +234,6 @@ body.sheet #install,body.playing #install{display:none}
 
 /* ---------- phones held upright */
 @media (max-aspect-ratio:19/20){
- .poster{background-image:url(art/coverp.webp);background-position:50% 62%}
  #lobby{background:linear-gradient(rgba(8,18,28,.62),transparent 16%,transparent 50%,rgba(8,18,28,.92) 74%);padding-left:calc(var(--l) + 16px);padding-right:calc(var(--r) + 16px)}
  main{grid-template-columns:minmax(0,1fr);grid-template-areas:"who" "cards" "menu";gap:14px}
  #ability h1{font-size:clamp(58px,19vw,120px)}
@@ -306,4 +305,82 @@ body.sheet #install,body.playing #install{display:none}
  .card small{padding-left:4px;font-size:12px}
  #sheet .rows{gap:5px}#sheet .rows .choice{min-width:0;padding:0 9px}
  #sheet .foot{flex-wrap:wrap}
+}
+
+/* Framing for the cover and two live skyline cameras */
+#skyview,#coverActions{display:flex;align-items:stretch;background:#071522e6;border:1px solid #b7d3ea39;gap:3px;padding:4px;box-shadow:0 6px 32px #020b197d}
+#skyview{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--b) + 18px);z-index:6}
+#skyview button,#coverActions button{padding:11px clamp(10px,3vw,23px);font-size:clamp(16px,3.5vw,21px);min-height:44px;white-space:nowrap}
+#skyview button[aria-pressed=true]{color:#64ddff;background:#143244;box-shadow:inset 0 -2px #64ddff}
+#skyview #goLobby,#coverActions #enterGame{color:#041120;background:var(--gold)}
+#coverActions{display:none}
+#load.coverReady #coverActions{display:flex}
+#load.coverReady .plate>*:not(#coverActions){display:none}
+body:has(#skyview:not([hidden])) #install{display:none}
+/* Title is part of the artwork. Leave room for display cutouts and the bottom controls. */
+#load{background:#040f19}
+.poster{top:var(--t);background-repeat:no-repeat;background-position:center top}
+#load .poster::after{background:linear-gradient(transparent 78%,#040f19d6 100%)}
+#load .plate{left:50%;right:auto;transform:translateX(-50%);bottom:calc(var(--b) + clamp(10px,3vh,32px));width:min(83vw,420px);text-align:center}
+#load strong{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+#loadtext{color:white;text-shadow:0 1px 5px black;font-size:17px}
+#coverActions{width:max-content;margin:auto}
+#coverActions button{font-size:clamp(18px,3.5vw,22px)}
+#load.coverReady .plate{width:auto}
+/* Keep the full wordmark visible above the four faces on every poster. */
+@media(max-aspect-ratio:6999/10000){
+ .poster{background-image:url(art/coverp.webp?v=12);background-size:clamp(100vw,56.28vh,111vw) auto}
+}
+@media(min-aspect-ratio:7/10) and (max-aspect-ratio:11/10){
+ .poster{background-image:url(art/cover.webp?v=12);background-size:158vw auto}
+}
+@media(min-aspect-ratio:2/1){
+ .poster{background-size:auto 109%}
+}
+#ending{background:var(--ink)}
+
+/* The same four portraits as the face texture on the live squad. */
+#cards .card{column-gap:clamp(3px,.65vw,10px);grid-template-columns:minmax(28px,34%) 1fr}
+.portrait{display:block;background:url(art/portraits.webp) no-repeat;background-size:200% 200%;width:100%;aspect-ratio:1;padding:0;align-self:start;box-shadow:inset 0 -4px 6px #00162b42}
+#cards b{font-size:clamp(15px,2.3vw,24px);padding:0 2px 0 0;white-space:nowrap}
+#cards .active{box-shadow:0 0 16px color-mix(in srgb,var(--op) 30%,transparent)}
+#card .poster::after,#ending .poster::after{background:linear-gradient(14deg,#040e19 0%,#04121edb 20%,#04121e17 60%)}
+#card .plate,#ending .plate{text-shadow:0 2px 10px #000}
+#card strong{font-size:clamp(39px,11vmin,90px)}
+@media(max-aspect-ratio:19/20),(min-aspect-ratio:20/19) and (max-width:790px){
+ #cards .card{grid-template-columns:1fr}
+ #cards .portrait{width:min(100%,10.5vh);place-self:center}
+ #cards b{padding:4px 2px;text-align:center;font-size:clamp(14px,4.9vw,22px)}
+ #cards small{text-align:center;padding-left:2px;padding-right:2px}
+}
+@media(max-aspect-ratio:19/20) and (max-height:735px){
+ #cards .portrait{width:min(100%,8vh)}
+ #ability h1{font-size:clamp(33px,6.6vh,52px)}
+}
+@media(min-aspect-ratio:20/19) and (max-width:790px){
+ #cards b{font-size:clamp(13px,2.7vw,18px)}
+ #cards .portrait{width:min(100%,10vh)}
+}
+@media(max-height:415px){#ability p{display:none}#cards small{display:none}}
+.netOptions .choice{display:flex;flex-direction:column;align-items:center;gap:4px;padding:5px 2px 7px;font-size:clamp(15px,4.3vw,20px)}
+.netOptions .portrait{width:clamp(37px,10vh,88px);max-width:100%;align-self:center}
+#familyPassword{min-height:46px;background:var(--asphalt);border:2px solid var(--steel);padding:0 12px;flex:1;min-width:124px;user-select:text;-webkit-user-select:text;touch-action:auto}
+#familyPassword::placeholder{color:var(--soft)}
+@media (max-height:500px){.netOptions .choice{flex-direction:row;justify-content:center;font-size:16px}.netOptions .portrait{width:32px}}
+#cards .portrait{display:block;padding:0}
+#sheet[aria-label="Family room"] #roomStatus:empty{display:none}
+#sheet[aria-label="Family room"] .foot{margin-top:9px}
+#sheet[aria-label="Family room"] .foot button{min-width:0;padding:0 10px;font-size:clamp(16px,4.9vw,20px)}
+@media (max-aspect-ratio:19/20) and (max-height:735px){
+ #cards .portrait{width:min(100%,8.5vh)}
+ #cards b{padding-block:3px}
+ #ability p{max-width:100%;font-size:12px}
+ #sheet[aria-label="Family room"]{max-height:83%}
+ #sheet[aria-label="Family room"] h3{margin:6px 0}
+ #sheet[aria-label="Family room"] .netOptions{margin-bottom:8px}
+ #sheet[aria-label="Family room"] p{font-size:14px;margin:7px 0}
+}
+@media (max-aspect-ratio:19/20) and (max-height:610px){
+ #ability p,#cards small{display:none}
+ #ability h1{font-size:34px}
 }

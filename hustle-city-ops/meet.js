@@ -6,6 +6,40 @@ const Meet=(()=>{
  const AZ='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',rand=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),v=>AZ[v%32]).join(''),now=()=>performance.now();
  const fail=(status,text)=>Object.assign(Error(text),{status});
  let room=null,line=null,hostAt='',ask=0,waits=new Map(),direct=null,onBye=null;
+ // A family invite carries a password-wrapped random room identifier and signaling key.
+ // No password, fixed room name or credential is shipped with the game.
+ const enc=new TextEncoder(),dec=new TextDecoder();
+ const encode=a=>btoa(String.fromCharCode(...a)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+ const decode=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+ async function unlock(ticket,password){
+  if(!crypto.subtle)throw Error('Open the HTTPS play link to use a family room.');
+  if(!password)throw Error('Enter the shared room password.');
+  const data=decode(ticket);
+  const secret=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveKey']);
+  const wrap=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',iterations:600000,salt:data.slice(0,16)},secret,{name:'AES-GCM',length:256},false,['decrypt']);
+  let bytes;
+  try{bytes=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(16,28)},wrap,data.slice(28)))}
+  catch{throw Error('Check the password and use the same family link on each phone.')}
+  const addr='F'+Array.from(bytes.slice(0,16),n=>n.toString(16).padStart(2,'0')).join('');
+  const key=await crypto.subtle.importKey('raw',bytes.slice(16),'AES-GCM',false,['encrypt','decrypt']);
+  return {addr,key}
+ }
+ function protectedLine(addr,hear,access){
+  if(!access)return connect(addr,hear);
+  const wire=connect(addr,async(src,msg)=>{
+   if(typeof msg.box!=='string'||msg.box.length>65000)return;
+   try{const a=decode(msg.box),data=await crypto.subtle.decrypt({name:'AES-GCM',iv:a.slice(0,12),additionalData:enc.encode(src+'|'+addr)},access.key,a.slice(12));
+    hear(src,JSON.parse(dec.decode(data)))
+   }catch{} // Ignore packets that don't belong to this invite.
+  });
+  return {...wire,send(dst,msg){
+   const iv=crypto.getRandomValues(new Uint8Array(12));
+   crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode(addr+'|'+dst)},access.key,enc.encode(JSON.stringify(msg))).then(data=>{
+    const packet=new Uint8Array(12+data.byteLength);packet.set(iv);packet.set(new Uint8Array(data),12);wire.send(dst,{box:encode(packet)})
+   }).catch(()=>{});
+   return true
+  }}
+ }
  // ------------------------------------------------------------------ the two kinds of meeting point
  function peer(url,addr,got,up){ // a PeerJS server: every phone has a name there, and the server hands on what is addressed to it
   let ws,beat,retry,over=false,ready=false;const token=rand(12);
@@ -63,9 +97,10 @@ const Meet=(()=>{
  }
  const nowhere=()=>fail(503,'No internet connection to set up the room. Check it and try again.');
  return{
-  async create(b,linked){this.close();const code=rand(7),token=rand(12),l=line=connect('hco-'+code,hear);const ok=await l.ready;if(l!==line)throw fail(410,'Room closed.');if(!ok){this.close();throw nowhere()}room={code,owner:b.op,rules:[b.goal,b.diff],linked,seats:[{op:b.op,gear:clean(b.gear),token,seen:now()}]};return{code,token,meet:true}},
-  async join(b,way,bye){this.close();const token=rand(12);hostAt='hco-'+b.code;direct=way;onBye=bye;const l=line=connect(hostAt+'-'+rand(8),hear);const ok=await l.ready;if(l!==line)throw fail(410,'Room closed.');if(!ok){this.close();throw nowhere()}
-   try{const result=await request({...b,act:'join',token},7000);if(l!==line)throw fail(410,'Room closed.');return{...result,meet:true}}catch(e){if(l===line)this.close();throw e.status?e:fail(404,'No room has that code. Check it with the host.')}},
+  unlock,
+  async create(b,linked,access){this.close();const code=access?'Family':rand(7),token=rand(12),l=line=protectedLine('hco-'+(access?.addr||code),hear,access);const ok=await l.ready;if(l!==line)throw fail(410,'Room closed.');if(!ok){this.close();throw nowhere()}room={code,owner:b.op,rules:[b.goal,b.diff],linked,seats:[{op:b.op,gear:clean(b.gear),token,seen:now()}]};return{code,token,meet:true}},
+  async join(b,way,bye,access){this.close();const token=rand(12);hostAt='hco-'+(access?.addr||b.code);direct=way;onBye=bye;const l=line=protectedLine(hostAt+'-'+rand(8),hear,access);const ok=await l.ready;if(l!==line)throw fail(410,'Room closed.');if(!ok){this.close();throw nowhere()}
+   try{const result=await request({...b,act:'join',token},7000);if(l!==line)throw fail(410,'Room closed.');return{...result,meet:true}}catch(e){if(l===line)this.close();throw e.status?e:fail(404,access?'No host answered. Ask one player to open the family room first.':'No room has that code. Check it with the host.')}},
   async call(act,b){if(room)return answer({...b,act});if(!line)throw fail(410,'Room closed.');return request({...b,act})},
   reply,settle,get host(){return!!room},
   quit(id){if(!room&&line)line.send(hostAt,{ask:++ask,b:{act:'leave',token:id.token}});this.close()},

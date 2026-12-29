@@ -74,3 +74,83 @@ function marks(g,me,mk){
 function beam(g){const c=g.city;if(!c||!c.s||c.state!=='play')return null;const s=c.s;if(s.do==='go'||s.do==='hold')return[{x:s.at[0],z:s.at[1],r:s.at[2]*.95,c:GOLD}];if(s.do==='use')return c.spots.filter(q=>!q.done).map(q=>({x:q.x,z:q.z,r:1.1,c:GOLD}));return null}
 return{marks,beam,stand,gather,get list(){return list}}
 })();
+
+// The ladders, tower trusses, decks and shields are a single static batch per district.
+(()=>{
+ const V=Visual.api,{hooks}=V;
+ let vao,buf,count=0;
+ function build(){
+  const gl=V.gl,vertices=[];
+  if(vao){gl.deleteVertexArray(vao);gl.deleteBuffer(buf)}
+  for(const {x,y,z,w,h,d,angle,style} of Ops.steel){
+   const c=Math.cos(angle),s=Math.sin(angle),dim=[w,h,d];
+   for(let ax=0;ax<3;ax++)for(const sign of[-1,1]){
+    const m=[0,0,0],n=[0,0,0];n[ax]=sign;m[ax]=sign*dim[ax]*.5;
+    const i=(ax+1)%3,j=(ax+2)%3;
+    for(const corner of[0,1,3,0,3,2]){
+     m[i]=(corner&1?.5:-.5)*dim[i];m[j]=(corner&2?.5:-.5)*dim[j]*sign;
+     vertices.push(x+m[0]*c-m[1]*s,y+m[0]*s+m[1]*c,z+m[2],
+                   n[0]*c-n[1]*s,n[0]*s+n[1]*c,n[2],style)
+    }
+   }
+  }
+  count=vertices.length/7;
+  vao=gl.createVertexArray();buf=gl.createBuffer();
+  gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.STATIC_DRAW);
+  for(let i=0;i<3;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,i===2?1:3,gl.FLOAT,false,28,i*12)}
+  gl.bindVertexArray(null)
+ }
+ const base='layout(location=0) in vec3 aPos;uniform mat4 uVP;\n';
+ function programs(api,U){
+  U.catwalkZ=V.prog(base+'void main(){gl_Position=uVP*vec4(aPos,1.);}','void main(){}',{},'catwalkZ');
+  U.catwalk=V.prog(base+`
+  layout(location=1) in vec3 aNormal;layout(location=2) in float aStyle;
+  out vec3 w,N;flat out float style;
+  void main(){w=aPos;N=aNormal;style=aStyle;gl_Position=uVP*vec4(w,1.);}
+  `,V.FRAME+V.TONE+V.LIGHT+`
+  in vec3 w,N;flat in float style;out vec4 o;uniform samplerCube uEnv;
+  void main(){
+   vec3 n=normalize(N),V=normalize(cam.xyz-w);
+   vec2 uv=abs(n.y)>.8?w.xz:abs(n.x)>.5?w.zy:w.xy;
+   vec2 d=uv*vec2(6.,9.),p=fract(d)-.5;
+   float fade=1.-smoothstep(.19,.60,max(fwidth(d.x),fwidth(d.y)));
+   float tread=1.-smoothstep(.32,.45,abs(p.x)+abs(p.y)*2.);
+   float seam=smoothstep(.472,.50,max(abs(fract(uv.x*.83)-.5),abs(fract(uv.y*.83)-.5)));
+   vec3 al=style==0.?vec3(.036,.061,.085):style==1.?vec3(.112,.142,.165):
+      style==2.?vec3(.91,.35,.023):style==4.?vec3(.19,.228,.24):vec3(.079,.122,.156);
+   if(style==1.||style==0.){
+    al*=1.+fade*(tread*.46-seam*.51);
+    if(abs(n.y)>.8)n=normalize(n+vec3(p.x,0.,p.y)*fade*tread*.28);
+   }
+   float facing=clamp(dot(n,V),0.,1.),edge=pow(1.-facing,5.);
+   vec3 L=vec3(.075,.103,.156)*(.82+.31*n.y),S=vec3(0.);
+   float nl=max(dot(n,moon.xyz),0.);
+   if(nl>0.){
+    vec3 sun=moonC.rgb*moonlit(w,N)*nl;L+=sun;
+    S+=sun*min(ggx(max(dot(n,normalize(moon.xyz+V)),0.),.31),4.)*.3;
+   }
+   live(w,n,V,.34,L,S);
+   vec3 r=textureLod(uEnv,reflect(-V,n),style==2.?2.3:3.9).rgb;
+   r=min(r/max(vec3(.02),1.02-r),vec3(1.9));
+   vec3 f0=style==2.?vec3(.043):al*.59;
+   vec3 color=al*L+(r*.42+S)*(f0+(.66-f0)*edge);
+   if(style==2.)color+=al*.16;
+   if(style==3.)color+=vec3(1.38,.68,.063);
+   if(style==5.)color+=vec3(2.,.054,.016)*(.83+.17*sin(cam.w*4.));
+   color=haze(color,w);o=vec4(misc.w>.5?color/(1.+color):tone(color),1.);
+  }`,{},'catwalk')
+ }
+ function draw(M,depth,mirror=false){
+  if(!count)return;
+  const gl=V.gl,q=V.use(depth?V.U.p.catwalkZ:V.U.p.catwalk);
+  gl.uniformMatrix4fv(q.uVP,false,M);gl.bindVertexArray(vao);
+  if(!depth){gl.enable(gl.CULL_FACE);gl.cullFace(mirror?gl.BACK:gl.FRONT)}
+  gl.drawArrays(gl.TRIANGLES,0,count);
+  if(!depth){gl.cullFace(gl.BACK);V.stats.draws++;V.stats.tris+=count/3}
+ }
+ hooks.init.push({setup:build,enter:build,programs});
+ hooks.cast.push(M=>draw(M,true));
+ hooks.solid.push({draw:c=>draw(c.VP,false)});
+ hooks.mirror.push(c=>draw(c.VP,false,true));
+})();

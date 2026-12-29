@@ -4,6 +4,7 @@
 // where it doesn't. A site without one works too: then the host's phone keeps the room itself (meet.js).
 // While every phone is linked directly the room stays open, so a friend can walk in with the code in the middle of a game.
 const Net=(()=>{
+ const ticket=location.hash.match(/^#squad=([a-zA-Z0-9_-]{102})$/)?.[1];
  // started: the service has closed the door and passes the packets on. shut: the service no longer answers, the direct links carry on
  let session=null,serial=0,timer,me=0,codeDraft='',host=false,playing=false,joining=false,started=false,shut=false;
  let peers={},channels={},lastSeen=[0,0,0,0],remote=[],counter={},sent=0,stamp=0,sample=-1,health=0,served=0,seq=0,packet={},previousFire=false,wanted=0,roomStamp='',audioList=[],audioN=0,heard=0;
@@ -36,9 +37,9 @@ const Net=(()=>{
  function serialize(g){
   if(!g||g.epoch!==setup.epoch||!live&&!finished)return{s:++seq,time:0,count:0,win:-1,players:[0,1,2,3].map(()=>[...fields.map(()=>0),0,0,'','','',0]),flag:[0,0,-1,0],meds:[],smoke:[],shots:[],fx:[head()],feed:[],audio:[]};
   return {s:++seq,time:round(g.time),count:round(begin),win:g.winner?.id??-1,
-   players:g.players.slice(0,4).map(o=>[...fields.map(k=>round(o[k]||0)),o.mag[0],o.mag[1],o.notice,o.killer||'',o.hitHue,o.sprint?1:0]),
+   players:g.players.slice(0,4).map(o=>[...fields.map(k=>round(o[k]||0)),o.mag[0],o.mag[1],o.notice,o.killer||'',o.hitHue,o.sprint?1:0,round(o.floor||0),o.ascent?[o.ascent.id,round(o.ascent.t),round(o.ascent.x),round(o.ascent.z)]:null]),
    flag:[round(g.flag.x),round(g.flag.z),g.flag.owner?.id??-1,round(g.flag.delay)],
-   meds:g.med.map(m=>round(m.respawn)),smoke:g.smoke.map(o=>[round(o.x),round(o.z),round(o.t)]),
+   meds:g.med.map(m=>round(m.respawn)),smoke:g.smoke.map(o=>[round(o.x),round(o.z),round(o.t),round(o.y||0)]),
    shots:g.rockets.map(r=>[r.kind,r.p.id,...[r.x,r.y,r.z,r.dx,r.dy,r.dz,r.t].map(round)]),
    fx:g.ev.filter(e=>e.n&&g.time-e.at<(relay?1.6:.5)).slice(relay?-96:-40).map(e=>[KINDS.indexOf(e.type),e.n,...SHAPE[e.type].map(k=>fine(e[k]))]).concat([[ACK,0,...carried,...lastSeen.map(t=>round(Math.min(9,(now()-t)/1000)))],head()],bots(g)),
    feed:g.feed.map(e=>[e.t,e.c,round(e.end)]),audio:audioList.slice(-10)}
@@ -69,20 +70,31 @@ const Net=(()=>{
    let vals={};fields.forEach((key,j)=>{vals[key]=num(a[j])});
    let local=me===i,keep=local&&!first&&!vals.dead&&!o.dead&&o.deaths===vals.deaths&&!o.away;
    let mag=[num(a[m],0,100),num(a[m+1],0,100)];
+   // Only a host can send an ascent. Ignore unknown ladder IDs and old room formats.
+   const climb=a[m+7],l=Array.isArray(climb)&&Number.isInteger(climb[0])&&Ops.ladders[climb[0]];
+   vals.ascent=l?{id:l.id,t:num(climb[1],0,1),x:num(climb[2],-23,23),z:num(climb[3],-23,23)}:null;
+   vals.floor=a.length>m+6?num(a[m+6],0,12):Ops.floorAt(vals.x,vals.z,vals.y);
+   let reconcile=false;
    if(keep){
     if(ack>=0){
      // compare with where he stood at that moment, not with where he stands now, and let the difference fade out over the next frames
      const at=trail[ack%512],T=at[2]+held;let n=ack,q=at;for(;;){const c=trail[(n+1)%512];if(!c||c[0]!==n+1||c[2]>T)break;q=c;n++}
      const ex=vals.x-q[3]-off[0],ez=vals.z-q[4]-off[1];
-     if(Math.hypot(ex,ez)<2.65){fix=[ex,ez];vals.x=o.x;vals.z=o.z}else{ownReset()}
+     const missed=Math.abs(vals.y-q[5])>.71||vals.ascent&&vals.ascent.id!==q[6]&&q[6]!==-1;
+     if(!missed&&Math.hypot(ex,ez)<2.65){
+      fix=o.ascent||vals.ascent?[0,0]:[ex,ez];vals.x=o.x;vals.z=o.z
+     }else{reconcile=true;ownReset()}
     }else{
      let dx=vals.x-o.x,dz=vals.z-o.z,d=Math.hypot(dx,dz);
-     if(d<2.65){
+     if(d>=2.65||Math.abs(vals.y-o.y)>1.8&&!o.ascent){reconcile=true;ownReset()}
+     else if(o.ascent){vals.x=o.x;vals.z=o.z}
+     else if(d<2.65){
       let blend=d<.65?.024:.16,xx=o.x+dx*blend,zz=o.z+dz*blend;
       if(!Ops.blocked(xx,zz,.34,o.y)){vals.x=xx;vals.z=zz}
      }
     }
-    for(const k of['a','pitch','ads','kick','flash','rev','walk','moving','y','vy','eye'])vals[k]=o[k];
+    for(const k of['a','pitch','ads','kick','flash','rev','walk','moving','eye'])vals[k]=o[k];
+    if(!reconcile)for(const k of['y','vy','floor','ascent'])vals[k]=o[k];
     const fresh=k=>mineAt[k]&&(ack>=0&&ack<mineN[k]||now()-mineAt[k]<(ack>=0?lag+.15:.45)*1000),hold=k=>{vals[k]=o[k]};
     for(const k of TIMERS){const d=vals[k]-o[k];if(fresh(k)||d>-.12&&d<lag+.25){hold(k);if(k==='load')hold('loadTime');if(k==='slide')hold('slideA')}}
     if(fresh('slot'))hold('slot');if(fresh('stance'))hold('stance');if(fresh('mag'))mag=o.mag;
@@ -93,7 +105,7 @@ const Net=(()=>{
     o.target={x:vals.x,y:vals.y,z:vals.z,a:vals.a,pitch:vals.pitch,eye:vals.eye};
     for(const k of['x','y','z','a','pitch','eye'])vals[k]=o[k];
    }else o.target=null;
-   o.born=spawn;
+   o.born=spawn;if(Ops.place.roof&&vals.floor>1.1)o.lowDeck=true;
    Object.assign(o,vals);o.slot=o.slot===1?1:0;o.sprint=!!a[m+5];o.stance=num(o.stance,0,2)|0;
    o.mag=mag;o.notice=String(a[m+2]||'').slice(0,64);o.killer=String(a[m+3]||'').slice(0,32);o.hitHue=String(a[m+4]||'');
   });
@@ -103,7 +115,7 @@ const Net=(()=>{
    Object.assign(o,{y:num(a[5]),pitch:num(a[7]),hp:num(a[8]),dead,inv:num(a[10]),stance:num(a[12],0,2)|0,sprint:!!a[13],load:a[14]>0?1-num(a[14]):0,loadTime:1,score:num(a[15]),kills:num(a[16]),deaths:num(a[17]),rev:num(a[18]),eye:num(a[19])})}
   let [x,z,own,delay]=f.flag;Object.assign(g.flag,{x:num(x),z:num(z),owner:g.players[own]||null,delay:num(delay)});
   g.med.forEach((m,i)=>m.respawn=num(f.meds?.[i]));
-  g.smoke=f.smoke.slice(-8).map(([x,z,t])=>({x:num(x),z:num(z),t:num(t)}));
+  g.smoke=f.smoke.slice(-8).map(([x,z,t,y])=>({x:num(x),z:num(z),t:num(t),y:num(y,0,12)}));
   // a rocket or grenade keeps its identity from packet to packet, so its spin, smoke and motor carry on
   const old=g.rockets;g.rockets=f.shots.slice(-12).map(([kind,id,x,y,z,dx,dy,dz,t])=>{
    const p=g.players[id]||g.players[0],v={kind:kind==='rocket'?'rocket':kind==='frag'?'frag':'smoke',p,x:num(x),y:num(y),z:num(z),dx:num(dx),dy:num(dy),dz:num(dz),t:num(t,0,5)};if(p.id===me)v.host=true;
@@ -137,7 +149,7 @@ const Net=(()=>{
   for(let i=0;i<tapsList.length;i++)if(num(cmd.e?.[i])>(prev.counters[i]||0))once[tapsList[i]]=true;
   if(num(cmd.b)>(prev.b||0))once.fire=true;
   remote[id]={seq:cmd.n,counters:cmd.e||[],b:cmd.b,once,
-   angle:num(cmd.a,-Math.PI*2,Math.PI*2),pitch:num(cmd.p,-1.08,1.04),
+   angle:num(cmd.a,-Math.PI*2,Math.PI*2),pitch:num(cmd.p,-1.38,1.25),
    hold:{moveX:num(cmd.x,-1,1),moveZ:num(cmd.z,-1,1),aim:!!cmd.m,fire:!!cmd.f,run:!!cmd.r,assist:num(cmd.h,0,2)}};
   if(alone&&live&&paused){lastTime=now();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);if(menuPage==='pause')pauseMenu()} // no more stopping the clock
  }
@@ -149,7 +161,7 @@ const Net=(()=>{
  }
  function walkOut(g,p){
   if(g.city?p.away:p.seat<0)return;if(g.city)p.away=true;else{p.botPath=[];p.retarget=0;p.foe=null}
-  p.seat=-1;Ops.say(g,p.op.name+(g.city?' left':' switched to bot'),p.op.color)
+  p.ascent=null;p.seat=-1;Ops.say(g,p.op.name+(g.city?' left':' switched to bot'),p.op.color)
  }
  function tick(g,dt,local){
   if(host){
@@ -178,8 +190,8 @@ const Net=(()=>{
     HANDS.forEach((k,i)=>{const v=k==='mag'?p.mag[0]*1000+p.mag[1]:p[k],due=i<TIMERS.length?Math.max(0,was[i]-dt):was[i];if(Math.abs(v-due)>1e-6){mineN[k]=sent;mineAt[k]=now()}});
     for(const r of g.rockets)if(r.p===p&&r.kind!=='rocket'&&!r.mine&&!r.host)r.mine=now();
     const far=Math.hypot(fix[0],fix[1]),q=Math.min(1-Math.exp(-dt*5),far>1.3?1:2.2*dt/(far||1)); // a gentle drift, never a jerk
-    for(const[i,k]of[[0,'x'],[1,'z']]){const d=fix[i]*q;if(d&&!Ops.blocked(i?p.x:p.x+d,i?p.z+d:p.z,.34,p.y)){p[k]+=d;off[i]+=d;fix[i]-=d}}
-    trail[sent%512]=[sent,now(),clock,p.x-off[0],p.z-off[1]];
+    for(const[i,k]of[[0,'x'],[1,'z']]){const d=fix[i]*q;if(d&&!p.ascent&&!Ops.blocked(i?p.x:p.x+d,i?p.z+d:p.z,.34,p.y)){p[k]+=d;off[i]+=d;fix[i]-=d}}
+    trail[sent%512]=[sent,now(),clock,p.x-off[0],p.z-off[1],p.y,p.ascent?.id??-1];
    }
    for(let o of g.players)if(o.target){
     const t=o.target,k=1-Math.exp(-dt*20);o.x+=(t.x-o.x)*k;o.z+=(t.z-o.z)*k;o.a+=Ops.wrap(t.a-o.a)*k;
@@ -188,11 +200,11 @@ const Net=(()=>{
   }
  }
  // ------------------------------------------------------------------ the room service, and the direct links
- async function call(act,extra={},id=session){
+ async function call(act,extra={},id=session,access){
   if(!id)throw Error('Room closed.');
   if(id.meet)return Meet.call(act,{...id,...extra});
-  const first=act==='create'||act==='join',body={...id,act,...extra},self=()=>act==='create'?Meet.create(body,linked):Meet.join(body,m=>{if(!linked(owner))return false;try{channels[owner].send(JSON.stringify(m));return true}catch{return false}},()=>lost('The host closed the room.'));
-  if(first&&service===false)return self();
+  const first=act==='create'||act==='join',body={...id,act,...extra},self=()=>act==='create'?Meet.create(body,linked,access):Meet.join(body,m=>{if(!linked(owner))return false;try{channels[owner].send(JSON.stringify(m));return true}catch{return false}},()=>lost('The host closed the room.'),access);
+  if(first&&(access||service===false))return self();
   let ctrl=new AbortController(),idTimer=setTimeout(()=>ctrl.abort(),6500),r=null,result=null;
   try{
    r=await fetch('/api/rooms',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify(body),signal:ctrl.signal});
@@ -331,34 +343,43 @@ const Net=(()=>{
  }
  const pick=()=>[['city','Hustle City Ops'],['red','RED OPS']].map(([k,t])=>btn('roomgame',t,`data-val="${k}" aria-pressed="${game===k}"`,'choice '+(game===k?'sel':''))).join('');
  function open(){
-  show('network','Play together',`<h3>You are</h3><div class="netOptions">${actors.map((a,i)=>btn('picknet',a.name,'data-n="'+i+'"','choice '+(config.order[0]===i?'sel':''))).join('')}</div>
-  <div class="rows"><label for="roomCode">Join a friend</label><input id="roomCode" type="text" maxlength="7" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Room code">${btn('join','Join room','','alt')}</div>
+  const pw=ticket&&$('familyPassword')?.value||'';
+  show('network',ticket?'Family room':'Play together',`<h3>Pick your player</h3><div class="netOptions">${actors.map((a,i)=>btn('picknet',`<i class="portrait" aria-hidden="true" style="background-position:${(i%2)*100}% ${i>1?100:0}%"></i>`+a.name,'data-n="'+i+'"','choice '+(config.order[0]===i?'sel':''))).join('')}</div>
+  ${ticket?`<div class="rows"><label for="familyPassword">Room password</label><input id="familyPassword" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="96" placeholder="Shared password"></div>
+  <p>One player opens the room and keeps this page open. Everyone else picks a different player and joins with the same password.</p>
+  <div class="rows"><label>Host game</label>${pick()}</div>
+  <p class="problem" id="roomStatus" aria-live="polite"></p>
+  <div class="foot">${btn('create','Open room','','alt')}${btn('join','Join room','','hot')}</div>`:`  <div class="rows"><label for="roomCode">Join a friend</label><input id="roomCode" type="text" maxlength="7" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Room code">${btn('join','Join room','','alt')}</div>
   <div class="rows"><label>Or be the host</label>${pick()}</div>
   <p>${game!=='red'?'Up to four phones, one team against the Repo Crew. Friends can walk in at any time, even in the middle of a mission.':'The flag game on up to four phones: against each other, in pairs, or all on one side. Bots fill the empty places.'}</p>
   <p class="problem" id="roomStatus" aria-live="polite"></p>
-  ${footer('create','Open a room')}`);
+  ${footer('create','Open a room')}`}`);
+  if(ticket){$('familyPassword').value=pw;return}
   $('roomCode').value=codeDraft
  }
  function lobbyUI(force){
   if(!session||menuPage!=='room'&&!force)return;const n=seats.length,city=game!=='red',s=[seats.map(o=>o.op),owner,game,config.side,config.mate,config.goal,config.level,config.tough,config.diff,started,playing,host].join();if(roomStamp===s&&menuPage==='room'&&!force)return;
   roomStamp=s;const m=City.MISSIONS[config.level],told=$('roomStatus')?.textContent||'';
   show('room',host?'Your room':'You’re in',`<div class="code">${session.code}</div>
-  <div class="rows">${btn('copy','Copy code')+(location.protocol==='file:'?'':btn('invite','Copy invite link'))}</div>
+  <div class="rows">${(ticket?'':btn('copy','Copy code'))+(location.protocol==='file:'?'':btn('invite','Copy invite link'))}</div>
   <table class="standing">${actors.map((a,i)=>`<tr><td style="color:${a.color}">${a.name}</td><td>${seats.some(o=>o.op===i)||i===me?((i===me?'You':'Here')+(i===owner?', host':'')):'Open'}</td></tr>`).join('')}</table>`+
   (host?`<div class="tabs">${pick()}</div>`+
-   (city?`<div class="rows">${btn('campaign','Mission '+(config.level+1)+', '+m.name)}</div>`+options('tough','Difficulty',TOUGH,[0,1,2])+`<p>${n<2?'You can start alone. ':''}Friends can still walk in with the code while you play.</p>`:sideRows()+options('goal','Captures to win',[1,3,5,10])+options('diff','Bots',BOTS,[0,1,2])+`<p>${n<2?'Wait for your friends, or start and let bots play until they come.':'Bots fill the places nobody takes.'}</p>`)+
+   (city?`<div class="rows">${btn('campaign','Mission '+(config.level+1)+', '+m.name)}</div>`+options('tough','Difficulty',TOUGH,[0,1,2])+`<p>${n<2?'You can start alone. ':''}Friends can still join while you play.</p>`:sideRows()+options('goal','Captures to win',[1,3,5,10])+options('diff','Bots',BOTS,[0,1,2])+`<p>${n<2?'Wait for your friends, or start and let bots play until they come.':'Bots fill the places nobody takes.'}</p>`)+
    '<p>Keep this page open: it runs the game for everyone.</p>':`<p>${playing?'Joining the game…':'Waiting for the host to start.'}</p>`)+
   `<p id="roomStatus" class="problem" aria-live="polite">${menuPage==='room'?told.replace(/[<&]/g,''):''}</p>
   <div class="foot">${playing&&match?btn('close','Back','','alt'):btn('close',host?'Close room':'Leave room','','alt')}${host?btn('go','Start','','hot'):''}</div>`)
  }
  async function join(create,here){
   if(joining)return false;
-  let code=here?'':$('roomCode').value.trim().toUpperCase();codeDraft=code;
-  if(!create&&!/^[A-Z2-9]{7}$/.test(code)){message('A room code has seven letters and numbers.');return false}
+  let code=here||ticket?'':$('roomCode').value.trim().toUpperCase();codeDraft=code;
+  if(!ticket&&!create&&!/^[A-Z2-9]{7}$/.test(code)){message('A room code has seven letters and numbers.');return false}
   joining=true;let id=++serial;me=config.order[0];host=create;
   message(create?'Opening room…':'Joining room…');
   try{
-   let data=await call(create?'create':'join',{code,op:me,goal:config.goal,diff:config.diff,gear:config.gear[me]},{});
+   if(ticket&&here)throw Error('Open the family room before launching the mission.');
+   const access=ticket?await Meet.unlock(ticket,$('familyPassword').value):null;
+   if(id!==serial||(!here&&menuPage!=='network'))return false;
+   let data=await call(create?'create':'join',{code,op:me,goal:config.goal,diff:config.diff,gear:config.gear[me]},{},access);
    let creds={...data,op:me};
    if(id!==serial||(here?!live:menuPage!=='network')){if(creds.meet){if(id===serial)Meet.quit(creds)}else call('leave',{},creds).catch(()=>{});return false}
    session=creds;health=served=now();codeDraft='';roomStamp='';config.count=1;
@@ -386,16 +407,17 @@ const Net=(()=>{
   if(a==='makeroom'){game=menuPage==='red'?'red':'city';open()}
   if(a==='roompage')lobbyUI(true);
   if(a==='roomgame'){const t=$('roomCode');if(t)codeDraft=t.value;game=b.dataset.val==='red'?'red':'city';menuPage==='room'?lobbyUI(true):open()}
-  if(a==='picknet'&&!joining){codeDraft=$('roomCode').value;choose(0,+b.dataset.n);open()}
+  if(a==='picknet'&&!joining){codeDraft=$('roomCode')?.value||'';choose(0,+b.dataset.n);open()}
   if(a==='create'||a==='join')join(a==='create');
   if(a==='go')launch(game,config.level);
   if(a==='roomhere'){b.disabled=true;await openHere();b.disabled=false}
   if((a==='copy'||a==='invite')&&session){
-   let str=a==='copy'?session.code:location.origin+location.pathname+'#room='+session.code;
+   let str=a==='copy'?session.code:location.origin+location.pathname+(ticket?'#squad='+ticket:'#room='+session.code);
    try{await navigator.clipboard.writeText(str);message(a==='copy'?'Code copied.':'Invite link copied.')}catch{message(str)}
   }
  });
  let hash=location.hash.match(/^#room=([A-Z2-9]{7})$/);
+ if(ticket)open();
  if(hash){codeDraft=hash[1];history.replaceState(null,'',location.pathname);open()}
  return {get playing(){return playing},get host(){return host},get hosting(){return!!session&&host},get code(){return session?session.code:''},get closed(){return started||shut},get company(){return company()},audio,tick,leave:leaveRoom,won,launch,page:()=>lobbyUI(true)}
 })();

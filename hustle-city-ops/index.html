@@ -16,10 +16,10 @@
 <link rel="manifest" href="app.webmanifest">
 <meta property="og:title" content="Hustle City Ops">
 <meta property="og:description" content="A campaign for one to four players, and RED OPS, the flag game.">
-<meta property="og:image" content="art/preview.jpg">
-<link rel="preload" href="art/cover.webp" as="image" media="(min-aspect-ratio:19/20)">
-<link rel="preload" href="art/coverp.webp" as="image" media="(max-aspect-ratio:19/20)">
-<link rel="stylesheet" href="screen.css?v=6">
+<meta property="og:image" content="art/cover.webp?v=12">
+<link rel="preload" href="art/cover.webp?v=12" as="image" media="(min-aspect-ratio:7/10)">
+<link rel="preload" href="art/coverp.webp?v=12" as="image" media="(max-aspect-ratio:6999/10000)">
+<link rel="stylesheet" href="screen.css?v=12">
 </head>
 <body>
 <div id="game">
@@ -28,7 +28,7 @@
  <div id="touch"></div>
  <button id="pause" aria-label="Pause" data-action="pause" data-icon="pause"></button>
 </div>
-<div id="lobby">
+<div id="lobby" inert>
  <header>
   <div class="identity"><img src="art/icon96.webp" alt="" width="34" height="34"><strong>Hustle City Ops</strong></div>
   <nav>
@@ -52,10 +52,13 @@
 </div>
 <div id="install" hidden><button data-action="install"><i data-icon="install"></i>Put it on your home screen</button><button data-action="noinstall" aria-label="Hide this" data-icon="close"></button></div>
 <div class="shade" id="modal" hidden><section id="sheet" role="dialog" aria-modal="true"></section></div>
-<div id="ending" hidden><div class="plate"><strong>You won Hustle City</strong><p>The Landlord is out and every light is back on. The keys belong to Graham, Sammy, Brantley and Lucas now.</p><button class="hot" data-action="ended">See the result</button></div></div>
-<div id="card" hidden><div class="plate"><small></small><strong></strong><p></p></div></div>
-<div id="load"><div class="poster"></div><div class="plate"><strong>Hustle City Ops</strong><p id="loadtext">Loading Springfield</p><div class="track"><i id="loadbar"></i></div></div></div>
+<div id="ending" hidden><div class="poster"></div><div class="plate"><strong>You won Hustle City</strong><p>The Landlord is out and every light is back on. The keys belong to Graham, Sammy, Brantley and Lucas now.</p><button class="hot" data-action="ended">See the result</button></div></div>
+<div id="card" hidden><div class="poster"></div><div class="plate"><small></small><strong></strong><p></p></div></div>
+<nav id="skyview" hidden aria-label="Skyline view">
+ <button data-scene="springfield">Springfield</button><button data-scene="harbor">Harbor</button><button id="goLobby">Lobby</button>
+</nav>
+<div id="load"><div class="poster"></div><div class="plate"><strong>Hustle City Ops</strong><p id="loadtext">Loading Springfield</p><div class="track"><i id="loadbar"></i></div><div id="coverActions"><button id="enterGame">Enter game</button><button id="enterSky">Skyline</button></div></div></div>
 <noscript>Enable JavaScript to play Hustle City Ops.</noscript>
-<script src="load.js?v=6"></script><script src="maps.js?v=6"></script><script src="arena.js?v=6"></script><script src="city.js?v=6"></script><script src="contact.js?v=6"></script><script src="view.js?v=6"></script><script src="crew.js?v=6"></script><script src="fx.js?v=6"></script><script src="props.js?v=6"></script><script src="sound.js?v=6"></script><script src="play.js?v=6"></script><script src="menu.js?v=6"></script><script src="meet.js?v=6"></script><script src="net.js?v=6"></script><script>boot()</script>
+<script src="load.js?v=9"></script><script src="maps.js?v=9"></script><script src="arena.js?v=12"></script><script src="city.js?v=12"></script><script src="contact.js?v=9"></script><script src="view.js?v=15"></script><script src="crew.js?v=15"></script><script src="fx.js?v=15"></script><script src="props.js?v=9"></script><script src="sound.js?v=10"></script><script src="play.js?v=14"></script><script src="menu.js?v=13"></script><script src="meet.js?v=9"></script><script src="net.js?v=9"></script><script>boot()</script>
 </body>
 </html>
