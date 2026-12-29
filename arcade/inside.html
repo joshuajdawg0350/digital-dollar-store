@@ -52,26 +52,12 @@
     }).catch(function(){}));
     var pt = qs.get("pass");
     if (pt && pt !== "1" && window.crypto && crypto.subtle) jobs.push(sha(pt).then(function(hex){
-      // Individual guest voucher. Keep the first activation time on this browser.
-      var voucher = hex === "087cd01bce69c9073973a876d21e221b4a3b3cb3ebe3e236f50b1a16557b8320";
-      if (hex === GHASH || voucher) {
+      if (hex === GHASH) {
         try {
           var until = Date.now() + 24 * 3600 * 1000;
-          if (voucher) {
-            var key = "dds_first_until_" + hex;
-            var firstUntil = Number(localStorage.getItem(key));
-            if (!firstUntil) localStorage.setItem(key, String(until));
-            else until = firstUntil;
-            if (until <= Date.now()) return;
-            until = Math.max(until, Number(localStorage.getItem("dds_guest_until")) || 0);
-            var paidUntil = Number(localStorage.getItem("hcArcadePassUntil")) || 0;
-            if (paidUntil > until) return;
-          }
           localStorage.setItem("dds_guest_until", String(until));
           localStorage.setItem("hcArcadePassUntil", String(until));
-        } catch (e) {
-          if (voucher) document.documentElement.classList.add("dds-guest-storage-error");
-        }
+        } catch (e) {}
       }
     }).catch(function(){}));
     if (jobs.length) Promise.all(jobs).then(function(){
@@ -242,8 +228,6 @@
   footer{margin-top:3rem;border-top:1px solid var(--line);padding:1.6rem 1.1rem 2.4rem;text-align:center;color:var(--muted)}
 
   /* ---------- owner / guest: no pay surfaces at all ---------- */
-  #guestStorageHelp, html.dds-guest-storage-error #passLocked, html.dds-guest-storage-error #passExpired{display:none!important}
-  html.dds-guest-storage-error #guestStorageHelp{display:block!important}
   html.dds-owner #passPanel, html.dds-guest #passPanel,
   html.dds-owner #dds-cart-bar, html.dds-guest #dds-cart-bar{display:none!important}
 
@@ -257,7 +241,6 @@
   footer .visit{color:#fff;font-weight:800;font-size:1.05rem}
   footer a{color:var(--eb-bright)}
 </style>
-<style>.hc3-print{display:block;position:relative;isolation:isolate;overflow:hidden;background:#060f1d;width:100%;height:clamp(165px,19vw,248px);flex-shrink:0}.hc3-print:before{content:"";position:absolute;inset:-18px;background:url("../assets/arcade-cover-hustle-city-3.webp?v=fc9d6d244130") center/cover;filter:blur(14px);opacity:.45;pointer-events:none}.hc3-print img,.tstrip .hc3-print img{position:relative;width:100%;height:100%;object-fit:contain;display:block;border:0;border-radius:0;background:transparent;filter:drop-shadow(0 0 14px #0009)}.tstrip .hc3-print{width:132px;height:74px;border-radius:10px;border:1px solid var(--line-strong)}</style>
 </head>
 <body>
 
@@ -294,7 +277,7 @@
     <p class="sub">Every Hustle City game in one room — Hustle City 3, the street games, the drag strip, the dice, the slots, Cosmic Bowling, Farms, Spades and Hold'em.
       <b>Walk in and play them all, right in your browser.</b> Nothing to download, nothing to install.</p>
     <nav class="tstrip" aria-label="Jump to a game">
-      <a href="#g-hc3"><span class="hc3-print"><img width="1376" height="1824" src="../assets/arcade-cover-hustle-city-3.webp?v=fc9d6d244130" alt="Hustle City 3 — Big Body Scotty runs this town." loading="lazy"></span><span>Hustle City 3</span></a>
+      <a href="#g-hc3"><img src="../assets/arcade-cover-hustle-city-3.webp" alt="Hustle City 3 — cover" loading="lazy"><span>Hustle City 3</span></a>
       <a href="#g-war-game"><img src="assets/war-game-cover.jpg" alt="Politician Hunter: All-Out War — cover" loading="lazy"><span>Politician Hunter</span></a>
       <a href="#hoverboard"><img src="../assets/hoverboard-cover.jpg" alt="Hoverboard — cover" loading="lazy"><span>Hoverboard</span></a>
       <a href="#g-drag-racing"><img src="assets/drag-charger-cover.webp" alt="Drag Racing — cover" loading="lazy"><span>Drag Racing</span></a>
@@ -311,6 +294,7 @@
       <a href="#g-slots-skyline"><img src="assets/slots-skyline-grownup-cover.webp" alt="Midnight Skyline — cover" loading="lazy"><span>Midnight Skyline</span></a>
       <a href="#g-slots-luxe"><img src="assets/slots-luxe-grownup-cover.webp" alt="Poker Luxe — cover" loading="lazy"><span>Poker Luxe</span></a>
       <a href="#g-play-midas"><img src="../assets/play-midas-cover.png" alt="Play Midas — cover" loading="lazy"><span>Play Midas</span></a>
+      <a href="#g-springfield-shift"><img src="../assets/arcade-cover-springfield-shift.webp" alt="Springfield Shift — cover" loading="lazy"><span>Springfield Shift</span></a>
       <a href="#g-holdem"><img src="../assets/arcade-cover-hustle-city-holdem.webp" alt="Hold'em — cover" loading="lazy"><span>Hold'em</span></a>
       <a href="#g-farms"><img src="../assets/arcade-cover-hustle-city-farms.webp" alt="Farms — cover" loading="lazy"><span>Farms</span></a>
       <a href="#g-spades"><img src="../assets/arcade-cover-hustle-city-spades.webp" alt="Spades — cover" loading="lazy"><span>Spades</span></a>
@@ -376,7 +360,6 @@
 
   <!-- ================= DAY PASS ================= -->
   <section class="pass" id="passPanel" aria-label="Arcade day pass">
-    <p id="guestStorageHelp" role="alert">Your browser couldn't save your free pass. Please don't pay again. Allow site storage and reopen the link from your email.</p>
     <div id="passLocked">
       <p class="price-line">$1 DAY PASS <span class="red">— 24 HOURS</span></p>
       <p>One dollar opens the whole room for a full day: every game below, as much as you can play.
@@ -408,7 +391,7 @@
 
   <div class="grid" id="gameGrid">
     <article class="cab" id="g-hc3">
-      <span class="hc3-print"><img width="1376" height="1824" src="../assets/arcade-cover-hustle-city-3.webp?v=fc9d6d244130" alt="Hustle City 3 — Big Body Scotty runs this town." loading="lazy"></span>
+      <video class="cover fit" src="../assets/hc3-scotty-g.mp4" poster="../assets/arcade-cover-hustle-city-3.webp" autoplay muted loop playsinline aria-label="Hustle City 3 commercial — Big Body Scotty"></video>
       <div class="body"><h3>Hustle City 3</h3>
       <span class="badge new">NEW</span>
       <p>The big one — heists, deals, high-speed chases and shoot-outs across the city. Big Body Scotty runs this town now, and Midas rides shotgun.</p>
@@ -416,7 +399,6 @@
         <a class="play locked" data-game="hc3" href="#passPanel">🔒 PLAY — DAY PASS</a>
         <a class="keep" href="https://buy.stripe.com/8x200jbWx4A4d8p3GR3ku2M">KEEP IT — <span class="kp">&nbsp;$4.99</span></a>
       </div></div>
-    </article>
 
     <article class="cab" id="g-war-game">
       <img class="cover full" src="assets/war-game-cover.jpg" alt="Politician Hunter: All-Out War — the game's own title screen" width="1280" height="720" loading="lazy">
@@ -440,7 +422,6 @@
         <a class="play locked" data-game="hoverboard" href="#passPanel">🔒 PLAY — DAY PASS</a>
         <a class="keep" href="https://buy.stripe.com/00wbJ10dP8Qk8S95OZ3ku2O">KEEP IT — <span class="kp">&nbsp;$2.99</span></a>
       </div></div>
-    </article>
     
 
     <article class="cab" id="g-drag-racing">
@@ -451,7 +432,6 @@
         <a class="play locked" data-game="dragRacing" href="#passPanel">🔒 PLAY — DAY PASS</a>
         <a class="keep" href="https://buy.stripe.com/3cI6oH9Op3w0gkBcdn3kt1A">KEEP IT — <span class="kp">&nbsp;$1.99</span></a>
       </div></div>
-    </article>
 
     <article class="cab" id="g-mini-golf">
       <img class="cover full" src="assets/mini-golf-cover.webp" alt="Hustle City Mini Golf — the golfer and Bruno the dog on Hole 1, from the game itself" width="1280" height="720" loading="lazy">
@@ -462,7 +442,6 @@
         <a class="play locked" data-game="miniGolf" href="#passPanel">🔒 PLAY — DAY PASS</a>
         <a class="keep" href="https://buy.stripe.com/cNi00jd0B8Qkd8p91b3ku2Q">KEEP IT — <span class="kp">&nbsp;$1.99</span></a>
       </div></div>
-    </article>
     
     
 
@@ -485,7 +464,6 @@
       <div class="doors">
         <a class="play locked" data-game="coasterSkyline" href="#passPanel">🔒 PLAY — DAY PASS</a>
       </div></div>
-    </article>
     
 
     <article class="cab" id="g-hc-coaster">
@@ -497,7 +475,6 @@
         <a class="play locked" data-game="coasterCarlo" href="#passPanel">🔒 PLAY — DAY PASS</a>
         <a class="keep" href="https://youtu.be/iqstN6NkhLI">WATCH THE VIDEO RIDE</a>
       </div></div>
-    </article>
     
 
     <article class="cab" id="g-skyrail">
@@ -508,7 +485,6 @@
       <div class="doors">
         <a class="play locked" data-game="coasterSkyrail" href="#passPanel">🔒 PLAY — DAY PASS</a>
       </div></div>
-    </article>
     
   </div>
 
@@ -522,7 +498,6 @@
       <div class="doors">
         <a class="play locked" data-game="cosmicBowling" href="#passPanel">🔒 PLAY — DAY PASS</a>
       </div></div>
-    </article>
     
 
     <article class="cab" id="g-hc1">
@@ -533,7 +508,6 @@
         <a class="play locked" data-game="hc1" href="#passPanel">🔒 PLAY — DAY PASS</a>
         <a class="keep" href="https://buy.stripe.com/bJe7sL0dP4A44BTfpz3kt1g">KEEP IT — <span class="kp">&nbsp;$1.00</span></a>
       </div></div>
-    </article>
     
 
     <article class="cab" id="g-hc2">
@@ -544,7 +518,6 @@
         <a class="play locked" data-game="hc2" href="#passPanel">🔒 PLAY — DAY PASS</a>
         <a class="keep" href="https://buy.stripe.com/7sYfZh2lXfeIecta5f3kt1h">KEEP IT — <span class="kp">&nbsp;$1.00</span></a>
       </div></div>
-    </article>
     
 
     <article class="cab" id="g-craps">
@@ -555,7 +528,6 @@
         <a class="play locked" data-game="craps" href="#passPanel">🔒 PLAY — DAY PASS</a>
         <a class="keep" href="https://buy.stripe.com/6oU9AT1hTc2wgkB91b3kt1w">KEEP IT — <span class="kp">&nbsp;$1.00</span></a>
       </div></div>
-    </article>
     
 
     <article class="cab" id="g-solitaire">
@@ -566,7 +538,6 @@
         <a class="play locked" data-game="solitaire" href="#passPanel">🔒 PLAY — DAY PASS</a>
         <a class="keep" href="https://buy.stripe.com/aFabJ17Gh3w0gkBb9j3kt1B">KEEP IT — <span class="kp">&nbsp;$1.00</span></a>
       </div></div>
-    </article>
     
 
     <article class="cab" id="g-xray-mirror">
@@ -586,7 +557,6 @@
       <div class="doors">
         <a class="play locked" data-game="slotsClassics" href="#passPanel">🔒 PLAY — DAY PASS</a>
       </div></div>
-    </article>
     
 
     <article class="cab" id="g-slots-skyline">
@@ -596,7 +566,6 @@
       <div class="doors">
         <a class="play locked" data-game="slotsSkyline" href="#passPanel">🔒 PLAY — DAY PASS</a>
       </div></div>
-    </article>
     
 
     <article class="cab" id="g-slots-luxe">
@@ -606,7 +575,6 @@
       <div class="doors">
         <a class="play locked" data-game="slotsLuxe" href="#passPanel">🔒 PLAY — DAY PASS</a>
       </div></div>
-    </article>
     
 
     <article class="cab" id="g-play-midas">
@@ -617,7 +585,16 @@
       <div class="doors">
         <a class="play locked" data-game="playMidas" href="#passPanel">🔒 PLAY — DAY PASS</a>
       </div></div>
-    </article>
+    
+
+    <article class="cab" id="g-springfield-shift">
+      <img class="cover" src="../assets/arcade-cover-springfield-shift.webp" alt="Human Hands Springfield Shift — the Charger in Springfield, Missouri" width="1672" height="941" loading="lazy">
+      <div class="body"><h3>Human Hands — Springfield Shift</h3>
+      <span class="badge free">Free demo — no pass needed</span>
+      <p>The Human Hands game: work a shift in a 3D Springfield, Missouri. Pick jobs off the board and drive to them, tour the city in the Charger, or take the drone up over downtown.</p>
+      <div class="doors">
+        <a class="play" data-free data-game="springfieldShift" href="https://springfield-shift.vercel.app/">▶ PLAY — FREE DEMO</a>
+      </div></div>
     
 
     <article class="cab" id="g-holdem">
@@ -627,7 +604,6 @@
       <div class="doors">
         <a class="play locked" data-game="holdem" href="#passPanel">🔒 PLAY — DAY PASS</a>
       </div></div>
-    </article>
     
 
     <article class="cab" id="g-farms">
@@ -638,7 +614,6 @@
       <div class="doors">
         <a class="play locked" data-game="farms" href="#passPanel">🔒 PLAY — DAY PASS</a>
       </div></div>
-    </article>
     
 
     <article class="cab" id="g-spades">
@@ -649,7 +624,6 @@
       <div class="doors">
         <a class="play locked" data-game="spades" href="#passPanel">🔒 PLAY — DAY PASS</a>
       </div></div>
-    </article>
     
   </div>
 
@@ -794,6 +768,7 @@ const ARCADE_CONFIG = {
     spades:        "https://digitaldollarstore.org/test-bench/hustle-city-spades/",
     hc3:           "https://digitaldollarstore.org/test-bench/hustle-city-3/",
     warGame:       "https://digitaldollarstore.org/arcade/politician-hunter/",
+    springfieldShift: "https://springfield-shift.vercel.app/",
     hoverboard:    "https://digitaldollarstore.org/test-bench/hustle-city-hoverboard-levels/",
     pokerRoom:     "https://digitaldollarstore.org/poker-room/",
     coasterSkyline:"https://digitaldollarstore.org/arcade/coasters/skyline-rush.html",
