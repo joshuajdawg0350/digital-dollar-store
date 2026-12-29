@@ -30,13 +30,18 @@ const icons={
 const ico=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[k]+'"/></svg>';
 document.querySelectorAll('[data-icon]').forEach(e=>e.innerHTML=ico(e.dataset.icon));
 const {actors,arms}=Ops,M=City.MISSIONS;
-const config={order:[0,1,2,3],count:1,goal:3,diff:1,side:'free',mate:1,tough:1,level:0,open:0,best:[],online:'city',noinstall:false,gear:actors.map(a=>[a.weapon,7]),sens:100,alpha:82,size:100,sound:true,volume:90,assist:true,quality:'Auto',flip:false,vibe:true,soft:matchMedia('(prefers-reduced-motion:reduce)').matches,v:3};
+const config={order:[0,1,2,3],count:1,goal:3,diff:1,side:'free',mate:1,tough:1,level:0,open:0,best:[],online:'city',noinstall:false,gear:actors.map(a=>[a.weapon,7]),sens:100,alpha:82,size:100,sound:true,volume:90,assist:true,autoFire:true,mouseFire:false,lockOn:true,floating:true,adsSpeed:90,blur:!matchMedia('(prefers-reduced-motion:reduce)').matches,quality:'Auto',flip:false,vibe:true,soft:matchMedia('(prefers-reduced-motion:reduce)').matches,v:3};
 const bindings=['WASD','Arrows','IJKL','Numpad'],PLACES=['West Grid','Skyline','Foundry','East Link'],TOUGH=['Easy','Normal','Hard'],BOTS=['Rookie','Veteran','Elite'],SIDES={free:'Every man for himself',duo:'Two against two',crew:'All four together'};
 let menuPage='',menuOwner=0,menuSlot=0,wayBack=null,lastResult=null;
 function storePrefs(){try{localStorage.setItem('hustle.v1',JSON.stringify(config))}catch{}}
 try{ // progress and settings; from the first game only the settings and the gear carry over
  const own=JSON.parse(localStorage.getItem('hustle.v1')),old=own?null:JSON.parse(localStorage.getItem('springfield.v1')),c=own||old;
  if(c&&Array.isArray(c.order)&&c.order.length===4&&c.gear?.length===4){if(old){if(!c.v)c.quality='Auto';c.count=1;c.v=3}for(const k in config)if(c[k]!==undefined)config[k]=c[k]}
+ if(!Array.isArray(config.order)||new Set(config.order).size!==4||!config.order.every(i=>Number.isInteger(i)&&actors[i]))config.order=[0,1,2,3];
+ if(!Array.isArray(config.gear))config.gear=[];
+ config.gear=actors.map((a,i)=>{const g=config.gear[i];return Array.isArray(g)&&g.length===2&&g[0]!==g[1]&&g.every(k=>Number.isInteger(k)&&arms[k])?g:[a.weapon,7]});
+ for(const [k,lo,hi,def] of [['count',1,4,1],['tough',0,2,1],['diff',0,2,1],['adsSpeed',35,150,90],['sens',25,200,100],['size',78,118,100],['alpha',40,100,82]])config[k]=Number.isInteger(config[k])?Ops.clamp(config[k],lo,hi):def;
+ if(!['Auto','Battery','High','Ultra'].includes(config.quality))config.quality='Auto';
  if(!Array.isArray(config.best))config.best=[];config.open=Ops.clamp(config.open|0,0,M.length);config.level=Ops.clamp(config.level|0,0,M.length-1);if(!SIDES[config.side])config.side='free'
 }catch{}
 // ------------------------------------------------------------------ progress through the campaign
@@ -57,7 +62,7 @@ function drawCards(){
  const sel=config.order[0],op=actors[sel],all=config.open>=M.length;
  $('cards').innerHTML=actors.map((a,i)=>{
   const s=config.order.indexOf(i);
-  return `<button class="card ${s===0?'active':''}" style="--op:${a.color}" aria-pressed="${s===0}" data-action="choose" data-n="${i}" aria-label="${a.name}, ${a.role}, ${a.skill}"><i>${'0'+(i+1)}</i><b>${a.name}</b><small>${PLACES[i]}</small>${config.count>1&&s<config.count?'<em>P'+(s+1)+'</em>':''}</button>`
+  return `<button class="card ${s===0?'active':''}" style="--op:${a.color}" aria-pressed="${s===0}" data-action="choose" data-n="${i}" aria-label="${a.name}, ${a.role}, ${a.skill}"><i class="portrait" aria-hidden="true" style="background-position:${(i%2)*100}% ${i>1?100:0}%"></i><b>${a.name}</b><small>${PLACES[i]}</small>${config.count>1&&s<config.count?'<em>P'+(s+1)+'</em>':''}</button>`
  }).join('');
  $('ability').style.setProperty('--op',op.color);
  $('ability').innerHTML=`<h1>${op.name}</h1><b>${op.role}, ${op.skill.toLowerCase()}</b><p>${op.desc}</p>`;
@@ -74,7 +79,7 @@ function show(page,title,html,cls=''){
 }
 // ------------------------------------------------------------------ on the home screen like any other app
 let offer=null; // Android and desktop browsers hand over their own install question
-const installed=()=>navigator.standalone===true||['standalone','fullscreen','minimal-ui'].some(m=>matchMedia('(display-mode:'+m+')').matches)&&!document.fullscreenElement,canInstall=()=>location.protocol.startsWith('http')&&!installed();
+const installed=()=>navigator.standalone===true||['standalone','fullscreen','minimal-ui'].some(m=>matchMedia('(display-mode:'+m+')').matches)&&!document.fullscreenElement,canInstall=()=>!window.PACK&&location.protocol.startsWith('http')&&!installed();
 function drawInstall(){$('install').hidden=!(canInstall()&&!config.noinstall&&(offer||touchDevice()))}
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();offer=e;drawInstall()});addEventListener('appinstalled',()=>{offer=null;config.noinstall=true;storePrefs();drawInstall();if(menuPage==='install')hide()});
 async function install(){
@@ -136,15 +141,15 @@ function armory(){
 }
 function settings(){
  const slider=(k,t,min,max)=>`<div class="rows"><label for="range${k}">${t}</label><input type="range" min="${min}" max="${max}" id="range${k}" data-range="${k}" value="${config[k]}"><output>${config[k]}%</output></div>`;
- show('options','Settings',slider('volume','Volume',0,100)+slider('sens','Sensitivity',30,200)+slider('size','Button size',78,118)+slider('alpha','Button opacity',40,100)+
- options('quality','Graphics',['Auto','Battery','High','Ultra'])+options('assist','Aim assist',['On','Off'],[true,false])+options('flip','Invert look',['On','Off'],[true,false])+options('sound','Sound',['On','Off'],[true,false])+options('vibe','Vibration',['On','Off'],[true,false])+options('soft','Softer flashes',['On','Off'],[true,false])+
- '<p>Auto times your device when the game opens and keeps the picture smooth by changing its size. Battery turns off reflections, the searchlight and fine surface detail.</p>'+
+ show('options','Settings',slider('volume','Volume',0,100)+slider('sens','Sensitivity',25,200)+slider('adsSpeed','Aim sensitivity',35,150)+slider('size','Button size',78,118)+slider('alpha','Button opacity',40,100)+
+ options('quality','Graphics',['Auto','Battery','High','Ultra'])+options('autoFire','Touch auto-fire',['On','Off'],[true,false])+options('mouseFire','Mouse auto-fire',['On','Off'],[true,false])+options('lockOn','Close-range auto-lock',['On','Off'],[true,false])+options('floating','Floating joystick',['On','Off'],[true,false])+options('blur','Motion blur',['On','Off'],[true,false])+options('assist','Aim assist',['On','Off'],[true,false])+options('flip','Invert look',['On','Off'],[true,false])+options('sound','Sound',['On','Off'],[true,false])+options('vibe','Vibration',['On','Off'],[true,false])+options('soft','Softer flashes',['On','Off'],[true,false])+
+ '<p>Auto times your device when the game opens and keeps the picture smooth by changing its size. High and Ultra add screen-space reflections. Battery uses simpler lighting. Motion blur follows quick turns.</p>'+
  '<div class="foot">'+(canInstall()&&!live?btn('install','Put it on your home screen','','alt'):'')+btn('credits','Sound and picture credits','','alt')+btn('close','Done','','hot')+'</div>')
 }
 function guide(mode=touchDevice()?0:1){
  const data=[
- [['Move and sprint','Drag on the left. Push all the way forward to sprint.'],['Look','Swipe on the right. Tap the sight button to aim down sights.'],['Fire','Hold the gold button to aim and fire, and drag it to follow someone. The left button fires from the hip.'],['Stance','Tap crouch. Hold it to lie down. Tap it while sprinting to slide. Jump to stand up.'],['Weapons','Tap the weapon name to swap. The round arrow reloads.'],['Gadgets','Your coloured skill, smoke, frag and knife. The number on a button is the seconds left.']],
- [['Move and turn','WASD and mouse. Drag to turn if the mouse isn’t locked. In solo the arrow keys turn too.'],['Shoot and aim','Left and right click. Space jumps, Shift sprints.'],['Stance','C crouches, or slides from a sprint. Hold C or press Z to lie down.'],['Weapons','1, 2 or the wheel to swap. R reloads, V strikes.'],['Gadgets','Q smoke, G frag, X skill.'],['Pause and scores','Esc or P pauses. Hold Tab for scores.'],['P2','Arrows move and turn, / fire, . jump, , skill, M swap'],['P3','IJKL move and turn, H fire, U jump, O skill, Y swap'],['P4','Numpad 8456 move and turn, 0 fire, 1 jump, 3 skill, 7 swap']],
+ [['Move and sprint','Drag on the left. Push all the way forward to sprint.'],['Look','Swipe on the right. A slow drag gives fine control. Nearby opponents lock on in gold. Swipe away to break the lock.'],['Fire','Hold Fire and drag to shoot. Tap Aim for sights. With auto-fire on, a green dot fires your gun. Launchers stay manual.'],['Stance','Tap crouch. Hold it to lie down. Tap it while sprinting to slide. Jump to stand up.'],['Weapons','Tap either weapon to select it. Load reloads.'],['Gadgets','Tap Support for your skill and smoke. Frag and Melee are always ready to tap. Cooldowns show seconds.']],
+ [['Move and turn','WASD and mouse. Drag to turn if the mouse isn’t locked. In solo the arrow keys turn too.'],['Shoot and aim','Left and right click. Space jumps, Shift sprints.'],['Stance','C crouches, or slides from a sprint. Hold C or press Z to lie down.'],['Weapons','1, 2, X or the wheel to swap. R reloads, V strikes.'],['Gadgets','Q smoke, G frag, E skill. M toggles sound in solo.'],['Pause and scores','Esc or P pauses. Hold Tab for scores.'],['P2','Arrows move and turn, / fire, . jump, , skill, M swap'],['P3','IJKL move and turn, H fire, U jump, O skill, Y swap'],['P4','Numpad 8456 move and turn, 0 fire, 1 jump, 3 skill, 7 swap']],
  [['Move and look','Left stick moves, right stick looks. Press the left stick to sprint.'],['Fire and sights','Right trigger fires, left trigger aims. Press the right stick to strike.'],['Stance','A or Cross jumps. B or Circle crouches or slides. Hold it to lie down.'],['Weapons','X or Square reloads. Y or Triangle swaps.'],['Gadgets','Left bumper smoke, right bumper frag, D-pad up for your skill.'],['Pause','Menu or Options. Connect controllers and press a button on each.']]
  ];
  show('guide','How to play','<p><b>Hustle City Ops.</b> One team against the Repo Crew, eight missions, and the Landlord at the top. Follow the gold mark and do what the line at the top says. Every step is a checkpoint: go down and you start again from there. With friends, stand by a man who is down and he gets back up.</p><p><b>RED OPS.</b> Take the gold flag from the middle of Springfield and carry it to your base. If the carrier goes down, anyone can pick it up. First side to '+config.goal+' capture'+(config.goal===1?'':'s')+' wins.</p><p>Bullets take time to fly and drop a little, so aim ahead of a runner. Low barriers stop shots at your legs, walls stop everything. Green crosses heal you.</p><div class="tabs">'+['Touch','Keyboard','Controller'].map((t,k)=>btn('tab',t,'data-n="'+k+'"','choice '+(mode===k?'sel':''))).join('')+'</div><table class="how">'+data[mode].map(([t,d])=>'<tr><td>'+t+'</td><td>'+d+'</td></tr>').join('')+'</table>'+footer(),true);

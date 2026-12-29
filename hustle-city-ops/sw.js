@@ -1,5 +1,5 @@
-// Keeps a full copy of this version of the game on the phone: it opens fast, and also without internet.
-const V='hustle-city-21129843c9',FILES=["./",
+// Install a complete generation atomically. The old worker keeps serving open matches until they close.
+const V="hustle-city-ops-de4bab7e677a",FILES=[
  "app.webmanifest",
  "arena.js",
  "art/arena.bin",
@@ -19,6 +19,7 @@ const V='hustle-city-21129843c9',FILES=["./",
  "art/garage/glow.webp",
  "art/garage/light.webp",
  "art/garage/probes.bin",
+ "art/garage/upper.bin",
  "art/gear.bin",
  "art/gear.webp",
  "art/glow.webp",
@@ -26,6 +27,7 @@ const V='hustle-city-21129843c9',FILES=["./",
  "art/harbor/glow.webp",
  "art/harbor/light.webp",
  "art/harbor/probes.bin",
+ "art/harbor/upper.bin",
  "art/icon180.png",
  "art/icon192.png",
  "art/icon512.png",
@@ -35,19 +37,25 @@ const V='hustle-city-21129843c9',FILES=["./",
  "art/matter.webp",
  "art/moon.webp",
  "art/ops.woff2",
+ "art/portraits.webp",
  "art/power/arena.bin",
  "art/power/glow.webp",
  "art/power/light.webp",
  "art/power/probes.bin",
+ "art/power/upper.bin",
+ "art/preview.jpg",
  "art/probes.bin",
  "art/relief.webp",
  "art/roof/arena.bin",
  "art/roof/glow.webp",
  "art/roof/light.webp",
  "art/roof/probes.bin",
+ "art/roof/upper.bin",
  "art/sky.webp",
  "art/strike.woff2",
+ "art/upper.bin",
  "city.js",
+ "contact.js",
  "crew.js",
  "fx.js",
  "index.html",
@@ -59,6 +67,7 @@ const V='hustle-city-21129843c9',FILES=["./",
  "play.js",
  "props.js",
  "screen.css",
+ "snd/CREDITS.txt",
  "snd/atlas.mp3",
  "snd/atlas_w.mp3",
  "snd/blast.mp3",
@@ -85,12 +94,22 @@ const V='hustle-city-21129843c9',FILES=["./",
  "snd/volt.mp3",
  "snd/volt_w.mp3",
  "sound.js",
- "view.js"];
-self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(async c=>{for(let i=0;i<FILES.length;i+=4)await Promise.all(FILES.slice(i,i+4).map(f=>c.add(f)))}).then(()=>self.skipWaiting())));
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('hustle-city-')&&n!==V).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
-self.addEventListener('fetch',e=>{
- const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin||u.pathname.includes('/api/'))return;
- e.respondWith(caches.open(V).then(async c=>{
-  const hit=e.request.mode==='navigate'?await c.match('./'):await c.match(e.request,{ignoreSearch:true});return hit||fetch(e.request)
- }))
+ "view.js"
+];
+self.addEventListener('install',event=>event.waitUntil((async()=>{
+ const cache=await caches.open(V);
+ try{
+  for(let i=0;i<FILES.length;i+=4)await Promise.all(FILES.slice(i,i+4).map(path=>cache.add(new Request(new URL(path,self.registration.scope),{cache:'reload'}))));
+ }catch(error){await caches.delete(V);throw error}
+})()));
+self.addEventListener('activate',event=>event.waitUntil((async()=>{
+ for(const id of await caches.keys())if(id!==V&&(id.startsWith('hustle-city-ops-')||id==='hustle-city-21129843c9'))await caches.delete(id);
+ await self.clients.claim()
+})()));
+self.addEventListener('fetch',event=>{
+ const req=event.request;
+ if(req.method!=='GET'||!req.url.startsWith(self.registration.scope))return;
+ const path=new URL(req.url).pathname.slice(new URL(self.registration.scope).pathname.length)||'index.html';
+ if(!FILES.includes(path))return;
+ event.respondWith(caches.open(V).then(async c=>(await c.match(new URL(path,self.registration.scope).href))||fetch(req)))
 });

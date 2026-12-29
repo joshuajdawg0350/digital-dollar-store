@@ -6,44 +6,50 @@ const SOUND_INDEX={"viper":{"at":0.05008,"c":{"shot0":[0.05,0.85,0.91],"shot1":[
 
 const Sound=(()=>{
 const {clamp,wrap,arms,weapon,actors}=Ops,{sin,cos,hypot,min,max,exp,abs,random,atan2,PI}=Math;
-let ac=null,out,duck,low,buses={},off={},buf={},files={},ready=false,vol=.9,muted=false,started=false,ears=[],loops={},g0=null,lastShot={};
+let ac=null,out,low,buses={},off={},buf={},files={},ready=false,vol=.9,muted=false,started=false,ears=[],loops={},g0=null,lastShot={};
 const rnd=(a,b)=>a+random()*(b-a),voices=[];
 // ------------------------------------------------------------------ loading and unlocking
-async function load(){await Promise.all(Object.keys(SOUND_INDEX).map(async n=>{files[n]=await Load.file('snd/'+n+'.mp3')}))}
+let loading=null;
+function load(){
+ if(loading)return loading;
+ for(const n of Object.keys(SOUND_INDEX))files[n]=Load.file('snd/'+n+'.mp3').catch(e=>{console.warn('sound',n,e.message);return null});
+ return loading=Promise.all(Object.values(files).map(p=>p.then(()=>{})))
+}
 function open(){ // called from a tap or key press; browsers keep sound off until then
- if(ac){if(ac.state!=='running')ac.resume().catch(()=>{});return}
+ if(ac){if(ac.state!=='running')ac.resume().then(startAir).catch(()=>{});return}
  const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
  try{ac=new C({latencyHint:'interactive'})}catch{ac=new C()}
  out=ac.createGain();out.gain.value=muted?0:vol;const lim=ac.createDynamicsCompressor();lim.threshold.value=-9;lim.knee.value=8;lim.ratio.value=9;lim.attack.value=.002;lim.release.value=.16;
  low=ac.createBiquadFilter();low.type='lowpass';low.frequency.value=20000;low.Q.value=.4;low.connect(lim);lim.connect(out);out.connect(ac.destination);
  for(const[n,v]of[['fx',1],['air',.62],['ui',.7]]){const b=ac.createGain();b.gain.value=v;b.connect(n==='ui'?lim:low);buses[n]=b}
- ac.resume().catch(()=>{});decode()
+ ac.resume().then(startAir).catch(()=>{});decode()
 }
 let decoding=null;
 function decode(){return decoding??=(async()=>{
+ if(!ac)return;load();
  const first=['viper','viper_w','impact','move','event','city','blast','voice'],all=[...first,...Object.keys(SOUND_INDEX).filter(n=>!first.includes(n))];
- for(const n of all){const f=files[n];if(!f)continue;try{const a=f.buffer.slice(f.byteOffset,f.byteOffset+f.byteLength);const b=await new Promise((y,x)=>{const p=ac.decodeAudioData(a,y,x);if(p&&p.then)p.then(y,x)});
+ for(const n of all){const f=await files[n];files[n]=null;if(!f)continue;try{const a=f.byteOffset===0&&f.byteLength===f.buffer.byteLength?f.buffer:f.slice().buffer;const b=await new Promise((y,x)=>{const p=ac.decodeAudioData(a,y,x);if(p&&p.then)p.then(y,x)});
   // decoders add a little silence at the front, not all the same amount: line up on the first loud sample
-  const c=b.getChannelData(0),L=min(c.length,b.sampleRate*.4|0);let i=0;while(i<L&&abs(c[i])<.12)i++;off[n]=i<L?clamp(i/b.sampleRate-SOUND_INDEX[n].at,-.05,.12):0;buf[n]=b;files[n]=null;if(n==='city')startAir()}catch(e){console.warn('sound',n,e&&e.message)}}
+  const c=b.getChannelData(0),L=min(c.length,b.sampleRate*.4|0);let i=0;while(i<L&&abs(c[i])<.12)i++;off[n]=i<L?clamp(i/b.sampleRate-SOUND_INDEX[n].at,-.05,.12):0;buf[n]=b;if(n==='city')startAir()}catch(e){console.warn('sound',n,e&&e.message)}}
  ready=true})()}
 // ------------------------------------------------------------------ one recording, once
 // o: g gain, r speed, pan, lp low-pass, at delay, bus, x/y/z place, ref distance at half level, far cut-off, own (heard in the head)
 function play(sp,clip,o={}){
  if(!ac||!buf[sp]||ac.state!=='running')return null;const c=SOUND_INDEX[sp].c[clip];if(!c)return null;let g=o.g??1,pan=o.pan||0,lp=o.lp||20000,at=o.at||0;
  if(o.x!==undefined&&!o.own){const e=place(o.x,o.y??1,o.z,o.ref||6,o.far||60);if(!e)return null;g*=e.g;pan=e.pan;lp=min(lp,e.lp);at+=e.d/343}
- if(g<.004)return null;if(voices.length>=30){let q=0;for(let i=1;i<voices.length;i++)if(voices[i].g*(voices[i].loop?9:1)<voices[q].g*(voices[q].loop?9:1))q=i;if(voices[q].g>g)return null;stop(voices[q],.02)}
+ if(g<.004)return null;if(voices.length>=30){let q=null;for(const v of voices)if(!v.loop&&(!q||v.g<q.g))q=v;if(!q||q.g>g)return null;stop(q,.02)}
  const s=ac.createBufferSource(),v=ac.createGain(),t=ac.currentTime+at,r=o.r||1;s.buffer=buf[sp];s.playbackRate.value=r;let n=s;if(lp<16000){const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=max(180,lp);f.Q.value=.3;n.connect(f);n=f;s.f=f}n.connect(v);
  const G=g*(c[2]||1);v.gain.value=G;if(abs(pan)>.02&&ac.createStereoPanner){const p=ac.createStereoPanner();p.pan.value=clamp(pan,-1,1);v.connect(p);p.connect(buses[o.bus||'fx']);s.p=p}else v.connect(buses[o.bus||'fx']);
- const a=max(0,c[0]+(off[sp]||0)-.0015),d=min(c[1]*(o.len||1),buf[sp].duration-a);if(o.loop){s.loop=true;s.loopStart=a;s.loopEnd=a+d;s.start(t,a+random()*d*.9)}else{s.start(t,a,d*1.0);v.gain.setValueAtTime(G,t+d/r-.012);v.gain.linearRampToValueAtTime(0,t+d/r)}
- const V={s,v,g,k:c[2]||1,t,tag:o.tag,loop:!!o.loop,p:s.p,f:s.f};voices.push(V);s.onended=()=>{const i=voices.indexOf(V);if(i>=0)voices.splice(i,1);try{v.disconnect()}catch{}};return V
+ const a=max(0,c[0]+(off[sp]||0)-.0015),d=min(c[1]*(o.len||1),buf[sp].duration-a);if(o.loop){s.loop=true;s.loopStart=a;s.loopEnd=a+d;s.start(t,a+random()*d*.9)}else{s.start(t,a,d*1.0);v.gain.setValueAtTime(G,t+max(0,d/r-.012));v.gain.linearRampToValueAtTime(0,t+d/r)}
+ const V={s,v,g,k:c[2]||1,t,tag:o.tag,bus:o.bus||'fx',loop:!!o.loop,p:s.p,f:s.f};voices.push(V);s.onended=()=>{const i=voices.indexOf(V);if(i>=0)voices.splice(i,1);s.disconnect();s.f?.disconnect();v.disconnect();s.p?.disconnect();V.dead=true};return V
 }
 function stop(V,f=.05){if(!V||V.dead)return;V.dead=true;const t=ac.currentTime;try{V.v.gain.cancelScheduledValues(t);V.v.gain.setValueAtTime(V.v.gain.value,t);V.v.gain.linearRampToValueAtTime(0,t+f);V.s.stop(t+f+.01)}catch{}const i=voices.indexOf(V);if(i>=0)voices.splice(i,1)}
 // what a sound at a place is like for the closest listener: level, side, dullness from distance and walls between
 function place(x,y,z,ref,far){let b=null;for(const e of ears){const d=hypot(x-e.x,z-e.z);if(!b||d<b.d)b={d,e}}if(!b||b.d>far)return null;const{d,e}=b,a=wrap(atan2(x-e.x,z-e.z)-e.a);let g=1/(1+(d/ref)**1.35),lp=20000*exp(-d/38);
  if(d>1.5&&Ops.ray(e.x,e.y,e.z,x-e.x,max(.3,y)-e.y,z-e.z,1)<.98){lp*=.32;g*=.62}const w=clamp((d-.4)/2.5,0,1),back=cos(a)<0?-cos(a):0;lp*=1-.35*back;return{g,d,lp,pan:sin(a)*.82*w*(ears.length>1?.35:1)}}
 const last={};const take=(k,n)=>{let i=random()*n|0;if(i===last[k])i=(i+1)%n;last[k]=i;return i};
-const near=p=>ears.some(e=>e.id===p.id);
+const near=p=>!!p&&ears.some(e=>e.id===p.id);
 // ------------------------------------------------------------------ the match
 const LOUD=[1,.85,1.1,1.35,1.4,1,1.3,.95,.8,1.45];
 function shot(p,wi,x,y,z){const n=arms[wi].snd,own=near(p),r=rnd(.975,1.03);
@@ -88,13 +94,13 @@ const prog={};
 const STEPS={2:[[.10,'open'],[.22,'out'],[.57,'in'],[.73,'close'],[.83,'bolt']],3:[[.2,'out'],[.57,'in'],[.69,'cycle']],4:[[.17,'shell0'],[.33,'shell1'],[.49,'shell2'],[.65,'shell0'],[.84,'pump']],9:[[.10,'out'],[.50,'in'],[.74,'bolt']]};
 function reloads(g){for(const p of g.players){const w=weapon(p),u=p.load>0&&!p.dead?1-p.load/(p.loadTime||w.load):-1,q=prog[p.id]??=-1;if(u<0){prog[p.id]=-1;continue}if(q<0||u<q){prog[p.id]=0;if(p.mag[p.slot]===0)play(w.snd==='comet'?'comet':w.snd+'_w','dry',{x:p.x,y:1.2,z:p.z,ref:2.5,far:9,g:.36,own:near(p)})}
  const a=prog[p.id];for(const[m,c]of STEPS[w.i]||[[.2,'out'],[.56,'in'],[.75,'bolt']])if(a<m&&u>=m)play(w.snd==='comet'?'comet':w.snd+'_w',c,{x:p.x,y:1.2,z:p.z,ref:3,far:13,g:near(p)?.36:.4,own:near(p)});prog[p.id]=u}}
-function step(p,s,foot,v){if(!ac)return;const x=p.x,z=p.z,own=near(p),wet=abs(x)<4.2||abs(z)<4.2||hypot(x,z)<6,k=(p.stance===1?.45:p.stance===2?.3:1)*clamp(v/5.5,.3,1.15);if(p.id===3&&p.active>0&&!own)return;
- play('move',wet&&random()<.8?'wet'+take('wet',4):'step'+take('step',8),{x,y:.1,z,ref:4.5,far:20,g:(own?.13:.44)*k,r:rnd(.93,1.07),own});if(v>5.3&&random()<.35)play('move','grit'+take('grit',2),{x,y:.1,z,ref:4,far:14,g:.06*k,own});FX&&FX.stepFX(p,foot,v)}
+function step(p,s,foot,v){FX.stepFX(p,foot,v);if(!ac)return;const x=p.x,z=p.z,own=near(p),wet=abs(x)<4.2||abs(z)<4.2||hypot(x,z)<6,k=(p.stance===1?.45:p.stance===2?.3:1)*clamp(v/5.5,.3,1.15);if(p.id===3&&p.active>0&&!own)return;
+ play('move',wet&&random()<.8?'wet'+take('wet',4):'step'+take('step',8),{x,y:.1,z,ref:4.5,far:20,g:(own?.13:.44)*k,r:rnd(.93,1.07),own});if(v>5.3&&random()<.35)play('move','grit'+take('grit',2),{x,y:.1,z,ref:4,far:14,g:.06*k,own})}
 // rounds that pass close by crack
 function cracks(g){for(const b of g.bullets){if(b.near||b.v<343||b.n)continue;for(const e of ears){if(b.p.id===e.id)continue;const rx=e.x-b.x,ry=e.y-b.y,rz=e.z-b.z,t=rx*b.dx+ry*b.dy+rz*b.dz;if(t>0)continue;const d=hypot(rx-b.dx*t,ry-b.dy*t,rz-b.dz*t);if(-t>min(b.go,30))continue;b.near=1;if(d<3.2)play('impact','crack'+take('crack',4),{g:1.1*exp(-d*.62),pan:clamp(-sin(wrap(atan2(rx-b.dx*t,rz-b.dz*t)-e.a)),-.8,.8),own:1,r:rnd(.94,1.08)})}}}
 // ------------------------------------------------------------------ the city around the match
-function startAir(){if(loops.city)return;loops.city=play('city','city',{g:.085,loop:1,bus:'air'});loops.vent=play('city','vent',{g:.0041,loop:1,bus:'air',lp:9000});loops.heli=play('city','heli',{g:.0041,loop:1,bus:'air',pan:.05,lp:2400});loops.hum=play('city','hum',{g:.0041,loop:1,bus:'air',pan:.05})}
-const set=(V,g,pan,f)=>{if(!V)return;const t=ac.currentTime;V.g=max(g,.2);V.v.gain.setTargetAtTime(g*V.k,t,.12);if(V.p&&pan!==undefined)V.p.pan.setTargetAtTime(clamp(pan,-1,1),t,.12);if(V.f&&f)V.f.frequency.setTargetAtTime(f,t,.15)};
+function startAir(){if(loops.city||!buf.city||ac.state!=='running')return;loops.city=play('city','city',{g:.085,loop:1,bus:'air'});loops.vent=play('city','vent',{g:.0041,loop:1,bus:'air',lp:9000});loops.heli=play('city','heli',{g:.0041,loop:1,bus:'air',pan:.05,lp:2400});loops.hum=play('city','hum',{g:.0041,loop:1,bus:'air',pan:.05})}
+const set=(V,g,pan,f)=>{if(!V)return;const t=ac.currentTime;V.g=g;V.v.gain.setTargetAtTime(g*V.k,t,.12);if(V.p&&pan!==undefined)V.p.pan.setTargetAtTime(clamp(pan,-1,1),t,.12);if(V.f&&f)V.f.frequency.setTargetAtTime(f,t,.15)};
 let nextOdd=14,oddK=0;const NEONS={springfield:[[-11.4,-6.7],[11.4,6.7],[-6.7,11.4],[6.7,-11.4],[-19,-19],[19,19],[-19,19],[19,-19]],harbor:[[0,0],[17,-7.5],[-17,7.5]],garage:[[-15,0],[0,0],[15,0],[17,20],[-15,14],[15,-14]],power:[[-18,0],[18,0],[-9,-1],[9,-1],[0,18],[-11,-15],[11,-15]],roof:[[8,23],[-15,3],[-8,14]]},VENTS={springfield:[[2.2,-8.2],[-8.2,-2.2],[-2.2,8.2],[8.2,2.2]],harbor:[[-20,15],[14,-8.6]],garage:[[-18,18],[3,-20],[0,8]],power:[[-13.6,16.8],[-18.6,19.4]],roof:[[-9,-10],[5,-11],[18,-10],[-2,-16],[19,19],[-3,18]]};
 function air(g){if(!loops.city||!ears.length)return;const ship=g.rigs&&g.rigs.find(r=>r.kind==='gunship'&&r.mode!=='fall'),e=ears[0],h=ship||Visual.heli,d=hypot(h.x-e.x,h.y-e.y,h.z-e.z),a=wrap(atan2(h.x-e.x,h.z-e.z)-e.a);set(loops.heli,(ship?.62:.24)/(1+(d/26)**2),sin(a)*.6,900+3200*exp(-d/30));
  let q=1e9;for(const[x,z]of NEONS[Ops.place.name]||[])q=min(q,hypot(x-e.x,z-e.z));set(loops.hum,.085*exp(-max(0,q-1)*.55),0);q=1e9;for(const[x,z]of VENTS[Ops.place.name]||[])q=min(q,hypot(x-e.x,z-e.z));set(loops.vent,.10*exp(-max(0,q-.8)*.42));
@@ -102,10 +108,13 @@ function air(g){if(!loops.city||!ears.length)return;const ship=g.rigs&&g.rigs.fi
 const motors=new Map();
 function rockets(g){for(const r of g.rockets)if(r.kind==='rocket'){let m=motors.get(r);if(!m){m=play('comet','motor',{x:r.x,y:r.y,z:r.z,ref:10,far:60,g:.6,r:1.1});if(m)motors.set(r,m)}else{const e=place(r.x,r.y,r.z,10,80);if(e)set(m,.6*e.g,e.pan)}}for(const[r,m]of motors)if(!g.rockets.includes(r)){stop(m,.05);motors.delete(r)}}
 function frame(g,views){ // once per frame
- if(!ac||ac.state!=='running')return;if(g0!==g){g0=g;for(const k in prog)prog[k]=-1}ears=views.map(v=>{const p=v.p;return{x:p.x,y:p.y+(p.dead?.6:p.eye),z:p.z,a:p.a,id:v.free?-1:p.id}});events(g);reloads(g);cracks(g);rockets(g);air(g)}
+ if(!ac||ac.state!=='running')return;if(g0!==g){const old=g0;g0=g;for(const k in prog)prog[k]=-1;lastShot={};recent.length=0;
+  if(old)for(const v of voices.slice())if(!v.loop&&v.bus!=='ui')stop(v,.05);
+  low.frequency.cancelScheduledValues(ac.currentTime);low.frequency.setTargetAtTime(20000,ac.currentTime,.03)
+ }ears=views.map(v=>{const p=v.p;return{x:p.x,y:p.y+(p.dead?.6:p.eye),z:p.z,a:p.a,id:v.free?-1:p.id}});events(g);reloads(g);cracks(g);rockets(g);air(g)}
 function volume(v){vol=clamp(v,0,1);if(out)out.gain.setTargetAtTime(muted?0:vol,ac.currentTime,.03)}
 function mute(m){muted=!!m;volume(vol)}
-if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{if(!ac)return;if(document.hidden)ac.suspend().catch(()=>{});else ac.resume().catch(()=>{})});
+if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{if(!ac)return;if(document.hidden)ac.suspend().catch(()=>{});else ac.resume().then(startAir).catch(()=>{})});
 Crew.onStep(step);FX.onPop((x,y,z)=>{const e=place(x,2,z,20,200);play('event',random()<.5?'works':'works1',{x,y:3,z,ref:26,far:90,g:.55,len:.5})});
 return{load,open,decode,play,stop,frame,signal,ui,gun,volume,mute,get muted(){return muted},get vol(){return vol},get ready(){return ready},get ac(){return ac},voices,buf,off}
 })();

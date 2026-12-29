@@ -89,9 +89,10 @@ function blocked(x,z,r=.35,y=0){
 }
 function slideMove(p,dx,dz){
  let n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.17));
+ const x=dx/n,z=dz/n;
  for(let k=0;k<n;k++){
- if(!blocked(p.x+dx/n,p.z,.34,p.y))p.x+=dx/n;
- if(!blocked(p.x,p.z+dz/n,.34,p.y))p.z+=dz/n;
+ if(x&&!blocked(p.x+x,p.z,.34,p.y))p.x+=x;
+ if(z&&!blocked(p.x,p.z+z,.34,p.y))p.z+=z;
  }
 }
 // Visibility graph along the outside of cover. The path matrix is shared by all four players.
@@ -116,28 +117,28 @@ function navScan(){
   for(let b=0;b<n;b++)if(t+other[b]<row[b]){row[b]=t+other[b];first[a][b]=first[a][k]}
  }
 }
+function pathFrom(a,b,q){
+ const out=[nodes[a]];for(let n=0;a!==b&&n<nodes.length;n++){a=first[a][b];if(a<0)return null;out.push(nodes[a])}
+ if(a!==b)return null;out.push(q);return out
+}
 function route(p,q){
  if(visible(p,q,.335))return [q];
  if(!matrix)navBuild();
- let start=[],end=[],a=-1,b=-1,min=Infinity;
+ const start=[],end=[];
  for(let i=0;i<nodes.length;i++){
-  let u=nodes[i];
-  if(visible(p,u,.331))start.push([i,dist(p,u)]);
+  const u=nodes[i];if(visible(p,u,.331))start.push([i,dist(p,u)]);
   if(visible(q,u,.331))end.push([i,dist(q,u)]);
  }
- for(let [i,t] of start)for(let [j,v] of end){
-  let m=t+v+matrix[i][j]; if(m<min){min=m;a=i;b=j}
- }
- let out=[];
- if(a>=0){out.push(nodes[a]);for(let i=0;a!==b&&i<20;i++){a=first[a][b];if(a<0)break;out.push(nodes[a])}}
- out.push(q);return out
+ let a=-1,b=-1,min=Infinity;
+ for(const[i,t]of start)for(const[j,v]of end){const m=t+v+matrix[i][j];if(m<min){min=m;a=i;b=j}}
+ return a>=0?pathFrom(a,b,q)||[q]:[q]
 }
 // Four people arriving together stand a step apart
 function spread(s,i){for(const[a,b]of[[[0,0],[0,.6]],[[1.15,-.5],[.8,.2]],[[-1.15,-.5],[-.8,.2]],[[0,-1.3],[0,1.4]]][i%4]){const x=s.x+Math.cos(s.a)*a+Math.sin(s.a)*b,z=s.z-Math.sin(s.a)*a+Math.cos(s.a)*b;if(!blocked(x,z,.4))return{x,z,a:s.a}}return{x:s.x,z:s.z,a:s.a}}
 function reset(p,init=false){
  let pos=p.base==null?spread(p.put||starts[0]||{x:0,z:0,a:0},p.id):p.pair==null?bases[p.base]:spread({...bases[p.base],a:angle(bases[p.base],mid)-.085},p.pair);
  Object.assign(p,{x:pos.x,z:pos.z,y:0,vy:0,a:pos.a??angle(pos,mid)-.085,pitch:0,hp:100,dead:0,inv:init?0:2.15,
- stance:0,slide:0,sprint:false,ads:0,aim:false,eye:1.58,walk:0,moving:0,kick:0,flash:0,hit:0,hitHue:'',hurt:0,from:0,
+ stance:0,slide:0,sprint:false,ads:0,aim:false,eye:1.58,walk:0,moving:0,vx:0,vz:0,help:0,kick:0,flash:0,hit:0,hitHue:'',hurt:0,from:0,
  heal:0,cd:0,load:0,burst:0,bloom:0,swap:0,melee:0,mag:p.gear.map(i=>arms[i].mag),slot:0,active:0,rev:0,
  util:0,frag:0,born:(p.born||0)+1,face:pos.a??angle(pos,mid)-.085,botPath:[],retarget:0,foe:null,wait:.4,duel:0,juke:1,notice:'',nt:0,climb:0,shots:0,smk:0,slow:0,stuck:0,since:0,advance:0,locked:false});
 }
@@ -152,7 +153,7 @@ function game(humans=[0],gears,limit=3,diff=1,emit=()=>{},opt={}){
   reset(p,true);return p;
  });
  if(side==='crew')for(let i=4;i<(city?16:8);i++){
-  const op=CREW[i&3],p={id:i,look:[4,5,5,5][i&3],op,seat:-1,gear:[op.weapon,7],kills:0,deaths:0,score:0,ability:0,team:1,away:city,crew:city?'none':'',base:city?null:2+(i-4>>1),pair:city?null:i&1};
+  const op=CREW[i&3],p={id:i,look:[4,5,6,4][i&3],op,seat:-1,gear:[op.weapon,7],kills:0,deaths:0,score:0,ability:0,team:1,away:city,crew:city?'none':'',base:city?null:2+(i-4>>1),pair:city?null:i&1};
   reset(p,true);if(city)p.dead=1e9;players.push(p)}
  if(!matrix&&!city)navBuild();
  return {players,humans:humans.map(i=>players[i]),limit,diff,mode:city?'city':'red',side,teams,time:0,flag:{x:0,z:0,owner:null,reset:0,delay:city?1e9:0},smoke:[],ev:[],en:0,bullets:[],rockets:[],rigs:[],feed:[],med:meds.map(m=>({...m,respawn:0})),winner:null,emit};
@@ -162,7 +163,8 @@ function notice(p,t,sec=1.55){p.notice=t;p.nt=sec}
 function event(g,t,c='#fff'){g.feed.unshift({t,c,end:g.time+3.6});g.feed.length=Math.min(4,g.feed.length)}
 function flagHome(g,delay=0){Object.assign(g.flag,{x:0,z:0,owner:null,reset:0,delay})}
 // Events drive everything seen and heard. The host numbers them, guests replay them once.
-// shot: player, weapon, muzzle, heading, pitch, seed | flesh: victim, point, direction, head | out: victim, direction, force
+// shot: player, weapon, muzzle, heading, pitch, seed | flesh: victim, point, direction, hit flags | out: victim, direction, force
+// Keep the same packet shape. flesh.h bit 0 is a head hit, upper bits are the shooter id + 1 for a finishing bullet on a bot.
 // boom: point, kind | wave: player | imp: local only, a bullet meeting the world
 const NETEV=['shot','flesh','out','boom','wave','rshot'];
 function event2(g,type,o){o.type=type;o.at=g.time;if(NETEV.includes(type))o.n=++g.en;g.ev.push(o);if(g.ev.length>260)g.ev.splice(0,90);return o}
@@ -191,13 +193,23 @@ function hurt(g,p,o,d,head=false,type='',push=null){
  if(g.predicted!=null)return;
  if(o.dead||o.away||o.inv>0||g.winner||p!==o&&p.team===o.team)return;
  if(o.id===2&&o.active>0)d*=.62;
- if(p.seat<0&&o.seat>=0)d*=g.city?[.15,.24,.4][g.diff]:[.53,.81,1][g.diff];
+ const botHit=p.seat<0&&o.seat>=0;
+ if(botHit)d*=g.city?[.15,.24,.4][g.diff]:[.53,.81,1][g.diff];
  if(g.city&&g.city.hurt)d=g.city.hurt(g,p,o,d,head);
- o.hp-=d;o.hurt=.52;o.from=angle(o,p);o.heal=g.city?3.4:5.5;
+ if(d<=0)return;
+ if(botHit)d*=.75;
+ o.hp-=d;o.hurt=.52;o.from=angle(o,p);
+ const delay=g.city?3.4:5.5;
+ o.heal=botHit?Math.max(o.heal,delay*.75):delay;
  if(p!==o){p.hit=.18;p.hitHue=head?'#ffda57':'#fff';g.emit('hit',p)}
  if(o.hp>0){if(o.seat>=0)g.emit('hurt',o);return}
  o.hp=0;o.dead=o.crew?1e9:g.city?g.city.down:3.4;o.deaths++;o.active=0;o.killer=p.name||p.op.name;
- if(p!==o){p.kills++;p.hitHue='#ff5b50';p.hit=.36;notice(p,(head?'Headshot on ':'Took out ')+o.op.name);g.emit('kill',p)}
+ const finish=push?.bullet&&p.seat>=0&&o.seat<0&&(o.id>=4||!g.city&&g.humans.length===1);
+ if(finish){
+  push.bullet.h|=(p.id+1)<<1;
+  push.f=Math.max(push.f,1.05); // Give light rounds enough impulse for the existing backwards fall.
+ }
+ if(p!==o){p.kills++;p.hitHue='#ff5b50';p.hit=.36;notice(p,(head?'Headshot on ':'Took out ')+o.op.name);g.emit('kill',p,finish?push.bullet:undefined)}
  if(!g.city||!o.crew)event(g,p===o?o.op.name+' went down':g.city?o.op.name+' is down':p.op.name+'   /   '+(type||weapon(p).name)+'   /   '+o.op.name,g.city?o.op.color:p.op.color);
  if(g.city)g.city.fell(g,p,o,head,type);
  if(g.flag.owner===o){
@@ -241,8 +253,9 @@ function projectile(g,r,dt){
   const v=Math.hypot(r.dx,r.dy,r.dz);if(v<.02)break;
   const ux=r.dx/v,uy=r.dy/v,uz=r.dz/v,h=trace(r.x,r.y,r.z,ux,uy,uz,v*left+(rocket?.05:.07));let far=h?h.t:v*left+1,who=null;
   if(rocket)for(const o of g.players)if(rival(r.p,o)&&!gone(o)){const t=body(o,r.x,r.y,r.z,ux,uy,uz,Math.min(far,v*left),.46);if(t>=0){far=t;who=o}}
-  if(rocket&&(who||h&&h.t<=v*left+.05)){const q=Math.max(0,far-.12);r.x+=ux*q;r.y=Math.max(.06,r.y+uy*q);r.z+=uz*q;r.t=0;break}
-  if(!h){r.x+=ux*v*left;r.y+=uy*v*left;r.z+=uz*v*left;break}
+  const rig=rocket?g.city?.rocketHit(g,r,ux,uy,uz,Math.min(far,v*left+.05)):null;if(rig!=null)far=rig;
+  if(rocket&&(who||rig!=null||h&&h.t<=v*left+.05)){const q=Math.max(0,far-.12);r.x+=ux*q;r.y=Math.max(.06,r.y+uy*q);r.z+=uz*q;r.t=0;break}
+  if(!h||rocket){r.x+=ux*v*left;r.y+=uy*v*left;r.z+=uz*v*left;break}
   const q=Math.max(0,h.t-.07);r.x+=ux*q;r.y+=uy*q;r.z+=uz*q;left-=q/v;
   // bounce: keep some of the speed along the surface, less off it
   const dn=r.dx*h.nx+r.dy*h.ny+r.dz*h.nz,e=h.ny?.36:.5,f=h.ny?.74:.82;
@@ -261,19 +274,22 @@ function doors(p,out){
 }
 function routeFast(p,q){
  if(visible(p,q,.335))return[q];if(!matrix)navBuild();doors(p,nearOut);doors(q,nearIn);let a=-1,b=-1,min=Infinity;for(const[i,t]of nearOut)for(const[j,v]of nearIn){const m=t+v+matrix[i][j];if(m<min){min=m;a=i;b=j}}
- if(a<0)return route(p,q);const out=[nodes[a]];for(let i=0;a!==b&&i<24;i++){a=first[a][b];if(a<0)break;out.push(nodes[a])}out.push(q);return out
+ return a<0?route(p,q):pathFrom(a,b,q)||[q]
 }
 // Distance along a unit direction to a player's body, or -1. Upright: a cylinder. Prone: low and long.
 function body(o,x,y,z,dx,dy,dz,max,R){
  R*=o.big||1;
- const flat=Math.hypot(dx,dz);if(flat<1e-4)return -1;
  if(o.stance===2)R+=.16;
- const rx=o.x-x,rz=o.z-z,ux=dx/flat,uz=dz/flat,l=rx*ux+rz*uz,c=rx*uz-rz*ux;if(Math.abs(c)>R)return -1;
- const t=(l-Math.sqrt(R*R-c*c))/flat,tt=t<0?(l<0?-1:0):t;if(tt<0||tt>max)return -1;
- const h=y+dy*tt-o.y,top=o.eye+.2;if(h>=-.02&&h<=top)return tt;
- // enters above or below: check the far side of the body
- const t2=(l+Math.sqrt(R*R-c*c))/flat,h2=y+dy*t2-o.y;if((h>top&&h2<top)||(h<0&&h2>0)){const q=dy?((h>top?top:0)+o.y-y)/dy:-1;if(q>=0&&q<=max)return q}
- return -1
+ const rx=o.x-x,rz=o.z-z,flat=Math.hypot(dx,dz),bottom=o.y-.02,top=o.y+o.eye+.2;
+ let lo=0,hi=max;
+ if(flat<1e-9){if(rx*rx+rz*rz>R*R)return -1}
+ else{
+  const ux=dx/flat,uz=dz/flat,l=rx*ux+rz*uz,c=rx*uz-rz*ux;if(Math.abs(c)>R)return -1;
+  const chord=Math.sqrt(R*R-c*c);lo=Math.max(lo,(l-chord)/flat);hi=Math.min(hi,(l+chord)/flat)
+ }
+ if(Math.abs(dy)<1e-9){if(y<bottom||y>top)return -1}
+ else{const a=(bottom-y)/dy,b=(top-y)/dy;lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b))}
+ return lo<=hi?lo:-1
 }
 // Small seeded generator: a guest that receives the seed sees the same pellets as the host.
 const rng=s=>{let a=s*2654435761>>>0;return()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}};
@@ -299,12 +315,12 @@ function flight(g,b,dt){
   }
   const thing=g.city&&g.city.hit(g,b,far);if(thing!=null&&thing>=0)return false;
   if(who){
-   const x=b.x+b.dx*far,y=b.y+b.dy*far,z=b.z+b.dz*far,rx=who.x-b.x,rz=who.z-b.z,side=Math.abs(rx*b.dz-rz*b.dx)/Math.hypot(b.dx,b.dz),head=who.stance!==2&&y-who.y>who.eye-.17&&side<.24;
+   const x=b.x+b.dx*far,y=b.y+b.dy*far,z=b.z+b.dz*far,rx=who.x-b.x,rz=who.z-b.z,side=Math.abs(rx*b.dz-rz*b.dx)/(Math.hypot(b.dx,b.dz)||1),head=who.stance!==2&&y-who.y>who.eye-.17&&side<.24;
    const go=b.go+far;b.x=x;b.y=y;b.z=z;
    if(g.predicted==null){
     const w=b.w,fall=clamp(1-(go-w.range)*.043,w.pellets>1?.1:.52,1);
-    event2(g,'flesh',{id:who.id,x,y,z,a:Math.atan2(b.dx,b.dz),h:head?1:0,w:w.i});
-    hurt(g,b.p,who,w.dmg*fall*(head?1.48:1)*(b.n?.35:1),head,w.name,{a:Math.atan2(b.dx,b.dz),f:clamp(w.dmg*w.pellets/70,.45,1.7)});
+    const bullet=event2(g,'flesh',{id:who.id,x,y,z,a:Math.atan2(b.dx,b.dz),h:head?1:0,w:w.i});
+    hurt(g,b.p,who,w.dmg*fall*(head?1.48:1)*(b.n?.35:1),head,w.name,{bullet,a:bullet.a,f:clamp(w.dmg*w.pellets/70,.45,1.7)});
     if(w.i===6)who.slow=.85;
    }
    return false
@@ -453,7 +469,7 @@ function update(g,p,c,dt){
 const ticks=['inv','rev','cd','swap','flash','nt','melee','heal','hurt','hit','ability','active','retarget','slow','frag','util'];
 const teamScore=(g,t)=>g.players.reduce((n,o)=>n+(o.team===t?o.score:0),0);
 function step(g,dt,inputs=[]){
- if(g.winner)return;
+ if(g.winner||!Number.isFinite(dt)||dt<=0)return;
  g.time+=dt;let f=g.flag;
  if(f.delay>0)f.delay=Math.max(0,f.delay-dt);
  if(f.reset>0&&(f.reset-=dt)<=0){flagHome(g);event(g,'Flag reset','#ffde62')}
