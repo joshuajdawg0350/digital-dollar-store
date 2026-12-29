@@ -723,6 +723,24 @@ hooks.mirror.push((c,g,me)=>{const q=V.use(V.U.p.far);V.bind(13,G.grain);gl.unif
 const fpB=new Float32Array(63*4);
 const rows=(m,o,k)=>{for(let r=0;r<3;r++){o[k+r*4]=m[r];o[k+r*4+1]=m[4+r];o[k+r*4+2]=m[8+r];o[k+r*4+3]=m[12+r]}};
 const fpv=Array.from({length:16}).map(()=>({t:-1,x:0,y:0,sx:0,sy:0,a:0,p:0,bob:0,run:0,muz:null}));
+// On touch screens keep the resting eyepiece clear of the action buttons.
+// Cache the offset per layout and weapon. The fully aimed pose is unchanged.
+function touchOffset(room,c,A,focal,x,y,z){
+ const pt=A.scope?[A.eye[0],A.eye[1],A.eye[2]+.045]:A.ret;
+ const k=focal/(z+pt[2]),r=max(24,(A.scope||pt[3])*1.25*k+6);
+ const cx=c.w*.5+(x+pt[0]-.018*pt[2])*k,cy=c.h*.5-(y+pt[1])*k;
+ const start=min(cx,room.right-r-5),end=min(start,c.w*.5+r+12);
+ let best=Infinity,dx=start-cx,dy=0;
+ for(let px=start;px>=end;px-=5){
+  const cost=(cx-px)**2;if(cost>=best)break;
+  for(let py=cy;py>=c.h*.38;py-=5){
+   const score=cost+2*(cy-py)**2;if(score>=best)break;
+   if(room.buttons.some(b=>hypot(px-b.x,py-b.y)<r+b.r+5))continue;
+   dx=px-cx;dy=cy-py;best=score;break
+  }
+ }
+ return [dx/k,dy/k]
+}
 function fpPose(c,g,p){ // camera space: right, up, forward
  const s=st[p.id],f=fpv[p.id],w=weapon(p),wi=w.i,H=HOLD[wi],A=gear[NAMES[wi]].a,dt=DT,asp=c.w/c.h,tall=asp<.84;
  const focal=(tall?c.h*.62:min(c.h*1.02,c.w*.78)),ads=ease(p.ads),scope=OPTIC[wi][0]>2;
@@ -731,6 +749,11 @@ function fpPose(c,g,p){ // camera space: right, up, forward
  const v=hypot(s.vx,s.vz),go=clamp(v/3,0,1.3)*(p.y-p.floor>.02?0:1)*(p.slide>0?0:1),loose=1-ads*.93;f.bob+=(go-f.bob)*(1-exp(-dt*10));f.run+=((p.sprint?1:0)-f.run)*(1-exp(-dt*9));const b=f.bob*loose*(1+.75*f.run),ph=s.ph;
  let u=p.load>0?1-p.load/(p.loadTime||w.load):-1;const rl=u>=0?bump(u,0,.12,.86,1):0,run=f.run*(1-rl)*(1-ads);
  let x=H.hip[0]*(tall?.60:clamp(asp/1.6,.74,1.05)),y=H.hip[1]*(tall?.98:1),z=H.hip[2]+(tall?.03:0),a=-.018,pt=.0,r=0;
+ const room=p.sightRoom;
+ if(room&&(A.scope||A.ret)){
+  const offset=room.offsets[wi]??=touchOffset(room,c,A,focal,x,y,z);
+  x+=offset[0];y+=offset[1]
+ }
  // eye behind the sight. Telescopes: distance chosen so that the eyepiece fills the same part of any screen
  const E=A.eye;let D=wi===7||wi===8||wi===4?.0:.125;if(scope)D=A.scope*focal/(.415*min(c.w,c.h))-.045;const ax=-E[0],ay=-E[1],az=-E[2]+D+(wi===7||wi===8?.17:0);
  if(wi!==8){x=lerp(x,ax,ads);y=lerp(y,ay,ads);z=lerp(z,az,ads);a*=1-ads}else{x=lerp(x,.075,ads);y=lerp(y,-.088,ads);z=lerp(z,.36,ads);a=lerp(a,-.03,ads)}
@@ -759,7 +782,7 @@ function showDraw(c,g){const S=API.showcase,name=NAMES[S.i],m=gear[name],lo=m.lo
 let aimed=null; // the lit part of the sight waits until the street behind it has been drawn
 function own(c,g,p){aimed=null;
  if(p.id<0){if(API.showcase)showDraw(c,g);return}
- if(p.dead||p.hideGun)return;const q=fpPose(c,g,p),{s,f,A:A0,focal}=q,wi=q.wi,A=gear[NAMES[wi]].a,m=toWorld(c,q.x,q.y,q.z,q.a,q.pt,q.r),VPg=gunVP(c,focal),dpr=c.sc||1;f.m=m;f.focal=focal;f.barrel=A.muzzle;f.camera=c;
+ if(p.dead||p.hideGun)return;const q=fpPose(c,g,p),{s,f,A:A0,focal}=q,wi=q.wi,A=gear[NAMES[wi]].a,m=toWorld(c,q.x,q.y,q.z,q.a,q.pt,q.r),VPg=gunVP(c,focal),dpr=c.sc||1;f.m=m;f.focal=focal;f.barrel=A.muzzle;f.camera=c;f.sightWi=wi;
  // keep the lit surface on this side of the screen: the weapon always draws in front of the world
  gl.depthRange(0,.04);gl.enable(gl.CULL_FACE);
  const fade=p.id===3&&p.active>0?.38:1,tn=tintOf(g,p);tn[3]*=.12;const half=!q.cur;const parts=half?{}:moving(s,wi,p.mag[p.slot],q.u),sup=support(s,wi,q.u,wi===4&&!half?-.088*(s.pump||0):0);if(sup.mag!==undefined)parts[1]=sup.mag;if(wi===9&&p.mag[p.slot]===0&&q.u<0)parts[1]=null;if(wi===4&&!(q.u>=0))parts[1]=null;

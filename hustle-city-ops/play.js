@@ -134,7 +134,33 @@ function track(i,p,t,c,dt){
  t.auto=!!(auto&&w.i!==9&&focus&&near<0&&(!target||target===focus)&&t.dwell>=.085-.03*strength&&!p.load&&!p.swap&&!p.melee&&!c.reload&&!c.swap&&!c.melee);
  c.fire||=t.auto;
 }
+function sightReady(p){
+ return live&&!paused&&!finished&&!p.dead&&!p.away&&!p.hideGun&&!p.ascent&&!(p.swap>0||p.load>0||p.melee>0)
+}
+// Project the last drawn optic using the weapon camera, in this player's CSS pixels.
+// A long scope includes both ends and the tube. Ignore empty space around the gun.
+function sightAt(v,p,x,y){
+ const c=v.camera;if(!c||!sightReady(p))return false;
+ const f=Crew.fpv[p.id],wi=Ops.weapon(p).i;
+ if(!f||f.camera!==c||f.sightWi!==wi||!f.m)return false;
+ const A=Crew.gear[Crew.NAMES[wi]].a;
+ if(!A.scope&&!A.ret)return false;
+ if(c.lens)return Math.hypot(x-v.w*.5,y-v.h*.5)<=.415*Math.min(v.w,v.h);
+ function project(pt){
+  const d=Crew.sub(Crew.at(f.m,pt),[c.x,c.y,c.z]),z=Crew.dot(d,c.f);
+  if(z<=.012)return null;
+  const k=f.focal/z;
+  return {x:v.w*.5+Crew.dot(d,c.r)*k,y:v.h*.5-Crew.dot(d,c.u)*k,r:Math.max(26,pt[3]*1.25*k+8)}
+ }
+ const a=project(A.scope?[A.eye[0],A.eye[1],A.eye[2]+.045,A.scope]:A.ret);
+ if(!a)return false;
+ const b=A.scope&&project(A.lens);
+ if(!b)return Math.hypot(x-a.x,y-a.y)<=a.r;
+ const dx=b.x-a.x,dy=b.y-a.y,u=clamp(((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy||1),0,1);
+ return Math.hypot(x-a.x-u*dx,y-a.y-u*dy)<=a.r+(b.r-a.r)*u
+}
 function touchLayout(){
+ for(const p of locals)p.sightRoom=null;
  const parent=$('touch');parent.innerHTML='';zones.length=0;fingers.clear();
  if(!live||!(touchDevice()||firstTouch||location.hash==='#touch'))return;
  parent.style.setProperty('--alpha',config.alpha/100);
@@ -148,7 +174,9 @@ function touchLayout(){
   const rad=55*s,left=L+edge+rad,top=B-base-rad;
   div.className='zone';div.style.cssText=`left:${v.x}px;top:${v.y}px;width:${w}px;height:${h}px;--op:${p.op.color};--u:${s}`;
   let html=`<div class="stick" style="left:${left}px;top:${top}px;width:${rad*2}px;height:${rad*2}px"><svg viewBox="0 0 30 20"><path d="M5 10 15 4 25 10 M5 17 15 11 25 17"/></svg><div class="nub"></div></div>`;
+  const room=p.sightRoom={right:R,buttons:[],offsets:[]};
   function button(key,title,iconName,x,y,diam,cls='',width=diam,label=''){
+   if(['aim','fire','reload','jump'].includes(key))room.buttons.push({x,y,r:diam*s*.5});
    html+=`<button aria-label="${title}" class="${cls}" data-t="${key}" style="left:${x}px;top:${y}px;width:${width*s}px;height:${diam*s}px;font-size:${12*s}px">${iconName?ico(iconName):''}${label?'<span>'+label+'</span>':''}</button>`
   }
   const rx=R-edge,by=B-base,sy=by-147*s,bx=L+edge,cx=(L+R)/2;
@@ -175,6 +203,10 @@ function touchLayout(){
    if(paused||!live||p.dead)return;
    e.preventDefault();const tx=e.clientX-v.x,ty=e.clientY-v.y,t=taps[i];
    let k=e.target.closest('[data-t]')?.dataset.t;
+   const sight=!k&&!t.look&&!t.fire&&sightAt(v,p,tx,ty)?
+    {x:tx,y:ty,at:e.timeStamp,wi:Ops.weapon(p).i,born:p.born,aim:t.aim}:null;
+   // A second thumb can use the lens while the first holds the movement stick.
+   if(sight&&(t.joy||tx>=w*.5-26||!config.floating&&Math.hypot(tx-left,ty-top)>rad*1.18))k='look';
    if(!k&&tx<w*.5){if(!config.floating&&Math.hypot(tx-left,ty-top)>rad*1.18)return;k='move'}
    if(!k)k='look';
    if((k==='move'&&t.joy)||(k==='look'&&(t.look||t.fire))||(k==='fire'&&t.fire))return;
@@ -191,7 +223,7 @@ function touchLayout(){
    else if(k==='crouch'){t.down=performance.now();actions[i].crouch=true}
    else if(k.startsWith('slot')){if(p.slot!==Number(k[4]))actions[i].swap=true}
    else actions[i][k]=true;
-   buttons[k]?.classList.add('down');fingers.set(e.pointerId,{i,k,x:tx,y:ty,speed:0,time:e.timeStamp});if(k==='move')touchMove(e)
+   buttons[k]?.classList.add('down');fingers.set(e.pointerId,{i,k,sight,x:tx,y:ty,speed:0,time:e.timeStamp});if(k==='move')touchMove(e)
   });
   div.addEventListener('pointermove',touchMove);div.onpointerup=div.onlostpointercapture=div.onpointercancel=touchEnd;
  })
@@ -202,6 +234,10 @@ function touchMove(e){
  const list=k==='move'?null:e.getCoalescedEvents?.();
  for(const q of list?.length?list:[e]){
   const x=q.clientX-v.x,y=q.clientY-v.y;
+  if(a.sight){
+   if(q.timeStamp-a.sight.at<=350&&Math.hypot(x-a.sight.x,y-a.sight.y)<=11)continue;
+   a.sight=null
+  }
   if(k==='move'){
    const dx=x-t.jx,dy=y-t.jy,r=rad*.72,d=Math.hypot(dx,dy),m=Math.min(d/r,1),nx=dx/Math.max(1,d),ny=dy/Math.max(1,d);
    if(config.floating&&d>r){t.jx=x-nx*r;t.jy=y-ny*r}
@@ -223,6 +259,10 @@ function touchEnd(e){
  const a=fingers.get(e.pointerId);if(!a)return;
  const{k,i}=a,z=zones[i];fingers.delete(e.pointerId);if(!z)return;const{stick,nub,buttons}=z,t=taps[i];
  if(k==='move'){t.mx=t.my=0;t.joy=false;stick.style.transform='';stick.classList.remove('fast','held');nub.style.transform=''}
+ const s=a.sight,p=locals[i];
+ if(s&&e.type==='pointerup'&&e.timeStamp-s.at<=350&&!t.fire&&t.aim===s.aim&&p===z.v.p&&
+    sightReady(p)&&p.born===s.born&&Ops.weapon(p).i===s.wi&&
+    Math.hypot(e.clientX-z.v.x-s.x,e.clientY-z.v.y-s.y)<=11)t.aim=!t.aim;
  if(k==='fire'||k==='look')t[k]=false;
  if(k==='crouch')t.down=0;
  if(e.type==='pointercancel'||e.type==='lostpointercapture'){delete actions[i][k];if(k==='aim')t.aim=false;if(k.startsWith('slot'))delete actions[i].swap}
