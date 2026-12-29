@@ -664,7 +664,10 @@ const Stage=(()=>{
  const SPOT={x:3.0,z:-3.6,a:-1.0,eye:1.15};
  const slots=wide=>wide?[[-.06,2.35,0],[-1.28,3.5,.12],[1.24,3.4,-.14],[.60,4.5,-.05]]:[[-.27,3.14,.03],[-.99,4.45,.17],[.98,4.39,-.17],[.42,5.65,-.06]];
  function set(){g=Ops.game([],config.gear.map(v=>v.slice()),3,1,()=>{});g.time=8;g.flag.delay=1e9;g.players.forEach((p,i)=>{p.inv=0;p.relax=1;p.x=SPOT.x;p.z=SPOT.z+3});place(1)}
- function place(k){const wide=innerWidth>innerHeight*.95,S=slots(wide),order=config.order,ca=Math.cos(SPOT.a),sa=Math.sin(SPOT.a);order.forEach((o,i)=>{const p=g.players[o],[r,f,t]=S[i],x=SPOT.x+ca*r+sa*f,z=SPOT.z-sa*r+ca*f,d=Math.hypot(x-p.x,z-p.z);const v=Math.min(1,k);p.x+=(x-p.x)*v;p.z+=(z-p.z)*v;const face=Math.atan2(SPOT.x-p.x,SPOT.z-p.z)+t+(i?0:-.22);p.a+=wrap(face-p.a)*(k>=1?1:Math.min(1,k*1.6));p.gear=config.gear[o].slice();p.mag=p.gear.map(w=>Ops.arms[w].mag);p.slot=mode==='gun'&&i===0?0:0;p.moving=d>.1?1:0})}
+ function place(k){const wide=innerWidth>innerHeight*.95,S=slots(wide),order=config.order,ca=Math.cos(SPOT.a),sa=Math.sin(SPOT.a);order.forEach((o,i)=>{
+  const p=g.players[o],wasAway=p.away;
+  p.away=i>=config.count;if(p.away)return;
+  const [r,f,t]=config.count===1?[0,S[0][1],0]:S[i],x=SPOT.x+ca*r+sa*f,z=SPOT.z-sa*r+ca*f,d=Math.hypot(x-p.x,z-p.z);const v=wasAway?1:Math.min(1,k);p.x+=(x-p.x)*v;p.z+=(z-p.z)*v;const face=Math.atan2(SPOT.x-p.x,SPOT.z-p.z)+t+(i?0:-.22);p.a+=wrap(face-p.a)*Math.min(1,v*1.6);p.gear=config.gear[o].slice();p.mag=p.gear.map(w=>Ops.arms[w].mag);p.slot=mode==='gun'&&i===0?0:0;p.moving=d>.1?1:0})}
  function frame(now){
   if(!on)return;id=requestAnimationFrame(frame);{const d=now-lastBeat;lastBeat=now;if(d>5&&d<40)beat+=(d-beat)*(d<beat?.12:.03)}if(now-last<budget-2)return;const dt=Math.min(.1,(now-last)/1000);last=now;if(!Visual.ready||document.hidden)return;
   if(config.quality==='Auto'&&mode==='crew'&&!busy&&!menuPage){
@@ -746,6 +749,17 @@ function dropIn(p,seat,gear){
 }
 const spare=()=>match&&match.city?config.order.find(i=>match.players[i].away):null;
 function joinHere(){const id=spare();if(id==null||roomOpen())return;const p=match.players[id];dropIn(p,match.humans.length);locals=match.humans.slice();feel[id].dead=0;resume()}
+// Retain P1 and the current world. No reload, checkpoint reset or room takeover.
+function continueSolo(){
+ if(!live||!paused||roomOpen()||locals.length<2)return;
+ const lead=locals[0];
+ if(match.city)City.keepLead(match);
+ else{
+  for(const p of locals.slice(1))Object.assign(p,{seat:-1,botPath:[],retarget:0,foe:null,walkTo:null});
+  match.humans=[lead]
+ }
+ config.count=1;locals=[lead];resume()
+}
 function checkpoint(){if(!match?.city||roomOpen()&&!Net.host)return;City.enter(match,match.city.i,true);resume()}
 // ------------------------------------------------------------------ the end of a mission
 let ended=null; // the last picture, before the numbers
@@ -756,7 +770,7 @@ function missionDone(g){
 }
 async function leave(){
  if(roomOpen())Net.leave();live=finished=paused=false;ended=null;$('ending').hidden=true;cancelAnimationFrame(raf);clear();document.exitPointerLock?.();Stage.stop();
- const back=Visual.api.A.map!=='springfield';match=null;locals=[];$('game').classList.remove('live');$('touch').innerHTML='';hudRoot.innerHTML='';hide();
+ const back=Visual.api.A.map!=='springfield';match=null;locals=[];config.count=1;$('game').classList.remove('live');$('touch').innerHTML='';hudRoot.innerHTML='';hide();
  if(back){card('Hustle City Ops','Back to the block','');await pause_(30);try{await Visual.travel('springfield')}catch(e){trouble(e);return}fit();uncard()}
  document.body.classList.remove('playing');$('lobby').hidden=false;Stage.home();Stage.start()
 }
@@ -840,7 +854,8 @@ async function boot(){
    document.dispatchEvent(new Event('hustle-ready'));
   };
   if((!location.hash||location.hash==='#cover')&&!menuPage&&!live){
-   $('load').classList.add('coverReady');$('enterGame').onclick=()=>enter(false);$('enterSky').onclick=()=>enter(true)
+   $('load').classList.add('coverReady');$('enterSolo').onclick=()=>{enter(false);config.count=1;go('city',config.level)};
+   $('enterGame').onclick=()=>enter(false);$('enterSky').onclick=()=>enter(true)
   }else await enter(location.hash==='#skyline');if('serviceWorker'in navigator&&location.protocol.startsWith('http')&&!window.PACK)setTimeout(()=>navigator.serviceWorker.register('sw.js').catch(()=>{}),5000)
  }catch(e){$('load').hidden=true;trouble(e)}
 }

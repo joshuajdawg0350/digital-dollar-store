@@ -315,7 +315,7 @@ body.sheet #install,body.playing #install{display:none}
 #skyview{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--b) + 18px);z-index:6}
 #skyview button,#coverActions button{padding:11px clamp(10px,3vw,23px);font-size:clamp(16px,3.5vw,21px);min-height:44px;white-space:nowrap}
 #skyview button[aria-pressed=true]{color:#64ddff;background:#143244;box-shadow:inset 0 -2px #64ddff}
-#skyview #goLobby,#coverActions #enterGame{color:#041120;background:var(--gold)}
+#skyview #goLobby,#coverActions #enterSolo{color:#041120;background:var(--gold)}
 #coverActions{display:none}
 #load.coverReady #coverActions{display:flex}
 #load.coverReady .plate>*:not(#coverActions){display:none}
@@ -328,7 +328,11 @@ body:has(#skyview:not([hidden])) #install{display:none}
 #load strong{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
 #loadtext{color:white;text-shadow:0 1px 5px black;font-size:17px}
 #coverActions{width:max-content;margin:auto}
-#coverActions button{font-size:clamp(18px,3.5vw,22px)}
+#coverActions button{font-size:clamp(16px,4.65vw,22px);padding-inline:clamp(7px,2.3vw,22px)}
+#sheet .modeLinks{margin:0 0 14px}
+#sheet .modeLinks button{flex:1 1 auto}
+#sheet .soloExit{margin:8px 0 12px}
+#sheet .soloExit button{border:1px solid var(--gold);color:var(--gold)}
 #load.coverReady .plate{width:auto}
 /* Keep the full wordmark visible above the four faces on every poster. */
 @media(max-aspect-ratio:6999/10000){

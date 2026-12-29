@@ -228,6 +228,31 @@ function raise(g,p,at,hp){
  Ops.reset(p);p.x=p.put.x;p.z=p.put.z;p.y=p.floor=p.put.y;
  p.ability=ab;p.slot=k;p.hp=100*hp;p.inv=2;p.help=0
 }
+// Convert a local team to a solo campaign in place. Keep the objective,
+ // damage fractions, and the exact number still to beat in an active wave.
+function keepLead(g){
+ if(g.epoch||!g.city||g.humans.length<2)return;
+ const c=g.city,lead=g.humans[0],friend=up(g)[0];
+ if(lead.dead&&friend&&c.state==='play')raise(g,lead,friend,.6);
+ for(const p of g.humans.slice(1)){
+  Object.assign(p,{away:true,seat:-1,ascent:null,walkTo:null,active:0,help:0})
+ }
+ g.humans=[lead];
+ const scale=(o,hp)=>{if(o&&o.hp>0&&o.max>hp){o.hp*=hp/o.max;o.max=hp}};
+ for(const q of c.cases)scale(q,240);
+ if(c.boss?.rig)scale(c.boss.rig,c.s.hp*[.8,1,1.2][g.diff]);
+ if(c.boss?.p)scale(c.boss.p,c.s.hp);
+ const foesHere=foes(g).sort((a,b)=>(b===c.boss?.p)-(a===c.boss?.p)||dist(a,lead)-dist(b,lead));
+ const cap=soloCap(g,c.s);
+ foesHere.forEach((p,i)=>{
+  if(p.ai)p.ai.think=0;
+  if(p===c.boss?.p)return;
+  if(i<cap){scale(p,KIND[p.crew].hp*[.85,1,1.15][g.diff]);return}
+  if(c.s.do==='clear')c.queue.push(p.ai?.perch?[p.x,p.z,p.y]:p.crew);
+  p.away=true;p.dead=1e9
+ });
+ c.next=max(1.25,c.next);
+}
 function wait(g,p,dt){ // called while one of the boys is down
  const c=g.city;if(p.crew||c.state!=='play')return;const M=up(g);if(!M.length)return;p.dead=max(.2,p.dead-dt);const by=M.filter(o=>!o.ascent&&Math.abs(o.y-p.y)<1.15&&dist(o,p)<1.9).length;
  p.help=clamp((p.help||0)+dt*(by?by/2.3:-.4),0,1);if(p.help>=1){raise(g,p,p,.6);g.emit('heal',p)}else if(p.dead<=.2)raise(g,p,M[0],.6)
@@ -547,6 +572,6 @@ function unpack(g,rows){
  });
  const T=g.rigs.find(r=>r.kind==='truck'&&(r.mode==='fight'||r.mode==='fall'));if(T&&!c.hull){c.hull=hull(T);boxes.push(c.hull)}else if(!T&&c.hull){const i=boxes.indexOf(c.hull);if(i>=0)boxes.splice(i,1);c.hull=null}
 }
-return{waveText,streetRoute,switchTrail,walkSwitch,atSwitch,regroup,MISSIONS,KIND,begin,follow,pack,unpack,goal,boys,up,foes,talk,enter,tidy,vantage,drone}
+return{keepLead,waveText,streetRoute,switchTrail,walkSwitch,atSwitch,regroup,MISSIONS,KIND,begin,follow,pack,unpack,goal,boys,up,foes,talk,enter,tidy,vantage,drone}
 })();
 if(typeof module!=='undefined')module.exports=City;

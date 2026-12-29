@@ -138,3 +138,25 @@ for(const diff of [0,1,2]){
  Object.assign(p,O.home(g,p));O.step(g,dt);assert.equal(g.winner,p)
 }
 console.log('Human flag grabs and team scoring unaffected')
+
+// Split-screen exits keep P1, including when the lead is not the first operator.
+for(const n of [2,3,4]){
+ const ids=[2,3,0,1].slice(0,n),g=campaign(1,ids),c=g.city,p=g.humans[0];
+ for(const h of g.humans)h.inv=100;
+ defeatOne(g);
+ for(let i=0;i<300&&C.foes(g).length<4;i++)O.step(g,dt);
+ assert(C.foes(g).length>2);
+ const before=[c.i,c.kills,c.waveTotal,c.left,p.x,p.z,p.hp,p.mag[0],c.total];
+ C.keepLead(g);
+ assert.deepEqual([c.i,c.kills,c.waveTotal,c.left,p.x,p.z,p.hp,p.mag[0],c.total],before);
+ assert(O.solo(g));assert.deepEqual(C.boys(g).map(q=>q.id),[2]);assert.equal(g.humans[0],p);
+ assert(C.foes(g).length<=2);assert.equal(c.left,C.foes(g).length+c.queue.length);
+ wipe(g);assert.equal(c.left,before[3]);assert.equal(c.kills,before[1]);
+}
+{
+ const g=campaign(2,[3,0,1,2]),c=g.city,p=g.humans[0];
+ c.spots[0].done=true;c.spots[1].k=.38;
+ p.dead=12;g.epoch=4;C.keepLead(g);assert.equal(g.humans.length,4);
+ g.epoch=0;C.keepLead(g);assert(C.up(g)[0]===p);assert(c.spots[0].done);assert.equal(c.spots[1].k,.38)
+}
+console.log('Split screen to solo passed for 2, 3 and 4 players, active waves, respawns and switches')

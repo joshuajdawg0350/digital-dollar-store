@@ -33,14 +33,15 @@ const {actors,arms}=Ops,M=City.MISSIONS;
 const config={order:[0,1,2,3],count:1,goal:3,diff:0,side:'free',mate:1,tough:1,level:0,open:0,best:[],online:'city',noinstall:false,gear:actors.map(a=>[a.weapon,7]),sens:100,alpha:82,size:100,sound:true,volume:90,assist:true,autoFire:true,mouseFire:false,lockOn:true,floating:true,adsSpeed:90,blur:!matchMedia('(prefers-reduced-motion:reduce)').matches,quality:'Auto',flip:false,vibe:true,soft:matchMedia('(prefers-reduced-motion:reduce)').matches,v:3};
 const bindings=['WASD','Arrows','IJKL','Numpad'],PLACES=['West Grid','Skyline','Foundry','East Link'],TOUGH=['Easy','Normal','Hard'],BOTS=['Rookie','Veteran','Elite'],SIDES={free:'Every man for himself',duo:'Two against two',crew:'All four together'};
 let menuPage='',menuOwner=0,menuSlot=0,wayBack=null,lastResult=null;
-function storePrefs(){try{localStorage.setItem('hustle.v1',JSON.stringify(config))}catch{}}
+// Split screen is a decision for this session, never a saved default.
+function storePrefs(){try{const {count,...prefs}=config;localStorage.setItem('hustle.v1',JSON.stringify(prefs))}catch{}}
 try{ // progress and settings; from the first game only the settings and the gear carry over
  const own=JSON.parse(localStorage.getItem('hustle.v1')),old=own?null:JSON.parse(localStorage.getItem('springfield.v1')),c=own||old;
- if(c&&Array.isArray(c.order)&&c.order.length===4&&c.gear?.length===4){if(old){if(!c.v)c.quality='Auto';c.count=1;c.v=3}for(const k in config)if(c[k]!==undefined)config[k]=c[k]}
+ if(c&&Array.isArray(c.order)&&c.order.length===4&&c.gear?.length===4){if(old){if(!c.v)c.quality='Auto';c.v=3}for(const k in config)if(k!=='count'&&c[k]!==undefined)config[k]=c[k]}
  if(!Array.isArray(config.order)||new Set(config.order).size!==4||!config.order.every(i=>Number.isInteger(i)&&actors[i]))config.order=[0,1,2,3];
  if(!Array.isArray(config.gear))config.gear=[];
  config.gear=actors.map((a,i)=>{const g=config.gear[i];return Array.isArray(g)&&g.length===2&&g[0]!==g[1]&&g.every(k=>Number.isInteger(k)&&arms[k])?g:[a.weapon,7]});
- for(const [k,lo,hi,def] of [['count',1,4,1],['tough',0,2,1],['diff',0,2,0],['adsSpeed',35,150,90],['sens',25,200,100],['size',78,118,100],['alpha',40,100,82]])config[k]=Number.isInteger(config[k])?Ops.clamp(config[k],lo,hi):def;
+ for(const [k,lo,hi,def] of [['tough',0,2,1],['diff',0,2,0],['adsSpeed',35,150,90],['sens',25,200,100],['size',78,118,100],['alpha',40,100,82]])config[k]=Number.isInteger(config[k])?Ops.clamp(config[k],lo,hi):def;
  if(!['Auto','Battery','High','Ultra'].includes(config.quality))config.quality='Auto';
  if(!Array.isArray(config.best))config.best=[];config.open=Ops.clamp(config.open|0,0,M.length);config.level=Ops.clamp(config.level|0,0,M.length-1);if(!SIDES[config.side])config.side='free'
 }catch{}
@@ -59,7 +60,7 @@ function save(c){ // the mission is done
 const star='<svg viewBox="0 0 24 24"><path d="M12 2.4 15 9l7 .8-5.2 4.8 1.5 7L12 18l-6.3 3.6 1.5-7L2 9.8 9 9z"/></svg>',starRow=n=>'<i class="stars" aria-label="'+n+' of 3 stars">'+[1,2,3].map(k=>'<u'+(k<=n?' class="on"':'')+'>'+star+'</u>').join('')+'</i>';
 // ------------------------------------------------------------------ home
 function drawCards(){
- const sel=config.order[0],op=actors[sel],all=config.open>=M.length;
+ const sel=config.order[0],op=actors[sel];
  $('cards').innerHTML=actors.map((a,i)=>{
   const s=config.order.indexOf(i);
   return `<button class="card ${s===0?'active':''}" style="--op:${a.color}" aria-pressed="${s===0}" data-action="choose" data-n="${i}" aria-label="${a.name}, ${a.role}, ${a.skill}"><i class="portrait" aria-hidden="true" style="background-position:${(i%2)*100}% ${i>1?100:0}%"></i><b>${a.name}</b><small>${PLACES[i]}</small>${config.count>1&&s<config.count?'<em>P'+(s+1)+'</em>':''}</button>`
@@ -68,7 +69,6 @@ function drawCards(){
  $('ability').innerHTML=`<h1>${op.name}</h1><b>${op.role}, ${op.skill.toLowerCase()}</b><p>${op.desc}</p>`;
  $('mission').innerHTML=ico('pin')+'<span><small>Mission '+(config.level+1)+' of '+M.length+(config.count>1?', '+config.count+' players':'')+'</small><b>'+M[config.level].name+'</b></span>';
  $('gear').innerHTML=ico('gear')+'<span><small>Loadout</small><b>'+arms[config.gear[sel][0]].name+'</b></span>';
- $('deploy').textContent=all?'Play again':config.open?'Continue':'Play';
  const s=document.querySelector('[data-action=mute]');s.innerHTML=ico(config.sound?'sound':'silent');s.setAttribute('aria-label',config.sound?'Mute sound':'Turn sound on');
  drawInstall();Sound.mute(!config.sound);Sound.volume(config.volume/100);FX.dim=config.soft?.35:1;storePrefs();
 }
@@ -90,13 +90,15 @@ async function install(){
 function hide(){$('modal').hidden=true;document.body.classList.remove('sheet');menuPage='';wayBack=null;Stage.crew();drawCards()}
 const hosting=()=>typeof Net!=='undefined'&&Net.hosting;
 function closePage(){
- if(menuPage==='result')return;if(menuPage==='room'){if(roomOpen()&&match)return reopen();Net.leave();hide();return}
+ if(menuPage==='result')return;
+ if(menuPage==='network'){Net.leave();hide();return}
+ if(menuPage==='room'){if(roomOpen()&&match)return reopen();Net.leave();hide();return}
  if(menuPage==='pause')return resume();
  if(wayBack){const f=wayBack;wayBack=null;return f()}
  reopen()
 }
 // the page underneath: pause while a game runs, the result after one, the room while friends gather
-function reopen(){if(live)pauseMenu();else if(match&&match.winner&&lastResult)lastResult();else if(hosting())Net.page();else hide()}
+function reopen(){if(live)pauseMenu();else if(match&&match.winner&&lastResult)lastResult();else if(hosting())Net.page();else{config.count=1;hide()}}
 const btn=(action,label,extra='',cls='choice')=>`<button class="${cls}" data-action="${action}" ${extra}>${label}</button>`;
 const footer=(action='close',title='Done')=>'<div class="foot">'+btn(action,title,'','hot')+'</div>';
 const options=(key,label,arr,vals=arr)=>`<div class="rows"><label>${label}</label>${arr.map((t,j)=>btn('set',t,`data-option="${key}" data-val='${JSON.stringify(vals[j])}' aria-pressed="${config[key]===vals[j]}"`,'choice '+(config[key]===vals[j]?'sel':''))).join('')}</div>`;
@@ -109,9 +111,9 @@ function campaign(){
  show('campaign','Hustle City Ops',
  '<div class="missions">'+M.map((q,i)=>{const o=reached(i),t=config.best[i];return`<button class="mission ${i===n?'sel':''}" data-action="mission" data-n="${i}" aria-pressed="${i===n}" ${o?'':'disabled'}><i>${i+1}</i><b>${q.name}</b><small>${o?q.where:'Finish mission '+i+' first'}</small>${t?starRow(t.stars):''}</button>`}).join('')+'</div>'+
  `<p>${m.brief}</p>`+(b?`<p><b>Best time ${minSec(b.t)}.</b> Three stars: under ${minSec(m.rank[0])} without a setback.</p>`:'')+
- options('tough','Difficulty',TOUGH,[0,1,2])+(hosting()?'':options('count','Players here',[1,2,3,4])+seating())+
+ options('tough','Difficulty',TOUGH,[0,1,2])+(hosting()?'':options('count','Players here',['Solo',2,3,4],[1,2,3,4])+seating())+
  `<p>${config.count===1?`You carry the ${arms[mine[0]].name} and the ${arms[mine[1]].name}. `:''}${hosting()?'Everyone in your room starts with you, and friends can still walk in later.':config.count>1?'You are one team.':'Friends can join from their own phones at any time, even in the middle of a mission.'}</p>`+
- '<div class="foot">'+roomFoot('Open a room')+btn('startcity','Start mission','','hot')+'</div>')
+ '<div class="foot">'+roomFoot('Open a room')+btn('startcity',hosting()?'Start mission':config.count===1?'Start solo mission':'Start with '+config.count+' players','','hot')+'</div>')
 }
 // ------------------------------------------------------------------ RED OPS: the flag game
 const partner=()=>config.mate!==config.order[0]&&actors[config.mate]?config.mate:[0,1,2,3].find(i=>i!==config.order[0]);
@@ -126,7 +128,7 @@ function red(){
  const n=config.count;
  show('red','RED OPS','<p>The flag game. Take the flag from the middle of Springfield and carry it home. First side to '+config.goal+' capture'+(config.goal===1?'':'s')+' wins.</p>'+sideRows()+
  options('goal','Captures to win',[1,3,5,10])+options('diff','Bots',BOTS,[0,1,2])+
- '<p>'+['Rookie gives you a 21-second head start. Bots patrol their bases and carry the flag slowly.','Veteran bots defend for 12 seconds before attacking. Chase down their flag carrier.','Elite bots sprint for the flag immediately.'][config.diff]+'</p>'+(hosting()?'':options('count','Players here',[1,2,3,4])+seating())+
+ '<p>'+['Rookie gives you a 21-second head start. Bots patrol their bases and carry the flag slowly.','Veteran bots defend for 12 seconds before attacking. Chase down their flag carrier.','Elite bots sprint for the flag immediately.'][config.diff]+'</p>'+(hosting()?'':options('count','Players here',['Solo',2,3,4],[1,2,3,4])+seating())+
  `<p>${hosting()?'Bots fill the places nobody takes.':n===1?'On your own you play with and against bots. For four real players, open a room and share its code.':'Bots fill the empty places.'}</p>`+
  '<div class="foot">'+roomFoot('Open a room')+btn('startred','Start','','hot')+'</div>');
 }
@@ -153,7 +155,7 @@ function guide(mode=touchDevice()?0:1){
  [['Move and turn','WASD and mouse. Drag to turn if the mouse isn’t locked. In solo the arrow keys turn too.'],['Shoot and aim','Left and right click. Space jumps, Shift sprints.'],['Stance','C crouches, or slides from a sprint. Hold C or press Z to lie down.'],['Weapons','1, 2, X or the wheel to swap. R reloads, V strikes.'],['Gadgets','Q smoke, G frag, E skill. M toggles sound in solo.'],['Pause and scores','Esc or P pauses. Hold Tab for scores.'],['P2','Arrows move and turn, / fire, . jump, , skill, M swap'],['P3','IJKL move and turn, H fire, U jump, O skill, Y swap'],['P4','Numpad 8456 move and turn, 0 fire, 1 jump, 3 skill, 7 swap']],
  [['Move and look','Left stick moves, right stick looks. Press the left stick to sprint.'],['Fire and sights','Right trigger fires, left trigger aims. Press the right stick to strike.'],['Stance','A or Cross jumps. B or Circle crouches or slides. Hold it to lie down.'],['Weapons','X or Square reloads. Y or Triangle swaps.'],['Gadgets','Left bumper smoke, right bumper frag, D-pad up for your skill.'],['Pause','Menu or Options. Connect controllers and press a button on each.']]
  ];
- show('guide','How to play','<p><b>Hustle City Ops.</b> One team against the Repo Crew, eight missions, and the Landlord at the top. In Mission 1, follow the gold arrows around the barrier. Hold the middle of the square. The crew comes to you. Watch for red enemy directions, then follow the gold trail to each switch. Tap Walk to switch or press T to walk there. Move the stick to take over. Stay in each ring until it fills. If you go down while clearing an area, the enemies you beat stay down. With friends, stand by a man who is down and he gets back up.</p><p><b>High ground.</b> Follow the gold chevrons on the map. Walk or run straight into a gold ladder to climb automatically. You can also use Jump, Space or A / Cross beside it. Orange chevrons lead from a roof to a sniper tower. Walk off an open edge to drop down.</p><p><b>RED OPS.</b> Take the gold flag from the middle of Springfield and carry it to your base. If the carrier goes down, anyone can pick it up. First side to '+config.goal+' capture'+(config.goal===1?'':'s')+' wins.</p><p>Bullets take time to fly and drop a little, so aim ahead of a runner. Low barriers stop shots at your legs, walls stop everything. Green crosses heal you.</p><div class="tabs">'+['Touch','Keyboard','Controller'].map((t,k)=>btn('tab',t,'data-n="'+k+'"','choice '+(mode===k?'sel':''))).join('')+'</div><table class="how">'+data[mode].map(([t,d])=>'<tr><td>'+t+'</td><td>'+d+'</td></tr>').join('')+'</table>'+footer(),true);
+ show('guide','How to play','<p><b>Solo Mission</b> starts with your chosen operator. For split screen, choose Play together, then Split screen. To return to one screen during a mission, choose Pause, then Continue solo. Player 1 keeps playing.</p><p><b>Hustle City Ops.</b> One team against the Repo Crew, eight missions, and the Landlord at the top. In Mission 1, follow the gold arrows around the barrier. Hold the middle of the square. The crew comes to you. Watch for red enemy directions, then follow the gold trail to each switch. Tap Walk to switch or press T to walk there. Move the stick to take over. Stay in each ring until it fills. If you go down while clearing an area, the enemies you beat stay down. With friends, stand by a man who is down and he gets back up.</p><p><b>High ground.</b> Follow the gold chevrons on the map. Walk or run straight into a gold ladder to climb automatically. You can also use Jump, Space or A / Cross beside it. Orange chevrons lead from a roof to a sniper tower. Walk off an open edge to drop down.</p><p><b>RED OPS.</b> Take the gold flag from the middle of Springfield and carry it to your base. If the carrier goes down, anyone can pick it up. First side to '+config.goal+' capture'+(config.goal===1?'':'s')+' wins.</p><p>Bullets take time to fly and drop a little, so aim ahead of a runner. Low barriers stop shots at your legs, walls stop everything. Green crosses heal you.</p><div class="tabs">'+['Touch','Keyboard','Controller'].map((t,k)=>btn('tab',t,'data-n="'+k+'"','choice '+(mode===k?'sel':''))).join('')+'</div><table class="how">'+data[mode].map(([t,d])=>'<tr><td>'+t+'</td><td>'+d+'</td></tr>').join('')+'</table>'+footer(),true);
 }
 // ------------------------------------------------------------------ while a game runs, and after it
 function standings(g){
@@ -179,8 +181,10 @@ function syncPause(g){
 }
 function pauseMenu(){
  const g=match,c=g.city,boss=!roomOpen()||Net.host,free=c&&spare()!=null;
- show('pause',online()?(c?'The mission is live':'Match is live'):'Paused',(c?`<div id="pauseMission">${missionLine(c)}</div>`:'')+(online()?'<p>The others are still playing.</p>':'')+(c?'<div id="pauseStats">'+missionStats(g)+'</div>':standings(g))+roomLine()+
- '<p id="roomStatus" class="problem" aria-live="polite"></p><div class="foot">'+(c&&boss?btn('checkpoint','Back to checkpoint','','alt'):'')+(free&&!roomOpen()?btn('joinhere','Add a player here','','alt')+(locals.length===1?btn('roomhere','Open a room','','alt'):''):'')+btn('guide','Controls','','alt')+btn('options','Settings','','alt')+btn('lobby',c?'Leave mission':'Leave match','','alt')+'</div>'+footer('resume','Keep playing'))
+ const exit=roomOpen()?btn('lobby',Net.host?'Close room':'Leave room','','alt'):
+  locals.length>1?btn('solo',c?'Continue solo':'Continue with bots','','alt'):'';
+ show('pause',online()?(c?'The mission is live':'Match is live'):'Paused',(exit?'<div class="foot soloExit">'+exit+'</div>':'')+(c?`<div id="pauseMission">${missionLine(c)}</div>`:'')+(online()?'<p>The others are still playing.</p>':'')+(c?'<div id="pauseStats">'+missionStats(g)+'</div>':standings(g))+roomLine()+
+ '<p id="roomStatus" class="problem" aria-live="polite"></p><div class="foot">'+(c&&boss?btn('checkpoint','Back to checkpoint','','alt'):'')+(free&&!roomOpen()?btn('joinhere','Add a player here','','alt')+(locals.length===1?btn('roomhere','Open a room','','alt'):''):'')+btn('guide','Controls','','alt')+btn('options','Settings','','alt')+(roomOpen()?'':btn('lobby',c?'Leave mission':'Leave match','','alt'))+'</div>'+footer('resume','Keep playing'))
 }
 const roomLeave=()=>btn('lobby',roomOpen()?'Leave room':'Home','','alt');
 function results(g){ // the flag game
@@ -212,6 +216,7 @@ function handleMenu(e){
   case'install':{const p=menuPage;wayBack=p==='options'?settings:null;install();break}
   case'noinstall':config.noinstall=true;storePrefs();drawInstall();break;
   case'choose':choose(0,n);break;
+  case'coop':Net.leave();config.count=2;drawCards();wayBack=null;campaign();break;
   case'campaign':wayBack=null;campaign();break;
   case'red':wayBack=menuPage==='result'?lastResult:null;red();break;
   case'mission':config.level=n;storePrefs();campaign();break;
@@ -230,7 +235,9 @@ function handleMenu(e){
   }
   case'savearm':closePage();break;
   case'close':closePage();break;
-  case'deploy':case'startcity':go('city',config.level);break;
+  case'deploy':if(menuPage==='network')Net.leave();config.count=1;go('city',config.level);break;
+  case'startcity':go('city',config.level);break;
+  case'solo':continueSolo();break;
   case'startred':go('red');break;
   case'next':go('city',Math.min(match.city.n+1,M.length-1));break;
   case'again':go('city',match.city.n);break;

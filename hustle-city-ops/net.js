@@ -345,7 +345,8 @@ const Net=(()=>{
  const pick=()=>[['city','Hustle City Ops'],['red','RED OPS']].map(([k,t])=>btn('roomgame',t,`data-val="${k}" aria-pressed="${game===k}"`,'choice '+(game===k?'sel':''))).join('');
  function open(){
   const pw=ticket&&$('familyPassword')?.value||'';
-  show('network',ticket?'Family room':'Play together',`<h3>Pick your player</h3><div class="netOptions">${actors.map((a,i)=>btn('picknet',`<i class="portrait" aria-hidden="true" style="background-position:${(i%2)*100}% ${i>1?100:0}%"></i>`+a.name,'data-n="'+i+'"','choice '+(config.order[0]===i?'sel':''))).join('')}</div>
+  show('network',ticket?'Family room':'Play together',`<div class="foot modeLinks">${btn('deploy','Solo Mission','','alt')}${btn('coop','Split screen · 2–4','','alt')}</div>
+  <h3>Play on separate phones</h3><div class="netOptions">${actors.map((a,i)=>btn('picknet',`<i class="portrait" aria-hidden="true" style="background-position:${(i%2)*100}% ${i>1?100:0}%"></i>`+a.name,'data-n="'+i+'"','choice '+(config.order[0]===i?'sel':''))).join('')}</div>
   ${ticket?`<div class="rows"><label for="familyPassword">Room password</label><input id="familyPassword" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="96" placeholder="Shared password"></div>
   <p>One player opens the room and keeps this page open. Everyone else picks a different player and joins with the same password.</p>
   <div class="rows"><label>Host game</label>${pick()}</div>
