@@ -5727,11 +5727,12 @@ function streetPipeline(){
  const hdr=gl.extensions.has('EXT_color_buffer_float')||gl.extensions.has('EXT_color_buffer_half_float');
  if(!hdr)return null;
  const full=new ar(2,2,{type:1016,depthTexture:new oc(2,2,1014),generateMipmaps:false});
+ const smokeRT=new ar(2,2,{type:1016,depthBuffer:false,generateMipmaps:false});
  const bloom=new ar(1,1,{type:1016,depthBuffer:false,generateMipmaps:false});
  const view=new Sf(-1,1,1,-1,0,2),layer=new Scene(),rect=new Mesh(new Plane(2,2),null);
  rect.frustumCulled=false;layer.add(rect);
  const prev=new Mat4(),vp=new Mat4(),pixel=new U(1,1),p0=V(),sunDir=SUN_OFF.clone().normalize();
- const uniforms={lit:{value:full.texture},depthBuf:{value:full.depthTexture},spread:{value:bloom.texture},pixel:{value:pixel},
+ const uniforms={mistMap:{value:smokeRT.texture},lit:{value:full.texture},depthBuf:{value:full.depthTexture},spread:{value:bloom.texture},pixel:{value:pixel},
    dustNoise:{value:weatherField},prevVP:{value:prev},unproject:{value:cam.projectionMatrixInverse},projectPt:{value:cam.projectionMatrix},
    cameraWorld:{value:cam.matrixWorld},sunDirection:{value:sunDir},fogTime:{value:0},speed:{value:0},tier:{value:1}};
  const vert='varying vec2 st; void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}';
@@ -5751,7 +5752,7 @@ function streetPipeline(){
  }`,false);
  const finish=pass(`
  varying vec2 st;
- uniform sampler2D lit, depthBuf, spread, dustNoise;
+ uniform sampler2D lit, depthBuf, spread, dustNoise, mistMap;
  uniform vec2 pixel;
  uniform mat4 prevVP,unproject,projectPt,cameraWorld;
  uniform vec3 sunDirection;
@@ -5885,7 +5886,34 @@ function streetPipeline(){
   vec3 halo=texture2D(spread,st).rgb*.32;
   halo+=.17*(texture2D(spread,st+k*vec2(.96,.34)).rgb+texture2D(spread,st-k*vec2(.96,.34)).rgb+
              texture2D(spread,st+k*vec2(-.34,.96)).rgb+texture2D(spread,st-k*vec2(-.34,.96)).rgb);
-  gl_FragColor=vec4(max(vec3(0.),c+.159*halo),1.);
+    vec4 vapor=texture2D(mistMap,st);
+  // Resolve the half-resolution smoke on the correct side of rooflines.
+  float edgeZ=fwidth(sceneDepth);
+  if(vapor.a>.001){
+   if(edgeZ>.055*sceneDepth||edge>.28){
+    vec2 size=vec2(textureSize(mistMap,0)),uv=st*size-.5;
+    vec2 p0=floor(uv)+.5,f=fract(uv);
+    float sum=0.;vec4 accum=vec4(0.);
+    for(int i=0;i<4;i++){
+     vec2 off=vec2(i&1,i>>1),tap=(p0+off)/size;
+     vec2 w=mix(1.-f,f,off);
+     float diff=abs(atPixel(tap).z+sceneDepth);
+     float k=w.x*w.y*(1.-smoothstep(.04,.23,diff/max(.5,sceneDepth)));
+     sum+=k;accum+=k*texture2D(mistMap,tap);
+    }
+    if(sum>.004)vapor=accum/sum;
+    else if(sceneDepth<38.)vapor*=.06;
+   }else if(speed>.001&&length(st-.5)>.073){
+    // Small camera streaks only outside the sight. Respect reduced motion.
+    vec4 old=prevVP*vec4(worldRay+eye,1.);
+    vec2 motion=(st-old.xy/max(.1,old.w)*.5-.5)*speed/pixel;
+    vec2 tap=motion*pixel*min(.42,1.32/max(.001,length(motion)));
+    vapor=.6*vapor+.2*(texture2D(mistMap,st+tap)+texture2D(mistMap,st-tap));
+   }
+  }
+
+  c=c*(1.-vapor.a)+vapor.rgb;
+  gl_FragColor=vec4(max(vec3(0.),c+(.159-.098*vapor.a)*halo),1.);
   #include <tonemapping_fragment>
   float Y=dot(gl_FragColor.rgb,vec3(.2126,.7152,.0722));
   gl_FragColor.rgb=clamp(mix(vec3(Y),gl_FragColor.rgb,1.16),0.,1.);
@@ -5897,6 +5925,8 @@ function streetPipeline(){
    const w=canvas.width,h=canvas.height,now=performance.now(),dt=now-past;
    if(!w||!h)return;
    if(full.width!==w||full.height!==h){
+    const density=COARSE?.5:.66;
+    smokeRT.setSize(Math.max(1,Math.round(w*density)),Math.max(1,Math.round(h*density)));
     full.setSize(w,h);bloom.setSize(Math.max(1,w>>2),Math.max(1,h>>2));
     pixel.set(1/w,1/h);past=0;
    }
@@ -5908,6 +5938,8 @@ function streetPipeline(){
    uniforms.fogTime.value=G.time;
    uniforms.tier.value=(COARSE&&resAuto)||resScale<.76?0:1;
    gl.setRenderTarget(full);gl.clear();gl.render(scene,cam);
+   gl.setRenderTarget(smokeRT);gl.setClearAlpha(0);gl.clear();gl.setClearAlpha(1);
+   drawSmoke(cam,full.depthTexture,smokeRT.width,smokeRT.height);
    rect.material=gather;gl.setRenderTarget(bloom);gl.render(layer,view);
    rect.material=finish;gl.setRenderTarget(null);gl.clear();gl.render(layer,view);
    prev.copy(vp);p0.copy(cam.position);past=now;mode=G.mode;wave=G.wave;fov=cam.fov;
@@ -6044,7 +6076,7 @@ function makeMirror(){
    arrows.visible=false;
    sky.position.copy(virt.position);eyeToWorld.copy(virt.matrixWorld);
    try{
-    gl.setRenderTarget(rt);gl.clear();gl.render(scene,virt);
+    gl.setRenderTarget(rt);gl.clear();gl.render(scene,virt);drawSmoke(virt);
     poolView.value=rt.texture;surfaceY.value=level;
    }finally{
     gl.setRenderTarget(null);sky.position.copy(eye);eyeToWorld.copy(cam.matrixWorld);arrows.visible=show;
@@ -6062,7 +6094,7 @@ function drawFrame() {
   cam.updateMatrixWorld();eyeToWorld.copy(cam.matrixWorld);
   gunKey.position.copy(SUN_OFF).transformDirection(cam.matrixWorldInverse);
   drawMirror();
-  if(renderStreet)renderStreet();else{gl.clear();gl.render(scene,cam);}
+  if(renderStreet)renderStreet();else{gl.clear();gl.render(scene,cam);drawSmoke(cam);}
   gl.clearDepth();
   gl.render(gunScene, gunCam);
 }
@@ -6728,21 +6760,132 @@ const fireGeo = new Ico(1, 1);
   for (let i = 0; i < n; i += 3) { const b = rnd(0.62, 1.3), y = b * rnd(0.72, 1.02); for (let k = 0; k < 3; k++) { c[(i + k) * 3] = b; c[(i + k) * 3 + 1] = y; c[(i + k) * 3 + 2] = y * 0.8; } }
   fireGeo.setAttribute(`color`, new BufAttr(c, 3));
 }
-/* Keep smoke faceted at the core and feather its edge. Sort only the
-   render buffers; recycled particles stay in simulation order. */
-const phSmokeFade=new InstAttr(new Float32Array(TIER.smoke),1);
+/* One periodic turbulence field for every smoke source. Keep the simulation's
+   particle budget and random stream independent of rendering quality. */
+const phSmokeFade=new InstAttr(new Float32Array(TIER.smoke),1), fogMatrix=new Float32Array(16);
+const smokeScene=new Scene(), phVolume=(()=>{
+ const N=64,nn=N*N,n3=N*nn,f=new Float32Array(n3),rgba=new Uint8Array(n3*4);
+ let seed=391737;
+ const fract=t=>{t-=Math.floor(t);return t*t*(3-2*t)};
+ for(let m=4,gain=.82;m<=N;m*=2,gain*=.53){
+  const lattice=new Float32Array(m*m*m),mask=m-1,k=m/N;
+  for(let j=0;j<lattice.length;j++)lattice[j]=(((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)-.5)*gain;
+  for(let z=0,i=0;z<N;z++){
+   const w=fract(z*k),a=(z*k|0)*m*m,b=(((z*k|0)+1)&mask)*m*m;
+   for(let y=0;y<N;y++){
+    const v=fract(y*k),c=(y*k|0)*m,d=(((y*k|0)+1)&mask)*m;
+    for(let x=0;x<N;x++,i++){
+     const u=fract(x*k),l=x*k|0,h=(l+1)&mask;
+     f[i]+=(1-w)*((1-v)*((1-u)*lattice[a+c+l]+u*lattice[a+c+h])+v*((1-u)*lattice[a+d+l]+u*lattice[a+d+h]))+
+                   w*((1-v)*((1-u)*lattice[b+c+l]+u*lattice[b+c+h])+v*((1-u)*lattice[b+d+l]+u*lattice[b+d+h]));
+    }
+   }
+  }
+ }
+ for(let i=0;i<n3;i++)rgba[4*i]=Math.min(255,Math.max(0,128+255*f[i]));
+ for(let z=0,i=0;z<N;z++)for(let y=0;y<N;y++)for(let x=0;x<N;x++,i+=4){
+  rgba[i+1]=rgba[4*(z+((x+21)&63)*N+((y+14)&63)*nn)];
+  rgba[i+2]=rgba[4*(y+((z+37)&63)*N+((x+5)&63)*nn)];
+  rgba[i+3]=rgba[4*(((x+34)&63)+((y+23)&63)*N+((z+17)&63)*nn)];
+ }
+ const tex=new sr(rgba,N,N,N);
+ tex.wrapS=tex.wrapT=tex.wrapR=1000;tex.magFilter=tex.minFilter=1006;tex.needsUpdate=true;return tex;
+})();
+const smokeU={soot:{value:phVolume},windTime:phTime,dayMap:{value:phDay},keyDir:{value:SUN_OFF.clone().normalize()},
+  keyShade:{value:null},shadowVP:{value:sun.shadow.matrix},sceneZ:{value:weatherField},smokePixel:{value:new U(1,1)},clipOn:{value:0},flashHeat:{value:0}};
+function drawSmoke(view,depth,w,h){
+ smokeU.clipOn.value=depth?1:0;smokeU.sceneZ.value=depth||weatherField;
+ smokeU.smokePixel.value.set(depth?1/w:1,depth?1/h:1);smokeU.flashHeat.value=lightKick;
+ smokeU.keyShade.value=sun.shadow.map?.depthTexture||null;
+ gl.render(smokeScene,view);
+}
+const smokeCommon=`
+ uniform highp sampler3D soot;
+ uniform sampler2D sceneZ,dayMap;
+ uniform float windTime,clipOn,flashHeat;
+ uniform vec2 smokePixel;
+ uniform vec3 keyDir;
+ varying vec3 rayW;
+ float wall(vec3 rd){
+  if(clipOn<.5)return 600.;
+  float z=texture2D(sceneZ,gl_FragCoord.xy*smokePixel).r;
+  return (.09*460.)/((460.-z*(460.-.09))*max(.01,-(mat3(viewMatrix)*rd).z));
+ }
+ vec3 skylight(){
+  vec3 e=textureLod(dayMap,vec2(.54,.21),0.).rgb;
+  return clamp(8.*e*e,vec3(.17,.22,.32),vec3(.55,.75,1.1));
+ }
+`;
+const smokeOutput=`
+ #include <tonemapping_fragment>
+ #include <colorspace_fragment>
+ }
+`;
 function smokeFinish(){
- const m=new Lambert({color:0xffffff,emissive:0x171824,depthWrite:false,transparent:true});
- m.onBeforeCompile=s=>{
-  s.vertexShader='attribute float puffAlpha; varying float mist; varying vec3 puffN;\n'+s.vertexShader.replace('#include <begin_vertex>',
-    '#include <begin_vertex>\n mist=puffAlpha; puffN=normalMatrix*mat3(instanceMatrix)*position;');
-  s.fragmentShader='varying float mist; varying vec3 puffN;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
-   float side=clamp(dot(normalize(puffN),normalize(vViewPosition)),0.,1.);
-   diffuseColor.a*=mist*smoothstep(.015,.45,side);
-   outgoingLight+=vec3(.047,.041,.034)*(1.-side);
-   #include <opaque_fragment>`);
- };
- return m;
+ return new Shader({uniforms:smokeU,transparent:true,depthWrite:false,
+ vertexShader:`
+ uniform vec3 keyDir; attribute float puffAlpha;
+ varying vec3 rayW,eyeL,pointL,sunL,pigment;
+ varying vec4 info;
+ void main(){
+   vec3 o=instanceMatrix[3].xyz;
+   vec3 axis=vec3(instanceMatrix[2].xy,instanceMatrix[2].w);
+   vec3 right=normalize(cross(axis,abs(axis.z)>.95?vec3(1,0,0):vec3(0,0,1)));
+   mat3 basis=mat3(right,axis,cross(right,axis));
+   vec3 radii=vec3(instanceMatrix[0].x,instanceMatrix[1].y,instanceMatrix[2].z);
+   vec3 world=o+basis*(position*radii);
+   rayW=world-cameraPosition;eyeL=((cameraPosition-o)*basis)/radii;pointL=position;
+   sunL=keyDir*basis; pigment=instanceColor;
+   info=vec4(puffAlpha,instanceMatrix[0].w,instanceMatrix[1].w,radii.x);
+   gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+ }`,
+ fragmentShader:smokeCommon+`
+ uniform highp sampler2DShadow keyShade;
+ uniform mat4 shadowVP;
+ // Filter the existing street shadow at the middle of the visible chord.
+ float keyAccess(vec3 w,float radius){
+   vec3 q=(shadowVP*vec4(w,1.)).xyz;
+   vec3 gap=min(q,1.-q);
+   float edge=min(gap.x,min(gap.y,gap.z));
+   if(edge<.006)return 1.;
+   q.z-=.00036;
+   vec2 dx=vec2(.00156,.00064)*clamp(radius,.52,2.7),dy=vec2(-dx.y,dx.x);
+   float vis=.25*(texture(keyShade,q+vec3(dx,0.))+texture(keyShade,q-vec3(dx,0.))+
+                  texture(keyShade,q+vec3(dy,0.))+texture(keyShade,q-vec3(dy,0.)));
+   return mix(1.,vis,smoothstep(.006,.07,edge));
+ }
+ varying vec3 eyeL,pointL,sunL,pigment;
+ varying vec4 info;
+ void main(){
+   vec3 dir=normalize(pointL-eyeL),rd=normalize(rayW);
+   vec3 cp=cross(eyeL,dir);
+   float halfSq=1.-dot(cp,cp);
+   if(halfSq<=0.)discard;
+   float mid=-dot(eyeL,dir),span=sqrt(halfSq);
+   float entry=max(0.,mid-span),exitT=min(mid+span,wall(rd)*length(pointL-eyeL)/max(.001,length(rayW)));
+   if(exitT<=entry)discard;
+   const int steps=¤STEPS;
+   float ds=(exitT-entry)/float(steps),amount=0.,scatter=0.;
+   vec3 seed=vec3(.173,.393,.733)*info.y-vec3(.04,.20,.065)*info.z;
+   vec3 p=eyeL+(entry+ds*.5)*dir;
+   for(int i=0;i<steps;i++){
+    vec4 n=textureLod(soot,p*.365+seed,0.);
+    float fall=1.-dot(p,p);
+    float eddy=1.87*(n.r-.5)+.95*(n.a-.5);
+    float rho=smoothstep(.15,1.12,fall+eddy)*smoothstep(.0,.50,fall)*(.55+.97*n.b);
+    float shade=clamp(.43+.67*dot(p,sunL)+.82*(n.g-.5)-.31*rho,0.,1.);
+    scatter+=rho*shade;amount+=rho;p+=ds*dir;
+   }
+   float alpha=1.-exp(-amount*ds*info.x);
+   if(alpha<.003)discard;
+   float rim=pow(max(0.,dot(rd,keyDir)),5.)*(1.-.74*alpha);
+   vec3 center=cameraPosition+rayW*(.5*(entry+exitT)/length(pointL-eyeL));
+   float access=keyAccess(center,info.w);
+   vec3 c=pigment*(vec3(.39,.34,.29)+.31*skylight()+vec3(1.26,1.13,1.)*access*scatter/max(.001,amount));
+   c+=vec3(1.,.79,.56)*(.14*rim*access+.52*flashHeat*(1.-info.z));
+   c=mix(c,vec3(.40,.49,.61),.52*smoothstep(34.,190.,length(rayW)));
+   gl_FragColor=vec4(c,alpha);
+ `.replace('¤STEPS',COARSE?'3':'5')+smokeOutput});
 }
 const phOrder=new Uint16Array(TIER.smoke),phZ=new Float32Array(TIER.smoke),
  phCopies=new Float32Array(20*TIER.smoke);
@@ -6812,14 +6955,18 @@ function fireFinish(){
  return m;
 }
 
-const smokeP = new Pool(new Ico(1, 1), smokeFinish(), TIER.smoke, (p, dt, i, m) => {
+const smokeP = new Pool(new BoxG(2,2,2), smokeFinish(), TIER.smoke, (p, dt, i, m) => {
   const t = 1 - p.life / p.max, k = Math.exp(-p.drag * dt);
   p.vx = p.vx * k + 0.55 * dt; p.vy *= k; p.vz = p.vz * k - 0.25 * dt;
   p.x += p.vx * dt; p.y += (p.vy + p.rise) * dt; p.z += p.vz * dt;
-  const s = nearFade(p, 1.7) * mix(p.s0, p.s1, 1 - (1 - t) * (1 - t)) * (t > 0.62 ? Math.max(0.001, (1 - t) / 0.38) : 1), c = mix(p.c0, p.c1, t);
-  if (s < 0.02) return false;
-  phSmokeFade.array[i]=(.83-.52*t*t)*Math.min(1,p.life*5.5);
-  putLump(m, i, p.rot, p.x, p.y, p.z, s, s * 0.88, s, c * p.tr, c, c * p.tb);
+  const s=nearFade(p,1.7)*mix(p.s0,p.s1,1-(1-t)*(1-t)),c=mix(p.c0,p.c1,t);
+  if(s<.02)return false;
+  const M=fogMatrix;
+  M[0]=M[10]=1.29*s;M[5]=p.span?p.span+s:1.21*s;
+  M[3]=p.rot;M[7]=t;M[8]=p.span?p.sx:0;M[9]=p.span?p.sy:1;M[11]=p.span?p.sz:0;
+  M[12]=p.x;M[13]=p.y;M[14]=p.z;M[15]=1;
+  phSmokeFade.array[i]=(p.span?.66:.89)*(1-t*t)*Math.min(1,p.life*4.5);
+  m.put(i,M,c*p.tr,c,c*p.tb);
 }), fireP = new Pool(fireGeo, fireFinish(), TIER.fire, (p, dt, i, m) => {
   const t = 1 - p.life / p.max, k = Math.exp(-p.drag * dt), q = Math.min(3.999, t * 4), a = FIRE[q | 0], b = FIRE[(q | 0) + 1], f = q % 1;
   p.vx *= k; p.vy *= k; p.vz *= k;
@@ -6860,7 +7007,7 @@ const smokeP = new Pool(new Ico(1, 1), smokeFinish(), TIER.smoke, (p, dt, i, m) 
   putBeam(m, i, p.x, p.y, p.z, p.vx / l, p.vy / l, p.vz / l, p.w * Math.sqrt(f), Math.min(.42,.026+l*.019)*f, p.r*f, p.g*f*f, p.b*f*f*f);
 });
 smokeP.inst.geometry.setAttribute('puffAlpha',phSmokeFade);
-smokeP.inst.renderOrder=3;
+smokeP.inst.renderOrder=3;smokeScene.add(smokeP.inst);
 const add2 = (map) => new Basic({ map, transparent: true, blending: 2, depthWrite: false, fog: false, color: 0xffffff });
 const camR = V(), camU = V(), camF = V();
 const glowP = new Pool(new Plane(1, 1), add2(softDot), 90, (p, dt, i, m) => {
@@ -6905,7 +7052,7 @@ function burnMark(x, y, z, s) {
 const near = (x, z) => { const d = hyp(x - cam.position.x, z - cam.position.z); return d < 26 ? 1 : d < 60 ? 0.6 : 0.32; };
 function puff(x, y, z, s0, s1, life, c0, c1, vx = 0, vy = 0, vz = 0, rise = 0.6, tr = 1.02, tb = 0.98) {
   const p = smokeP.get();
-  p.x = x; p.y = y; p.z = z; p.vx = vx; p.vy = vy; p.vz = vz; p.s0 = s0; p.s1 = s1; p.life = p.max = life; p.c0 = c0; p.c1 = c1; p.rise = rise; p.drag = 2.4; p.rot = rint(0, 31); p.tr = tr; p.tb = tb;
+  p.x = x; p.y = y; p.z = z; p.vx = vx; p.vy = vy; p.vz = vz; p.s0 = s0; p.s1 = s1; p.life = p.max = life; p.c0 = c0; p.c1 = c1; p.rise = rise; p.drag = 2.4; p.rot = rint(0, 31); p.tr = tr; p.tb = tb; p.span=0;return p;
 }
 function flame(x, y, z, s0, s1, life, vx = 0, vy = 0, vz = 0, rise = 0.8, br = 1) {
   const p = fireP.get();
@@ -7193,17 +7340,85 @@ function tickEmitters(dt) {
 }
 
 /* ---------- smoke columns over the city ---------- */
-const COLS = [[-108, -120, 1.7], [128, -40, 1.5], [-128, 130, 1.4], [78, 262, 1.6]], COLN = 17;
-const colInst = new Inst(new Ico(1, 1), new Lambert({ color: 0xffffff }), COLS.length * COLN, scene);
-function tickColumns(time) {
-  let n = 0;
-  for (const [i, [x, z, s]] of COLS.entries()) for (let k = 0; k < COLN; k++) {
-    const t = (((k + time * 0.16 + i * 0.37) % COLN) + COLN) % COLN / COLN, id = (k * 7 + i * 5) & 31, r1 = Math.sin(k * 12.9 + i * 78.2), r2 = Math.sin(k * 41.3 + i * 19.7), h = Math.pow(t, 0.86) * 74 * s,
-      w = (2.4 + t * 15 * (0.82 + r2 * 0.3)) * s * (t < 0.06 ? t / 0.06 : t > 0.8 ? (1 - t) / 0.2 : 1), c = mix(0.15, 0.6, Math.pow(t, 0.7)) * (1 + r1 * 0.05), warm = t < 0.1 ? 0.35 * (1 - t / 0.1) : 0;
-    putLump(colInst, n++, id, x + t * t * 46 + r1 * (1.6 + t * 9), h + 1 + r2 * t * 3, z - t * 10 + r2 * (1.2 + t * 6), w, w * (0.72 + r1 * 0.1), w, c * 1.06 + warm, c + warm * 0.3, c * 1.0);
-  }
-  colInst.flush(n);
+const COLS = [[-108, -120, 1.7], [128, -40, 1.5], [-128, 130, 1.4], [78, 262, 1.6]];
+/* The box is just a ray bound. Integrate billowing soot in a sheared
+   wind frame up to the first opaque surface, even against the sun. */
+const colInst=new Inst(new BoxG(1,1,1),new Shader({
+ uniforms:smokeU,side:1,transparent:true,depthWrite:false,
+ vertexShader:`
+ varying vec3 rayW,eyeL;
+ varying float sizeK,phase;
+ void main(){
+   vec3 base=instanceMatrix[3].xyz;sizeK=instanceMatrix[0].x;
+   phase=1.79*float(gl_InstanceID);
+   vec3 p=(position+vec3(0.,.5,0.))*vec3(60.,86.,60.);
+   p.xz+=vec2(.36,-.13)*p.y;
+   vec3 world=base+p*sizeK;
+   rayW=world-cameraPosition;eyeL=(cameraPosition-base)/sizeK;
+   gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+ }`,
+ fragmentShader:smokeCommon+`
+ varying vec3 eyeL;
+ varying float sizeK,phase;
+ const vec2 wind=vec2(.36,-.13);
+ vec3 shear(vec3 p){p.xz-=wind*p.y;return p;}
+ float body(vec3 p){
+   float h=p.y,r=4.83+.199*h;
+   float billow=.132*h-.32*windTime+phase;
+   vec2 bend=vec2(sin(billow),cos(billow*.81))*(1.+.045*h);
+   vec3 q=(p-vec3(0.,2.78*windTime,0.))*.024+vec3(.39,.13,.72)*phase;
+   vec4 a=textureLod(soot,q,0.);
+   vec4 b=textureLod(soot,q.zxy*2.41+vec3(.021,-.025,.038)*windTime,0.);
+   vec2 dist=p.xz-bend+r*((a.gb-.5)*.99+(b.gb-.5)*.32);
+   float shape=1.-length(dist)/r+1.62*(a.r-.5)+.87*(b.r-.5)+.51*(b.a-.5);
+   float fade=smoothstep(0.,5.,h)*(1.-smoothstep(43.,85.,h));
+   return smoothstep(.05,.76,shape)*fade*(.49+.97*a.a)* (1.-smoothstep(22.,29.7,length(p.xz)));
+ }
+ void main(){
+   vec3 rd=normalize(rayW),o=shear(eyeL),d=shear(rd);
+   vec3 inv=1./mix(vec3(.00001),d,step(vec3(.00001),abs(d)));
+   vec3 a=(vec3(-30.,0.,-30.)-o)*inv,b=(vec3(30.,86.,30.)-o)*inv;
+   vec3 lo=min(a,b),hi=max(a,b);
+   float start=max(0.,max(lo.x,max(lo.y,lo.z))),stop=min(wall(rd)/sizeK,min(hi.x,min(hi.y,hi.z)));
+   if(start>=stop)discard;
+   const int steps=¤STEPS;
+   float ds=(stop-start)/float(steps);
+   float t=start+.5*ds;
+   vec3 sun=shear(keyDir),light=skylight(),rgb=vec3(0.);
+   float transmission=1.,forward=pow(max(dot(rd,keyDir),0.),7.);
+   for(int i=0;i<steps;i++){
+    vec3 p=o+d*t;
+    if(length(p.xz)<11.+.375*p.y){
+     float rho=body(p);
+     if(rho>.002){
+      float up=smoothstep(5.,80.,p.y);
+      float alpha=1.-exp(-rho*ds*mix(.314,.118,up));
+      float cover=body(p+sun*(3.1+.06*p.y));
+      float lit=exp(-3.01*cover-1.32*rho);
+      vec3 c=(vec3(.031,.025,.021)+.051*light)*(.86+.5*up);
+      c+=vec3(1.,.886,.748)*lit*(.19+.38*forward*(1.-.82*rho));
+      c+=vec3(.26,.084,.019)*(1.-smoothstep(1.,11.,p.y));
+      c=mix(c,vec3(.38,.40,.44),.28*smoothstep(90.,368.,t*sizeK));
+      rgb+=transmission*alpha*c;
+      transmission*=1.-alpha;
+      if(transmission<.018)break;
+     }
+    }
+    t+=ds;
+   }
+   if(transmission>.997)discard;
+   // A bright solar disk behind dense soot should not wash out the plume.
+   float sunCore=pow(clamp(dot(rd,keyDir),0.,1.),32.);
+   float visibility=pow(transmission,1.+1.15*sunCore);
+   gl_FragColor=vec4(rgb/(1.-transmission),1.-visibility);
+ `.replace('¤STEPS',COARSE?'19':'29')+smokeOutput
+}),COLS.length,smokeScene);
+colInst.renderOrder=1;
+for(const [i,[x,z,s]] of COLS.entries()){
+ const matrix=new Mat4().makeScale(s,s,s).setPosition(x,0,z);
+ colInst.put(i,matrix.elements,1,1,1);
 }
+colInst.flush(COLS.length);
 
 /* ---------- blob shadows and floating team arrows ---------- */
 const blobs = new Inst(scorchGeo, new Basic({ map: scorchTex, transparent: true, depthWrite: false, color: 0xffffff }), 96, scene);
@@ -7242,7 +7457,7 @@ function tickFar(dt, time) {
 function tickFx(dt, time) {
   cam.matrixWorld.extractBasis(camR, camU, camF);
   crispP.tick(dt);paperP.tick(dt); smokeP.tick(dt); fireP.tick(dt); bitsP.tick(dt); sparkP.tick(dt); glowP.tick(dt); ringP.tick(dt);
-  tickEmitters(dt); tickColumns(time); tickFar(dt, time);
+  tickEmitters(dt); tickFar(dt, time);
   trauma = Math.max(0, trauma - dt * 1.35);
   lightKick = Math.max(0, lightKick - dt * 3.4);
   hemi.intensity = HEMI0 + lightKick * 1.5;
@@ -8750,7 +8965,7 @@ function tickShots(dt) {
     if (s.type === `rocket` || s.type === `shell`) {
       s.trail += len;
       const step = s.type === `shell` ? 2.6 : 1.15;
-      while (s.trail > step) { s.trail -= step; puff(s.pos.x - shD.x * s.trail, s.pos.y - shD.y * s.trail, s.pos.z - shD.z * s.trail, 0.13, 0.42, rnd(0.5, 0.9), 0.72, 0.9, rnd(-0.3, 0.3), 0, rnd(-0.3, 0.3), 0.25); }
+      while (s.trail > step) { s.trail -= step; const vapor=puff(s.pos.x - shD.x * s.trail, s.pos.y - shD.y * s.trail, s.pos.z - shD.z * s.trail, 0.13, 0.42, rnd(0.5, 0.9), 0.72, 0.9, rnd(-0.3, 0.3), 0, rnd(-0.3, 0.3), 0.25); vapor.span=.81*step;vapor.sx=shD.x;vapor.sy=shD.y;vapor.sz=shD.z; }
       if (s.age > 0.02) { flame(s.pos.x - shD.x * 0.5, s.pos.y - shD.y * 0.5, s.pos.z - shD.z * 0.5, 0.16, 0.05, 0.08, 0, 0, 0, 0, 1.3); glow(s.pos.x - shD.x * 0.6, s.pos.y - shD.y * 0.6, s.pos.z - shD.z * 0.6, 1.3, 0.04, 1.5, 0.8, 0.3); }
     } else if (s.type === `nade` && chance(0.6)) puff(s.pos.x, s.pos.y, s.pos.z, 0.05, 0.16, 0.35, 0.8, 0.9, 0, 0, 0, 0.1);
     s.spin += dt * 9;
