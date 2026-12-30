@@ -1,0 +1,102 @@
+FLAG OPS: WHERE EVERY SOUND COMES FROM
+
+Every sound in the game is cut from a recording. The recordings were trimmed, filtered, levelled, and in some cases
+layered with each other. Nothing was synthesized or generated, and the game's code has no sound generator in it.
+
+A star (*) means the source page or the library's own log was opened and says it is a recording of the real thing.
+Everything else is listed as given in the credit lists of the libraries it came through. Those pages were not opened one by one.
+
+Licences
+  CC0        public domain, no credit required     https://creativecommons.org/publicdomain/zero/1.0/
+  CC BY 3.0  free with credit                      https://creativecommons.org/licenses/by/3.0/
+  CC BY 4.0  free with credit                      https://creativecommons.org/licenses/by/4.0/
+  "CC BY" alone: the list did not give the version.
+
+
+WEAPONS
+* Free Firearm Sound Library, by Ben Jaszczak, Brian Nelson, Kevin Heras and Matthew Nanney. CC0.
+  Real guns, recorded on a range with many microphones. https://github.com/buddingmonkey/FreeFirearmsSFXLibrary
+    viper    AR-15 / M4, 5.56              VX-4 Viper
+    volt     Carl Gustav M45, 9 mm         Volt-9
+    atlas    AK-47, 7.62x39                Atlas 80 (its cover and latch: Arisaka and Mosin-Nagant bolts)
+    eclipse  Tikka T3 and M1917, .30-06    M7 Eclipse
+    breach   Benelli Nova, 12 gauge        Breach-12
+    rift     SKS, 7.62x39                  Rift 3 (its magazine: AR-15)
+    ion      Mosin-Nagant, 7.62x54R        Ion Lance (its handling: Tikka, SKS, Walther PPQ)
+    talon    Colt 1911, .45                Talon .45
+    cyclone  Walther PPQ, 9 mm             Cyclone
+    impact   crack0 to crack3: rifle rounds passing downrange microphones (AR-15, Tikka)
+    event    pin: AR-15 safety lever
+* ion        "Tesla Coil Sparks" by Why_O, CC BY 4.0        https://freesound.org/people/Why_O/sounds/633171/
+             The Ion Lance is an invented weapon, so there is no recording of one. You hear a real Tesla coil
+             over a real rifle shot.
+* comet      RPG-7 firings by klangfabrik, CC0               https://freesound.org/people/klangfabrik/sounds/249298/
+* comet      firework rocket climbing, by qubodup, CC0       https://freesound.org/people/qubodup/sounds/840511/
+  comet      RPG-7 rocket being loaded, by serøutōnin--deprivəd, CC0   https://freesound.org/s/725401/
+
+
+IMPACTS (impact)
+* stone, body  sledgehammer on cement, by oscaraudiogeek, CC0      https://freesound.org/people/oscaraudiogeek/sounds/342888/
+  stone        "ROCKImpt_Brick25" by InMotionAudio, CC0            https://freesound.org/s/702860/
+  stone        "ROCK_IMPACT_GALETS_OUTDOORS" by kevinklang, CC0    https://freesound.org/s/843547/
+  chip         by This_Is_A_Hoax, CC0                              https://freesound.org/people/This_Is_A_Hoax/sounds/354111/
+* metal, ric, body  "Shooting gallery; hitting metal targets" by craigsmith, CC0   https://freesound.org/s/675951/
+  metal, can   "Foley bullet hit metal 02" by martian, CC0         https://freesound.org/s/182263/
+  metal        "Dry impact hit metal plate" by jorickhoofd, CC BY  https://freesound.org/s/176669/
+* ric          "rifle_steel plate_multiple ricochettes" by gezortenplotz, CC BY 3.0   https://freesound.org/s/43403/
+  glass        by InspectorJ, CC BY 4.0                            https://freesound.org/people/InspectorJ/sounds/344266/
+  glass        "RBH Glass_Break 01" by RHumphries, CC BY           https://freesound.org/people/RHumphries/sounds/977/
+  glass        "glass-shattering_03" by C_Rogers, CC0              https://freesound.org/people/C_Rogers/sounds/203373/
+  dirt         "Single Rock hit Dirt", 1 and 2, by worthahep88, CC0   https://freesound.org/s/319222/  https://freesound.org/s/319229/
+  brass        brass casing dropped on concrete, by GrayJoy, CC0   https://freesound.org/s/210102/
+
+
+BLASTS (blast)
+* boom         dynamite, by felix.blume, CC0                       https://freesound.org/people/felix.blume/sounds/251401/
+* boom, far    mine blast, by felix.blume, CC0                     https://freesound.org/people/felix.blume/sounds/475780/
+  boom         "fireworks exploding 1" by soundmary, CC0           https://freesound.org/people/soundmary/sounds/117616/
+  rocks        "Stones Falling" by iwanPlays, CC0                  https://freesound.org/people/iwanPlays/sounds/567251/
+
+
+MOVEMENT (move) AND VOICES (voice)
+  step         "Footsteps on concrete" by florianreichelt, CC0     https://freesound.org/s/459964/
+  step         "Footsteps - Stone, Rock, Concrete" by SecureSubset, CC0   https://freesound.org/s/813622/
+  wet          shallow water steps by duckduckpony, CC BY          https://freesound.org/s/204017/ 204032 204033 204035
+  grit, slide  "Hiking Boot Footsteps on Gravel" by Fission9, CC0  https://freesound.org/s/521588/
+  land         by GiocoSound, CC0                                  https://freesound.org/s/421137/
+  swing        by Danjocross, CC0                                  https://freesound.org/people/Danjocross/sounds/507470/
+  fall         "BODY FALL" by leonelmail, CC0                      https://freesound.org/s/504626/
+  hurt         by micahlg, CC0                                     https://freesound.org/people/micahlg/sounds/413181/ 413183 413185
+  hurt         "Voice_AdultMale_PainGrunts_09" by MrFossy, CC0     https://freesound.org/s/547209/
+  down         soldiers' cries, by qubodup, CC0                    https://freesound.org/s/166943/
+
+
+SPRINGFIELD (event, city)
+  siren        "Tornado siren test" by thaighaudio, CC0            https://freesound.org/people/thaighaudio/sounds/121532/
+  bell         "Church Bell" by CosmicEmbers, CC BY 3.0            https://freesound.org/people/CosmicEmbers/sounds/160689/
+  crowd        "audience ClapYell outoors 01" by klankbeeld, CC BY https://freesound.org/people/klankbeeld/sounds/189830/
+  scan         "Singing bowl" by SuzyFox, CC0                      https://freesound.org/people/SuzyFox/sounds/280206/
+  air          truck air brakes by rabbydaw, CC0                   https://freesound.org/people/rabbydaw/sounds/504865/
+  gas          air pressure release by brunoboselli, CC0           https://freesound.org/people/brunoboselli/sounds/457294/
+  rev          "Renault 19 underhood acceleration" by lovretta, CC0   https://freesound.org/people/lovretta/sounds/141240/
+  door         heavy metal door by kyles, CC0                      https://freesound.org/people/kyles/sounds/406197/
+  cloth        by orangesheepdog, CC0                              https://freesound.org/people/orangesheepdog/sounds/367182/
+  med          "Unlocking Security Door" by digifishmusic, CC BY 4.0   https://freesound.org/people/digifishmusic/sounds/43707/
+  spoon        brass casing by GrayJoy (above)
+  works        "fireworks exploding 1" and "fireworks" by soundmary, CC0   https://freesound.org/people/soundmary/sounds/117616/ 117617
+  dog          "Distant Dog Bark" by qubodup, CC0                  https://freesound.org/s/813116/
+  thunder      by chromakei, CC0                                   https://freesound.org/people/chromakei/sounds/398287/
+  train        "CN Freight Train Pass" by lonemonk, CC BY          https://freesound.org/people/lonemonk/sounds/62509/
+  city         "AMB CITY DAWN DISTANT TRAFFIC" by tferrino, CC0    https://freesound.org/s/631479/
+  vent         "Ventilation shaft" by xxyxroad, CC0                https://freesound.org/people/xxyxroad/sounds/149486/
+  heli         "Helicopter circles three times overhead" by trgame, CC0   https://freesound.org/people/trgame/sounds/193480/
+* hum          mains hum picked up from a wire, by nicola_ariutti, CC0   https://freesound.org/people/nicola_ariutti/sounds/335365/
+
+The clips for siren, crowd, rev, works, train, heli and two of the glass takes were cut from the copies in the ESC-50 set
+collected by K. J. Piczak (https://github.com/karolpiczak/ESC-50). That set as a whole is offered for non-commercial use.
+
+
+LEFT OUT, BECAUSE NO REAL RECORDING WAS FOUND OR COULD BE CONFIRMED
+  Ringing in the ears after a blast.
+  The soft whizz of slower-than-sound bullets passing by. Faster ones do have a real recorded crack.
+  A fist-on-body hit whose page does not say how it was made. Armour hits use the hammer and steel target above instead.
