@@ -1,87 +1,90 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Hustle City Arcade — Digital Dollar Store</title>
-<meta name="description" content="The Hustle City Arcade at the Digital Dollar Store. Open the glass doors: classic Hustle City games, the poker room, and the arcade floor.">
+<meta name="description" content="Swing open the glass doors of Hustle City Arcade. Browse the cabinets, try free games or head straight to the arcade floor.">
 <link rel="canonical" href="https://digitaldollarstore.org/arcade/">
-<meta name="theme-color" content="#000000">
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:#000;color:#e8eef6;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
-.topbar{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.9rem 1.1rem;border-bottom:1px solid #263144;background:#000}
-.topbar .brand{font-weight:800;letter-spacing:.04em;color:#fff}
-.topbar .brand span{color:#7dd8ff}
-.topbar nav{display:flex;gap:1rem;font-size:.85rem}
-.topbar a{color:#7dd8ff;text-decoration:none}
-.topbar a:hover{color:#bfe9ff}
-.stage{padding:1.6rem 1rem 0;background:#000}
-.wrap{max-width:1140px;margin:0 auto}
-.facade{position:relative;border-radius:10px;overflow:hidden;aspect-ratio:3/2;background:#000;box-shadow:0 40px 90px rgba(0,0,0,.65),0 0 0 1px #263144;perspective:1600px}
-.facade img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
-.inside{position:absolute;background:#000;opacity:0;transition:opacity .35s ease .3s;left:38.50%;top:32.50%;width:23.00%;height:47.00%}
-.facade.open .inside{opacity:1}
-.panel{position:absolute;background-image:url("assets/arcade-storefront.jpg");background-repeat:no-repeat;z-index:3;transition:transform 1.15s cubic-bezier(.72,0,.24,1);top:32.50%;width:11.50%;height:47.00%;background-size:869.6% 212.8%}
-.panel.l{left:38.50%;transform-origin:left center;background-position:43.50% 61.32%}
-.panel.r{left:50.00%;transform-origin:right center;background-position:56.50% 61.32%}
-.facade.open .panel.l{transform:rotateY(-76deg)}
-.facade.open .panel.r{transform:rotateY(76deg)}
-.click{position:absolute;inset:0;z-index:5;cursor:pointer;background:none;border:none;padding:0;width:100%}
-.enter{text-align:center;padding:1.5rem 1rem .4rem}
-.enter a{display:inline-block;font-weight:800;font-size:1.12rem;color:#7dd8ff;padding:.7rem 1.2rem;border:1px solid #33435e;border-radius:10px;background:#000;text-decoration:none}
-.enter a:hover{border-color:#39c2ff;color:#bfe9ff}
-.enter p{color:#9fb0c6;margin:.95rem auto 0;max-width:56ch;line-height:1.55}
-.foot{border-top:1px solid #263144;background:#000;padding:.9rem 1.1rem;margin-top:1.6rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;font-size:.78rem;color:#c8d4e4}
-.foot a{color:#7dd8ff;text-decoration:none}
-.foot strong{color:#fff}
-@media (prefers-reduced-motion:reduce){.panel,.inside{transition:none}}
-</style>
+<meta name="theme-color" content="#03060b">
+<link rel="icon" href="../assets/favicon.ico">
+<link rel="preload" as="font" type="font/woff" crossorigin href="assets/foyer/barlow.woff">
+<link rel="stylesheet" href="assets/foyer/entry.css">
+<script src="assets/foyer/entry.js" defer></script>
 </head>
 <body>
-<header class="topbar">
-  <div class="brand">DIGITAL DOLLAR STORE <span>·</span> HUSTLE CITY ARCADE</div>
-  <nav>
-    <a href="../index.html">Store Home</a>
-    <a href="../index.html#games">Games</a>
-    <a href="inside.html">Skip the doors →</a>
+<header>
+  <a class="brand" href="../index.html" aria-label="Digital Dollar Store home">
+    <svg width="39" height="34" viewBox="0 0 42 36" aria-hidden="true">
+      <defs>
+        <linearGradient id="metal" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".43" stop-color="#74ceff"/><stop offset=".55" stop-color="#0676d1"/><stop offset="1" stop-color="#032f64"/></linearGradient>
+        <radialGradient id="ball" cx=".3" cy=".19" r=".8"><stop stop-color="#ffccc9"/><stop offset=".32" stop-color="#ff4c4c"/><stop offset=".8" stop-color="#e31329"/><stop offset="1" stop-color="#690a1b"/></radialGradient>
+      </defs>
+      <path d="M2 26 8 18H34L40 26V32L37 34H5L2 32Z" fill="#061d3b" stroke="#37c6ff" stroke-width="1.5"/>
+      <path d="M2 26H40M5 30H37" stroke="url(#metal)" stroke-width="2.4"/>
+      <path d="M8 23H22" stroke="#39cbff" stroke-width="2"/>
+      <path d="M13 22V11H17V22Z" fill="url(#metal)"/>
+      <circle cx="15" cy="8" r="7" fill="url(#ball)" stroke="#fe5662"/>
+      <ellipse cx="27" cy="22" rx="2.6" ry="1.65" fill="#ff293c"/><ellipse cx="32" cy="20.5" rx="2.3" ry="1.35" fill="#ff6474"/>
+    </svg>
+    <span>Digital Dollar Store</span>
+  </a>
+  <button id="exit" hidden><svg viewBox="0 0 24 24"><path d="M11 3H4v18h7M15 7l-5 5 5 5M10 12h12"/></svg>Entrance</button>
+  <nav aria-label="Arcade">
+    <a id="all" href="inside.html#gameGrid"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>All games</a>
+    <button id="sound" aria-label="Door sound" title="Door sound" aria-pressed="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="on" d="M16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/><path class="off" d="m16 9 6 6m0-6-6 6"/></svg>
+    </button>
   </nav>
 </header>
-<main class="stage">
-  <div class="wrap">
-    <div class="facade" id="facade">
-      <img class="bg" src="assets/arcade-storefront.jpg" alt="Hustle City Arcade storefront — glass doors with classic stand-up cabinets and pinball machines inside">
-      <div class="inside"></div>
-      <div class="panel l"></div>
-      <div class="panel r"></div>
-      <button class="click" id="clickzone" aria-label="Open the arcade doors"></button>
+<main>
+  <h1 class="sr">Hustle City Arcade</h1>
+  <div id="street" aria-hidden="true">
+    <div id="building">
+      <picture>
+        <source media="(max-aspect-ratio: 9/10)" srcset="assets/foyer/vertical.webp">
+        <img id="plate" src="assets/foyer/marquee.webp" fetchpriority="high" alt="">
+      </picture>
+      <div class="spill"></div>
     </div>
-    <div class="enter">
-      <a href="inside.html" id="enterLink">Enter the Arcade</a>
-      <p>Classic stand-up cabinets, pinball, and the Hustle City poker room — all behind the glass. Tap the doors and come in.</p>
+    <div class="bank" id="display"></div>
+    <div class="doorway" id="front">
+      <div class="glass sidelight west"></div><div class="glass sidelight east"></div>
+      <div class="jamb west"></div><div class="jamb east"></div>
+      <div class="threshold"></div>
+      <div class="door west"></div><div class="door east"></div>
     </div>
   </div>
+  <div id="outside">
+    <a id="enter" href="inside.html" aria-label="Enter Hustle City Arcade">
+      <span class="action"><span class="neon"><svg viewBox="0 0 20 22" aria-hidden="true"><path d="M2 2Q2 0 4 1L19 10Q20 11 19 12L4 21Q2 22 2 20Z"/></svg>Enter Arcade</span></span>
+    </a>
+    <footer>
+      <span><b>Our guarantee</b> &nbsp; If we can't fix it, we will refund you.</span>
+      <a href="../index.html">© J-Dawgs Industries LLC</a>
+    </footer>
+  </div>
+  <section id="floor" aria-label="Arcade floor" hidden>
+    <div class="rack" id="rack"></div>
+    <button class="turn prev" aria-label="Previous game"><svg viewBox="0 0 24 24"><path d="m15 4-8 8 8 8"/></svg></button>
+    <button class="turn next" aria-label="Next game"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button>
+    <div class="selection">
+      <div aria-live="polite" aria-atomic="true"><div class="position"></div><h2></h2></div>
+      <a class="neon" id="choose" href="inside.html#gameGrid">View game</a>
+    </div>
+  </section>
+  <audio id="latch" preload="none" src="assets/foyer/enter.mp3"></audio>
 </main>
-<footer class="foot">
-  <div><strong>Our guarantee:</strong> If we can't fix it, we will refund you.</div>
-  <div><a href="../index.html">← Back to the Digital Dollar Store</a></div>
-  <div>© J-Dawgs Industries LLC</div>
-</footer>
-<script>
-(function(){
-  var dest = "inside.html";
-  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  function go(e){
-    if(e) e.preventDefault();
-    if(reduce){ window.location.href = dest; return; }
-    var f = document.getElementById("facade");
-    if(f.classList.contains("open")) return;
-    f.classList.add("open");
-    setTimeout(function(){ window.location.href = dest; }, 1250);
-  }
-  document.getElementById("clickzone").addEventListener("click", go);
-  document.getElementById("enterLink").addEventListener("click", go);
-})();
-</script>
+<template id="leaf">
+  <div class="glass pane"></div>
+  <div class="rail top"></div><div class="rail kick"></div>
+  <div class="stile pivot"></div><div class="stile latch"></div>
+  <div class="hinge hi"></div><div class="hinge lo"></div>
+  <div class="edge"></div>
+  <div class="grip">
+    <span class="pull">Pull</span>
+    <i class="stem a"></i><i class="stem b"></i><i class="bar"></i>
+  </div>
+</template>
 </body>
 </html>
