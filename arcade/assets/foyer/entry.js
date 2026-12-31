@@ -1,34 +1,33 @@
 (() => {
 'use strict';
 // The arcade's own pages handle game access, purchases and free tests.
+// Link, name, trim, access, permanent art ID, optional shop-window render.
 const games = [
-  ["g-brick-bot-beef","Brick Bot Beef","fb3a18","Free test"],
-  ["g-hustle-city-ops-2","Hustle City Ops 2","129cff","Day pass"],
-  ["g-hustle-city-alien-ops","Alien Ops","9dfc29","Free test"],
-  ["g-gone-in-62-seconds","Hustle City Heist","ffc334","Free demo"],
-  ["g-cosmic-bowling","Cosmic Bowling","f738ff","Day pass"],
-  ["g-mini-golf","Mini Golf","85ed1b","Day pass"],
-  ["g-hc3","Hustle City 3","ff9d1a","Day pass"],
-  ["g-hustle-city-ops","Hustle City Ops","ea2942","Day pass"],
-  ["g-war-game","Politician Hunter: All-Out War","ff7209","Day pass"],
-  ["hoverboard","Hoverboard","05ddf9","Day pass"],
-  ["g-drag-racing","Drag Racing","ff3112","Day pass"],
-  ["g-skyline-rush","Skyline Rush","ff9f17","Day pass"],
-  ["g-hc-coaster","Hustle City Coaster","24a7fc","Day pass"],
-  ["g-skyrail","Skyrail Beyond the Moon","aa67ff","Day pass"],
-  ["g-hc1","Hustle City","13ed95","Day pass"],
-  ["g-hc2","Hustle City 2","ffc151","Day pass"],
-  ["g-springfield-shift","Springfield Shift · Charger Tour","954dfd","Free demo"],
-  ["g-farms","Hustle City Farms","92ea29","Day pass"],
-  ["g-xray-mirror","Phone Bones","00e5ff","Day pass"],
-  ["g-craps","Craps","ef2d22","Day pass"],
-  ["g-solitaire","Solitaire","ffcc55","Day pass"],
-  ["g-slots-classics","Casino Classics","ff9c15","Day pass"],
-  ["g-slots-skyline","Midnight Skyline","ff57d4","Day pass"],
-  ["g-slots-luxe","Poker Luxe","f4375b","Day pass"],
-  ["g-play-midas","Play Midas","ffb92b","Day pass"],
-  ["g-holdem","Hold'em","e52850","Day pass"],
-  ["g-spades","Spades","5ed0ff","Day pass"]
+  ["g-hustle-city-alien-ops","Alien Ops","9dfc29","Free test","03","alienOps"],
+  ["g-hustle-city-ops-2","Hustle City Ops 2","129cff","Day pass","02","hustleCityOps2"],
+  ["g-brick-bot-beef","Brick Bot Beef","fb3a18","Free test","01","brickBotBeef"],
+  ["g-gone-in-62-seconds","Hustle City Heist","ffc334","Free demo","04","goneIn62"],
+  ["g-cosmic-bowling","Cosmic Bowling","f738ff","Day pass","05","cosmicBowling"],
+  ["g-mini-golf","Mini Golf","85ed1b","Day pass","06","miniGolf"],
+  ["g-hc3","Hustle City 3","ff9d1a","Day pass","07"],
+  ["g-hustle-city-ops","Hustle City Ops","ea2942","Day pass","08"],
+  ["g-war-game","Politician Hunter: All-Out War","ff7209","Day pass","09"],
+  ["hoverboard","Hoverboard","05ddf9","Day pass","10"],
+  ["g-drag-racing","Drag Racing","ff3112","Day pass","11"],
+  ["g-skyline-rush","Skyline Rush","ff9f17","Day pass","12"],
+  ["g-hc-coaster","Hustle City Coaster","24a7fc","Day pass","13"],
+  ["g-skyrail","Skyrail Beyond the Moon","aa67ff","Day pass","14"],
+  ["g-springfield-shift","Springfield Shift · Charger Tour","954dfd","Free demo","17"],
+  ["g-farms","Hustle City Farms","92ea29","Day pass","18"],
+  ["g-xray-mirror","Phone Bones","00e5ff","Day pass","19"],
+  ["g-craps","Craps","ef2d22","Day pass","20"],
+  ["g-solitaire","Solitaire","ffcc55","Day pass","21"],
+  ["g-slots-classics","Casino Classics","ff9c15","Day pass","22"],
+  ["g-slots-skyline","Midnight Skyline","ff57d4","Day pass","23"],
+  ["g-slots-luxe","Poker Luxe","f4375b","Day pass","24"],
+  ["g-play-midas","Play Midas","ffb92b","Day pass","25"],
+  ["g-holdem","Hold'em","e52850","Day pass","26"],
+  ["g-spades","Spades","5ed0ff","Day pass","27"]
 ];
 const $ = selector => document.querySelector(selector);
 const main=$('main'), outside=$('#outside'), floor=$('#floor'), exit=$('#exit');
@@ -52,10 +51,10 @@ $('#all').href=destination+'#gameGrid';
 enter.href=destination;
 
 for(const door of [left,right]) door.append($('#leaf').content.cloneNode(true));
-const fronts=['brickBotBeef','hustleCityOps2','alienOps','goneIn62','cosmicBowling','miniGolf'];
+const fronts=games.filter(g=>g[5]).map(g=>g[5]);
 const units=fronts.map((id,i)=>{
   const el=document.createElement('div');
-  el.className='unit';el.style.setProperty('--stagger',(-1.3*i)+'s');
+  el.className='unit';
   el.style.zIndex=6-i;
   bank.append(el);
   return el;
@@ -95,7 +94,7 @@ function layout() {
     if(!el.firstChild){
       for(const cls of ['mirror','model']){
         const image=new Image();
-        image.alt=''; image.className=cls;image.src=assets+fronts[i]+'.webp?v=2';el.append(image);
+        image.alt=''; image.className=cls;image.src=assets+'stills/'+fronts[i]+'.webp';el.append(image);
       }
     }
     const size=height*(1-.029*row);
@@ -104,7 +103,7 @@ function layout() {
   }
   const actionY=Math.min(h-26,by+bh*(vertical?.838:.875));
   $('.action').style.top=actionY+'px';
-  if(cabs.size&&inRoom)arrange();else syncClips();
+  if(inRoom&&cabs.size)arrange();
   draw(progress);
 }
 
@@ -141,8 +140,7 @@ function settle(inside,focus) {
   floor.hidden=!inside;outside.hidden=inside;
   floor.inert=!inside;outside.inert=inside;
   $('.brand').hidden=inside;exit.hidden=!inside;
-  releaseWindows();
-  if(inside)arrange();else syncClips();
+  if(inside) arrange();
   draw(inside?1:0);
   if(focus)(inside?choose:enter).focus({preventScroll:true});
 }
@@ -152,10 +150,6 @@ function go(inside,animate=true){
   const start=progress, target=inside?1:0;
   inRoom=inside;
   if(inside) {
-    // Hold the last frame behind the doors as the camera passes the glass.
-    for(const [i,c] of players)if(c.host===units[i]){
-      c.video.pause();heldWindows.push(c.video);players.delete(i)
-    }
     floor.hidden=false;
     arrange();
   }else outside.hidden=false;
@@ -186,6 +180,7 @@ function enterArcade(e){
   if(e&&(e.metaKey||e.ctrlKey||e.altKey||e.shiftKey))return;
   if(e)e.preventDefault();
   if(inRoom||running)return;
+  chosen=0;shift=0;yaw=0;departing.clear();
   // Tapping a cabinet through the display glass walks up to that game.
   if(e?.detail){
     const hit=units.findIndex(unit=>{
@@ -196,7 +191,7 @@ function enterArcade(e){
     if(hit>=0)chosen=hit;
   }
   if(enabled&&!reduce.matches){latch.volume=.43;latch.currentTime=0;latch.play().catch(()=>{})}
-  try{history.pushState({entry:true,game:chosen},'','#floor')}catch{}
+  try{history.pushState({entry:true,gameId:games[chosen][0]},'','#floor')}catch{}
   go(true);
 }
 enter.onclick=enterArcade;
@@ -209,8 +204,11 @@ function leave(){
   }
 }
 exit.onclick=leave;
+function restoredGame(){
+  return Math.max(0,games.findIndex(g=>g[0]===history.state?.gameId));
+}
 addEventListener('popstate',()=>{
-  if(location.hash==='#floor')chosen=wrap(history.state?.game||0);
+  if(location.hash==='#floor')chosen=restoredGame();
   go(location.hash==='#floor');
 });
 
@@ -222,109 +220,36 @@ let display, frameId=0, shift=0, motionStart=0, yaw=0, widthStep=0, spacing=0;
 let size=0, visible=1;
 const departing=new Map();
 function flat(){display=null;rack.classList.remove('rendered');}
-// Silent attract loops. Only the visible bank owns decoders. The still
-// artwork stays in place until the first decoded frame has arrived.
-const animation=$('#animation');
-const players=new Map();
-const heldWindows=[];
-function releaseWindows(){
-  for(const v of heldWindows){v.removeAttribute('src');v.load();v.remove()}
-  heldWindows.length=0;
-}
-let autoplay=null, nextPaint=0;
-try{
-  const pref=localStorage.getItem('hcPreviews');
-  if(pref)autoplay=pref==='play';
-}catch{}
-const enabledClips=()=>autoplay??(!reduce.matches&&!window.navigator?.connection?.saveData);
-function showMotion(){
-  const on=enabledClips();
-  animation.title=on?'Pause previews':'Play previews';
-  animation.setAttribute('aria-label',animation.title);
-  animation.setAttribute('aria-pressed',String(on));
-}
-function stopLoop(i,player){
-  players.delete(i);
-  const v=player.video;
-  v.onplaying=v.onerror=v.onloadeddata=null;
-  v.pause();
-  v.removeAttribute('src');v.load();v.remove();
-}
-function startLoop(i,host){
-  const v=document.createElement('video');
-  v.muted=v.defaultMuted=v.loop=v.playsInline=true;
-  v.setAttribute('muted','');v.setAttribute('playsinline','');
-  v.disablePictureInPicture=true;v.tabIndex=-1;
-  v.setAttribute('aria-hidden','true');v.className='preview';
-  const clip={video:v,host,ready:false};
-  const ready=()=>{
-    if(players.get(i)!==clip||v.readyState<2)return;
-    clip.ready=true;v.classList.add('ready');
-    if(inRoom){schedule();tickLoops()}
-  };
-  v.onplaying=ready;
-  v.onloadeddata=()=>{if(!v.paused)ready()};
-  v.onerror=()=>{
-    clip.ready=false;v.classList.remove('ready');schedule();
-  };
-  players.set(i,clip);host.append(v);
-  v.src=assets+'play/'+String(i+1).padStart(2,'0')+'.mp4';
-  v.play()?.catch(()=>{});
-}
-function tickLoops(){
-  if(nextPaint||!inRoom||!display||document.hidden)return;
-  nextPaint=setTimeout(()=>{
-    nextPaint=0;
-    if(!inRoom||!display||document.hidden)return;
-    for(const clip of players.values()){
-      if(clip.ready&&!clip.video.paused){schedule();tickLoops();break}
-    }
-  },1000/15);
-}
-function syncClips(){
-  const wanted=new Map();
-  if(!enabledClips()||document.hidden||!inRoom)releaseWindows();
-  if(enabledClips()&&!document.hidden){
-    if(inRoom){
-      // Request the selected cabinet first on slow connections.
-      for(let step=0;step<=visible;step++)for(const j of step?[step,-step]:[0]){
-        const i=wrap(chosen+j),cab=cabs.get(i);
-        if(cab)wanted.set(i,cab.querySelector('.game'));
-      }
-    }else units.forEach((el,i)=>{if(!el.hidden)wanted.set(i,el)});
-  }
-  for(const [i,c] of players)if(wanted.get(i)!==c.host)stopLoop(i,c);
-  for(const [i,el] of wanted)if(!players.has(i))startLoop(i,el);
-  if(inRoom){schedule();if(players.size)tickLoops()}
-}
-function resumeClips(){
-  if(document.hidden||!enabledClips())return;
-  for(const {video} of players.values())if(video.paused&&!video.error)video.play()?.catch(()=>{});
-}
-animation.onclick=()=>{
-  autoplay=!enabledClips();
-  try{localStorage.setItem('hcPreviews',autoplay?'play':'pause')}catch{}
-  showMotion();syncClips();
-};
-showMotion();
-document.addEventListener('visibilitychange',syncClips);
-document.addEventListener('pointerdown',resumeClips,{passive:true});
-addEventListener('pagehide',()=>{releaseWindows();for(const [i,c] of players)stopLoop(i,c)});
-addEventListener('pageshow',syncClips);
-reduce.addEventListener('change',()=>{autoplay=null;showMotion();syncClips()});
-
 stage.addEventListener('webglcontextlost',e=>{e.preventDefault();flat()});
 stage.addEventListener('webglcontextrestored',()=>{display=undefined;if(inRoom)arrange()});
-function art(i){return assets+'series/'+String(i+1).padStart(2,'0')+'.webp'}
+// The marquee, screen still and lower vinyl share a single decoded image.
+const painted=new WeakSet();
+function ready(image){
+  return painted.has(image)&&image.complete&&image.naturalWidth>0&&image.naturalHeight>0;
+}
+function art(i){return assets+'stills/'+games[i][4]+'.webp'}
 function cabinet(i){
   const [id,title]=games[i],a=document.createElement('a');
   a.className='machine';a.href=destination+'#'+id;
   a.setAttribute('aria-label',title);a.draggable=false;
   const image=new Image();
   a.skin=image;
-  image.onload=()=>schedule();
+  image.fetchPriority=i===chosen?'high':'auto';
+  let attempt=0;
+  image.onerror=()=>{
+    // Retry a failed transfer once, then use the original, complete print.
+    if(attempt===0)image.src=art(i)+'?retry=1';
+    else if(attempt===1)image.src=assets+'series/'+games[i][4]+'.webp';
+    attempt++;
+  };
+  image.onload=()=>{
+    if(!image.complete||image.naturalWidth!==512||image.naturalHeight!==1024){image.onerror();return}
+    painted.add(image);
+    a.style.setProperty('--print','url("'+image.src+'")');
+    a.classList.add('painted');
+    schedule();
+  };
   image.src=art(i);
-  a.style.setProperty('--print','url("'+image.src+'")');
   a.style.setProperty('--trim','#'+games[i][2]);
   for(const cls of ['label','game','decal','shell','shine']){
     const part=document.createElement('span');part.className=cls;a.append(part);
@@ -350,7 +275,7 @@ function project(now){
   for(let j=-visible-(t<1?Math.max(0,shift):0);j<=visible+(t<1?Math.max(0,-shift):0);j++){
     const i=wrap(chosen+j);
     const image=cabs.get(i)?.skin||departing.get(i);
-    if(!image?.naturalWidth){
+    if(!ready(image)){
       if(j===0)rack.classList.remove('rendered');
       continue;
     }
@@ -361,11 +286,9 @@ function project(now){
     const scale=1/(1+.239*k);
     const angle=(.158+.185*yaw)*(1-f)-s*f*(.298+Math.atan(Math.abs(x)/4.8))+.07*slide;
     const rgb=games[i][2].match(/../g).map(v=>parseInt(v,16)/255);
-    const clip=players.get(i);
-    const movie=clip?.ready&&clip.video.readyState>=2?clip.video:null;
-    items.push({image,movie,x,scale,yaw:angle,light:1-.235*f-.166*clamp(k-1),rgb});
+    items.push({image,x,scale,yaw:angle,light:1-.235*f-.166*clamp(k-1),rgb});
   }
-  if(cabs.get(chosen)?.skin.naturalWidth){
+  if(ready(cabs.get(chosen)?.skin)){
     try{
       const ok=display(items,width,height,size,0,yaw);
       rack.classList.toggle('rendered',ok);
@@ -390,6 +313,7 @@ function arrange(){
   spacing=2*widthStep/size;
   visible=view.w/size>1.54?2:1;
   const alive=new Set();
+  if(!cabs.has(chosen))cabinet(chosen);
   for(let j=-visible;j<=visible;j++){
     const i=wrap(chosen+j), side=Math.sign(j),level=Math.abs(j);
     const a=cabs.get(i)||cabinet(i);alive.add(i);
@@ -403,17 +327,17 @@ function arrange(){
     a.style.filter='brightness('+[1,.77,.60][level]+')';
   }
   for(const [i,a] of cabs) if(!alive.has(i)){a.remove();cabs.delete(i)}
-  syncClips();
+  schedule();
 }
 function select(i){
-  const next=wrap(i),delta=wrap(next-chosen+13)-13;
+  const next=wrap(i),half=Math.floor(games.length/2),delta=wrap(next-chosen+half)-half;
   if(!delta)return;
   departing.clear();
   if(display&&!reduce.matches)for(const [index,a] of cabs)departing.set(index,a.skin);
   shift=delta;
   motionStart=performance.now();yaw=0;
   chosen=next;arrange();
-  if(location.hash==='#floor')try{history.replaceState({...history.state,game:chosen},'')}catch{}
+  if(location.hash==='#floor')try{history.replaceState({...history.state,gameId:games[chosen][0]},'')}catch{}
 }
 floor.addEventListener('pointermove',e=>{
   if(reduce.matches||running)return;
@@ -454,11 +378,10 @@ main.addEventListener('pointermove',e=>{
   if(inRoom||running||reduce.matches||e.pointerType!=='mouse')return;
   front.style.setProperty('--glint',(e.clientX/view.w-.5)*view.aperture*.18+'px');
 });
-if(location.hash==='#floor')inRoom=true;
 layout();
 new ResizeObserver(layout).observe(main);
 portrait.addEventListener('change',layout);
 if(location.hash==='#floor'){
-  chosen=wrap(history.state?.game||0);go(true,false);
+  chosen=restoredGame();go(true,false);
 }
 })();

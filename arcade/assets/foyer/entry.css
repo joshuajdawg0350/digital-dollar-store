@@ -44,8 +44,6 @@ main{height:calc(100svh - var(--header));height:calc(100dvh - var(--header));min
 .unit img{height:100%;width:100%;display:block;position:relative}
 .unit .model{filter:brightness(1.14) contrast(1.05)}
 .unit:before{content:'';position:absolute;inset:89% -9% -5%;background:radial-gradient(ellipse closest-side,#000 48%,#020408c7 75%,transparent)}
-.unit:after{content:'';position:absolute;inset:19% 12% 54% 17%;background:linear-gradient(175deg,transparent 20%,#5ae5ff22 50%,transparent 65%);background-size:100% 200%;mix-blend-mode:screen;animation:screen 6s ease-in-out infinite;animation-delay:var(--stagger)}
-@keyframes screen{0%,75%{background-position:0 220%}100%{background-position:0 -70%}}
 .unit .mirror{position:absolute;top:100%;left:0;transform:scaleY(-1);filter:blur(2px);opacity:.43}
 .doorway{perspective:calc(295 * var(--u));perspective-origin:50% var(--horizon);transform-style:preserve-3d}
 .door,.sidelight,.jamb,.threshold,.door *{position:absolute}
@@ -137,6 +135,7 @@ footer b{color:#eef5ff}footer a{pointer-events:auto}
 #floor{background:linear-gradient(to top,#020407 2%,#02050bed 13%,transparent 40%),radial-gradient(ellipse at 50% 45%,#02133515,#0104179c 80%);touch-action:pan-y pinch-zoom;user-select:none}
 .rack{perspective:1400px;pointer-events:none;top:2%;bottom:24%;display:flex;align-items:center;justify-content:center}
 .machine{position:absolute;aspect-ratio:500/880;height:min(98%,104vw);display:block;pointer-events:auto;transition:transform .43s cubic-bezier(.2,.7,.22,1),opacity .35s,filter .35s;transform-origin:50% 72%;will-change:transform}
+.machine:not(.painted){visibility:hidden;pointer-events:none}
 .machine>*{position:absolute;display:block}
 .machine:before,.machine:after{content:'';position:absolute;inset:92% -11% -4%;background:radial-gradient(ellipse closest-side,#000 45%,transparent 100%)}
 .machine:after{inset:20% 19% 40%;background:linear-gradient(105deg,transparent 10%,#cff8ff1c 38%,transparent 39%);pointer-events:none}
@@ -175,31 +174,3 @@ h2{margin:.1em 0 .38em;font:700 clamp(1.6rem,4.7svh,3.375rem)/1 Barlow,'Arial Na
   .position{font-size:.82rem}h2{font-size:1.3rem;margin-bottom:0}
   #choose{vertical-align:middle;margin-left:20px;font-size:1rem;padding:.6em 1.2em}
 }
-
-/* The display-window video fits inside the photographed bezel on each side.
-   Mask both ball tops so they still stand proud of the screen. */
-.preview{display:block;pointer-events:none;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .28s;background:transparent}
-.preview.ready{opacity:1}
-.unit .preview{
-  --red:17.5%;--blue:70.7%;
-  top:18.5%;left:21.8%;width:64.2%;height:23.9%;inset-inline-end:auto;bottom:auto;
-  transform:skewX(2.2deg);transform-origin:top left;
-  clip-path:polygon(0 0,97% 2%,100% 98%,1% 100%);
-  filter:brightness(1.13) saturate(1.17);
-  mask-image:radial-gradient(ellipse 6% 9.3% at var(--red) 92%,transparent 86%,black 103%),radial-gradient(ellipse 6% 9.3% at var(--blue) 92%,transparent 86%,black 103%);
-  mask-composite:intersect;
-}
-.unit:nth-child(even) .preview{
-  --red:6.3%;--blue:57.8%;
-  left:14%;transform-origin:top right;transform:skewX(-2.2deg);
-  clip-path:polygon(3% 2%,100% 0,99% 100%,0 98%);
-}
-.unit .preview.ready{opacity:.96}
-.machine .game{overflow:hidden}
-.machine .game .preview{filter:brightness(1.08) saturate(1.06)}
-#animation{width:42px;justify-content:center;margin-right:-12px}
-#animation svg{width:1.26em;height:1.26em;fill:currentColor;stroke:none}
-#animation[aria-pressed=true] .resume,#animation[aria-pressed=false] .pause{display:none}
-@media(max-width:490px){nav{gap:5px}#animation{margin-right:-5px}#sound:before{display:none}.brand{letter-spacing:.025em;font-size:.95rem}}
-@media(max-width:396px){.brand span{max-width:8ch}.brand svg{width:26px}.brand{gap:5px}#animation{width:38px}#all{font-size:.9rem}}
-@media(max-width:340px){#all svg{display:none}#exit{gap:4px;font-size:.83rem}}

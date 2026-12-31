@@ -2,9 +2,7 @@
    +Y is up, +Z faces the aisle. Only the graphic inserts change per cabinet. */
 window.makeArcadeRenderer=function(canvas){
  'use strict';
- // Hold the cabinet color and depth between film frames so we can redraw
- // only the curved screens, keeping the controls in front of the glass.
- const gl=canvas.getContext('webgl',{antialias:true,alpha:true,premultipliedAlpha:true,preserveDrawingBuffer:true,powerPreference:'low-power'});
+ const gl=canvas.getContext('webgl',{antialias:true,alpha:true,premultipliedAlpha:true,preserveDrawingBuffer:false,powerPreference:'low-power'});
  if(!gl)return null;
  const data=[],indices=[];
  const BODY=0, STEEL=1, CHROME=2, TINT=3, STRIP=4, RUBBER=5,
@@ -127,9 +125,7 @@ window.makeArcadeRenderer=function(canvas){
  graphic(BODY,.862,1.072,1.697,-.02,-.154);
  graphic(STEEL,.824,1.137,1.67,-.027,-.139);
  graphic(RUBBER,.813,1.142,1.665,-.024,-.136);
- const firstCRT=indices.length;
  graphic(CRT,.798,1.154,1.652,-.022,-.128,.029);
- const countCRT=indices.length-firstCRT;
  for(const s of [-1,1])for(let i=0;i<11;i++)box(s*(.243+i*.014),1.107,-.014,.008,.028,.008,RUBBER);
  for(let i=-3;i<=3;i++)box(i*.016,1.106,-.015,.009,.009,.009,i===0?LIGHT:STRIP);
  // Overhanging control deck and its shadow line.
@@ -185,8 +181,6 @@ window.makeArcadeRenderer=function(canvas){
  const fs=`
  precision highp float;
  uniform sampler2D atlas;
- uniform sampler2D scene;
- uniform bool playing;
  uniform vec3 accent;
  uniform vec4 pose;
  uniform vec4 lens;
@@ -251,7 +245,7 @@ window.makeArcadeRenderer=function(canvas){
      vec2 q=clamp(uv+glass*(xy+vec2(eye.x,-eye.y)),.001,.999);
      float bevel=insetEdge(uv);
      if(m==7.){
-       c=playing?texture2D(scene,q).rgb:paint(q,.125,.3125);
+       c=paint(q,.125,.3125);
        c=pow(c,vec3(.915))*(.987+.013*sin(q.y*915.));
        c*=.59+.41*smoothstep(.0,.047,bevel);
        c+=vec3(.027,.041,.06)*bar(uv.x+uv.y*.52,.46+lens.w*.073,.13);
@@ -322,31 +316,6 @@ window.makeArcadeRenderer=function(canvas){
  const loc=name=>gl.getUniformLocation(program,name);
  const pose=loc('pose'),accent=loc('accent'),lens=loc('lens'),mirror=loc('mirror');
  const cache=new Map();
- const playing=loc('playing');
- gl.uniform1i(loc('scene'),1);
- gl.uniform1i(loc('atlas'),0);
- const frames=new Map();
- let poseKey='';
- function movie(v){
-   let frame=frames.get(v);
-   if(!frame){
-     frame={texture:gl.createTexture(),time:-1};
-     frames.set(v,frame);
-   }
-   gl.activeTexture(gl.TEXTURE1);
-   gl.bindTexture(gl.TEXTURE_2D,frame.texture);
-   if(frame.time<0){
-     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
-     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
-     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-   }
-   if(frame.time!==v.currentTime){
-     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,v);
-     frame.time=v.currentTime;
-   }
-   gl.activeTexture(gl.TEXTURE0);
- }
  const aniso=gl.getExtension('EXT_texture_filter_anisotropic');
  const filtering=aniso?Math.min(4,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)):1;
  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
@@ -354,12 +323,19 @@ window.makeArcadeRenderer=function(canvas){
  gl.clearColor(0,0,0,0);
  function texture(image){
    if(!cache.has(image.src)){
+     if(!image.complete || !image.naturalWidth || !image.naturalHeight)throw Error('Incomplete cabinet artwork');
      const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
      if(aniso)gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,filtering);
-     gl.generateMipmap(gl.TEXTURE_2D);cache.set(image.src,t);
+     gl.generateMipmap(gl.TEXTURE_2D);
+     // A failed upload must never become a permanent black texture.
+     if(gl.getError()!==gl.NO_ERROR){
+       gl.deleteTexture(t);
+       throw Error('Cabinet artwork upload failed');
+     }
+     cache.set(image.src,t);
    }
    const t=cache.get(image.src);cache.delete(image.src);cache.set(image.src,t);
    if(cache.size>9){const key=cache.keys().next().value;gl.deleteTexture(cache.get(key));cache.delete(key)}
@@ -369,31 +345,17 @@ window.makeArcadeRenderer=function(canvas){
    if(gl.isContextLost()||!w||!h)return false;
    const scale=Math.min(window.devicePixelRatio||1,2.25,Math.sqrt(1650000/(w*h)));
    const ww=Math.round(w*scale),hh=Math.round(h*scale);
-   if(canvas.width!==ww||canvas.height!==hh){canvas.width=ww;canvas.height=hh;gl.viewport(0,0,ww,hh);poseKey=''}
-   const key=[size,w,h,off,tilt,...items.map(m=>[m.image.src,m.x,m.scale,m.yaw,m.light,!!m.movie].join('/'))].join('|');
-   const full=key!==poseKey;
-   poseKey=key;
-   if(full)gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-   for(const [v,frame] of frames)if(!items.some(m=>m.movie===v)){
-     gl.deleteTexture(frame.texture);frames.delete(v);
-   }
+   if(canvas.width!==ww||canvas.height!==hh){canvas.width=ww;canvas.height=hh;gl.viewport(0,0,ww,hh)}
+   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
    gl.uniform4f(lens,size/w,size/h,off,tilt);
-   for(const pass of full?[-1,1]:[1]){
+   for(const pass of [-1,1]){
      gl.uniform1f(mirror,pass);
-     if(full&&pass===1)gl.clear(gl.DEPTH_BUFFER_BIT);
+     if(pass===1)gl.clear(gl.DEPTH_BUFFER_BIT);
      for(const model of items){
-       if(!full&&!model.movie)continue;
-       const base=texture(model.image);
-       gl.bindTexture(gl.TEXTURE_2D,base);
-       if(model.movie&&pass===1){
-         movie(model.movie);gl.uniform1i(playing,1);
-       }else{
-         gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,base);
-         gl.activeTexture(gl.TEXTURE0);gl.uniform1i(playing,0);
-       }
+       gl.bindTexture(gl.TEXTURE_2D,texture(model.image));
        gl.uniform4f(pose,model.x,model.yaw,model.scale,model.light);
        gl.uniform3fv(accent,model.rgb);
-       gl.drawElements(gl.TRIANGLES,full?indices.length:countCRT,gl.UNSIGNED_SHORT,full?0:firstCRT*2);
+       gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0);
      }
    }
    return true;
