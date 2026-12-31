@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hustle City Alien Ops</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="description" content="Free test game, still in progress. Same crew, different world: a five-player squad shooter against the aliens that came down on Hustle City. Play solo or drop in with friends.">
+<meta name="application-name" content="Hustle City Alien Ops">
+<meta property="og:title" content="Hustle City Alien Ops (test game)">
+<meta property="og:description" content="Same crew, different world. Free test game, still in progress.">
+<meta property="og:image" content="https://digitaldollarstore.org/assets/arcade-cover-hustle-city-alien-ops.webp">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" sizes="192x192" href="../icons/arcade-192.png">
+<link rel="license" href="snd/CREDITS.txt" title="Sound credits">
+<meta name="theme-color" content="#0a0c0b">
+<style>
+html,body{margin:0;height:100%;background:#0a0c0b;color:#eef1ea;overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;font-family:'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#glass{touch-action:none}
+noscript{position:fixed;inset:20px;font-size:18px}
+#family{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:rgba(8,10,9,.86);overflow:auto;touch-action:auto;padding:12px}
+#family[hidden]{display:none}
+#family section{width:min(520px,100%);box-sizing:border-box;margin:auto}
+#family h2{margin:0 0 .5em;font:800 26px 'Arial Narrow','Roboto Condensed','Segoe UI',Roboto,Arial,sans-serif}
+#family .who,#family .row{display:flex;gap:8px;flex-wrap:wrap}
+#family .who button{flex:1 1 76px;padding:0 4px;border-bottom:4px solid}
+#family button{flex:1;min-height:44px;font:700 15px 'Segoe UI',Roboto,Arial,sans-serif;color:#eef1ea;background:rgba(20,25,23,.95);border:1px solid rgba(214,226,206,.3);cursor:pointer}
+#family button[aria-pressed=true]{background:rgba(255,255,255,.2)}
+#family button.hot{background:#c6ff4a;color:#10140c}
+#family button:focus-visible,#family input:focus-visible{outline:3px solid #eef1ea;outline-offset:2px}
+#family label{display:block;margin:12px 0 5px;font-weight:600}
+#family input{width:100%;box-sizing:border-box;height:46px;padding:0 12px;font-size:18px;color:#eef1ea;background:#101412;border:1px solid rgba(214,226,206,.4);border-radius:0;-webkit-user-select:text;user-select:text}
+#family p{margin:9px 0;font-size:14px;line-height:1.4;color:rgba(226,232,222,.75)}
+#family .say{min-height:1.4em;color:#ff9a72;font-weight:600}
+#family.busy button{opacity:.5}
+</style>
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+<canvas id="glass" role="application" aria-label="Hustle City Alien Ops, a first person shooter. Plays with touch, a mouse and keys, or an Xbox controller." tabindex="0"></canvas>
+<noscript>Hustle City Alien Ops needs JavaScript to run.</noscript>
+<script src="core.js?v=1"></script>
+<script src="render.js?v=1"></script>
+<script src="anim.js?v=1"></script>
+<script src="phys.js?v=1"></script>
+<script src="sound.js?v=1"></script>
+<script src="fx.js?v=1"></script>
+<script src="beasts.js?v=1"></script>
+<script src="game.js?v=1"></script>
+<script src="meet.js?v=1"></script>
+<script src="net.js?v=1"></script>
+<script src="family.js?v=1"></script>
+<script src="ui.js?v=1"></script>
+<script src="main.js?v=1"></script>
+<script src="boot.js?v=1"></script>
+</body>
+</html>
