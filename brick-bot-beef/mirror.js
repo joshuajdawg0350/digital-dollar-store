@@ -100,7 +100,7 @@ window.deckMirror=function(s,c,battle){
   const rgba=image.data;
   rgba.fill(0);depth.fill(Infinity);
   count=0;
-  for(let j=0;j<2;j++)rig(s.bots[j],battle.bots[j].hp);
+  for(let j=0;j<2;j++)if(s.bots[j].root.visible)rig(s.bots[j],battle.bots[j].hp);
   const clip=worldToClip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).elements;
   // Reconstruct camera rays with the actual framing offsets and zoom.
   const basis=matrix.copy(camera.projectionMatrix).invert().premultiply(camera.matrixWorld).elements;

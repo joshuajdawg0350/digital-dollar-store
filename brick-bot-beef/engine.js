@@ -482,13 +482,14 @@ class Battle{
    const v=max(0,2*(g.release-b.ground-offset)/(.21*g.lift));
    const impact=Math.hypot(v,15+6.2*A),energy=.5*(.54+.46*fraction(b.hp))*impact**2;
    const ground=b.ground,dmg=b.hp;
-   // Retain the last contact pose as the throw releases the fighters.
-   this.contact={age:0,a,b,A:a.size,B:b.size,cy:g.cy,style,x:b.x,ground};
-   b.hp=0;b.stun=b.stagger=b.flinch=.49;b.flash=.18;b.roll=roll%(2*PI);
-   b.y=ground;b.vy=min(7.6,impact*.22)*Math.sqrt(S);b.kick=d*min(14,impact*.39)*S;b.combo=b.chain=0;
+   // All ten finales share this one contact, after the last cue and fall.
+   // Capture the pose before the impact can move or collapse the deck.
+   this.contact={age:0,a,b,A:a.size,B:b.size,cy:g.cy,style,x:b.x,ground,z:g.z,yaw,roll};
+   b.hp=0;b.stun=b.stagger=b.flinch=.49;b.flash=b.roll=0;
+   b.y=ground;b.vy=b.kick=b.combo=b.chain=0;
    a.hits++;a.combo++;a.stun=.18;a.squash=.22;a.kick=-d*impact*.054*S;a.y=a.ground;
    const reaction=this.shock(b.x,energy);
-   this.emit('hit',b,{move:'grab',kind:'finish',style,dmg,combo:a.combo,big:true,ko:true,energy,impact,ground,reaction});
+   this.emit('hit',b,{move:'grab',kind:'finish',style,dmg,combo:a.combo,big:true,ko:true,energy,impact,ground,reaction,contact:this.contact});
    this.pulse(b,'finish',1.4,b.x,d);
    this.throw=null;this.over=true;this.winner=a.side;this.emit('ko',b)
  }
@@ -642,6 +643,8 @@ class Battle{
    const w=this.bots[this.winner],b=this.bots[1-this.winner];
    const edge=7.75*(this.terrain.scale||1);
    for(let a of this.bots){
+     // Only loose bricks land after the breakup. No second, invisible body hit.
+     if(!a.hp)continue;
      a.size+=(sizeAt(a.hp)-a.size)*(1-Math.exp(-10*dt));
      a.stun=Math.max(0,a.stun-dt);a.flash=Math.max(0,a.flash-dt);a.shimmer=0;
      a.x=clamp(a.x+a.kick*dt,-edge,edge);a.kick*=Math.exp(-dt*6);

@@ -134,7 +134,7 @@ function impactLens(stage,g,falling){
  const {a,b,style}=g,cam=stage.camera;
  const smooth=(t,l,h)=>{const v=clamp((t-l)/(h-l));return v*v*(3-2*v)};
  const age=falling?0:g.age;
- const t=falling?smooth(g.k,.79,.918):1-smooth(age,.135,.53);
+ const t=falling?smooth(g.k,.79,.918):1-smooth(age,.175,.62);
  if(t<.0001)return;
  const A=falling?a.size:g.A,B=falling?b.size:g.B,d=a.dir;
  const land=falling?smooth(g.k,.907,1):1;
@@ -142,10 +142,11 @@ function impactLens(stage,g,falling){
  const flat=style==='bridge'||style==='freight';
  const lens=max(7.75*B,1.43*A+2.05*B,(flat?7.18:7.02)*B/cam.aspect,1.25*A/cam.aspect);
  const targetH=lens*(1+.18*drift+.073*punch);
- const x=falling?b.x:linear(g.x,b.x,.79);
- const y=falling?g.cy:linear(g.cy,b.y+2.5*b.size,flat?smooth(age,.02,.125):clamp(age*18));
- const z=falling?g.z:0;
- const center=new V(x-d*.042*targetH,max(y-.025*targetH*land,b.ground+.274*targetH),z);
+ // Track the center of the rising spray, then let the lens return to the victor.
+ const x=falling?b.x:g.x,z=g.z;
+ const ground=falling?b.ground:g.ground;
+ const loft=falling?0:min(.27*targetH,max(0,age*(4.1*Math.sqrt(B/.24)-10*age)));
+ const center=new V(x-d*.042*targetH,max(g.cy-.025*targetH*land,ground+.274*targetH)+loft,z);
  const hint=angles[style],yaw=d*(.31+.46*hint[2]+.19*drift);
  const tilt=.255+.34*hint[3]+(flat?.16:0)+.093*land+.09*drift;
  const distance=max(4.45,1.91*targetH);
@@ -402,7 +403,7 @@ class Stage {
    this.crumbs=new T.InstancedMesh(brickGeometry(),new T.MeshPhongMaterial({shininess:35,specular:0x4b5163}),230);
    this.crumbs.instanceMatrix.setUsage(T.DynamicDrawUsage);this.crumbs.frustumCulled=false;
    this.scene.add(this.crumbs);this.tmp=new T.Object3D();
-   this.ejected=[];this.time=0;this.camX=0;this.camH=8.48;this.camY=2.5;this.camSpin=0;this.clear()
+   this.ejected=[];this.fragments=[];this.time=0;this.camX=0;this.camH=8.48;this.camY=2.5;this.camSpin=0;this.clear()
  }
  software(){
    if(!this.r)return;
@@ -426,8 +427,13 @@ class Stage {
  clear(){
    this.lensFit=1;this.shiftX=this.shiftY=this.favor=0;this.arrival=null;this.waves=[];this.dents=[];this.sockets=new Set();this.impactNo=0;
    this.crumbs.count=0;this.finalCue=null;
-   for(const m of this.bots)for(const p of m.parts){p.battleRank=p.rank;p.mesh.visible=true}
+   for(const m of this.bots){
+     m.root.visible=true;
+     for(const p of m.parts){p.battleRank=p.rank;p.mesh.visible=true}
+   }
    for(const p of this.ejected)this.scene.remove(p.mesh);
+   for(const p of this.fragments)this.scene.remove(p.mesh);
+   this.fragments.length=0;
    this.ejected=[];this.impact=0;this.breaks=[];this.parts=[];this.pops=[];this.combo=[];this.cross=null;this.call=null;this.camSpin=0;this.spring=0;this.vSpring=0;this.sweep=0;this.traces=[[],[]];this.blend=0;this.skyTime=-1;this.establish=0}
  resize(quality){
    let w=innerWidth,h=innerHeight;this.asp=w/h;
@@ -468,6 +474,7 @@ class Stage {
    for(let i=0;i<2;i++){
     if(this.bots[i])this.scene.remove(this.bots[i].root);
     const k=ids[i],m=this.models[i][k]||(this.models[i][k]=buildBot(k));
+    m.root.visible=true;
     for(const p of m.parts){p.battleRank=p.rank;p.mesh.visible=true}
     if(this.r)m.root.traverse(n=>{if(n.isMesh)n.receiveShadow=n.castShadow=true});
     this.bots[i]=m;this.scene.add(m.root)
@@ -488,12 +495,23 @@ class Stage {
      y=clamp(fist.y,b.y+1.44*s,b.y+4.37*s);
      x=clamp(fist.x,b.x-1.42*s,b.x+1.42*s)
    }
-   const colors=this.bots[b.side].colors;
+   const final=ko&&info.kind==='finish'&&b.hp===0;
    const pow=grab?Math.min(2.55,impact*.078):ko?2:move==='burst'?1.64:big?1.15:.75;
    // Shed the actual armor plates in world space before starting the next pose.
    const model=this.bots[b.side];
    // A fresh lobby selection can reach the armor preview before its first pose.
    const prior=b.hp+info.dmg;
+   if(final){
+     if(!model.root.visible)return;
+     // The simulation may cross the instant of contact between two display
+     // frames. Reconstruct the last intact pose at the exact point of impact.
+     const hit=info.contact;
+     if(hit){
+       const body={...b,hp:prior,x:hit.x,y:max(hit.ground,hit.cy-2.5*s),ground:hit.ground,
+         grounded:false,stun:0,flinch:0,roll:0};
+       pose(model,body,hit.a,this.time,false,{...hit,b:body,kind:'finish',k:1},false,false,null);
+     }
+   }
    for(const p of model.parts)if((p.battleRank??p.rank)>prior)p.mesh.visible=false;
    const visible=model.parts.filter(p=>p.mesh.visible);
    const count=Math.max(0,visible.length-b.hp);
@@ -519,22 +537,53 @@ class Stage {
    const pool=model.loosePool||(model.loosePool=[]);
    const mat=pool[wear]||(pool[wear]=model.looseMaterial());
    mat.userData.wear=wear/8;mat.userData.bodyScale=s;mat.userData.floorY=b.ground||0;
-   for(const {p:part,pos} of lost){
-     const m=part.mesh,center=m.geometry.boundingSphere.center;m.visible=false;
-     const group=new T.Group(),piece=new T.Mesh(m.geometry,mat);
+   // A part is the same geometry in the workshop, on the bot and in flight.
+   // Recenter its vertices around its own spin axis without editing shared buffers.
+   const eject=(part,pos,frameIndex)=>{
+     const frame=frameIndex!==undefined,geom=part.geom;
+     const source=frame?part.parent:part.mesh;
+     if(!frame)source.visible=false;
+     const group=new T.Group(),piece=new T.Mesh(geom,mat);
      piece.castShadow=piece.receiveShadow=true;
-     piece.position.copy(center).negate();group.add(piece);group.position.copy(pos);
-     m.getWorldQuaternion(group.quaternion);m.getWorldScale(group.scale);this.scene.add(group);
-     if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();
-     const half=m.geometry.boundingBox.getSize(new V()).multiplyScalar(.5);
+     piece.position.copy(part.center).negate();group.add(piece);
+     source.matrixWorld.decompose(group.position,group.quaternion,group.scale);
+     group.position.copy(pos);this.scene.add(group);
+     if(!geom.boundingBox)geom.computeBoundingBox();
+     const half=geom.boundingBox.getSize(new V()).multiplyScalar(.5);
      const mass=clamp(.64/Math.max(.28,Math.cbrt(part.c.volume)),.79,1.21);
-     const energy=pow*mass*Math.sqrt(s/1.34),twist=info.kind==='spin'?dir*1.32:0;
      const radial=clamp((pos.x-b.x)/s,-1.86,1.86);
-     const vx=(radial*3.58+(rnd()-.5)*2.12+(grab?twist:-dir*2.36))*energy;
-     const vy=(3.3+rnd()*3.04)*energy;
-     const vz=clamp((pos.z/s*1.16+(rnd()-.5)*2.76-radial*twist)*energy,-5.3,4.2);
-     this.ejected.push({mesh:group,scale:group.scale.clone(),half,h:half.y*group.scale.y,
-       owner:b.side,brick:part.rank,vx,vy,vz,spin:(4+rnd()*7)*mass,life:this.inMenu?.63+rnd()*.18:3.5+rnd(),s});
+     let vx,vy,vz,spin;
+     if(final){
+       // Redirect the slam into an outward cone. Preserve the side of origin,
+       // give high pieces more lift, and let the heaviest bricks travel less.
+       const h=clamp((pos.y-info.ground)/(4.9*s)),dz=pos.z/s;
+       const theta=Math.atan2(dz,radial)+(rnd()-.5)*1.27;
+       const launch=mass*Math.sqrt(s/.24)*clamp(.75+impact*.009,.9,1.23);
+       const speed=(2.65+rnd()*3.05+.63*Math.hypot(radial,dz))*launch;
+       const twist=info.style==='orbit'||info.style==='wheel'||info.style==='whip'?-dir*.56:0;
+       vx=cos(theta+twist)*speed-dir*.35*launch;
+       vz=sin(theta+twist)*speed*.77;
+       vy=(1.63+3.4*h+rnd()*3.08)*launch;
+       spin=(rnd()<.5?-1:1)*(7+rnd()*16)*mass;
+     }else{
+       const energy=pow*mass*Math.sqrt(s/1.34),twist=info.kind==='spin'?dir*1.32:0;
+       vx=(radial*3.58+(rnd()-.5)*2.12+(grab?twist:-dir*2.36))*energy;
+       vy=(3.3+rnd()*3.04)*energy;
+       vz=clamp((pos.z/s*1.16+(rnd()-.5)*2.76-radial*twist)*energy,-5.3,4.2);
+       spin=(4+rnd()*7)*mass;
+     }
+     const debris=frame?this.fragments:this.ejected;
+     debris.push({mesh:group,scale:group.scale.clone(),half,h:half.y*group.scale.y,
+       owner:b.side,brick:part.rank,frameIndex,vx,vy,vz,spin,life:this.inMenu?.63+rnd()*.18:3.5+rnd(),s});
+   };
+   for(const {p,pos} of lost)eject(p,pos);
+   if(final){
+     // At one remaining armor brick the entire internal frame still exists.
+     // Release each of its keyed pieces once, excluding all previously lost armor.
+     let i=0;
+     for(const part of model.pieces)if(!part.batch.health)
+       eject(part,part.center.clone().applyMatrix4(part.parent.matrixWorld),i++);
+     model.root.visible=false;
    }
    if(this.inMenu){this.impact=0;return}
    if(info.reaction){
@@ -582,7 +631,7 @@ class Stage {
        p.vz+=.32*(z<0?-1:1);p.spin+=p.vy*1.37
      }
    };
-   this.ejected=this.ejected.filter(p=>{
+   const stepBrick=p=>{
      const o=p.mesh,v=o.position;
      p.life-=dt;
      if(p.life<0||v.y< -5||abs(v.z)>5.3||abs(v.x)>13){this.scene.remove(o);return false}
@@ -603,7 +652,9 @@ class Stage {
      }
      o.updateMatrixWorld(true);
      return true
-   });
+   };
+   this.ejected=this.ejected.filter(stepBrick);
+   if(this.fragments.length)this.fragments=this.fragments.filter(stepBrick);
    this.parts=this.parts.filter(p=>(p.life-=dt)>0&&abs(p.x)<16&&abs(p.z)<6&&p.y> -5);
    for(let p of this.parts){
     const r=p.size;
@@ -719,20 +770,11 @@ class Stage {
    if(this.director)this.director(this,camera,fight);
    for(let i=0;i<2;i++){
      let p=fight.bots[i],bot=this.bots[i],sh=this.shadows[i];
+     if(done&&!p.hp){bot.root.visible=false;sh.visible=false;continue}
      // On narrow pick screens Rift folds the wing tips up. The intro
      // interpolates both hinge rotations back to their full fighting span.
      for(const {hinge,s} of bot.hinges)hinge.rotation.z=menu?s*.68*clamp((1.96-side)/.56):0;
      pose(bot,p,fight.bots[1-i],tm,menu,g,phase==='result'&&i===fight.winner,done,fight.terrain);
-     // A sideways landing carries a lower center of mass. Keep the
-     // rendered body on that contact point until the bounce lifts it.
-     if(done&&fight.contact?.b===p&&fight.contact.age<.125){
-       const hit=fight.contact;
-       if(hit.style==='bridge'||hit.style==='freight'){
-         const r=clamp(hit.age/.125);
-         bot.root.position.y-=1.24*hit.B*(1-r*r*(3-2*r));
-         bot.root.updateMatrixWorld(true)
-       }
-     }
      if(entrance&&raw<1){
        for(let [n,pos,q,scale] of entrance.start[i]){
          n.position.lerp(pos,1-docked);
@@ -776,6 +818,7 @@ class Stage {
    }else{
      const bg=this.bg,extras=this.shards.slice(0,this.parts.length);
      for(let e of this.ejected)extras.push(e.mesh);
+     for(let e of this.fragments)extras.push(e.mesh);
      cpuStadium(this,bg,fight,tm);
      if(!menu){window.terrainFX?.(this,bg,fight,dt,reduced);window.deckScars?.(this,bg,fight,reduced)}
      this.robotDepth=cpuDraw(this.off,this.bots,camera,this.zone,this.ultra||this.high||menu,extras);
@@ -800,6 +843,7 @@ class Stage {
      return
    }
    for(const b of battle.bots){
+     if(!b.hp)continue;
      this.powerLight?.(this.bots[b.side],b.id,b.size);
      // A small colored chevron keeps a pocket fighter easy to track at speed.
      if(b.size<.425&&b.hp>0&&5*b.size*u<.32*h&&!battle.throw&&!battle.over){
@@ -819,15 +863,6 @@ class Stage {
      if(b.move?.type==='burst'){
        const target=battle.bots[1-b.side],coords=this.project(target.x,target.y+2.71*target.size);
        window.superFX?.(c,b.id,b.move.t/b.move.total,x,y,...coords,fxUnit,b.dir,w,h,tm,this.project(b.x,b.ground)[1])
-     }
-     if(!b.hp&&b.flash>.004){
-       const [cx,cy]=this.project(b.x,b.y+3.1*b.size);
-       c.save();c.globalCompositeOperation='lighter';c.globalAlpha=clamp(8*b.flash);
-       for(let j=0;j<8;j++){
-         const a=j*2.4+tm*5.5,l=r*(.9+j*.18);
-         c.strokeStyle=j%2?'#ff9635':'#f8ffff';c.lineWidth=.074*r;
-         c.beginPath();c.moveTo(cx,cy);c.lineTo(cx+cos(a)*l,cy+sin(a)*l);c.stroke()
-       }c.restore()
      }
    }
    impactFX(this,c,battle,dt,reduced);

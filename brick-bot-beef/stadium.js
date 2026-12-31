@@ -134,6 +134,7 @@ window.grounding=function(s,c,battle){
    casts.push({x:x+kx*y,z:z+kz*y,r:radius,a:opacity,sole})
  }
  for(const rig of s.bots){
+   if(!rig.root.visible)continue;
    cast(rig.body,0,0,1.24,.19);
    cast(rig.body,1,0,1.53,.23);
    cast(rig.head,.48,.15,1.03,.21);
