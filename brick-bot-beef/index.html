@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Hustle City presents Brick Bot Beef</title>
+<meta name="application-name" content="Hustle City presents Brick Bot Beef">
+<meta property="og:title" content="Hustle City presents Brick Bot Beef">
+<meta name="description" content="Free test game. Pick your brick-built mech, choose an arena, and knock your rival down to pocket size. Solo and local two-player battles.">
+<meta property="og:image" content="https://digitaldollarstore.org/assets/arcade-cover-brick-bot-beef.webp">
+<meta property="og:image:alt" content="Hustle City presents Brick Bot Beef. Inferno and Volt collide in the Magma Jacks arena.">
+<meta property="og:image:width" content="1600">
+<meta property="og:image:height" content="900">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" as="image" href="../assets/arcade-cover-brick-bot-beef.webp" fetchpriority="high">
+<meta name="theme-color" content="#07132c">
+<link rel="preload" href="tomorrow-latin-900-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="workshop.css?v=11">
+<link rel="icon" href="bolt.svg">
+</head>
+<body>
+<svg aria-hidden="true" style="display:none" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="camIcon" viewBox="0 0 24 24"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="m15 10 7-4v12l-7-4z"/><path d="M5 9h3"/></symbol>
+<symbol id="pad" viewBox="0 0 24 24"><path d="M7 5h10c3 0 4 3 5 9 1 6-1.8 7-5 3l-1.5-1.5h-7L7 17c-3.2 4-6 3-5-3C3 8 4 5 7 5Z"/><path d="M5 10.5h5M7.5 8v5M15 11h.1M18.3 9h.1"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M10 1h4l.9 2.8 2 .95 2.8-1.2 2.5 3.7-2 2.2.3 2.4L23 13l-1 4.2h-3.1l-1.6 1.7.1 2.4L13.5 23l-1.7-2.4-2.3-.2L7.4 22l-3.3-2.6.8-2.7-1.2-1.9L1 14.5V10l2.7-.9 1-2.2-.8-2.6L7 2.2 9 4Zm2 6.8a4.2 4.2 0 1 0 0 8.4 4.2 4.2 0 1 0 0-8.4Z"/></symbol>
+<symbol id="sound" viewBox="0 0 24 24"><path fill="currentColor" d="M3 9h4l5-5v16l-5-5H3Z"/><path d="M16 8q3 4 0 8m3-11q6 7 0 14"/></symbol>
+<symbol id="mute" viewBox="0 0 24 24"><path fill="currentColor" d="M3 9h4l5-5v16l-5-5H3Z"/><path d="m16 9 6 6m-6 0 6-6"/></symbol>
+<symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8.6 9a3.4 3.3 0 1 1 5.1 2.85Q12 12.7 12 14m0 3.4v.2"/></symbol>
+<symbol id="left" viewBox="0 0 24 24"><path d="m15 4-8 8 8 8" stroke-width="4"/></symbol>
+<symbol id="right" viewBox="0 0 24 24"><path d="m9 4 8 8-8 8" stroke-width="4"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7" stroke-width="3"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="5"/></symbol>
+<symbol id="cross" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5" stroke-width="3"/></symbol>
+<symbol id="arena" viewBox="0 0 24 24"><path d="M2 6c0 4 20 4 20 0s-20-4-20 0Zm0 0 2 12q8 4 16 0l2-12M7 9l1 10m9-10-1 10M3 13q9 4 18 0"/></symbol>
+<symbol id="bolt" viewBox="0 0 24 24"><path d="M12 2h8l-6 8h6L6 23l4-10H4Z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24"><path d="m12 2 9 4v5q-1 7-9 11-8-4-9-11V6Z"/><path d="m12 6 5 2q0 6-5 9Z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="brick" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M1 7h22v13H1zm3-4h6v3H4zm10 0h6v3h-6z"/></symbol>
+<symbol id="jump" viewBox="0 0 24 24"><path d="m5 11 7-7 7 7m-14 9 7-7 7 7" stroke-width="3"/></symbol>
+</defs></svg>
+<main id="game">
+<canvas id="world"></canvas>
+<div id="shade"></div>
+<canvas id="sparks"></canvas>
+<section id="lobby" aria-label="Choose fighters and arena">
+<div id="top">
+<button id="mode" class="glass"><svg><use href="#pad"/></svg><span id="modeName">1P vs CPU</span><svg class="drop"><use href="#down"/></svg></button>
+<div class="group">
+<button class="glass" data-open="help" aria-label="How to play"><svg><use href="#help"/></svg></button>
+<button class="glass" id="soundButton" aria-label="Sound"><svg><use href="#sound"/></svg></button>
+<button class="glass" data-open="settings" aria-label="Settings"><svg><use href="#gear"/></svg></button>
+</div></div>
+<h1><span class="presenter">Hustle City presents</span> <img id="logo" src="logo.svg?v=14" alt="Brick Bot Beef"></h1>
+<div id="versus" aria-hidden="true"><img src="vs.svg" alt=""></div>
+<div id="lab"><button id="build" class="glass" title="Build and inspect a fighter"><svg><use href="#brick"/></svg>Build</button>
+<button id="armor" class="glass" title="Cycle armor preview"><svg><use href="#brick"/></svg>Armor <b id="armorValue">150</b><svg><use href="#right"/></svg></button>
+</div><div id="roster"></div>
+<button id="fight" class="primary"><span>FIGHT!</span></button>
+<div id="arenaPicker">
+<button data-cycle="2" data-step="-1" aria-label="Previous arena"><svg><use href="#left"/></svg></button>
+<button data-cycle="2" data-step="1" id="stageName"><svg><use href="#arena"/></svg><span>MAGMA JACKS</span></button>
+<button data-cycle="2" data-step="1" aria-label="Next arena"><svg><use href="#right"/></svg></button>
+</div>
+<button id="tourOpen" aria-label="Arena cam" title="Arena cam" class="glass"><svg><use href="#camIcon"/></svg><span>Arena cam</span></button>
+</section>
+<section id="tour" aria-label="Arena cam" hidden>
+<button id="tourBack" class="glass" aria-label="Back to fighters"><svg><use href="#cross"/></svg></button>
+<div id="tourBadge"><svg><use href="#camIcon"/></svg> Arena cam</div>
+<div id="tourStrip"><button class="glass" id="tourPrev" aria-label="Previous arena"><svg><use href="#left"/></svg></button>
+<div><small id="tourCount"></small><h2 id="tourName"></h2></div>
+<button class="glass" id="tourNext" aria-label="Next arena"><svg><use href="#right"/></svg></button></div>
+<button class="primary" id="tourFight"><span>Fight!</span></button>
+</section>
+<section id="match" hidden>
+<div id="hud"><button id="pauseButton" class="glass" aria-label="Pause"><svg><use href="#pause"/></svg></button></div>
+<div id="controls"></div>
+<div id="finishers" hidden>
+<button type="button" id="finish0" data-finish="0" hidden><span>Finish him</span><kbd></kbd></button>
+<button type="button" id="finish1" data-finish="1" hidden><span>Finish him</span><kbd></kbd></button>
+</div>
+<div id="callout"></div>
+<div id="score" hidden>
+<div id="winner"></div><div id="result"></div>
+<div class="endbuttons"><button class="primary" id="rematch"><span>Rematch</span></button><button id="back" class="glass">Main menu</button></div>
+</div>
+</section>
+<div id="modal" hidden><section id="sheet" role="dialog" aria-modal="true" aria-labelledby="heading"></section></div>
+<div id="loading" role="status">
+  <img id="splash" src="../assets/arcade-cover-brick-bot-beef.webp" fetchpriority="high" width="1600" height="900" alt="Hustle City presents Brick Bot Beef">
+  <div class="assembling"><img src="bolt.svg" alt="">Free test game · Loading</div>
+</div>
+</main>
+<script src="three.min.js?v=16"></script>
+<script src="demolition.js?v=1"></script>
+<script src="audio.js?v=17"></script>
+<script src="finish.js?v=16"></script>
+<script src="robots.js?v=16"></script>
+<script src="stadium.js?v=16"></script>
+<script src="mirror.js?v=16"></script>
+<script src="atmosphere.js?v=16"></script>
+<script src="levels.js?v=16"></script>
+<script src="landscape.js?v=16"></script>
+<script src="hazards.js?v=16"></script>
+<script src="engine.js?v=17"></script>
+<script src="cpudraw.js?v=16"></script>
+<script src="fluids.js?v=16"></script>
+<script src="scenery.js?v=16"></script>
+<script src="skybreak.js?v=16"></script>
+<script src="foundry.js?v=16"></script>
+<script src="orbit.js?v=16"></script>
+<script src="falls.js?v=16"></script>
+<script src="express.js?v=16"></script>
+<script src="tour.js?v=16"></script>
+<script src="supers.js?v=16"></script>
+
+<script src="rumble.js?v=16"></script>
+<script src="recoil.js?v=16"></script>
+<script src="impact.js?v=16"></script>
+<script src="view.js?v=17"></script>
+<script src="assembly.js?v=16"></script>
+<script src="workshop.js?v=16"></script>
+<script src="game.js?v=18"></script>
+</body>
+</html>
