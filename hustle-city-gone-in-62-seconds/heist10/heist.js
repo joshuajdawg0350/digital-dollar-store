@@ -6075,6 +6075,7 @@ function tt(xp,zp,shade,angle=0,model,own=false){
  car.profileIndex=num;car.lineName=kind;car.muscle=['Coyote','Demon','Torque','Classic','Fastback','Regent','Limo','Lowline','Starfin','Venom','Sovereign','Pickup','Baja','Summit','Baron','Estate','Patrol'].includes(kind);car.rim=kind==="Demon"?1:kind==="Fang"?1:kind==="Pulse"?0:kind==="Summit"?3:kind==="Torque"||kind==="Patrol"?1:kind==="Shuttle"?0:4;
  if(own)car.own=personal[kind];const spec=tuneHC(car);car.rim=own?car.own.rim[0]:spec.style;body.scale.z=spec.z;
  car.modelName=modelNames[kind]||kind;
+ car.chaseRoof12=bodySpec(kind,own).roof||1.5;
  if(form.charger){const h=form.charger.hull;spec.half=form.charger.half;spec.hullH=(h[0]+h[1])/2*spec.z;spec.hullO=(h[1]-h[0])/2*spec.z;car.roofY=form.charger.roofY}else car.roofY=2.5;
  // model labels
 
@@ -8799,6 +8800,7 @@ function launchRun(index,kind='story',choice=24){
  if(!headless){if(renderer?.cpu)resize();screen('play');notify(ln?'Open city  /  Pause to switch cars':practice?'Follow the arrows. Enter '+shopBrand9+' below 30 mph.':job.tip,4.5);updateHUD(true)}
 }
 function enter(c){
+ if(touchID!==null)resetTouch();motion7.go=false;
  resetAim7();endStep7();ie=c;nt=0;camYaw=rt=c.rotation.y;camLook=0;ee.visible=false;boost=100;c.driver.visible=true;c.occupied=true;
  seat9(c);
  c.autoPause=0;const m=chassis(c);m.free=m.yawRate=m.slip=m.nodV=m.swayV=m.turn=0;
@@ -8844,6 +8846,7 @@ function interact(){
    if(!walkOK(pos))continue;
    ee.position.copy(pos);ee.visible=true;ie.driver.visible=false;ie.brake(false);ie.roll(0,0);ie.occupied=false;
  seat9(null);
+   if(touchID!==null)resetTouch();
    resetAim7();endStep7();ee.rotation.y=rt+Ke;ie.velocity=0;ie=null;nt=0;camMode=0;Hs=false;kr('slam',.62);return
  }
  notify('Both doors blocked')
@@ -13800,12 +13803,27 @@ function camera(h){
      focus.copy(e.position).addScaledVector(Ci(-ze(ie.rotation.y-camLook-(kt.c?Ke:0)),ze(ie.rotation.x),-wt(ie.rotation.y-camLook-(kt.c?Ke:0))),20);fov+=8
    }else{
      const reverseLift10=Fe.lift10=lerp(Fe.lift10||0,Fe.reverse10&&camMode===0&&!kt.c?1:0,1-Math.exp(-h*6));
-     const gap=camMode===2?1.6:(portrait?8.4:6.15)*z+fast*.55+camPull+1.25*reverseLift10,up=camMode===2?2.05+tall:2.42+tall-.52*fast+camLift+1.9*reverseLift10;
+     // Keep the rear axle framed as the screen changes shape. Only the chase lens
+     // uses this composition. Swing out for a sideways car and lift to see behind in R.
+     let gap=1.6,up=2.05+tall,lead12=9,aim12=1.1;
+     if(camMode===0){
+       const narrow=Dt((1.20-aspect)/.66,0,1),roof=lt(0,(ie.chaseRoof12||1.5)-1.51);
+       const skew=ot(ze(ie.rotation.y-camYaw)),swing=skew*Dt(skew/.23,0,1),span=lt(.27,aspect)*Math.tan((51+17*narrow)*Ke/360);
+       fov=51+17*narrow+5.2*fast+(Hs?2.6:0);
+       fovNow=lt(fovNow,51+17*narrow);
+       const tail=2.51*z,trail=lt(3.36+.82*narrow,1.43/span)+.24*(ie.lineName==='Demon');
+       const straight=tail+trail+fast*.08+Dt(camPull,-.55,.9)*.22+reverseLift10*1.18;
+       const flank=lt(straight+.66,(tail*1.11+.18)/span+1.05);
+       gap=lerp(straight,flank,swing*swing)+.38*swing+5.8*narrow*swing*(1-swing);
+       up=lt(1.27+roof,2.04+.40*narrow+.84*roof-.16*fast+camLift+1.64*reverseLift10);
+       lead12=lerp(.85,2.4,narrow)+1.55*fast-(1.22+2.15*narrow)*reverseLift10;
+       aim12=.74+.16*narrow+roof*.6-.19*Dt((aspect-.46)/.065,0,1)*narrow;
+     }
      e.position.copy(focus).addScaledVector(f,-gap);e.position.y=camBase+up;
      const g=focus.clone();g.y=camBase+1.5;const q=rayHC(g,e.position,s,ie);
      const want=q&&['masonry','concrete','steel'].includes(q.kind)?Dt(g.distanceTo(q.point)*.86/g.distanceTo(e.position),.12,1):1;camNear=camNear==null||want<camNear?want:lerp(camNear,want,1-Math.exp(-h*3));if(camNear<.999)e.position.lerpVectors(g,e.position.clone(),camNear);
      e.position.y=lt(e.position.y,groundAt(e.position.x,e.position.z)+.35);
-     focus.addScaledVector(f,camMode===2?9:3.4+fast*5-4.1*reverseLift10);focus.y=camBase+(camMode===2?1.1:1.12)+camSlope*4
+     focus.addScaledVector(f,lead12);focus.y=camBase+aim12+camSlope*4
    }
    // Road buzz grows with the square of speed.
    const buzz=(fast**2.2*.008+(Hs?.005:0)+(m.flat?.02*fast:0))*(clearance>.1?.1:1);
@@ -15464,7 +15482,7 @@ function readRide7(){
 }
 let course7=0;
 function selectSurface7(){
- zn('ride-test','HUSTLE CITY  /  VEHICLE LAB','Suspension','<p>Hold GAS to cross the curb. Watch the four wheel readings in millimeters. Positive travel means compression. Tap CAM to switch views.</p>',
+ zn('ride-test','HUSTLE CITY  /  VEHICLE LAB','Suspension','<p>Accelerate to cross the curb. Watch the four wheel readings in millimeters. Positive travel means compression. Tap CAM to switch views.</p>',
  [['Park lawn',()=>rideStart7(1)],['Gravel yard',()=>rideStart7(2)],['Quay sand',()=>rideStart7(3)],['Back',crashTrial]])
 }
 function rideStart7(kind){
@@ -15490,7 +15508,7 @@ function rideStart7(kind){
    ie.updateMatrixWorld(true)
  }
  camMode=5;fovNow=e.aspect<.95?63:48;course7=kind;camLook=0;
- if(!headless)notify('Hold GAS to cross the curb',2.1)
+ if(!headless)notify('Accelerate to cross the curb',2.1)
 }
 
 function draw(h){
@@ -16212,6 +16230,11 @@ function showModel(c,near){
 
 let throttle=0,wheel=0,showCar=hero,showYaw=-2.26,menuId='',mapTimer=0,screenTimer=0,touchID=null,zoom=1,audioCtx,sound=true,master,rumble,siren,noise,engine,whine,engineGain,sirenGain,skidGain;
 const decoded={};
+// This axis belongs only to the on-screen joystick. Hardware triggers retain their own mapping.
+function stickDrive12(){
+ const d=ot(throttle);
+ return d<=.16?0:Math.sign(throttle)*Dt((d-.16)/.54,0,1)
+}
 function resetTouch(){wheel=throttle=0;touchID=null;if(headless)return;pe('stick').style.transform='';document.querySelectorAll('.held').forEach(b=>b.classList.remove('held'))}
 function notify(t,d=2.1){if(headless)return;pe('alert').textContent=t;alertTime=Ae+d}
 function screen(id){
@@ -16363,7 +16386,7 @@ function select(n){
 }
 function help(back){
  panelUI('help',heading('Driver handbook','Controls','Steal the marked car and follow the mint arrows. Enter '+shopBrand9+' below 30 mph. The buyer pays for the car and its remaining bodywork. A delivery within 62 seconds earns $620 extra. Near misses, jumps and takedowns refill nitrous and pay cash. You get a head start before the first patrol. To lose the police, break their line of sight and stay gone until the stars clear. Three stars bring roadblocks and the air unit, four bring spike strips. Stars climb the longer they keep you in sight. In Free race, speeding and collisions bring the police, or open Police chase on the main menu to start at 3, 4 or 5 stars.')+
- '<p><b>Touch</b> &nbsp; Move or steer with the pad. Push it all the way or hold RUN to sprint. Tap FIRE to draw and shoot, or hold to keep firing. Tap STEAL and then TAP inside the green band. Hold the stick down and press GAS to reverse. Angle it left or right to steer. Hold BRAKE to stop and keep holding to back up. Press both pedals to stay stopped. Use SLIDE for the handbrake and N₂O for boost. Tap CAM after Cockpit for Suspension, then again for Cutaway. Drag the view to look around. Tap the radar for a city map.</p><p><b>Keyboard</b> &nbsp; WASD or arrows to move. Hold S or ↓ to brake and reverse. Hold Shift to sprint. E or F to steal, confirm or exit. Space to slide, N to boost, V for camera (chase, bumper, roof, cockpit), C to look back, Q to fire, R to switch weapon. M for map and P to pause.</p><p><b>Controller</b> &nbsp; Push the left stick fully to sprint on foot. In the car, use the left stick to steer, RT for gas and LT to brake. Hold the left stick down and squeeze RT to reverse. A to steal, confirm or exit. B to slide, Y to boost, X to fire, LB to look back, RB for camera (weapon on foot), View for map, Menu to pause. In menus use the D-pad, A and B.</p><p><b>Xbox</b> &nbsp; Open the game in Edge, choose Full screen, then hold the Menu button and pick Use game controls.</p>',[['Back',()=>back(),'primary wide']])
+ '<p><b>Touch</b> &nbsp; Push the stick up to accelerate. Pull down to brake and keep holding to reverse. Angle left or right to steer. Release to coast. On foot, push all the way or hold RUN to sprint. Tap FIRE to draw and shoot, or hold to keep firing. Tap STEAL and then TAP inside the green band. Use SLIDE for the handbrake and N₂O for boost. Tap CAM after Cockpit for Suspension, then again for Cutaway. Drag the view to look around. Tap the radar for a city map.</p><p><b>Keyboard</b> &nbsp; WASD or arrows to move. Hold S or ↓ to brake and reverse. Hold Shift to sprint. E or F to steal, confirm or exit. Space to slide, N to boost, V for camera (chase, bumper, roof, cockpit), C to look back, Q to fire, R to switch weapon. M for map and P to pause.</p><p><b>Controller</b> &nbsp; Push the left stick fully to sprint on foot. In the car, use the left stick to steer, RT for gas and LT to brake. Hold the left stick down and squeeze RT to reverse. A to steal, confirm or exit. B to slide, Y to boost, X to fire, LB to look back, RB for camera (weapon on foot), View for map, Menu to pause. In menus use the D-pad, A and B.</p><p><b>Xbox</b> &nbsp; Open the game in Edge, choose Full screen, then hold the Menu button and pick Use game controls.</p>',[['Back',()=>back(),'primary wide']])
 }
 const screenNames=['Auto','720p','1080p','1440p','4K'],screenRows=[0,720,1080,1440,2160];
 function settings(back){
@@ -16470,13 +16493,16 @@ function updateHUD(force=false){
    if(Ae>alertTime)txt('alert','');if(stage==='lock')txt('subtitle','Tap when the line is in the green');
    txt('act',stage==='lock'?'TAP':drive?'EXIT':car?'STEAL':'ENTER');txt('gun',weapons[S.street.current]);
    txt('model',ie?.modelName||'On foot');txt('mph',Ii(groundSpeedHC()*2.23694));txt('gear',Fe.reverse10?'R':Fe.gear||1);
-   pe('pad').classList.toggle('ready10',drive&&!!Fe.backStick10);
-   pe('gas').classList.toggle('back10',drive&&!!Fe.backStick10);
+   const pedal12=drive&&touchID!==null?stickDrive12():0;
+   pe('hud').classList.toggle('driving12',drive);
+   pe('pad').classList.toggle('ready10',drive&&(!!Fe.backStick10||!!Fe.reverse10&&pedal12<=0));
+   pe('pad').classList.toggle('push12',pedal12>.075&&nt>=-.025);
+   pe('pad').classList.toggle('stop12',pedal12<-.075&&!Fe.reverse10||pedal12>.075&&nt<-.025);
    pe('gear').classList.toggle('back10',drive&&!!Fe.reverse10);
    txt('legend',onXbox&&!padSeen?'Controller not in the game yet: hold ☰ Menu and choose Use game controls':padUsed?(stage==='lock'?'A  /  PRESS IN THE GREEN':drive?'RT gas   ·   ↓ + RT reverse   ·   LT brake   ·   B slide   ·   Y boost   ·   A exit   ·   LB look back   ·   RB camera   ·   View map':'Left stick move / push fully to run   ·   Right stick look   ·   A steal   ·   RT or X fire   ·   RB weapon   ·   ☰ pause'):stage==='lock'?'E  /  TAP IN GREEN':drive?'WASD drive   ·   S reverse   ·   Space slide   ·   N boost   ·   E exit   ·   V camera   ·   M map':'WASD move   ·   Shift run   ·   Drag to look   ·   E steal   ·   Q fire   ·   P pause');
    pe('boost').value=boost;pe('bodyHP').value=drive?xi(ie):100;pe('gauge').hidden=!drive;
-   for(let k of ['nitro','brake','hand','camera'])pe(k).hidden=!drive;
-   const run7=pe('gas');run7.hidden=stage==='lock'||stage==='stun';run7.classList.toggle('sprint7',!drive);txt('gas',drive?'GAS':motion7.running?'RUNNING':'RUN');
+   for(let k of ['nitro','hand','camera'])pe(k).hidden=!drive;
+   const run7=pe('gas');run7.hidden=drive||stage==='lock'||stage==='stun';run7.title='Sprint';run7.classList.toggle('sprint7',!drive);txt('gas',motion7.running?'RUNNING':'RUN');
    pe('gun').hidden=drive||stage==='stun';pe('reticle').hidden=drive&&!fireHeld&&!kt.q;
    for(const id of ['keys','pad'])pe(id).hidden=stage==='stun';
    if(stage==='stun')pe('reticle').hidden=true;
@@ -16493,9 +16519,9 @@ function resizeGame(){if(renderer)resize()}
 function wire(){
  const bind=(id,fn)=>pe(id).onclick=fn;
  bind('skip62',skipBay62);bind('act',latch);bind('pause',pause);bind('map',bigMap);bind('camera',nextCamera);bind('gun',nextWeapon);
- for(let [id,key] of [['gas','w'],['brake','s'],['nitro','n'],['hand',' '],['shoot','q']]){
+ for(let [id,key] of [['gas','w'],['nitro','n'],['hand',' '],['shoot','q']]){
    const b=pe(id);
-   b.onpointerdown=ev=>{ev.preventDefault();b.setPointerCapture(ev.pointerId);b.classList.add('held');if(key==='w'&&!ie){motion7.go=true;return}kt[key]=true;if(key==='q')shoot()};
+   b.onpointerdown=ev=>{ev.preventDefault();b.setPointerCapture(ev.pointerId);b.classList.add('held');if(key==='w'){motion7.go=!ie;return}kt[key]=true;if(key==='q')shoot()};
    b.onlostpointercapture=b.onpointercancel=b.onpointerup=()=>{b.classList.remove('held');if(key==="w")motion7.go=false;kt[key]=false}
  }
  const pad=pe('pad');
@@ -16503,10 +16529,10 @@ function wire(){
    if(ev.pointerId!==touchID)return;
    const r=pad.getBoundingClientRect(),x=(ev.clientX-r.x-r.width/2)/(r.width*.38),y=(ev.clientY-r.y-r.height/2)/(r.width*.38),d=lt(1,Hi(x,y));
    pe('stick').style.transform='translate('+x/d*71+'%,'+y/d*71+'%)';
-   wheel=Dt(x,-1,1);throttle=Dt(-y,-1,1)
+   wheel=Dt(x,-1,1);throttle=Dt(ie?-y/d:-y,-1,1)
  };
  pad.onpointerdown=ev=>{if(touchID!=null)return;touchID=ev.pointerId;pad.setPointerCapture(touchID);pad.onpointermove(ev)};
- pad.onlostpointercapture=pad.onpointercancel=pad.onpointerup=ev=>{if(ev&&ev.pointerId!=null&&ev.pointerId!==touchID)return;wheel=throttle=0;if(ie)Fe.backStick10=false;touchID=null;pe('stick').style.transform=''};
+ pad.onlostpointercapture=pad.onpointercancel=pad.onpointerup=ev=>{if(ev&&ev.pointerId!=null&&ev.pointerId!==touchID)return;wheel=throttle=0;if(ie)Fe.backStick10=Fe.both10=false;touchID=null;pe('stick').style.transform=''};
  let view=pe('view'),last=null;
  view.onpointerdown=ev=>{if(introT>0){introT=0;return}view.setPointerCapture(ev.pointerId);last=[ev.clientX,ev.clientY,ev.pointerId]};
  view.onpointermove=ev=>{
@@ -16541,6 +16567,7 @@ function wire(){
  window.addEventListener('pointerdown',ev=>{if(ev.pointerType!=='mouse'||!onXbox){padUsed=false;document.body.classList.remove('pad')}},true);
  window.addEventListener('keyup',e=>kt[keyName(e)]=false);
  window.addEventListener('resize',resizeGame);
+ window.addEventListener('blur',stopKeys);
  document.addEventListener('visibilitychange',()=>{if(post)post.prev=false;lastFrame=null;oweH=frames=elapsedReal=slowFrames4=fastTime4=0;if(document.hidden){stopKeys();if(started&&!paused&&!crashWorld.trial)pause();audioCtx?.suspend()}else{if(sound)audioCtx?.resume();syncLight9()}})
 }
 // ---- Controller. Every screen can be worked from the pad: D-pad or left stick moves, A chooses, B goes back.
@@ -16599,9 +16626,15 @@ function controls(){
  if(kt.q||fireHeld)shoot();
  const steer=Dt(Number(!!kt.d)-Number(!!kt.a)+wheel+axis,-1,1);
  if(!ie)return [steer,Dt(Number(!!kt.w)-Number(!!kt.s)+throttle+v,-1,1)];
- // The stick selects the direction. The accelerator alone supplies power.
+ // Touch owns both axes while held. The existing drivetrain handles the stop before reverse.
+ if(touchID!==null){
+   const pedal=stickDrive12();
+   Fe.backStick10=false;Fe.both10=false;
+   return [steer,pedal]
+ }
+ // On a gamepad the left stick chooses direction and the triggers supply power.
  // Two thresholds keep a diagonal steering movement from flicking the gear.
- const back=lt(-throttle,pad?.axes?.[1]||0);
+ const back=pad?.axes?.[1]||0;
  Fe.backStick10=back>=(Fe.backStick10?.29:.50);
  const power=Dt(Number(!!kt.w)+v,0,1),negative=Dt(Number(!!kt.s)+(pad?.buttons?.[6]?.value||0),0,1);
  Fe.both10=!!(power>.075&&negative>.075);

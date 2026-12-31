@@ -679,6 +679,34 @@ body[data-page=book] #panel:not(.home){width:min(628px,100%);scroll-padding-bloc
  #roster11 .close11{top:4px;right:4px}
 }
 
+/* One-thumb drive. Keep the street above the controls clear. */
+#hud.driving12 #keys #gas{display:none!important}
+@media (pointer:coarse),(max-width:860px){
+ #hud.driving12 #keys{grid-template-columns:repeat(2,min(15vw,65px));grid-auto-rows:clamp(44px,min(14.75vw,8.45vh,calc(10.1vh - 14px - max(6px,env(safe-area-inset-bottom) / 2))),62px)}
+ #hud.driving12 #pad{bottom:max(18px,env(safe-area-inset-bottom))}
+ #hud.driving12 #pad:before,#hud.driving12 #pad:after{
+  content:"";pointer-events:none;position:absolute;inset:auto;left:45%;width:10%;height:10%;
+  border:solid currentColor;border-width:0 2.5px 2.5px 0;border-radius:1px;
+  transform:rotate(45deg);bottom:9%;color:#ff947d;filter:drop-shadow(0 1px 2px #04101e)
+ }
+ #hud.driving12 #pad:before{top:9%;bottom:auto;transform:rotate(225deg);color:#78f6c7}
+ #hud.driving12 #pad.push12{border-color:#66ecc0;box-shadow:inset 0 13px 23px #1bcc9482,0 3px 9px #02091188}
+ #hud.driving12 #pad.stop12{border-color:#ff997c;box-shadow:inset 0 -13px 23px #ed593578,0 3px 9px #02091188}
+ #hud.driving12 #pad.ready10:after{color:#9ce6ff}
+ #hud.driving12 #pad.stop12 #stick:after{content:"";width:34%;height:10%;border-radius:2px;background:#fff0e8;box-shadow:0 0 5px 1px #b02e19}
+}
+@media (orientation:portrait) and (pointer:coarse),(orientation:portrait) and (max-width:860px){
+ #hud.driving12 #map{width:min(20.4vw,102px);left:47.5%;bottom:calc(max(20px,env(safe-area-inset-bottom)) + min(4.2vw,19px));transform:translateX(-50%);border:2px solid #94acbfbf}
+}
+@media (max-height:680px) and (orientation:portrait){
+ #hud.driving12 #keys{grid-auto-rows:clamp(43px,7.55vh,52px);--icon10:18px;--cap10:12px;padding:5px 5px 8px;gap:7px 5px}
+ #hud.driving12 #keys button{gap:2px}
+ #hud.driving12 #pad{width:min(32vw,17vh)}
+}
+@media (max-height:510px) and (orientation:landscape){
+ #hud.driving12 #keys{grid-template-columns:repeat(2,57px);grid-auto-rows:48px}
+ #hud.driving12 #pad{bottom:max(12px,env(safe-area-inset-bottom))}
+}
 </style><script defer src="heist10/assets-01.js"></script>
 <script defer src="heist10/assets-02.js"></script>
 <script defer src="heist10/assets-03.js"></script>
@@ -693,7 +721,7 @@ body[data-page=book] #panel:not(.home){width:min(628px,100%);scroll-padding-bloc
 <script defer src="heist10/assets-12.js"></script>
 <script defer src="heist10/assets-13.js"></script>
 <script defer src="heist10/assets-14.js"></script>
-<script defer src="heist10/heist.js?v=11"></script>
+<script defer src="heist10/heist.js?v=12"></script>
 </head>
 <body><canvas id="view"></canvas><div id="shade"></div>
 <div id="message"><div class="loading9" role="status" aria-label="Loading Hustle City Heist"><div class="loadArt9"></div><div class="meter9"><div><span id="part9">Starting Hustle City</span><strong id="point9">01 / 06</strong></div><div class="rail9"><i id="level9"></i></div><div class="steps10" aria-hidden="true" id="steps10" data-part="1"><span>Fleet</span><span>Light</span><span>City</span><span>Driver</span><span>Paint</span><span>Shop</span></div></div></div></div>
@@ -734,8 +762,8 @@ body[data-page=book] #panel:not(.home){width:min(628px,100%);scroll-padding-bloc
  <div class="meters62"><label>BODY <progress id="bodyHP" max="100"></progress></label><label>N₂O <progress id="boost" max="100"></progress></label></div>
  </div>
   <div id="lock" hidden><small>IGNITION  /  HIT THE GREEN</small><div><span id="sweep"></span></div></div>
-  <div id="pad"><div id="stick"></div></div>
-  <div id="keys"><button id="act">STEAL</button><button id="shoot">FIRE</button><button id="gun">SMG</button><button id="nitro">N₂O</button><button id="hand">SLIDE</button><button id="brake">BRAKE</button><button id="gas" title="Accelerate">GAS</button></div>
+  <div id="pad" aria-label="Move or drive. Push up to accelerate, pull down to brake and hold to reverse."><div id="stick"></div></div>
+  <div id="keys"><button id="act">STEAL</button><button id="shoot">FIRE</button><button id="gun">SMG</button><button id="nitro">N₂O</button><button id="hand">SLIDE</button><button id="gas" hidden title="Sprint">RUN</button></div>
   <div id="legend"></div>
   <div id="delivery62"><header><div id="job62"></div><div id="yard62"></div></header><button id="skip62" aria-label="Skip delivery scene">SKIP ▸</button>
    <div id="payout62" hidden><div id="cashNote62"></div><div id="cashAmount62"></div></div>
