@@ -16,7 +16,7 @@ function panelUI(id,head,buttons,cls=''){
  if(padUsed)([...nav.children].find(b=>was&&b.textContent.startsWith(was))||menuPick(root))?.focus({focusVisible:true})
 }
 const heading=(small,title,text='')=>'<small>'+small+'</small><h2>'+title+'</h2>'+(text?'<p>'+text+'</p>':'');
-const logo='<small>J-DAWGS INDUSTRIES &nbsp; / &nbsp; III</small><h1><span>HUSTLE CITY:</span><em>GONE IN <i>62</i> SECONDS</em></h1>';
+const logo='<small>J-DAWGS INDUSTRIES &nbsp; / &nbsp; TEST GAME, STILL IN PROGRESS</small><h1><span>HUSTLE CITY:</span><em>GONE IN <i>62</i> SECONDS</em></h1>';
 function showcase(car){
  for(let c of B)c.visible=false;
  showCar=car;restoreCar(car,menuPos,0);ie=null;showYaw=-2.31

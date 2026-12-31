@@ -8,7 +8,7 @@ const worldCode='const worldFiles='+JSON.stringify(Object.fromEntries(world.map(
 // Real 3D car models: a .glb file in src/models named after a car (firefly.glb) replaces that car's body up close.
 const mdir=__dirname+'/src/models',models=fs.existsSync(mdir)?fs.readdirSync(mdir).filter(f=>/\.glb$/i.test(f)):[];
 const modelCode='const modelFiles='+JSON.stringify(Object.fromEntries(models.map(f=>[f.replace(/\.glb$/i,'').toLowerCase(),'data:model/gltf-binary;base64,'+fs.readFileSync(mdir+'/'+f).toString('base64')])))+';\n';
-const game=['engine','start','resources','specs','personal','bodies','cars','physics','track','map','game','chase','world','street','sites','look','proof','scene','art','canvas','skins','input'].map(x=>(x==='skins'?skinCode+worldCode+modelCode:'')+read(x+'.js')).join('\n')+'\n}\n';
+const game=['engine','start','resources','specs','personal','bodies','cars','physics','track','map','game','chase','wear','nature','world','street','sites','look','proof','scene','art','canvas','skins','input'].map(x=>(x==='skins'?skinCode+worldCode+modelCode:'')+read(x+'.js')).join('\n')+'\n}\n';
 const script=game+"hustle().catch(f=>{console.error(f);pe('message').hidden=false;pe('message').textContent='HUSTLE CITY  /  '+f.message});})();";
 new Function(script);
 if(require.main===module)fs.writeFileSync(__dirname+'/index.html',read('layout.html').replace('/*STYLE*/',()=>read('fonts.css')+read('track.css')+read('hud.css')).replace('/*GAME*/',()=>script));

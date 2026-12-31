@@ -79,8 +79,7 @@ function groundWork(){
   const w=r.width/2;for(let m=26,i=0;m<r.length-24;m+=13+((i*7)%9),i++){const u=((i*37)%17/17-.5)*w*1.5;
    if(i%5===0){for(let q=0;q<10;q++){const t0=q/10*2*Ke,t1=(q+1)/10*2*Ke;fine.quad(M.metal,P(u,m,.018),P(u+wt(t1)*.36,m+ze(t1)*.36,.018),P(u+wt(t0)*.36,m+ze(t0)*.36,.018),P(u,m,.018),undefined,0x4a4d50)}}
    else if(i%5===1)flatQ(u,m,1.1+(i%3)*.5,1.6+(i%4),0x3f4147,.013,M.asphalt);
-   else if(i%5===2)for(const e1 of [-1,1]){flatQ(e1*(w-.35),m,.26,.5,0x23262a,.018);for(let q=-3;q<=3;q++)flatQ(e1*(w-.35),m+q*.13,.24,.022,0x7a8288,.021)}
-   else flatQ(u,m,.05,2.5+(i%3),0x26272b,.015)}
+   else if(i%5===2)for(const e1 of [-1,1]){flatQ(e1*(w-.35),m,.26,.5,0x23262a,.018);for(let q=-3;q<=3;q++)flatQ(e1*(w-.35),m+q*.13,.24,.022,0x7a8288,.021)}}
   // Tire-darkened wheel tracks and gutter grime.
   for(const e1 of [-1,1]){strip(r,e1*(w-.18),r.length/2,r.length-44,.34,0x4b4a48,.011)}
  }

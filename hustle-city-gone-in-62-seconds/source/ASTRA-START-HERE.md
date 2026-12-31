@@ -25,12 +25,16 @@ Put pictures in `src/skins/world/`. The file name decides where each one goes. T
 | `shops`, `shops-glow` | 24 shop fronts and their boards | 4 across, 6 down |
 | `rooms` | Shop interiors seen through the glass | 4 across, 4 down |
 | `posters`, `mural-1` to `mural-3` | Wall art | `posters` uses transparency |
-| `leaves`, `palm`, `fence` | Trees and wire | Use transparency |
+| `leaves` | Every tree, hedge and bush | Four sprays, 2 across, 2 down. Keep each leaf where it is and use transparency |
+| `palm`, `blades`, `fence` | Palm fronds, grass tufts, wire | Use transparency |
+| `bark`, `palm-bark` | Trunks and branches | Must repeat |
 | `tire` | Sidewall and tread | |
 | `sign-...`, `sign-...-glow` | Every sign, by its words: `sign-roxy-drive-in` | See `world-now` for the full list |
 | `sky` | The whole sky | 2:1 panorama. It replaces the day and night skies, and the moving clouds |
 | `police` | All police cars | Car sheet |
 | `traffic-cab`, `traffic-van` and so on | Ordinary traffic | Car sheet. Kinds: baja baron cab classic coyote estate fang fastback kaido limo lowline pickup pulse rally regent shuttle sovereign speedster starfin summit torque van |
+
+Cracks, tar, oil, stains, chipped slabs and fallen plaster are laid on by the game over your picture, so paint roads, sidewalks and walls clean. The standing grass close to the player keeps its own green for now, so keep `grass` a green that sits next to it.
 
 ## See it
 - Quickest: open the game, then **Options**, **Load a skin pack**, and pick any number of pictures. They go on by file name and last until you reload.

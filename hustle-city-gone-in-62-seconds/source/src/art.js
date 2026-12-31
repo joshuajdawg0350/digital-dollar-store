@@ -55,7 +55,7 @@ function bays(){
 }
 function buildCity(){
  buildHeli();
- environment();makeMaterials();defineProps();propKinds.lampRoad={...propKinds.lamp,id:'lampRoad',items:[],loose:true};propKinds.oakWild={...propKinds.oak,id:'oakWild',items:[],loose:true};
+ environment();makeMaterials();defineProps();propKinds.lampRoad={...propKinds.lamp,id:'lampRoad',items:[],loose:true};propKinds.oakWild={...propKinds.oak,id:'oakWild',geo:propKinds.oak.far,far:null,items:[],loose:true};
  land();blockIslands();
  const tall=structures.filter(q=>!q.tag).sort((a,b)=>Hi(a.x-75,a.z-90)-Hi(b.x-75,b.z-90))[0];
  for(const q of structures)q===tall?crownSpire(q):building(q);
@@ -219,11 +219,11 @@ function resize(){
  renderer.setSize(w,h,false);sizePost()
 }
 function draw(h){
- camera(h);moveActor(h);cullProps();swapDetail();runSignals();turnWheel(h);crowd(h);afterFX(h);drawGPS();
+ camera(h);moveActor(h);cullProps();growTurf();swapDetail();runSignals();turnWheel(h);crowd(h);afterFX(h);drawGPS();
  for(let c of crashWorld.trial?crashWorld.fleet:B)displayVehicle(c);
  for(let [i,o] of gates.entries())o.position.y=2.8+5.66*(stage==='finish'&&job.drop===i?garageDoor:1);
  for(let sign of signCards)sign.visible=Un(e.position,sign.position)<420;
- sky.position.copy(e.position);skyU.time.value=Ae;U62.drift.value.set(Ae*.0011,Ae*.0006);lightRig();
+ sky.position.copy(e.position);skyU.time.value=Ae;U62.drift.value.set(Ae*.0011,Ae*.0006);U62w.t.value=Ae;lightRig();
  sun.position.copy(sun.target.position).addScaledVector(sunWay,150);
  if(!headless)renderFrame(h)
 }

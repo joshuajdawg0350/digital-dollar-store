@@ -13,7 +13,7 @@ const scenes=[
  {label:'First light',sun:[.70,.20,-.62],light:[1.0,.62,.50],power:3.1,hemi:[.58,.60,.96,.58,.46,.48,1.0],zen:[.070,.130,.40],mid:[.46,.38,.60],hor:[1.20,.58,.46],glow:[1.4,.62,.38],fog:[.72,.50,.50],dens:.0021,dust:.85,lit:.8,neon:1.6,night:.35,exp:1.08,stars:.05}
 ];
 // ---- Shared shader patches.
-const U62={rim:{value:0},rimTint:{value:new $e(1,1,1)},sss:{value:0},grain:{value:0},wetless:{value:0},night:{value:0},hour:{value:1},town:{value:1},way:{value:new hn(0,1,0,0)},sunD:{value:Ci(0,1,0)},skyC:{value:Ci()},gnd:{value:Ci()},pbr:{value:1},grit:{value:null},cloud:{value:null},drift:{value:new _t(0,0)},lamps:{value:Array.from({length:12},()=>new hn(0,-99,0,0))},lampC:{value:Ci(1,.60,.25)}};
+const U62={rim:{value:0},rimTint:{value:new $e(1,1,1)},sss:{value:0},grain:{value:0},wetless:{value:0},night:{value:0},hour:{value:1},town:{value:1},way:{value:new hn(0,1,0,0)},sunD:{value:Ci(0,1,0)},skyC:{value:Ci()},gnd:{value:Ci()},pbr:{value:1},grit:{value:null},cloud:{value:null},drift:{value:new _t(0,0)},sunXZ:{value:new _t(.6,.8)},lamps:{value:Array.from({length:12},()=>new hn(0,-99,0,0))},lampC:{value:Ci(1,.60,.25)}};
 // The noise is worked out once, when the game loads, into two tiles that repeat without a seam. The road then only looks it up,
 // so a phone can afford it, and the graphics card blends it cleanly with distance: no sparkle while you move.
 function bakeNoise(){
@@ -77,24 +77,31 @@ function patch(m,opt){
   sh.uniforms.uRim=U62.rim;sh.uniforms.uRimTint=U62.rimTint;sh.uniforms.uSSS=U62.sss;sh.uniforms.uGrain=U62.grain;sh.uniforms.uGrit=U62.grit;sh.uniforms.uCloud=U62.cloud;sh.uniforms.uDrift=U62.drift;
   if(opt.grain){
    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vW62;').replace('#include <project_vertex>','#include <project_vertex>\nvec4 w62=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nw62=instanceMatrix*w62;\n#endif\nvW62=(modelMatrix*w62).xyz;');
-   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vW62;uniform float uGrain;'+noiseGLSL)
-    .replace('#include <color_fragment>','#include <color_fragment>\nfloat n62=0.,f62=0.;if(uGrain>0.){n62=cloud(vW62.xz*'+(opt.grain==='road'||opt.grain==='mark'?'.085':'.045')+')*1.066;f62=texture2D(uCloud,vW62.xz*.3375).b;diffuseColor.rgb*=mix(1.,'+(opt.grain==='turf'?'.62+.78*n62-.10*f62+.30*(vn(vW62.xz*vec2(23.,17.))-.5)*(1.-smoothstep(.02,.09,fwidth(vW62.x)+fwidth(vW62.z)))':opt.grain==='road'?'.70+.62*n62-.09*f62':'.80+.42*n62-.05*f62')+',uGrain);}')
-    .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+uGrain*(.30*(n62-.5)-.05*f62),.05,1.);')
+   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vW62;uniform float uGrain;'+noiseGLSL+(opt.wear?wearGLSL:''))
+    .replace('#include <color_fragment>','#include <color_fragment>\nfloat n62=.5,f62=.5;if(uGrain>0.){'+(opt.grain==='wall'?'}':'n62=cloud(vW62.xz*'+(opt.grain==='road'||opt.grain==='mark'?'.085':'.045')+')*1.066;f62=texture2D(uCloud,vW62.xz*.3375).b;diffuseColor.rgb*=mix(1.,'+(opt.grain==='turf'?'.62+.78*n62-.10*f62':opt.grain==='road'?'.70+.62*n62-.09*f62':'.80+.42*n62-.05*f62')+',uGrain);}'))
+    .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+uGrain*(.30*(n62-.5)-.05*f62),.05,1.);'+(opt.wear==='road'?'\nroughnessFactor=mix(roughnessFactor,.70,tar62);':''))
   }
-  if(opt.grain){sh.fragmentShader=sh.fragmentShader.replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nif(uGrain>0.){float hole=sunHole(vW62.xz);reflectedLight.directDiffuse*=hole;reflectedLight.directSpecular*=hole;}')}
+  if(opt.grain){sh.fragmentShader=sh.fragmentShader.replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nif(uGrain>0.){float hole=sunHole(vW62.xz);reflectedLight.directDiffuse*=hole;reflectedLight.directSpecular*=hole;'+(opt.wear==='road'||opt.wear==='walk'?'reflectedLight.indirectDiffuse=mix(reflectedLight.indirectDiffuse,mix(reflectedLight.indirectDiffuse,vec3(dot(reflectedLight.indirectDiffuse,vec3(.2126,.7152,.0722)))*vec3(1.03,1.,.98),.62)*'+(opt.wear==='road'?'1.75':'1.55')+',uGrain);':'')+'}')}
+  if(opt.grain==='turf')sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+  {vec2 q=vW62.xz;vec3 b1=texture2D(map,q*.41).rgb,b2=texture2D(map,mat2(.6,.8,-.8,.6)*q*.67).rgb;vec3 n9=texture2D(uCloud,q*.062).rgb;float n1=n9.r,n2=n9.g,near=1.-smoothstep(.02,.10,fwidth(q.x)+fwidth(q.y));
+   vec3 blade=mix(b1,b2,smoothstep(.4,.6,n2))/vec3(.105,.140,.046);diffuseColor.rgb*=mix(vec3(1.),blade,uGrain*(.45+.45*near));
+   diffuseColor.rgb*=mix(vec3(1.),mix(vec3(1.10,1.0,.68),vec3(.78,.88,.72),smoothstep(.36,.60,n1)),uGrain);
+   float bare=smoothstep(.60,.70,n1*.55+n2*.45);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.155,.110,.068)*(.35+5.*b1.g),uGrain*bare*.85);}`);
+  if(opt.wear){sh.uniforms.uWear=U62w[opt.wear];sh.uniforms.uSunXZ=U62.sunXZ}
+  if(opt.trim){sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vW62;').replace('#include <project_vertex>','#include <project_vertex>\nvec4 w62=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nw62=instanceMatrix*w62;\n#endif\nvW62=(modelMatrix*w62).xyz;');sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vW62;uniform float uGrain;uniform sampler2D uCloud,uWear;').replace('#include <map_fragment>','#include <map_fragment>'+trimWear)}
   if(opt.grain==='wall')sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
   // Walls are cast, laid and weathered: sand in the face, soot that runs down from every ledge, damp at the foot.
-  {float h=vW62.x+vW62.z;vec3 g1=texture2D(uGrit,vec2(h,vW62.y)*.55).rgb,g2=texture2D(uGrit,vec2(h,vW62.y)*.17+.3).rgb;float run=texture2D(uCloud,vec2(h*.16,vW62.y*.011)).r,soot=smoothstep(.44,.66,run*.7+texture2D(uCloud,vec2(h*.03,vW62.y*.03)).g*.3),foot=1.-smoothstep(.0,2.2,vW62.y+run*1.2);
-   diffuseColor.rgb*=1.+uGrain*(.62*(g1.g-.485)+.34*(g2.b-.5)+.30*(g2.r*2.15-1.));diffuseColor.rgb*=1.-uGrain*(.24*soot+.30*foot);}`);
+  {float h=vW62.x+vW62.z;vec3 g1=texture2D(uGrit,vec2(h,vW62.y)*.55).rgb,g2=texture2D(uGrit,vec2(h,vW62.y)*.17+.3).rgb;vec3 soot9=texture2D(uCloud,vec2(h,vW62.y)*.03).rgb;float run=texture2D(uCloud,vec2(h*.16,vW62.y*.011)).r,soot=smoothstep(.44,.66,run*.7+soot9.g*.3),foot=1.-smoothstep(.0,2.2,vW62.y+run*1.2);
+   diffuseColor.rgb*=1.+uGrain*(.62*(g1.g-.485)+.34*(g2.b-.5)+.30*(g2.r*2.15-1.));diffuseColor.rgb*=1.-uGrain*(.24*soot+.10*foot);`+wallWear(opt.win,opt.wall)+'}');
   if(opt.grain==='road')sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
   // Asphalt: broken stone of mixed size and tone set in black tar, worn patches, old oil. Resolved up close, averaged away with distance.
   {vec2 q=vW62.xz;mat2 T=mat2(.80,.60,-.60,.80);
    // 1.18 m tiles, a second turn of the same tile at another scale, and wear between them, so no repeat shows.
-   vec3 a=texture2D(uGrit,T*q*.85).rgb,b=texture2D(uGrit,q*T*.61+.37).rgb;vec3 c1=texture2D(uCloud,q*.069+.31).rgb,c2=texture2D(uCloud,q*.144+.17).rgb;
-   float bald=smoothstep(.35,.75,c1.g),oil=smoothstep(.64,.80,texture2D(uCloud,q*.0775+.53).b*.72+c2.b*.28);
-   float st=mix(a.r,b.r,smoothstep(.40,.56,c2.g))*2.15;
+   vec3 a=texture2D(uGrit,T*q*.85).rgb,b=texture2D(uGrit,q*T*.19+.37).rgb;vec3 c1=texture2D(uCloud,q*.069+.31).rgb,c2=texture2D(uCloud,q*.144+.17).rgb;
+   float bald=smoothstep(.35,.75,c1.g);
+   float st=a.r*2.15;
    diffuseColor.rgb*=mix(vec3(1.),vec3(st)*mix(vec3(.96,.98,1.04),vec3(1.05,1.01,.95),smoothstep(.8,1.5,st)),uGrain*(.62+.38*bald));
-   diffuseColor.rgb*=1.+uGrain*(1.05*(a.g-.485)+.34*(c2.r-.47)-.34*oil);}`);
+   diffuseColor.rgb*=1.+uGrain*(1.35*(a.g-.485)+.62*(b.g-.485)+.34*(c2.r-.47));`+roadWear+'}');
   if(opt.skin){
    const o9=m.userData.own||{},f9=o9.flip,fc=f9?new $e(f9[0]):{r:0,g:0,b:0};sh.uniforms.uGlaze={value:o9.glaze??3.1};sh.uniforms.uFlake={value:o9.flake||0};sh.uniforms.uFlip={value:[fc.r,fc.g,fc.b,f9?f9[1]:0]};
    // The colour that shows as the panel turns away, and flake that glitters up close and settles with distance.
@@ -110,7 +117,9 @@ function patch(m,opt){
     else px=k.x<0.?vec2((k.z+2.8)*S,(1.55-k.y)*S):vec2((2.8-k.z)*S,560.+(1.55-k.y)*S);
     vec4 s62k=textureLod(uSkin,vec2(px.x/2048.,1.-px.y/2432.),max(0.,log2(length(fwidth(k))*S*.7)));diffuseColor.rgb=mix(diffuseColor.rgb,s62k.rgb,s62k.a);}`)
   }
-  if(opt.leafy)sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb/=max(diffuseColor.a,.30);');
+  if(opt.leafy)sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb/=max(diffuseColor.a,.30);{vec2 d6=fwidth(vMapUv)*1024.;diffuseColor.a*=1.+.30*clamp(log2(max(d6.x,d6.y)),0.,3.);}');
+  if(opt.leafy)sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\nnormal*=faceDirection;\n#ifdef USE_NORMALMAP_TANGENTSPACE\ntbn[2]=normal;\n#endif\n#endif');
+  if(opt.leafy){sh.uniforms.uWind=U62w.t;sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform float uWind;').replace('#include <begin_vertex>','#include <begin_vertex>\n{vec3 o6=vec3(0.);\n#ifdef USE_INSTANCING\no6=instanceMatrix[3].xyz;\n#endif\nfloat h6=smoothstep(.2,5.,position.y);transformed.x+=(sin(uWind*.9+o6.x*.21+position.y*.35)*.055+sin(uWind*2.7+position.z*2.1+o6.z)*.014)*h6;transformed.z+=(cos(uWind*.7+o6.z*.19+position.y*.3)*.045+sin(uWind*3.1+position.x*2.3)*.012)*h6;}')};
   if(opt.rooms){
    sh.uniforms.uNight=U62.night;sh.uniforms.uHour=U62.hour;
    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vN62;').replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\nvN62=normal;');
@@ -166,12 +175,8 @@ function patch(m,opt){
   }
   if(opt.grain==='walk')sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
   // Pavement history: spills, gum, hairline cracks that run and die out, sand in the concrete, dirt that never washes out.
-  {vec2 q=vW62.xz;float st=smoothstep(.40,.62,texture2D(uCloud,q*.0388+.3).r),dk=smoothstep(.50,.66,texture2D(uCloud,q*.1625+.7).g);diffuseColor.rgb*=mix(vec3(1.),vec3(.76,.72,.66),uGrain*(.70*st+.45*dk));
-   float w=fwidth(q.x)+fwidth(q.y),nr=uGrain*(1.-smoothstep(.04,.16,w));
-   if(nr>.01){vec2 u=q*.36+(texture2D(uCloud,q*.21).bg-.5)*.26+(texture2D(uCloud,q*1.12+.4).bg-.5)*.055;float run=smoothstep(.56,.70,texture2D(uCloud,q*.0525+.13).b);
-    if(run>.01){vec3 c=cel(u);float line=1.-smoothstep(.0,.009*run+w*.45,c.y-c.x);diffuseColor.rgb*=1.-nr*.62*line*run;}
-    vec2 g=q*1.6,id=floor(g),f=fract(g)-.5-(vec2(hq(id),hq(id+3.))-.5)*.7;float on=step(.84,hq(id+9.)),rad=length(f*vec2(1.,.7+.6*hq(id+4.)));diffuseColor.rgb*=1.-nr*.42*on*(1.-smoothstep(.030,.045,rad));}
-   vec3 s1=texture2D(uGrit,q*1.35).rgb,s2=texture2D(uGrit,q*.74+.21).rgb;diffuseColor.rgb*=1.+uGrain*(.62*(s1.g-.485)+.20*(s2.b-.5)+.22*(s2.g-.485));}`);
+  {vec2 q=vW62.xz;vec3 k1=texture2D(uCloud,q*.0388+.3).rgb,k2=texture2D(uCloud,q*.1625+.7).rgb;float st=smoothstep(.40,.62,k1.r),dk=smoothstep(.50,.66,k2.g);diffuseColor.rgb*=mix(vec3(1.),vec3(.76,.72,.66),uGrain*(.70*st+.45*dk));
+   vec3 s1=texture2D(uGrit,q*1.35).rgb,s2=texture2D(uGrit,q*.74+.21).rgb;diffuseColor.rgb*=1.+uGrain*(.62*(s1.g-.485)+.20*(s2.b-.5)+.22*(s2.g-.485));`+walkWear(opt.slab)+'}');
   if(opt.grain==='mark')sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nfloat gone62=0.;').replace('#include <roughnessmap_fragment>','diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.034,.034,.036),gone62);\n#include <roughnessmap_fragment>').replace('#include <map_fragment>',`#include <map_fragment>
   // Road paint: chipped off the high stones first, thin where tires cross it, never a clean stencil.
   {vec2 q=vW62.xz;vec3 c1=texture2D(uCloud,q*.056+.2).rgb;float w=fwidth(q.x)+fwidth(q.y),near=1.-smoothstep(.012,.045,w),old=smoothstep(.30,.72,c1.b*.7+c1.r*.3);
@@ -203,13 +208,13 @@ function gritMap(size,bumps){return printSurface(size,size,g=>{const im=g.create
  for(let i=0;i<a.length;i++){d[i*4]=d[i*4+1]=d[i*4+2]=a[i]*255;d[i*4+3]=255}g.putImageData(im,0,0)},true)}
 const surfaces=[];
 function dressMaterials(){
- bakeNoise();
+ bakeNoise();bakeWear();
  const M=cityMats;
- for(const m of M.facades){const [n,r]=deriveMaps(m.userData.relief,m.userData.kind==='shop'?2.2:2.8,m.userData.glassy,m.userData.kind==='shop'?.7:.9);surfaces.push({m,n,r,flatRough:m.roughness,flatMetal:m.metalness,scale:1});patch(m,{grain:'wall',rooms:1,lamps:'.4'})}
+ for(const m of M.facades){const [n,r]=deriveMaps(m.userData.relief,m.userData.kind==='shop'?2.2:2.8,m.userData.glassy,m.userData.kind==='shop'?.7:.9);surfaces.push({m,n,r,flatRough:m.roughness,flatMetal:m.metalness,scale:1});const i9=M.facades.indexOf(m),[wx,wy,ww,wh]=[[3,5,122,112],[28,20,72,92],[20,22,88,82],[22,26,84,72],[34,18,60,34]][i9];patch(m,{grain:'wall',rooms:1,lamps:'.4',wear:'wall',wall:i9,win:[(wx-3)/128,1-(wy+wh+3)/128,(wx+ww+3)/128,1-(wy-3)/128]})}
  const [an,ar]=deriveMaps(gritMap(512,9000),1.7,.5,.98);an.repeat.set(5,5);ar.repeat.set(5,5);
- for(const [m,k,rough] of [[M.asphalt,.34,.92],[M.concrete,.32,.95],[M.paving,.28,.9]]){surfaces.push({m,n:an,r:ar,flatRough:rough,flatMetal:0,scale:k,keepRough:rough});patch(m,{grain:m===M.asphalt?'road':'walk',lamps:m===M.asphalt?'1.1':'.5'})}
- for(const m of [M.brick,M.block]){const [n,r]=deriveMaps(m.userData.relief,1.6,.8,.95);surfaces.push({m,n,r,flatRough:.9,flatMetal:0,scale:.8,keepRough:.92});patch(m,{grain:'wall',lamps:'.2'})}
- patch(M.grass,{grain:'turf',lamps:'.1'});patch(M.plain,{rim:'.25',lamps:'.3'});patch(M.paint,{grain:'mark',lamps:'.2'});patch(M.blade,{lamps:'.1',sss:'.7,.75,.3',thin:'.7'});patch(M.leaf,{leafy:1,lamps:'.1',sss:'.75,.80,.22',thin:'.9'});patch(M.frond,{leafy:1,lamps:'.1',sss:'.60,.62,.20',thin:'.8'});
+ for(const [m,k,rough] of [[M.asphalt,.34,.92],[M.concrete,.32,.95],[M.paving,.28,.9]]){surfaces.push({m,n:an,r:ar,flatRough:rough,flatMetal:0,scale:k,keepRough:rough});patch(m,{grain:m===M.asphalt?'road':'walk',lamps:m===M.asphalt?'1.1':'.5',wear:m===M.asphalt?'road':'walk',slab:m===M.paving?1:0})}
+ for(const m of [M.brick,M.block]){const [n,r]=deriveMaps(m.userData.relief,1.6,.8,.95);surfaces.push({m,n,r,flatRough:.9,flatMetal:0,scale:.8,keepRough:.92});patch(m,{grain:'wall',lamps:'.2',wear:'wall',wall:m===M.brick?2:5})}
+ patch(M.grass,{grain:'turf',lamps:'.1'});patch(M.plain,{rim:'.25',lamps:'.3',trim:1,wear:'wall'});for(const b9 of [M.bark,M.palmBark])patch(b9,{lamps:'.1'});patch(M.paint,{grain:'mark',lamps:'.2'});patch(M.blade,{lamps:'.1',sss:'.7,.75,.3',thin:'.7'});patch(M.leaf,{leafy:1,lamps:'.1',sss:'.75,.80,.22',thin:'.9'});patch(M.frond,{leafy:1,lamps:'.1',sss:'.60,.62,.20',thin:'.8'});
  patch(crowdParts.skinMat,{sss:'1.05,.48,.34',thin:'.5',rim:'.55'});
  const paints=new Set();for(const c of allCars())paints.add(c.paint);
  const flake=printSurface(256,256,g=>{const im=g.createImageData(256,256),d=im.data;for(let i=0;i<65536;i++){const a=Ai()*7,r=Math.sqrt(Ai())*62;d[i*4]=128+wt(a)*r;d[i*4+1]=128+ze(a)*r;d[i*4+2]=236;d[i*4+3]=255}g.putImageData(im,0,0)},true);wrapTex(flake,22);
@@ -289,7 +294,7 @@ function setScene(n,force=false){
  for(const k of ['zen','mid','hor','glow'])skyU[k].value.set(...q[k]);skyU.sunD.value.copy(sunWay);skyU.stars.value=q.stars;skyU.dark.value=q.night;
  s.fog.color.setRGB(...q.fog);s.fog.density=q.dens;
  U62.night.value=q.night;U62.hour.value=q.night===1?.12:1;for(const m of cityMats.facades)m.emissiveIntensity=look.rough&&!renderer?.cpu?1:q.lit*.62;cityMats.board.emissiveIntensity=q.lit*1.1+.35;U62b.lit.value=.95+q.lit*.75;for(const m of neonSigns)m.emissiveIntensity=m.userData.neonSign*(.30+q.neon*.36);
- U62.sunD.value.copy(sunWay).multiplyScalar(q.power/4.5);U62.skyC.value.set(...q.hor).multiplyScalar(.45).add(Ci(...q.mid).multiplyScalar(.55));U62.gnd.value.set(...q.hor).multiplyScalar(.045).add(Ci(...q.light).multiplyScalar(q.power*.020)).add(Ci(.012,.011,.013));
+ {const l=Hi(sunWay.x,sunWay.z)||1;U62.sunXZ.value.set(sunWay.x/l,sunWay.z/l)}U62.sunD.value.copy(sunWay).multiplyScalar(q.power/4.5);U62.skyC.value.set(...q.hor).multiplyScalar(.45).add(Ci(...q.mid).multiplyScalar(.55));U62.gnd.value.set(...q.hor).multiplyScalar(.045).add(Ci(...q.light).multiplyScalar(q.power*.020)).add(Ci(.012,.011,.013));
  lowBeam.color.setRGB(.60,.81,1).multiplyScalar(.10+.90*q.night); // lamps only flare after dark
  for(const m of lampSeen)m.userData.lit.value=.10+q.night*.95;bulbHC.emissiveIntensity=.12+q.night*5;
  cityMats.glow.color.setScalar(q.neon);for(const o of signCards)o.material.color.setScalar(.72+q.neon*.42);
@@ -303,6 +308,7 @@ function applyLook(){
   if(q.keepRough){q.m.roughnessMap=look.rough?q.r:null;q.m.roughness=look.rough?1.0:q.keepRough}else{q.m.roughnessMap=look.rough?q.r:null;q.m.metalnessMap=look.rough?q.r:null;q.m.roughness=look.rough?1:q.flatRough;q.m.metalness=look.rough?1:q.flatMetal}
   q.m.needsUpdate=true}
  for(const p of look.paints||[]){const o9=p.userData.own;p.clearcoat=look.coat?(o9?.coat??1):0;p.clearcoatRoughness=.045;if(look.coat)p.envMapIntensity=lt(p.envMapIntensity,1.1);p.normalMap=look.normal?look.flake:null;p.normalScale.setScalar(o9&&!o9.m?.03:.10);p.clearcoatNormalMap=null;p.needsUpdate=true}
+ for(const [m,n9,k9] of look.living||[]){m.normalMap=look.normal?n9:null;m.normalScale.set(k9,k9);m.needsUpdate=true}
  U62.grain.value=look.noise;U62.rim.value=look.rim*.62;U62.sss.value=look.sss;
  if(renderer&&!renderer.cpu){renderer.shadowMap.enabled=!!look.shadow&&!software&&quality>0||look.shadow===2;renderer.shadowMap.type=Kc;renderer.toneMapping=look.aces?N1:L1;s.traverse(o=>{if(o.material&&!o.material.isShaderMaterial)o.material.needsUpdate=true})}
 }

@@ -14,7 +14,7 @@ function pickSkin(q,name){const p=skinPicks();p[q.name]=name||'';try{localStorag
 // Police cars wear police, ordinary traffic wears traffic-cab, traffic-van and so on, on the same sheet as the 25.
 const worldArt={};
 function surfaceBook(){
- const M=cityMats,b={road:[M.asphalt.map],sidewalk:[M.paving.map],concrete:[M.concrete.map],grass:[M.grass.map],brick:[M.brick.map],block:[M.block.map],shops:[M.board.map],'shops-glow':[M.board.emissiveMap],rooms:[roomAtlas],posters:[M.paste.map],leaves:[M.leaf.map],palm:[M.frond.map],fence:[M.mesh.map],tire:[radialTire]};
+ const M=cityMats,b={road:[M.asphalt.map],sidewalk:[M.paving.map],concrete:[M.concrete.map],grass:[M.grass.map],brick:[M.brick.map],block:[M.block.map],shops:[M.board.map],'shops-glow':[M.board.emissiveMap],rooms:[roomAtlas],posters:[M.paste.map],leaves:[M.leaf.map],palm:[M.frond.map],fence:[M.mesh.map],tire:[radialTire],bark:[M.bark.map],'palm-bark':[M.palmBark.map],blades:[M.blade.map]};
  M.facades.forEach((m,i)=>{b['facade-'+(i+1)]=[m.map];b['facade-'+(i+1)+'-glow']=[m.emissiveMap]});muralMats.forEach((m,i)=>b['mural-'+(i+1)]=[m.map]);
  for(const [n,L] of Object.entries(signBook)){b[n]=L.map(m=>m.map).filter(Boolean);const g=L.map(m=>m.emissiveMap).filter(Boolean);if(g.length)b[n+'-glow']=g}
  return b
