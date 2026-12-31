@@ -774,7 +774,10 @@ void main(){
  if(uClarity>0.){
   vec3 base=.25*(a+b+c+d);
   vec3 detail=clamp(sample0.rgb-base,vec3(-.065),vec3(.065));
-  m=mix(m,sample0.rgb,.29*uClarity)+detail*(.32*uClarity);
+  // Keep fine edges and the original surface lighting. Bound the detail
+  // boost by local contrast so neon and thin wires do not grow halos.
+  float strength=uClarity*(1.-.6*face);
+  m=mix(m,sample0.rgb,.34*strength)+detail*(.42*strength);
   m=clamp(m,0.,1.);
  }
  // Limit the shutter to eleven pixels and protect the reticle and UI.
@@ -794,12 +797,12 @@ void main(){
 #else
  vec3 gl=texture(uB,p).rgb*.55+texture(uB2,p).rgb*.75;
 #endif
- if(uView.z<.999||uView.w<.999)gl*=smoothstep(1.,21.,margin);{vec3 L=toLight(m);m=toScreen(L+(1.-L)*min(gl*uFx.x*(1.-.44*uClarity)*GLOW,vec3(.92)));} // light adds up as light, not as screen values
+ if(uView.z<.999||uView.w<.999)gl*=smoothstep(1.,21.,margin);{vec3 L=toLight(m);m=toScreen(L+(1.-L)*min(gl*uFx.x*(1.-.68*uClarity)*GLOW,vec3(.92)));} // light adds up as light, not as screen values
  vec2 q=(p-uView.xy)/uView.zw*2.-1.;float vg=dot(q,q);
  // grade: cool shadows, warm lights
  float l=lu(m);m=mix(m,m*vec3(.93,1.,1.09),(1.-smoothstep(0.,.5,l))*.34);m=mix(m,m*vec3(1.05,1.,.94),smoothstep(.35,1.,l)*.5);m=mix(vec3(l),m,mix(1.17,1.08,face)*uFx.z);
  {float k=max(lu(m),.001),y=max(k-.006,0.)*1.006;y+=1.75*y*(1.-y)*(y-.23);m*=mix(1.,y/k,min(1.,uFx.z)*(1.-face));m=max(m,0.);} // deep blacks, bright lights, middle held
- m*=1.-.2*smoothstep(.35,1.9,vg);m=mix(m,vec3(m.r*.75+.12,m.g*.22,m.b*.22),clamp(uFx.y*smoothstep(.55,2.1,vg),0.,.72));m+=uFx.w;
+ m*=1.-(.2-.16*uClarity)*smoothstep(.35,1.9,vg);m=mix(m,vec3(m.r*.75+.12,m.g*.22,m.b*.22),clamp(uFx.y*smoothstep(.55,2.1,vg),0.,.72));m+=uFx.w;
  // Stable interleaved dither at roughly one 8-bit step, independent of the frame clock.
  float n=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));m+=(n-.5)*.005;o=vec4(m,1.);}`;
 const glassVS=`layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;${FRAME}out vec3 vW;out vec3 vN;void main(){vW=aP;vN=aN;gl_Position=VP*vec4(aP,1.);}`;
@@ -1185,7 +1188,7 @@ function setTier(i){
  i=clamp(i|0,0,3);if(i===tierNow)return;tierNow=i;T=tierSet[i];A.tier=i;warm(i);U.p=U.sets[i];
  if(A.aniso)for(const t of[U.alb,U.rel]){bind(15,t,gl.TEXTURE_2D_ARRAY);gl.texParameterf(gl.TEXTURE_2D_ARRAY,A.aniso.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(T.aniso,A.anisoMax))}
  for(const[k,n]of[['sun',T.sm],['dyn',T.dm],['beam',T.search?768:4]])if(fbo[k]?.w!==n){drop(fbo[k]);fbo[k]=depthTex(n)}
- if(!T.mirror)for(const k of['ref','refSplit']){drop(fbo[k]);fbo[k]=null}
+ if(!T.mirror)for(const k of['ref','refSplit','aim','optic']){drop(fbo[k]);fbo[k]=null}
  updateWorldPrograms();bakeSun();
  gl.bindFramebuffer(gl.FRAMEBUFFER,fbo.dyn.f);gl.clear(gl.DEPTH_BUFFER_BIT);gl.bindFramebuffer(gl.FRAMEBUFFER,fbo.beam.f);gl.clear(gl.DEPTH_BUFFER_BIT);gl.bindFramebuffer(gl.FRAMEBUFFER,null)
 }
@@ -1251,7 +1254,7 @@ function cull(c,maxD,P=c.planes){
  vis.sort((a,b)=>a.d-b.d);return vis
 }
 // small parts (bolts, latches, brackets) are drawn only where they are big enough to see: a = big parts, b = without the tiniest, n = all
-const fine=k=>tierNow>2||tierNow>1&&(k.d<20||/^[ftc]/.test(k.k))||camera?.scoped&&k.d<95?k.n:tierNow>1?(k.d<42?k.b:k.a):tierNow?(k.d<22?k.n:k.b):k.d<7?k.n:k.d<20?k.b:k.a,rough=k=>k.d<8?k.b:k.a;
+const fine=k=>tierNow>2||tierNow>1&&(k.d<20||/^[ftc]/.test(k.k))||camera?.sightClarity>.6&&k.d<Math.min(95,(tierNow?27:18)*camera.zoom)?k.n:tierNow>1?(k.d<42?k.b:k.a):tierNow?(k.d<22?k.n:k.b):k.d<7?k.n:k.d<20?k.b:k.a,rough=k=>k.d<8?k.b:k.a;
 // all pieces of one material in a single call where the browser can do that
 const many={n:new Int32Array(512),o:new Int32Array(512),k:0};
 function drawChunks(l,f,much=fine){many.k=0;for(const k of l)if(f(k)){many.n[many.k]=much(k);many.o[many.k++]=k.s*4}flushMany()}
@@ -1304,8 +1307,36 @@ function project(c,x,y,z){const d=[x-c.x,y-c.y,z-c.z],dep=dot(d,c.f);if(dep<.08)
 const heli={x:0,y:0,z:0,a:0,on:0,d:[0,-1,0],cos:.9962,M:null,tx:0,tz:0};
 function fly(t){if(A.indoor||A.noHeli){heli.on=0;heli.y=400;return}const a=t*.085+1.2,R=30+6*Math.sin(t*.05);heli.x=Math.sin(a)*R;heli.z=Math.cos(a)*R;heli.y=30+1.6*Math.sin(t*.31);heli.a=a+Math.PI/2;{const e=place.half/24;heli.tx=e*(13*Math.sin(t*.23)+5*Math.sin(t*.071+1));heli.tz=e*(13*Math.cos(t*.19)+5*Math.sin(t*.113))}const d=nrm([heli.tx-heli.x,-heli.y,heli.tz-heli.z]);heli.d=d;heli.on=T.search?clamp(.5+Math.sin(t*.13)*1.5,0,1)*1.25:0;if(!heli.on)return;
  const[r,u,f]=frameOf(d),V=look(heli.x,heli.y,heli.z,r,u,f),e=.093,n=14,fr=80;heli.M=mul(new Float32Array([1/e,0,0,0,0,1/e,0,0,0,0,(fr+n)/(fr-n),1,0,0,-2*fr*n/(fr-n),0]),V)}
+// Full-resolution sight windows share one atlas per frame. Split views must all
+// write into the same storage, regardless of which of the local players aims.
+let frameTarget;
+function sightStrength(p){
+ if(!p||p.id<0||p.hideGun||p.dead||p.lens||p.swap>0||p.load>0||p.melee>0||!p.ads||hooks.solid.some(h=>h.transition?.(p)))return 0;
+ return clamp((p.ads-.38)/.50,0,1)
+}
+function checkedSightTarget(key,w,h){
+ const t=ensureTarget(key,w,h,T.mirror?'sample':true);
+ if(!t.tested){
+  gl.bindFramebuffer(gl.FRAMEBUFFER,t.f);
+  t.ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;t.tested=true
+ }
+ return t.ok?t:null
+}
+function chooseFrame(views){
+ const M=fbo.main;
+ if(!views.some(v=>sightStrength(v.p)>.5))return M;
+ // Telescopes already spend their samples on a cropped square in solo play.
+ if(views.length===1&&powers[weapon(views[0].p).i])return M;
+ const w=cv.width,h=cv.height,limit=Math.min(glLimits.scope,glLimits.viewport);
+ const budget=[545000,1250000,2350000,3200000][tierNow];
+ const ratio=Math.min(1,Math.sqrt(budget/(w*h)),limit/Math.max(w,h));
+ const W=Math.floor(w*ratio),H=Math.floor(h*ratio);
+ if(W<M.w*1.055||H<M.h*1.055)return M;
+ return checkedSightTarget('aim',W,H)||M
+}
 function begin(g,views){ // once per frame, before the views
  stats.draws=stats.tris=0;lights.length=0;cams=views&&views.length&&views.every(v=>v.camera?.planes)?views.map(v=>v.camera):null;A.noHeli=!!g.city&&g.rigs.some(r=>r.kind==='gunship');fly(g.time);for(const h of hooks.prep)h(g,views);
+ frameTarget=chooseFrame(views);
  lights.sort((a,b)=>b.I*b.r-a.I*a.r);const n=Math.min(lights.length,T.lights);let up=false;for(let i=0;i<n;i++){const l=lights[i];l.row=l.shadow?i:-1;if(l.shadow){polarRow(i,l,g);up=true}}
  if(up){bind(7,U.polar);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,512,n,gl.RGBA,gl.FLOAT,polarD,0)}
  // moving casters: moon and searchlight
@@ -1318,8 +1349,9 @@ function begin(g,views){ // once per frame, before the views
  // Render the actual scene once. The viewport is expanded around the same
  // optical axis, so the HUD and world-space impacts still project identically.
 function lensTarget(c,v,p){
- const M=fbo.main,w=weapon(p);
- c.scoped=!p.hideGun&&!p.dead&&!!powers[w.i]&&p.ads>.72;
+ const M=frameTarget||fbo.main,w=weapon(p);
+ c.sightClarity=sightStrength(p);
+ c.scoped=c.sightClarity>0&&!!powers[w.i]&&p.ads>.72;
  if(!c.scoped||hooks.solid.some(h=>h.transition?.(p))||p.ads<.94||p.swap>0||v.w!==innerWidth||v.h!==innerHeight)return M;
  const native=.83*Math.min(cv.width,cv.height),minDim=Math.min(M.w,M.h);
  const cap=[640,1024,1440,2048][tierNow];
@@ -1327,12 +1359,8 @@ function lensTarget(c,v,p){
  if(n<minDim*.92||n<128)return M;
  const sz=Math.min(n,glLimits.scope);
  if(sz<128)return M;
- const result=ensureTarget('optic',sz,sz,T.mirror?'sample':true);
- if(!result.tested){
-  gl.bindFramebuffer(gl.FRAMEBUFFER,result.f);
-  result.ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;result.tested=true
- }
- if(!result.ok)return M;
+ const result=checkedSightTarget('optic',sz,sz);
+ if(!result)return M;
  const k=sz/(.88*Math.min(v.w,v.h)),width=Math.round(v.w*k/2)*2,height=Math.round(v.h*k/2)*2;
  if(Math.max(width,height)>glLimits.viewport)return M;
  c.crop=[width/sz,height/sz];c.box=[(sz-width)/2,(sz-height)/2,width,height];
@@ -1368,19 +1396,19 @@ function render(g,p,v,scale){
 }
 function pass(P,t,to,px,py,k){const q=use(P);bind(15,t);gl.bindFramebuffer(gl.FRAMEBUFFER,to?to.f:null);if(to)gl.invalidateFramebuffer(gl.FRAMEBUFFER,[gl.COLOR_ATTACHMENT0]);gl.viewport(0,0,to?to.w:cv.width,to?to.h:cv.height);if(q.uP)gl.uniform2f(q.uP,px,py);gl.bindVertexArray(quadV);if(k)k(q);gl.drawArrays(gl.TRIANGLES,0,3)}
 function end(list){ // glow, smoothing, scaling. list: per view {v,hurt,sat,flash}
- gl.disable(gl.SCISSOR_TEST);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);const M=list[0]?.v.camera?.crop?fbo.optic:fbo.main;gl.bindFramebuffer(gl.FRAMEBUFFER,M.f);if(!M.z)gl.invalidateFramebuffer(gl.FRAMEBUFFER,[gl.DEPTH_ATTACHMENT]);
+ gl.disable(gl.SCISSOR_TEST);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);const M=list[0]?.v.camera?.crop?fbo.optic:(frameTarget||fbo.main);gl.bindFramebuffer(gl.FRAMEBUFFER,M.f);if(!M.z)gl.invalidateFramebuffer(gl.FRAMEBUFFER,[gl.DEPTH_ATTACHMENT]);
  pass(U.p.bright,M.t,fbo.b1,1/M.w,1/M.h);pass(U.p.blur,fbo.b1.t,fbo.b1t,1/fbo.b1.w,0);pass(U.p.blur,fbo.b1t.t,fbo.b1,0,1/fbo.b1.h);if(tierNow>0){pass(U.p.copy,fbo.b1.t,fbo.b2,1/fbo.b1.w,1/fbo.b1.h);pass(U.p.blur,fbo.b2.t,fbo.b2t,1.3/fbo.b2.w,0);pass(U.p.blur,fbo.b2t.t,fbo.b2,0,1.3/fbo.b2.h)}
  if(M.z){bind(12,M.z);bind(4,fbo.sun.t)}bind(14,fbo.b1.t);bind(13,tierNow>0?fbo.b2.t:fbo.b1.t);const W=innerWidth,H=innerHeight;gl.enable(gl.SCISSOR_TEST);for(const e of list){const v=e.v;gl.scissor(...viewBox(v,cv.width,cv.height));pass(U.p.post,M.t,null,1/M.w,1/M.h,q=>{gl.uniform4f(q.uFx,config.soft?.39:.74,e.hurt||0,e.sat??1,e.flash||0);gl.uniform4f(q.uView,v.x/W,1-(v.y+v.h)/H,v.w/W,v.h/H);
- const c=v.camera,blur=c.lens?null:e.blur,dx=c.crop?.[0]||1,dy=c.crop?.[1]||1;
- gl.uniform2f(q.uCrop,dx,dy);gl.uniform1f(q.uClarity,c.lens?c.lens.opacity:0);
+ const c=v.camera,clarity=Math.max(c.sightClarity||0,c.lens?.opacity||0),blur=clarity>0?null:e.blur,dx=c.crop?.[0]||1,dy=c.crop?.[1]||1;
+ gl.uniform2f(q.uCrop,dx,dy);gl.uniform1f(q.uClarity,clarity);
  gl.uniform2f(q.uBlur,blur?blur[0]*c.focal/W:0,blur?blur[1]*c.focal/H:0);
  if(q.uProj){gl.uniform3f(q.uProj,dx*c.focal/v.w,dy*c.focal/v.h,c.y);gl.uniform3f(q.uUp,c.r[1],c.u[1],c.f[1]);gl.uniform3f(q.uAxisX,c.r[0],c.u[0],c.f[0]);gl.uniform3f(q.uAxisZ,c.r[2],c.u[2],c.f[2]);gl.uniformMatrix4fv(q.uSun,false,A.SM);gl.uniform4f(q.uEye,c.x,c.y,c.z,A.indoor?0:.0125);gl.uniform4f(q.uMoonD,...A.moon,0)}})}
  // Composite etched marks and the eyepiece at final display density,
  // independently of adaptive resolution, bloom and blur.
- for(const {v} of list)if(v.camera.lens){
+ for(const {v} of list)if(v.camera.lens||v.camera.reflex){
   const box=viewBox(v,cv.width,cv.height);
   gl.viewport(...box);gl.scissor(...box);
-  for(const h of hooks.solid)h.optic?.(v.camera.lens,box)
+  for(const h of hooks.solid)h.optic?.(v.camera.lens||v.camera.reflex,box)
  }
  gl.disable(gl.SCISSOR_TEST);gl.enable(gl.DEPTH_TEST)
 }

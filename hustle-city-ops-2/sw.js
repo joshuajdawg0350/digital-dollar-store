@@ -1,5 +1,5 @@
 // This generation is activated only after all resources have been checked.
-const V="hustle2-5bed3d1c1558",DIGEST={
+const V="hustle2-8a6723fe5aa9",DIGEST={
  "app.webmanifest": "58deb8ea68487610e93109cb68ac6a49d4d7a4028cf146e1289085261b726b37",
  "arena.js": "4921b12cf06ea8ac5ecc8e4cffbb7c5a59d5c1532f10ed65a89a1c16e7b665fe",
  "art/arena.bin": "911bccc86642ec3fa9adaaaa794659b02175beb34c543d304ad361d9ccd0700c",
@@ -63,16 +63,16 @@ const V="hustle2-5bed3d1c1558",DIGEST={
  "art/upper.bin": "ec5c7829f708439a65e5089bbaf4ff31cd0f0427e44268a6582ab16eaffe93d2",
  "city.js": "a91a466f70330afefafdfc9191f19058195d503454f7f33bf85500fab309aecf",
  "contact.js": "4ec8beddf3df02e422503ed2b786cf71eb5ad773c2e224ff4e1547ca8e748901",
- "crew.js": "9f98523556cd526cff7c7dedef51c78eda04b9cb7cf0d3dc57b7b9c73f83d285",
+ "crew.js": "10b3d17b36ae25f9bd3fc2c2c7e2bd7f6bd3dd1f10a878206b314a280f88a89d",
  "fx.js": "3bf623fd63436dbbac95ba2c925e0b7ee1363a2e67cda78572777a9f334e78f6",
- "index.html": "560382d7493add3120e20fc0e9ea3c0b43ebdb3628bfb3826651ec5d8a9fc2cd",
+ "index.html": "d9975826ae17570021437dc96f67a07b80f0426acf59e6a39c56c03e24cbe075",
  "load.js": "f95ffd3d0c49bb41273e47318b1b9a48df310ad027df11336b5426d2fc647742",
  "maps.js": "4b4ed62889241f602b629e58f220373dac44c6fe1120cf29daa16b6403b7c1c0",
  "meet.js": "fac22984066c8c0ef00dc14607d01d2534651f41fa1b2f1cb89e6d549b5bedf2",
  "menu.js": "ddd1753ddcf5f3121aa587c8ee9b4f8ac079db456227a4d3ad9f187c3dc2036d",
  "net.js": "311459348692871fbf7d88f674d88e52fc2cc640c9e91488bc9615d26a2fb87a",
  "pad.js": "85de80819b1429598d8031aa34f3927a40f1f6218b18df672a03e9ed4eb0de28",
- "play.js": "18b008f7baec8ef20977112531e0a20f252c607fcda645adacd7bd138464fc94",
+ "play.js": "2c15d21470dcabafe6f31cdb4b15fd6e794da2d382cb142e34f882076e2b0b43",
  "props.js": "858ce2f768a29757905e227318f043f05eef6ad12973fbb4c99db5391699e6a2",
  "screen.css": "883178737cda85df94e193834fa9054eedfa691ed9392cdbcaed7d3e134c0c39",
  "snd/CREDITS.txt": "5ac3601809b70e60a80bcd0f6156704ea445fca8dfe342306214a485e33512db",
@@ -102,7 +102,7 @@ const V="hustle2-5bed3d1c1558",DIGEST={
  "snd/volt.mp3": "b2b80a314aa75c2658f5836056de4dfdb8acafe47290316992b2bd93a0423367",
  "snd/volt_w.mp3": "5f2612fa5021efa88da2b1e1eac1af3ff7b0972957925afa864d701aabe1e881",
  "sound.js": "b7413f0db5c9583fc430ad978b75a24e7595b27c58ea517227aebd67d81e0b30",
- "view.js": "68263719464926eb6ed6c451a00970ece52171b903ce2d7c6c264fd91f1ae4b0"
+ "view.js": "f8e71a0d565f339831000f6b0eefc7a3566db196d7ef83a1cdfd9f9efc2f7d9f"
 };
 const FILES=Object.keys(DIGEST);
 async function download(cache,path){

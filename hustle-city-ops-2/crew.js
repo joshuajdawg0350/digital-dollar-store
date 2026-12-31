@@ -239,8 +239,22 @@ const retFS=`in vec2 q;out vec4 o;uniform vec4 uCol;uniform vec4 uWin;uniform fl
 float ln(float d,float w){return clamp((w-abs(d))/max(.0001,uPx)+.5,0.,1.);}
 void main(){vec2 p=q-uMid;float r=length(p),a=0.;
  if(uKind<2.5){ // window sights: q in window units, uWin.xy half size of the drawn mark
-  vec2 s=p/uWin.xy;float R=length(s),px=uPx/uWin.x;float ring=clamp((.075-abs(R-.86))/px+.5,0.,1.),dt=clamp((.13-R)/px+.5,0.,1.);float tick=step(.86,R)*step(R,1.18)*max(step(abs(s.x),.05),step(abs(s.y),.05));a=uKind<.5?max(max(ring*.85,dt),tick*.8):uKind<1.5?dt*1.4+exp(-R*R*9.)*.35:max(ring*.0,max(clamp((.09-abs(s.y+abs(s.x)*1.1))/px+.5,0.,1.)*step(abs(s.x),.55)*step(s.y,.1),dt));
-  float e=1.-smoothstep(.86,1.,max(abs(q.x),abs(q.y)));o=vec4(uCol.rgb*a*e*uCol.a*1.6,0.)+vec4(mix(vec3(.035,.11,.13),uCol.rgb,.18)*(.12+.40*pow(length(q)*.69,4.))*e*uCol.a+vec3(.16,.21,.27)*(smoothstep(.17,.0,abs(q.x*.62+q.y-.62))+.55*smoothstep(.07,.0,abs(q.x*.62+q.y-.30)))*e*uCol.a*.55,(.040+.085*dot(q,q))*e*uCol.a);return;}
+  vec2 s=p/uWin.xy;float R=length(s),px=uPx/uWin.x;
+  float ring=clamp((.062-abs(R-.86))/px+.5,0.,1.);
+  bool dotOnly=uKind>.5&&uKind<1.5;
+  float radius=dotOnly?max(.175,1.21*px):max(.08,.82*px);
+  float dt=1.-smoothstep(radius,radius+.86*px,R);
+  float outline=dotOnly?.78*(1.-smoothstep(radius+.72*px,radius+1.7*px,R)):0.;
+  float tick=step(.86,R)*step(R,1.18)*max(step(abs(s.x),.05),step(abs(s.y),.05));
+  float chevron=clamp((.075-abs(s.y+abs(s.x)*1.1))/px+.5,0.,1.)*step(abs(s.x),.55)*step(s.y,.10);
+  a=uKind<.5?max(max(ring*.92,dt),tick*.9):uKind<1.5?dt:max(chevron,dt);
+  // Keep the window transparent over the subject. Only the rim catches light.
+  float rim=max(abs(q.x),abs(q.y)),e=1.-smoothstep(.87,1.,rim);
+  float coat=smoothstep(.53,.98,rim)*e;
+  float sheen=(1.-smoothstep(.0,.16,abs(q.x*.62+q.y-.72)))*coat;
+  float fill=clamp(a*e*uCol.a,0.,1.);
+  vec3 film=(vec3(.045,.098,.12)*coat+vec3(.041,.052,.071)*sheen)*uCol.a;
+  o=vec4(uCol.rgb*fill+film*(1.-fill),fill+max(.11*coat,outline*e)*uCol.a*(1.-fill));return;}
  // Three etched patterns, rendered after scaling. One unit is the clear radius.
  vec2 Q=q*uWin.xy;
  float rho=length(Q),px=max(uPx,.00022);
@@ -270,15 +284,15 @@ void main(){vec2 p=q-uMid;float r=length(p),a=0.;
  // The lit city behind and beside you, faint in the coated eyepiece: strongest toward the rim, with two small ghosts
  vec3 dir=-uBF*sqrt(max(1.-min(dot(Q,Q)*.72,.96),.04))+(uBR*(Q.x+uWin.z*2.)+uBU*(Q.y+uWin.w*2.))*.85;
  vec3 room=textureLod(uEnv,dir,1.6).rgb;room=room/max(1.03-room,.05);
- float edge=smoothstep(.52,1.,rho);vec3 seen=min(room,vec3(3.))*(.010+.115*edge*edge)*mix(vec3(.75,1.05,1.12),vec3(1.12,.82,1.1),.5+.5*sin(3.*atan(Q.y,Q.x+1e-6)+rho*5.));
- for(int i=0;i<2;i++){float k=i==0?-.46:.30,s=i==0?.15:.085;vec2 c0=vec2(.62,.70)*k-uWin.zw*(1.6+float(i));vec3 lamp=textureLod(uEnv,uBF+uBR*.55+uBU*.35,4.).rgb;float disc=smoothstep(s,s*.72,length(Q-c0))*(.45+.55*smoothstep(s*.45,s*.95,length(Q-c0)));seen+=lamp*(i==0?vec3(.55,.95,1.):vec3(1.,.70,.95))*disc*.055;}
+ float edge=smoothstep(.52,1.,rho);vec3 seen=min(room,vec3(3.))*(.085*edge*edge)*mix(vec3(.75,1.05,1.12),vec3(1.12,.82,1.1),.5+.5*sin(3.*atan(Q.y,Q.x+1e-6)+rho*5.));
+ for(int i=0;i<2;i++){float k=i==0?-.46:.30,s=i==0?.15:.085;vec2 c0=vec2(.62,.70)*k-uWin.zw*(1.6+float(i));vec3 lamp=textureLod(uEnv,uBF+uBR*.55+uBU*.35,4.).rgb;float disc=edge*(1.-smoothstep(s*.72,s,length(Q-c0)))*(.45+.55*smoothstep(s*.45,s*.95,length(Q-c0)));seen+=lamp*(i==0?vec3(.55,.95,1.):vec3(1.,.70,.95))*disc*.055;}
  float alpha=clamp(max(max(wire,marks)*.83,illum),0.,1.);
  vec3 pigment=mix(vec3(.011,.014,.019),uCol.rgb,illum);
  // Multi-coated glass with a clear centre, an off-axis exit pupil and a machined bezel.
- float shade=length(Q+uWin.zw*.34);
+ float shade=length(Q+uWin.zw*.19);
  float a0=atan(Q.y,Q.x+.000001);
  float glint=pow(max(0.,cos(a0-2.15)),10.);
- float vignette=.22*smoothstep(.67,.98,shade)+.65*smoothstep(.935,1.025,shade);
+ float vignette=.16*smoothstep(.75,.99,shade)+.63*smoothstep(.945,1.035,shade);
  float film=smoothstep(.74,.995,rho)*(.025+.085*glint);
  vec3 coating=mix(vec3(.075,.29,.32),vec3(.31,.135,.47),.5+.5*sin(3.*a0+rho*13.));
  vec4 optics=vec4(coating*film+seen,clamp(vignette+film,0.,1.));
@@ -617,6 +631,16 @@ function hardware(pack,shade){
  for(const [i,name] of NAMES.entries()){
   const model=h.mesh.find(o=>o.n===name),base=b[9].length+idx.length;
   model.gun=i;part=i===7||i===8?2:0;
+  if(name==='atlas'){
+   // The carry handle is a separate island in the receiver mesh. Give it
+   // the unused seventh transform so it can fold without another draw.
+   const [,first,n]=model.p.find(([slot])=>slot===0);
+   const handle=j=>b[1][j]>76*8.192&&b[1][j]<121*8.192&&b[2][j]>95*8.192&&b[2][j]<275*8.192;
+   for(let k=first;k<first+n;k+=3){
+    const a=b[9][k],d=b[9][k+1],e=b[9][k+2];
+    if(handle(a)||handle(d)||handle(e))b[8][a]=b[8][d]=b[8][e]=7
+   }
+  }
   for(const [x,y,z] of mounts[i]){
    const s=Math.sign(x),r=i===7||i===8?2.48:3.35;
    const ring=(...args)=>band(x,y,z,s,...args);
@@ -925,9 +949,12 @@ function drawCrew(c,g,me,late=false){
   const behind=!s.rag&&hiddenFrom(c,p,s,g.time);if(behind!==!!late)continue;
   list.push([d,p,s])}list.sort((a,b)=>a[0]-b[0]);if(!list.length)return;
  const near_=V.tier<1?5.5:V.tier<2?16:40,crowded=list.length>5?.62:1;
+ // A zoomed figure is selected by projected size, including on small split views.
+ // Occluded figures retain the cheaper late pass and ordinary depth testing.
+ const sightRange=c.sightClarity>.55?min(88,c.focal/(V.tier?16:21)):0;
  for(const pass of[0,1]){const q=V.use(pass?V.U.p.far:V.U.p.skin);if(!pass){V.bind(9,G.cc,gl.TEXTURE_2D_ARRAY);V.bind(10,G.cn,gl.TEXTURE_2D_ARRAY);V.bind(14,G.cm,gl.TEXTURE_2D_ARRAY)}V.bind(13,G.grain);gl.uniformMatrix4fv(q.uVP,false,c.VP);gl.uniform1f(q.uGlow,1);if(!pass){gl.uniform1f(q.uCut,9);gl.uniform3f(q.uHole,0,0,0)}gl.bindVertexArray(pass?G.skinFar:G.skin);
-  for(const[d,p,s]of list){if((me.id!==-1&&d*max(1,c.focal/500)**-1>near_*(p.id>3?crowded:1)||late)!==!!pass)continue;const m=crew[uniformFor(g,p)][pass?'far':'m'],P=s.P.pel;light(q,P[0],P[1]+.35,P[2]);skinUniforms(q,s);gl.uniform1f(q.uFade,fadeOf(g,p,me));gl.uniform4f(q.uTint,...tintOf(g,p));gl.uniform1f(q.uUnit,unit(uniformFor(g,p)));if(!pass){gl.uniform1f(q.uLay,crew[uniformFor(g,p)].layer);NOHIT.fill(0);s.hits.forEach((h,i)=>NOHIT.set(h,i*4));gl.uniform4fv(q.uHit,NOHIT)}gl.drawElements(gl.TRIANGLES,m[1],gl.UNSIGNED_INT,m[0]*4);V.stats.draws++;V.stats.tris+=m[1]/3}}
- const q=begin(c.VP);gl.disable(gl.CULL_FACE);for(const[d,p,s]of list){gl.uniform1f(q.uFade,fadeOf(g,p,me));gl.uniform4f(q.uTint,...tintOf(g,p));const near=!late&&d<(c.scoped?min(40,7*V.magnification(me)):7)&&V.tier>0;for(const[m,wi,parts]of guns(p,s)){light(q,m[12],m[13],m[14]);draw(q,NAMES[wi],m,{far:!near,parts})}}gl.enable(gl.CULL_FACE)}
+  for(const[d,p,s]of list){if((me.id!==-1&&d>max(sightRange,near_*(p.id>3?crowded:1)*max(1,c.focal/500))||late)!==!!pass)continue;const m=crew[uniformFor(g,p)][pass?'far':'m'],P=s.P.pel;light(q,P[0],P[1]+.35,P[2]);skinUniforms(q,s);gl.uniform1f(q.uFade,fadeOf(g,p,me));gl.uniform4f(q.uTint,...tintOf(g,p));gl.uniform1f(q.uUnit,unit(uniformFor(g,p)));if(!pass){gl.uniform1f(q.uLay,crew[uniformFor(g,p)].layer);NOHIT.fill(0);s.hits.forEach((h,i)=>NOHIT.set(h,i*4));gl.uniform4fv(q.uHit,NOHIT)}gl.drawElements(gl.TRIANGLES,m[1],gl.UNSIGNED_INT,m[0]*4);V.stats.draws++;V.stats.tris+=m[1]/3}}
+ const q=begin(c.VP);gl.disable(gl.CULL_FACE);for(const[d,p,s]of list){gl.uniform1f(q.uFade,fadeOf(g,p,me));gl.uniform4f(q.uTint,...tintOf(g,p));const near=!late&&d<max(V.tier?7:0,min(48,sightRange*.58));for(const[m,wi,parts]of guns(p,s)){light(q,m[12],m[13],m[14]);draw(q,NAMES[wi],m,{far:!near,parts})}}gl.enable(gl.CULL_FACE)}
 function guns(p,s){if(s.rag){const a=[[s.rag.gun.m,s.rag.gun.wi]];if(s.rag.gun2)a.push([s.rag.gun2.m,8]);return a}const wi=weapon(p).i,a=[[s.gun,wi,s.parts]];if(s.gun2)a.push([s.gun2,wi,s.parts]);return a}
 function legs(c,g,p){ // your own legs and boots when you look down
  const s=st[p.id];if(p.dead||p.hideGun||c.f[1]>-.42||p.stance===2||!s.P.pel)return;const q=V.use(V.U.p.skin);V.bind(9,G.cc,gl.TEXTURE_2D_ARRAY);V.bind(10,G.cn,gl.TEXTURE_2D_ARRAY);V.bind(14,G.cm,gl.TEXTURE_2D_ARRAY);V.bind(13,G.grain);gl.uniformMatrix4fv(q.uVP,false,c.VP);gl.uniform1f(q.uGlow,1);gl.uniform1f(q.uCut,1.06);gl.uniform3f(q.uHole,0,0,0);gl.bindVertexArray(G.skin);const m=crew[uniformFor(g,p)].m,P=s.P.pel;light(q,P[0],P[1]+.2,P[2]);skinUniforms(q,s);gl.uniform1f(q.uFade,1);gl.uniform4f(q.uTint,0,0,0,0);gl.uniform1f(q.uUnit,unit(uniformFor(g,p)));gl.uniform1f(q.uLay,crew[uniformFor(g,p)].layer);NOHIT.fill(0);gl.uniform4fv(q.uHit,NOHIT);gl.drawElements(gl.TRIANGLES,m[1],gl.UNSIGNED_INT,m[0]*4);V.stats.draws++;V.stats.tris+=m[1]/3}
@@ -974,7 +1001,7 @@ function fpPose(c,g,p){ // camera space: right, up, forward
   x+=offset[0];y+=offset[1]
  }
  // eye behind the sight. Telescopes: distance chosen so that the eyepiece fills the same part of any screen
- const E=A.eye;let D=wi===7||wi===8||wi===4?.0:.125;if(scope)D=A.scope*focal/(.415*min(c.w,c.h))-.045;const ax=-E[0],ay=-E[1],az=-E[2]+D+(wi===7||wi===8?.17:0);
+ const E=A.eye;let D=wi===7||wi===8||wi===4?.0:.125;if(scope)D=A.scope*focal/(.415*min(c.w,c.h))-.045;const ax=-E[0],ay=-E[1]-(wi===7?.016:0),az=-E[2]+D+(wi===7||wi===8?.17:0);
  if(wi!==8){x=lerp(x,ax,ads);y=lerp(y,ay,ads);z=lerp(z,az,ads);a*=1-ads}else{x=lerp(x,.075,ads);y=lerp(y,-.088,ads);z=lerp(z,.36,ads);a=lerp(a,-.03,ads)}
  x+=sin(ph)*.0095*b-f.sx*.40*loose;y+=(abs(cos(ph))-.6)*.0105*b-f.sy*.34*loose-s.land*.035*loose;r+=sin(ph)*.012*b+f.sx*1.5*loose;a+=-f.sx*.95*loose+sin(ph)*.006*b;pt+=-f.sy*.8*loose+sin(g.time*1.7)*.0016*loose;y+=sin(g.time*1.15)*.0012*loose;
  if(p.ascent){const k=Math.sin(Math.PI*p.ascent.t);y-=.23*k;pt-=.38*k;x+=.06*k}
@@ -1005,6 +1032,10 @@ function own(c,g,p){aimed=null;
  // keep the lit surface on this side of the screen: the weapon always draws in front of the world
  gl.depthRange(0,.04);gl.enable(gl.CULL_FACE);
  const fade=p.who===3&&p.active>0?.38:1,tn=tintOf(g,p);tn[3]*=.015;const half=!q.cur;const parts=half?{}:moving(s,wi,p.mag[p.slot],q.u),sup=support(s,wi,q.u,wi===4&&!half?-.088*(s.pump||0):0);if(sup.mag!==undefined)parts[1]=sup.mag;if(wi===9&&p.mag[p.slot]===0&&q.u<0)parts[1]=null;if(wi===4&&!(q.u>=0))parts[1]=null;
+ if(wi===2&&q.ads>0&&!half){
+  const hinge=.066,fold=1.4*span(q.ads,.04,.80);
+  parts[7]=mul(euler(0,hinge,0,0,0,fold),T(0,-hinge,0))
+ }
  if(!q.scope&&A.ret)parts[5]=null;const vp=c.box,R=.415*min(vp[2],vp[3]),full=q.scope&&q.ads>.72,hole=q.scope&&q.ads>.72?[vp[0]+vp[2]/2,vp[1]+vp[3]/2,R*.985]:[0,0,0];if(q.scope&&q.ads>.35)parts[7]=null;if(full)parts[5]=null;
  const g2=wi===8?toWorld(c,-q.x,q.y+.004,q.z-.012,-q.a,q.pt,-q.r):null;
  let u=begin(VPg);gl.uniform1f(u.uFade,fade);gl.uniform4f(u.uTint,...tn);gl.uniform3f(u.uHole,...hole);light(u,m[12],m[13]+.05,m[14]);gl.uniform1f(u.uGlow,1);
@@ -1034,18 +1065,38 @@ function thumbs(){const w=300,h=96,t=V.tex({w,h}),f=gl.createFramebuffer(),d=gl.
  NAMES.forEach((name,i)=>{gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);const m=gear[name],lo=m.lo,hi=m.hi,L=hi[2]-lo[2],z=max(L*c.focal/(w*.92),(hi[1]-lo[1])*c.focal/(h*.9)),mid=[(lo[0]+hi[0])/2,(lo[1]+hi[1])/2,(lo[2]+hi[2])/2],q=begin(c.VP);gl.uniform3f(q.uAmb,.95,1.02,1.12);const D=nrm([c.u[0]*.8-c.f[0]*.6,c.u[1]*.8-c.f[1]*.6,c.u[2]*.8-c.f[2]*.6]);gl.uniform3f(q.uAmbD,D[0]*.75,D[1]*.75,D[2]*.75);draw(q,name,mul(toWorld(c,0,0,z,PI/2,.0,.12),T(-mid[0],-mid[1],-mid[2])),{parts:i===4?{1:null}:null});gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,px);const im=x.createImageData(w,h);for(let y=0;y<h;y++)im.data.set(px.subarray((h-1-y)*w*4,(h-y)*w*4),y*w*4);x.putImageData(im,0,0);out.push(cv.toDataURL('image/png'))});
  gl.deleteFramebuffer(f);gl.deleteRenderbuffer(d);gl.deleteTexture(t);gl.bindFramebuffer(gl.FRAMEBUFFER,null);return out}
 const COL=[[.32,.92,1],[1,.6,.2],[1,.28,.2],[0,0,0],[1,.45,.15],[.72,1,.35],[.4,.78,1],[.4,1,.85],[1,.6,.2],[1,.68,.25]];
-function sight(c,g,p,q,m,vp,R){const wi=q.wi,[kind]=OPTIC[wi],A=q.A;if((wi===4||wi===7||wi===8))return;const u=V.use(V.U.p.ret);gl.bindVertexArray(G.quad);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);const k=COL[wi];
+function sight(c,g,p,q,m,vp,R){
+ const wi=q.wi,[kind]=OPTIC[wi],A=q.A,k=COL[wi];
  if(q.scope){
   const opacity=clamp((q.ads-.72)/.16,0,1);
   if(opacity>0)c.lens={kind,opacity,r:c.r,u:c.u,f:c.f,col:wi===3?[.98,.25,.085]:k,
-   sx:clamp(-q.f.sx*5,-.36,.36)+sin(q.s.ph)*.05*q.f.bob,sy:clamp(q.f.sy*5,-.36,.36)+q.s.kp*.6}
+   sx:clamp(-q.f.sx*5,-.36,.36)+sin(q.s.ph)*.05*q.f.bob,sy:clamp(q.f.sy*5,-.36,.36)+q.s.kp*.6};
+  return
  }
- else if(A.ret){ // the dot sits where the barrel points, seen only through the glass
-  const F=[m[8],m[9],m[10]],fx=dot(F,c.r),fy=dot(F,c.u),fz=dot(F,c.f);if(fz>.3){const gc=at(m,A.ret),d=[gc[0]-c.x,gc[1]-c.y,gc[2]-c.z],dz=dot(d,c.f);if(dz>.02){const cx=dot(d,c.r)/dz*q.focal,cy=dot(d,c.u)/dz*q.focal,hw=(wi===9?.016:wi===1?.0145:wi===2?.0175:.0162)/dz*q.focal,hh=(wi===9?.0195:.0178)/dz*q.focal;const px=fx/fz*q.focal,py=fy/fz*q.focal;const mx=(px-cx)/hw,my=(py-cy)/hh;if(abs(mx)<1.6&&abs(my)<1.6){const sc=vp[2]/c.w,size=(kind===0?.020:.011)*q.focal;gl.uniform4f(u.uBox,cx*2/c.w,cy*2/c.h,2*hw/c.w,2*hh/c.h);gl.uniform4f(u.uCol,...k,1);gl.uniform4f(u.uWin,size/hw,size/hh,0,0);gl.uniform1f(u.uKind,kind);gl.uniform1f(u.uPx,1.2/(hw*sc));gl.uniform2f(u.uMid,mx,my);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}}}}
- gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND)}
+ if(!A.ret||wi===4||wi===7||wi===8)return;
+ // Keep the physical glass aperture, project the dot only once at output resolution.
+ const F=[m[8],m[9],m[10]],fx=dot(F,c.r),fy=dot(F,c.u),fz=dot(F,c.f);
+ if(fz<=.3)return;
+ const gc=at(m,A.ret),d=[gc[0]-c.x,gc[1]-c.y,gc[2]-c.z],dz=dot(d,c.f);
+ if(dz<=.02)return;
+ const cx=dot(d,c.r)/dz*q.focal,cy=dot(d,c.u)/dz*q.focal;
+ const hw=(wi===9?.016:wi===1?.0145:wi===2?.0175:.0162)/dz*q.focal,hh=(wi===9?.0195:.0178)/dz*q.focal;
+ const px=fx/fz*q.focal,py=fy/fz*q.focal,mx=(px-cx)/hw,my=(py-cy)/hh;
+ if(abs(mx)>=1.6||abs(my)>=1.6)return;
+ const size=(kind===0?.020:.011)*q.focal;
+ const lens={window:true,kind,col:k,box:[2*cx/c.w,2*cy/c.h,2*hw/c.w,2*hh/c.h],mx,my,rx:size/hw,ry:size/hh};
+ if(c.sightClarity>0)c.reflex=lens;else optic(lens,vp)
+}
 function optic(lens,box){
  const q=V.use(V.U.p.ret),w=box[2],h=box[3],R=.415*min(w,h);
  gl.bindVertexArray(G.quad);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
+ if(lens.window){
+  gl.uniform4f(q.uBox,...lens.box);gl.uniform4f(q.uCol,...lens.col,1);
+  gl.uniform4f(q.uWin,lens.rx,lens.ry,0,0);gl.uniform1f(q.uKind,lens.kind);
+  gl.uniform1f(q.uPx,2/(w*lens.box[2]));gl.uniform2f(q.uMid,lens.mx,lens.my);
+  V.bind(8,V.U.env,gl.TEXTURE_CUBE_MAP);
+  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);return
+ }
  gl.uniform4f(q.uBox,0,0,1,1);gl.uniform4f(q.uCol,...lens.col,lens.opacity);
  gl.uniform4f(q.uWin,w/(2*R),h/(2*R),lens.sx,lens.sy);
  gl.uniform1f(q.uKind,lens.kind);V.bind(8,V.U.env,gl.TEXTURE_CUBE_MAP);gl.uniform3f(q.uBR,...lens.r);gl.uniform3f(q.uBU,...lens.u);gl.uniform3f(q.uBF,...lens.f);gl.uniform1f(q.uPx,1/R);gl.uniform2f(q.uMid,0,0);

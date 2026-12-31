@@ -48,7 +48,10 @@ function sizes(){
  const xb=xboxNow(),cap=[480e3,xb?1250e3:1000e3,phone()?1350e3:2073e3,3200e3][t];const auto=config.quality==='Auto'?autoScale:1;
  drawSize=Math.min(d,2,Math.sqrt(cap/(w*h)))*auto;
  // the last pass works at the screen's own size where the device can afford it, so edges stay sharp when the 3D picture is smaller
- const out=t?Math.min(d,Math.max(drawSize,Math.min(2,Math.sqrt([0,xb?2080e3:1700e3,2300e3,3200e3][t]/(w*h)))*(.6+.4*auto))):drawSize;
+ // Keep the display and final sight marks legible even when Auto backs
+ // off the internal scene. The budget is shared across all local seats.
+ const floor=Math.min(d,1.5,Math.sqrt([680e3,1150e3,1650e3,2300e3][t]/(w*h)));
+ const out=Math.max(floor,t?Math.min(d,Math.max(drawSize,Math.min(2,Math.sqrt([0,xb?2080e3:1700e3,2300e3,3200e3][t]/(w*h)))*(.6+.4*auto))):drawSize);
  return{w:Math.round(w*drawSize),h:Math.round(h*drawSize),sw:Math.round(w*out),sh:Math.round(h*out)}
 }
 function fit(){if(!Visual.ready)return;if(Visual.tier!==tierNow())Visual.setTier(tierNow());const s=sizes();Visual.resize(s.w,s.h,s.sw,s.sh)}
@@ -466,9 +469,27 @@ const KIND_BIG={heavy:1.6,lord:1.8};
 function drawReticle(H,g,p,c){ // spread cross, hit marks, where damage came from, reload ring, next turn
  const e=H.ret,x=e.getContext('2d'),n=e.width,s=H.s*reticleDpr,m=n/2;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,n,n);if(p.dead)return;x.translate(m,m);x.lineCap='butt';
  const aim=taps[H.index],ink=aim.focus?'#74ffd0':aim.lock?'#ffdc68':'#fff';
- if(aim.lock||aim.focus){x.beginPath();x.arc(0,0,3*s,0,Ops.TAU);x.strokeStyle='rgba(0,12,19,.8)';x.lineWidth=1.4*s;x.stroke();x.fillStyle=ink;x.fill()}
+ const precision=c.sightClarity||0;
+ if(aim.lock||aim.focus){
+  if(precision>.2){
+   // Four fine brackets replace the opaque lock dot over a magnified target.
+   x.beginPath();for(let i=0;i<4;i++){const a=(i+.5)*Math.PI*.5;x.moveTo(9*s*Math.cos(a-.24),9*s*Math.sin(a-.24));x.arc(0,0,9*s,a-.24,a+.24)}
+   x.lineWidth=2.4*s;x.strokeStyle='rgba(0,8,15,.78)';x.stroke();x.lineWidth=1.05*s;x.strokeStyle=ink;x.stroke()
+  }else{x.beginPath();x.arc(0,0,3*s,0,Ops.TAU);x.strokeStyle='rgba(0,12,19,.8)';x.lineWidth=1.4*s;x.stroke();x.fillStyle=ink;x.fill()}
+ }
  const gun=Ops.weapon(p),spread=Math.max(5*s,(gun.spread*(1+(p.bloom-.3)*.52)*(p.stance?.78:1))*c.focal*reticleDpr*.62+(p.moving*2.2)*s);
  const line=(a,b,d,f,w,col)=>{x.beginPath();x.moveTo(a,b);x.lineTo(d,f);x.lineWidth=w;x.strokeStyle=col;x.stroke()};
+ // Irons and the paired pistols have no projected dot of their own.
+ if(precision>0&&!c.reflex&&!c.lens&&[4,7,8].includes(gun.i)){
+  x.globalAlpha=precision;
+  for(const [w,col] of [[2.65*s,'rgba(2,11,15,.88)'],[1.1*s,ink]]){
+   if(gun.i===4){
+    x.beginPath();for(const a of [0,Math.PI]){x.moveTo(7*s*Math.cos(a-.68),7*s*Math.sin(a-.68));x.arc(0,0,7*s,a-.68,a+.68)}x.lineWidth=w;x.strokeStyle=col;x.stroke()
+   }else for(const side of [-1,1])line(3.4*s*side,0,7.5*s*side,0,w,col);
+   line(0,3.5*s,0,7.5*s,w,col)
+  }
+  x.globalAlpha=1
+ }
  const k=clamp(1-p.ads*2.2,0,1)*(p.sprint?.25:1)*(p.load>0?.35:1);
  if(k>.03){x.globalAlpha=k;const L=6.5*s;for(const[w,col]of[[3.4*s,'rgba(4,10,16,.6)'],[1.6*s,ink]])for(let j=0;j<4;j++){const a=Math.cos(j*Math.PI/2),b=Math.sin(j*Math.PI/2);line(a*spread,b*spread,a*(spread+L),b*(spread+L),w,col)}x.beginPath();x.arc(0,0,1.5*s,0,Ops.TAU);x.fillStyle=ink;x.fill();x.globalAlpha=1}
  if(p.hit>0){const q=clamp(p.hit/.18,0,1),o=(7+(1-q)*4)*s,l=7*s;x.globalAlpha=Math.min(1,q*1.6);for(const[w,col]of[[4*s,'rgba(4,10,16,.55)'],[2.2*s,p.hitHue||'#fff']])for(const a of[-1,1])for(const b of[-1,1])line(o*a,o*b,(o+l)*a,(o+l)*b,w,col);x.globalAlpha=1}
@@ -564,7 +585,10 @@ function drawHud(H,g,p,c){
  else if(p.renew==null||p.renew<g.time||p.lastOwner!==g.flag.owner||p.renew>g.time+1){p.renew=g.time+.34;p.lastOwner=g.flag.owner;if(Y){const up=goal&&goal.crew&&goal.y>1.6?City.vantage(p,goal):null,t=up?[up.x,up.z]:goal&&!goal.soft&&!Ops.gone(p)?City.tidy(goal.x,goal.z,.4):null;p.route=t&&!(goal.y>5)&&Math.hypot(t[0]-p.x,t[1]-p.z)>1.4?Ops.routeFast(p,{x:t[0],z:t[1]}):null}else p.route=Ops.route(p,goal)}
  if(H.nextMap==null||g.time>=H.nextMap||H.nextMap-g.time>.08){drawMap(H,g,p);H.nextMap=g.time+.06}drawReticle(H,g,p,c);
  // names above people you can see
- g.players.forEach((o,k)=>{const T=H.tags[k];if(!T)return;let on=false;if(o!==p&&!o.away&&(!o.dead||Y)){const pal=!Ops.rival(p,o),scan=pal||Ops.scan(p,o),sight=Ops.canSee(g,p,o);if(scan||sight){const q=Visual.project(c,o.x,Ops.gunY(o)+.40,o.z);if(q&&q.x>0&&q.x<w&&q.y>0&&q.y<h){on=true;move(T.t,q.x,q.y);bar(T.hp,o.dead?(o.help||0):o.hp/100);flip(T.t,'help',o.dead>0);flip(T.t,'far',!sight)}}}show_(T.t,on)});
+ g.players.forEach((o,k)=>{const T=H.tags[k];if(!T)return;let on=false;if(o!==p&&!o.away&&(!o.dead||Y)){const pal=!Ops.rival(p,o),scan=pal||Ops.scan(p,o),sight=Ops.canSee(g,p,o);if(scan||sight){const q=Visual.project(c,o.x,Ops.gunY(o)+.40,o.z);if(q&&q.x>0&&q.x<w&&q.y>0&&q.y<h){
+   const dx=q.x-w*.5,dy=q.y-h*.5;
+   if(c.sightClarity>.5&&((Math.abs(dx)<45*s&&Math.abs(dy)<21*s)||(c.lens&&Math.hypot(dx,dy)>.415*Math.min(w,h)-26*s))){show_(T.t,false);return}
+   on=true;move(T.t,q.x,q.y);bar(T.hp,o.dead?(o.help||0):o.hp/100);flip(T.t,'help',o.dead>0);flip(T.t,'far',!sight)}}}show_(T.t,on)});
  // objective
  const bend=guide&&p.route?.length>1,mark=guide&&goal&&p.route?guideMark(p,goal):null,point=mark||goal;
  flip(H.obj,'guide',guide);
