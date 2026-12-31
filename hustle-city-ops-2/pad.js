@@ -41,9 +41,14 @@ const Pad=(()=>{
   was.set('m'+pad.index,pad.buttons.map((_,j)=>down(pad,j)));
   return{x:m[0],y:m[1],rx:r[0],ry:r[1]}
  }
- function rumble(p,k){
-  const i=locals.indexOf(p);if(i<0||!config.vibe)return;const pad=forSeat(i,locals.length),v=pad?.vibrationActuator,e={hurt:[90,.35,.6],score:[160,.5,.7],kill:[110,.7,.3],boom:[260,1,.7],fire:[45,.12,.35]}[k];
-  if(v?.playEffect&&e)try{v.playEffect('dual-rumble',{duration:e[0],strongMagnitude:e[1],weakMagnitude:e[2]})?.catch?.(()=>{})}catch{}
+ // Length, heavy motor, light motor, rank. A new effect cuts off the one before it, so a weaker one waits until the other has ended,
+ // and fast guns get one steady hum in place of a chatter.
+ const hum=[];
+ function rumble(p,k,w){
+  const i=locals.indexOf(p);if(i<0||!config.vibe)return;const pad=forSeat(i,locals.length),v=pad?.vibrationActuator,fast=k==='fire'&&w&&w.delay<.16,e={hurt:[110,.28,.45,1],score:[160,.5,.7,3],kill:[120,.6,.3,2],boom:[260,1,.7,3],fire:fast?[170,0,.20,0]:[60,.12,.34,0]}[k];if(!e)return;
+  const t=performance.now(),h=hum[i]||(hum[i]={end:0,rank:0,hurt:0});if(k==='hurt'){if(t<h.hurt)return;h.hurt=t+260}
+  if(t<h.end&&(e[3]<h.rank||e[3]===h.rank&&!(fast&&h.end-t<80)))return;h.end=t+e[0];h.rank=e[3];
+  if(v?.playEffect)try{v.playEffect('dual-rumble',{duration:e[0],strongMagnitude:e[1],weakMagnitude:e[2]})?.catch?.(()=>{})}catch{}
  }
  // ---------------------------------------------------------------- menus
  const seen=e=>e&&!e.hidden&&e.getClientRects().length>0,box=e=>e.getBoundingClientRect();

@@ -24,15 +24,15 @@ function gather(g,dt=0){ // everything solid this frame: [model, matrix, parts, 
   else if(r.kind==='gunship'){const lean=clamp(hypot(r.vx||0,r.vz||0)*.02,0,.22);list.push(['heli',grow(euler(r.sx,r.sy,r.sz,r.a,-lean-.08,sin(t*.9)*.06),2.6),{2:euler(0,.40,0,t*26,0,0),3:mul(T(.03,.27,-1.42),euler(0,0,0,0,t*38,0))},tint,r.sx,3,r.sz])}
   else{const k={};[[1,1],[-1,1],[1,-1],[-1,-1]].forEach(([a,b],i)=>k[i+1]=about([a*.33,0,b*.33],euler(0,0,0,t*(40+i)*(i%2?1:-1),0,0)));list.push(['drone',euler(r.sx,r.sy,r.sz,r.a,-.12,sin(t*2+r.sx)*.08),k,tint,r.sx,2,r.sz])}}
 }
-hooks.solid.push({draw(c,g){if(!list.length)return;const gl=V.gl,q=Crew.begin(c.VP);gl.disable(gl.CULL_FACE);for(const[n,m,parts,tint,x,y,z]of list){const f=(m[12]-c.x)*c.f[0]+(m[14]-c.z)*c.f[2],d=hypot(m[12]-c.x,m[14]-c.z);if(f<-7)continue;{const e=place.half-.5;Crew.light(q,clamp(x,-e,e),y,clamp(z,-e,e))}gl.uniform4f(q.uTint,...(tint||[0,0,0,0]));Crew.draw(q,n,m,{far:n!=='shutter'&&d>(V.tier<2?9:22),parts})}gl.uniform4f(q.uTint,0,0,0,0);gl.enable(gl.CULL_FACE)}});
-hooks.cast.push(M=>{if(!list.length)return;const gl=V.gl,q=V.use(V.U.p.gearDepth);gl.uniformMatrix4fv(q.uVP,false,M);gl.bindVertexArray(Crew.G.vao);for(const[n,m,parts]of list)Crew.draw(q,n,m,{far:n!=='shutter',parts})});
-hooks.mirror.push(c=>{if(!list.length)return;const gl=V.gl,q=Crew.begin(c.VP);gl.disable(gl.CULL_FACE);for(const[n,m,parts,,x,y,z]of list){if(hypot(m[12]-c.x,m[14]-c.z)>16)continue;Crew.light(q,x,y,z);Crew.draw(q,n,m,{far:n!=='shutter',parts})}gl.enable(gl.CULL_FACE)});
+hooks.solid.push({draw(c,g){if(!list.length)return;const gl=V.gl,q=Crew.begin(c.VP);gl.disable(gl.CULL_FACE);for(const[n,m,parts,tint,x,y,z]of list){if(!Crew.inView(c,n,m))continue;const d=hypot(m[12]-c.x,m[14]-c.z)/(c.zoom||1);{const e=place.half-.5;Crew.light(q,clamp(x,-e,e),y,clamp(z,-e,e))}gl.uniform4f(q.uTint,...(tint||[0,0,0,0]));Crew.draw(q,n,m,{far:n!=='shutter'&&d>(V.tier<2?9:22),parts})}gl.uniform4f(q.uTint,0,0,0,0);gl.enable(gl.CULL_FACE)}});
+hooks.cast.push((M,g,B)=>{if(!list.length)return;const gl=V.gl,q=V.use(V.U.p.gearDepth);gl.uniformMatrix4fv(q.uVP,false,M);gl.bindVertexArray(Crew.G.vao);for(const[n,m,parts]of list)if(Crew.inView(null,n,m,{B,shade:!B}))Crew.draw(q,n,m,{far:n!=='shutter',parts})});
+hooks.mirror.push(c=>{if(!list.length)return;const gl=V.gl,q=Crew.begin(c.VP);gl.disable(gl.CULL_FACE);for(const[n,m,parts,,x,y,z]of list){if(hypot(m[12]-c.x,m[14]-c.z)>16||!Crew.inView(c,n,m))continue;Crew.light(q,x,y,z);Crew.draw(q,n,m,{far:n!=='shutter',parts})}gl.enable(gl.CULL_FACE)});
 // ------------------------------------------------------------------ light, smoke and noise around them
 const seen=new WeakSet(),continuous=new WeakMap(),spark=(x,y,z,n,c,v)=>{for(let i=0;i<n;i++)FX.glow({x,y,z,vx:sg()*v,vy:random()*v*.8,vz:sg()*v,s:.006,st:.02,life:.15+random()*.35,c,I:5,drag:2,grav:9.8,hit:1,k:FX.CELL.spark})};
 function renew(key,kind,make){
  let fx=continuous.get(key);if(!fx){fx={};continuous.set(key,fx)}
- if(fx[kind])fx[kind].t=fx[kind].life;
- fx[kind]=make()
+ const old=fx[kind];if(old&&old[0]&&old[0].uid===old[1])old[0].t=old[0].life; // unless it has been used again for something else
+ const o=make();fx[kind]=[o,o?.uid]
 }
 hooks.prep.push(g=>{
  const t=g.time,dt=lastGame===g?clamp(Crew.advance.fixed??(t-LT),0,.1):0;lastGame=g;LT=t;const c=g.city;
@@ -75,41 +75,53 @@ function beam(g){const c=g.city;if(!c||!c.s||c.state!=='play')return null;const 
 return{marks,beam,stand,gather,get list(){return list}}
 })();
 
-// The ladders, tower trusses, decks and shields are a single static batch per district.
+// The ladders, tower trusses, decks and shields: one static batch per district, in blocks of 9 m, big pieces first in each.
+// Baked into it: the light of the street at every corner. Baked into the moon's shadow map: their shadows, since they never move.
 (()=>{
  const V=Visual.api,{hooks}=V;
- let vao,buf,count=0;
+ let vao,buf,built='',blocks=[];
  function build(){
-  const gl=V.gl,vertices=[];
-  if(vao){gl.deleteVertexArray(vao);gl.deleteBuffer(buf)}
-  for(const {x,y,z,w,h,d,angle,style} of Ops.steel){
-   const c=Math.cos(angle),s=Math.sin(angle),dim=[w,h,d];
-   for(let ax=0;ax<3;ax++)for(const sign of[-1,1]){
-    const m=[0,0,0],n=[0,0,0];n[ax]=sign;m[ax]=sign*dim[ax]*.5;
-    const i=(ax+1)%3,j=(ax+2)%3;
-    for(const corner of[0,1,3,0,3,2]){
-     m[i]=(corner&1?.5:-.5)*dim[i];m[j]=(corner&2?.5:-.5)*dim[j]*sign;
-     vertices.push(x+m[0]*c-m[1]*s,y+m[0]*s+m[1]*c,z+m[2],
-                   n[0]*c-n[1]*s,n[0]*s+n[1]*c,n[2],style,m[i],m[j],dim[i]*.5,dim[j]*.5)
+  const gl=V.gl;if(built===V.A.map&&vao&&gl.isVertexArray(vao))return;built=V.A.map;
+  if(vao){gl.deleteVertexArray(vao);buf.forEach(b=>gl.deleteBuffer(b))}
+  const cells=new Map(),E=Ops.place.half,prb=new Float32Array(7);
+  for(const b of Ops.steel){const k=Math.floor((b.x+E)/9)+'|'+Math.floor((b.z+E)/9);(cells.get(k)||cells.set(k,[]).get(k)).push(b)}
+  const n=Ops.steel.length,data=new ArrayBuffer(n*24*48),F=new Float32Array(data),U8=new Uint8Array(data),I=new Uint32Array(n*36);let v=0,t=0;blocks=[];
+  for(const list of cells.values()){
+   // second longest side: how thick it looks from its best side
+   const thick=b=>[b.w,b.h,b.d].sort((a,c)=>c-a)[1];list.sort((a,b)=>thick(b)-thick(a));
+   const B={s:t,n:0,lo:[1e9,1e9,1e9],hi:[-1e9,-1e9,-1e9],thick:list.map(thick)};
+   for(const{x,y,z,w,h,d,angle,style}of list){
+    const c=Math.cos(angle),s=Math.sin(angle),dim=[w,h,d];
+    for(let ax=0;ax<3;ax++)for(const sign of[-1,1]){
+     const m=[0,0,0],i=(ax+1)%3,j=(ax+2)%3,N=ax===0?[sign*c,sign*s,0]:ax===1?[-sign*s,sign*c,0]:[0,0,sign],v0=v;m[ax]=sign*dim[ax]*.5;
+     for(let corner=0;corner<4;corner++){
+      m[i]=(corner&1?.5:-.5)*dim[i];m[j]=(corner&2?.5:-.5)*dim[j]*sign;const o=v*12,p=[x+m[0]*c-m[1]*s,y+m[0]*s+m[1]*c,z+m[2]];
+      for(let k=0;k<3;k++){F[o+k]=p[k];F[o+3+k]=N[k];if(p[k]<B.lo[k])B.lo[k]=p[k];if(p[k]>B.hi[k])B.hi[k]=p[k]}
+      F[o+6]=style;F[o+7]=m[i];F[o+8]=m[j];F[o+9]=dim[i]*.5;F[o+10]=dim[j]*.5;
+      V.probe(p[0]+N[0]*.3,Math.max(.1,p[1]+N[1]*.3),p[2]+N[2]*.3,prb);
+      const L=Math.hypot(prb[3],prb[4],prb[5]),f=L>1e-4?1+(Math.max((N[0]*prb[3]+N[1]*prb[4]+N[2]*prb[5])/L*.8+.55,.25)*1.5-1)*Math.min(L,1):1;
+      for(let k=0;k<3;k++)U8[v*48+44+k]=Math.min(255,Math.sqrt(Math.max(0,prb[k]*(1+.3*N[1])*f)*.25)*255);v++
+     }
+     for(const k of[0,1,3,0,3,2])I[t++]=v0+k
     }
    }
+   B.n=t-B.s;B.i=blocks.length;blocks.push(B)
   }
-  count=vertices.length/11;
-  vao=gl.createVertexArray();buf=gl.createBuffer();
-  gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buf);
-  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.STATIC_DRAW);
-  for(const[i,n,o]of[[0,3,0],[1,3,12],[2,1,24],[3,4,28]]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,44,o)}
-  gl.bindVertexArray(null)
+  vao=gl.createVertexArray();buf=[gl.createBuffer(),gl.createBuffer()];
+  gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buf[0]);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,buf[1]);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,I,gl.STATIC_DRAW);
+  for(const[i,k,o]of[[0,3,0],[1,3,12],[2,1,24],[3,4,28]]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,k,gl.FLOAT,false,48,o)}
+  gl.enableVertexAttribArray(4);gl.vertexAttribPointer(4,4,gl.UNSIGNED_BYTE,true,48,44);gl.bindVertexArray(null)
  }
  const base='layout(location=0) in vec3 aPos;uniform mat4 uVP;\n';
  function programs(api,U){
   U.catwalkZ=V.prog(base+'void main(){gl_Position=uVP*vec4(aPos,1.);}','void main(){}',{},'catwalkZ');
   U.catwalk=V.prog(base+`
-  layout(location=1) in vec3 aNormal;layout(location=2) in float aStyle;layout(location=3) in vec4 aBox;out vec4 vB;
+  layout(location=1) in vec3 aNormal;layout(location=2) in float aStyle;layout(location=3) in vec4 aBox;layout(location=4) in vec4 aLit;out vec4 vB;out vec3 vL;
   out vec3 w,N;flat out float style;
-  void main(){w=aPos;N=aNormal;style=aStyle;vB=aBox;gl_Position=uVP*vec4(w,1.);}
+  void main(){w=aPos;N=aNormal;style=aStyle;vB=aBox;vL=aLit.rgb*aLit.rgb*4.;gl_Position=uVP*vec4(w,1.);}
   `,V.FRAME+V.TONE+V.LIGHT+`
-  in vec3 w,N;in vec4 vB;flat in float style;out vec4 o;uniform samplerCube uEnv;
+  in vec3 w,N,vL;in vec4 vB;flat in float style;out vec4 o;uniform samplerCube uEnv;
   float hs(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
   float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1.,0.)),f.x),mix(hs(i+vec2(0.,1.)),hs(i+1.),f.x),f.y);}
   void main(){
@@ -146,11 +158,11 @@ return{marks,beam,stand,gather,get list(){return list}}
     if(abs(n.y)>.8)n=normalize(n+vec3(p.x,0.,p.y)*fade*tread*.34);
    }
    float facing=clamp(dot(n,V),0.,1.),edge=pow(1.-facing,5.);
-   vec3 L=(vec3(.098,.112,.140)+min(textureLod(uEnv,n,6.5).rgb,vec3(.4))*.55)*(.82+.31*n.y),S=vec3(0.);
+   vec3 L=vL*.26+vec3(.050,.058,.074),S=vec3(0.);
    float nl=max(dot(n,moon.xyz),0.);
    if(nl>0.){
     vec3 sun=moonC.rgb*moonlit(w,N)*nl;L+=sun;
-    S+=sun*min(ggx(max(dot(n,normalize(moon.xyz+V)),0.),max(ro*ro,.06)),8.)*.3;
+    S+=sun*min(ggx(max(dot(n,normalize(moon.xyz+V)),0.),max(ro*ro,.06)),1.9)*.3; // the moon is a glint on steel, not a floodlight
    }
    live(w,n,V,max(ro*ro,.06),L,S);
    vec3 r=textureLod(uEnv,reflect(-V,n),.6+ro*5.2).rgb;
@@ -163,16 +175,26 @@ return{marks,beam,stand,gather,get list(){return list}}
    color=haze(color,w);o=vec4(misc.w>.5?color/(1.+color):tone(color),1.);
   }`,{},'catwalk')
  }
- function draw(M,depth,mirror=false){
-  if(!count)return;
-  const gl=V.gl,q=V.use(depth?V.U.p.catwalkZ:V.U.p.catwalk);
+ const cnt=new Int32Array(256),off=new Int32Array(256);
+ function draw(M,depth,mirror,want){
+  if(built!==V.A.map)build();const gl=V.gl;let k=0,tris=0;
+  for(const b of blocks){const n=want(b);if(n){cnt[k]=n;off[k++]=b.s*4;tris+=n/3}}
+  if(!k)return;const q=V.use(depth?V.U.p.catwalkZ:V.U.p.catwalk);
   gl.uniformMatrix4fv(q.uVP,false,M);gl.bindVertexArray(vao);
   if(!depth){gl.enable(gl.CULL_FACE);gl.cullFace(mirror?gl.BACK:gl.FRONT)}
-  gl.drawArrays(gl.TRIANGLES,0,count);
-  if(!depth){gl.cullFace(gl.BACK);V.stats.draws++;V.stats.tris+=count/3}
+  if(V.A.multi&&k>1){V.A.multi.multiDrawElementsWEBGL(gl.TRIANGLES,cnt,0,gl.UNSIGNED_INT,off,0,k);V.stats.draws++}
+  else for(let i=0;i<k;i++){gl.drawElements(gl.TRIANGLES,cnt[i],gl.UNSIGNED_INT,off[i]);V.stats.draws++}
+  if(!depth)gl.cullFace(gl.BACK);V.stats.tris+=tris
  }
- hooks.init.push({setup:build,enter:build,programs});
- hooks.cast.push(M=>draw(M,true));
- hooks.solid.push({draw:c=>draw(c.VP,false)});
- hooks.mirror.push(c=>draw(c.VP,false,true));
+ // in the picture, not hidden by the city, and without the pieces thinner than half a dot
+ const seen=c=>{const at=V.seeFrom(c),chunks=V.world().chunks.length;return b=>{
+  if(!V.A.open&&(!V.known(at,chunks+b.i)||!V.inside(c.planes,b.lo,b.hi)))return 0;
+  const d=Math.hypot(Math.max(0,b.lo[0]-c.x,c.x-b.hi[0]),Math.max(0,b.lo[1]-c.y,c.y-b.hi[1]),Math.max(0,b.lo[2]-c.z,c.z-b.hi[2])),least=.5*d/(c.focal*(V.fbo().main?.w||c.w)/innerWidth);
+  let lo=0,hi=b.thick.length;while(lo<hi){const m=lo+hi>>1;if(b.thick[m]>=least)lo=m+1;else hi=m}return lo*36}};
+ hooks.init.push({setup(){built='';build()},enter:build,programs});
+ (hooks.still||(hooks.still=[])).push(M=>draw(M,true,false,b=>b.n));
+ hooks.cast.push((M,g,B)=>{if(B)draw(M,true,false,b=>V.inside(B,b.lo,b.hi,16)?b.n:0)});
+ hooks.solid.push({draw:c=>draw(c.VP,false,false,seen(c))});
+ hooks.mirror.push(c=>draw(c.VP,false,true,seen(c)));
+ V.steelBlocks=()=>({vao,blocks})
 })();

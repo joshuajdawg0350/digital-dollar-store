@@ -12,7 +12,7 @@ const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let fallLeft=0;
 function canSlowFall(){
  return live&&!paused&&!roomOpen()&&locals.length===1&&match.humans.length===1&&!locals[0].dead&&
-  !match.winner&&(!match.city||match.city.state==='play')&&!config.soft&&!reducedMotion.matches
+  !match.winner&&(!match.city||match.city.state==='play')&&config.slowKill&&!config.soft&&!reducedMotion.matches
 }
 // Ease in over 55 ms and back out by 420 ms. Input and the envelope run on real time.
 function fallStep(dt){
@@ -26,20 +26,26 @@ function fallStep(dt){
 function cue(k,p,w){
  signalFX(k,p,w);Sound.signal(k,p,w);if(roomOpen()&&Net.host)Net.audio(k,p||{x:0,z:0},w)
 }
+// One buzz at a time: a stronger one may break in, a weaker one or the next bullet waits its turn.
+const buzz={end:0,pri:0,next:{hurt:0,kill:0,boom:0,score:0}};let fightAt=-1e9;
 function signalFX(k,p,hit){
  if(!p)return;const mine=locals.includes(p);
  if(k==='kill'&&hit&&mine&&!fallLeft&&canSlowFall())fallLeft=.42;
  if(k==='throw')Crew.threw(p.id,p.util>12?'smoke':'frag');
- if(mine&&typeof Pad!=='undefined'&&Pad.on)Pad.rumble(p,k);
- if(mine&&config.vibe&&touchDevice()&&navigator.vibrate){const t={hurt:26,score:60,kill:[18,30,18],boom:40}[k];if(t)try{navigator.vibrate(t)}catch{}}
+ if(mine&&['fire','hurt','kill','boom'].includes(k))fightAt=performance.now();
+ if(mine&&typeof Pad!=='undefined'&&Pad.on)Pad.rumble(p,k,hit);
+ else if(mine&&config.vibe&&touchDevice()&&navigator.vibrate){const e={hurt:[24,240,1],kill:[34,0,2],boom:[45,0,2],score:[60,0,3]}[k],t=performance.now();
+  if(e&&t>=buzz.next[k]&&(t>=buzz.end||e[2]>buzz.pri)){buzz.end=t+e[0];buzz.pri=e[2];buzz.next[k]=t+e[1];try{navigator.vibrate(e[0])}catch{}}}
 }
 // ------------------------------------------------------------------ picture size and quality
 const TIER={Battery:0,High:2,Ultra:3};
-const phone=()=>touchDevice()&&Math.min(screen.width,screen.height)<900;
-const tierNow=()=>config.quality==='Auto'?(tierPick??(phone()||/Xbox/i.test(navigator.userAgent)?1:2)):TIER[config.quality]??2;
+const phone=()=>config.device==='Auto'?touchDevice()&&Math.min(screen.width,screen.height)<900:config.device==='Phone';
+const deviceName=()=>phone()?'Phone':xboxNow()?'Xbox One':'Computer';
+const xboxNow=()=>config.device==='Auto'?/Xbox/i.test(navigator.userAgent):config.device==='Xbox One';
+const tierNow=()=>config.quality==='Auto'?(tierPick??(phone()||xboxNow()?1:2)):TIER[config.quality]??2;
 function sizes(){
  const w=Math.max(1,innerWidth),h=Math.max(1,innerHeight),d=devicePixelRatio||1,t=tierNow();
- const xb=/Xbox/i.test(navigator.userAgent),cap=[480e3,xb?1250e3:1000e3,phone()?1350e3:2073e3,3200e3][t];const auto=config.quality==='Auto'?autoScale:1;
+ const xb=xboxNow(),cap=[480e3,xb?1250e3:1000e3,phone()?1350e3:2073e3,3200e3][t];const auto=config.quality==='Auto'?autoScale:1;
  drawSize=Math.min(d,2,Math.sqrt(cap/(w*h)))*auto;
  // the last pass works at the screen's own size where the device can afford it, so edges stay sharp when the 3D picture is smaller
  const out=t?Math.min(d,Math.max(drawSize,Math.min(2,Math.sqrt([0,xb?2080e3:1700e3,2300e3,3200e3][t]/(w*h)))*(.6+.4*auto))):drawSize;
@@ -368,7 +374,7 @@ function input(i,dt){
  return c;
 }
 // ------------------------------------------------------------------ camera feel: weight, recoil, blasts, going down
-const feel=[0,1,2,3].map(()=>({hurt:0,hx:0,dead:0,yaw:0,roll:0,x:0,z:0,y:1.6,lx:0,ly:0,lz:0,t:0}));
+const feel=[0,1,2,3].map(()=>({hurt:0,hit:0,hx:0,dead:0,yaw:0,roll:0,x:0,z:0,y:1.6,lx:0,ly:0,lz:0,t:0}));
 function cameraFeel(p,dt){
  const f=feel[p.id],s=Crew.st[p.id],v=p.view||(p.view={});f.t+=dt;
  if(p.dead){ // pull back from the fallen body and look at it, without passing through walls
@@ -378,7 +384,7 @@ function cameraFeel(p,dt){
   const dx=f.lx-f.x,dz=f.lz-f.z,D=Math.hypot(dx,dz)||.01;v.x=f.x-p.x;v.z=f.z-p.z;v.dy=f.y;v.a=wrap(Math.atan2(dx,dz)-p.a);v.dp=Math.atan2(f.ly-f.y,D);v.p=0;v.r=0;v.y=0;return}
  if(f.dead){f.dead=0;v.x=v.z=0}
  const sp=Math.hypot(s.vx,s.vz),go=clamp(sp/5,0,1.25)*(p.y>p.floor+.02?0:1)*(p.slide>0?0:1),soft=1-p.ads*.8;const lat=(s.vx*Math.cos(p.a)-s.vz*Math.sin(p.a))/6;
- f.roll+=((lat*.014+(p.slide>0?-.055:0))-f.roll)*(1-Math.exp(-dt*9));if(p.hurt>.5&&f.hurt<.4){f.hurt=1;f.hx=Math.sin(p.from-p.a)}f.hurt*=Math.exp(-dt*7);
+ f.roll+=((lat*.014+(p.slide>0?-.055:0))-f.roll)*(1-Math.exp(-dt*9));if(p.hurt>.5&&f.hit<.3){f.hit=1;f.hx+=(Math.sin(p.from-p.a)-f.hx)*(f.hurt>.12?.4:1)}f.hit*=Math.exp(-dt*7);f.hurt+=(f.hit-f.hurt)*(1-Math.exp(-dt*24));
  const sh=FX.shake[p.id],n=k=>Math.sin(f.t*(31+k*9)+k*4)*.6+Math.sin(f.t*(47+k*5)+k*2.3)*.4,Q=sh*sh;
  v.x=v.z=0;v.y=-s.land*.055-Math.abs(Math.cos(s.ph))*.016*go*soft+.008*go*soft+n(3)*.02*Q;v.p=s.kp*.010+n(0)*.035*Q-s.land*.05+f.hurt*.012;v.a=n(1)*.030*Q+Math.sin(s.ph)*.0016*go*soft;v.r=f.roll+n(2)*.04*Q+s.kr*.004-f.hx*f.hurt*.03;
 }
@@ -624,21 +630,40 @@ function draw(dt){
  Visual.end(list);
  if(paused&&g.city&&menuPage==='pause')syncPause(g)
 }
+let roof=1,roofAt=-1e9; // the size that proved too slow, and when
 let worn=0,smooth=true; // worn: how long the smallest picture has still been too slow
+// ------------------------------------------------------------------ an even rhythm
+let beat=16.7,lastBeat=0; // the screen's own rhythm, learned in the lobby
+// Every picture is shown on a beat of the screen. pace.every: one picture per so many beats. A device that keeps missing beats is given a slower, steady
+// rhythm (60 to 30, 120 to 60 to 40) rather than a mix of short and long ones, and is offered the faster one again later.
+const pace={every:1,n:0,late:0,carry:0,upAt:0,wait:15000,
+ // the time this step stands for: whole beats, so motion on the screen is as even as the screen itself. What is left over is paid back slowly, clocks stay true
+ step(ms){const k=Math.max(1,Math.round(ms/beat)),even=k*beat,off=ms-even;
+  if(k>8||Math.abs(off)>beat*.3){this.carry=0;return ms}
+  this.carry+=off;if(Math.abs(this.carry)>beat){const c=this.carry;this.carry=0;return Math.max(1,even+c)}const pay=this.carry*.06;this.carry-=pay;return even+pay},
+ // called once per picture that was drawn
+ count(ms,t){
+  if(this.every===1&&ms>5&&ms<beat*.8){if(++this.quick>40){beat=ms;this.reset();return}}else this.quick=0; // the screen is faster than it seemed in the lobby
+  const k=Math.round(ms/beat);if(k>8)return;this.n++;if(k>this.every)this.late++;if(this.n<90)return;
+  const miss=this.late/this.n,next=beat*(this.every+1),small=config.quality!=='Auto'||autoScale<=(tierNow()?.6:.42)+.005||beat<12;this.n=this.late=0;
+  if(small&&next<34.5&&miss>(next>25?.30:.18)){this.every++;this.upAt=t+this.wait;this.wait=Math.min(120000,this.wait*2)}
+  else if(this.every>this.least()&&miss<.03&&t>this.upAt){this.every--;this.upAt=t+this.wait}
+ },
+ least:()=>beat<9.4&&phone()&&touchDevice()&&config.quality!=='Ultra'?2:1, // a 120 Hz phone draws every second beat: steady 60, half the heat, and room for the better picture
+ reset(){for(const hz of[30,50,60,75,90,100,120,144,165,240])if(Math.abs(beat*hz/1000-1)<.06){beat=1000/hz;break}this.quick=0;this.every=this.least();this.n=this.late=this.carry=0;this.wait=15000;this.upAt=0}};
 function adapt(delta){ // Auto quality: the picture size follows the frame time; a lower level is a last resort, built in the background first
  if(config.quality!=='Auto'||frames++<3)return;elapsed+=Math.min(delta,.3);if(elapsed<.75&&frames<48)return;
- const avg=elapsed/(frames-3),old=autoScale,t=tierNow(),floor=t?.6:.42;frames=0;elapsed=0;if(avg>.019)smooth=false;
- if(avg>.045)autoScale=Math.max(floor,autoScale*.78);else if(avg>.0215)autoScale=Math.max(floor,autoScale*.90);else if(avg<.0182){if(++calm>5){calm=0;autoScale=Math.min(1,autoScale*1.06)}}else calm=0;
+ const avg=elapsed/(frames-3)/Math.max(1,beat*pace.every/16.7),old=autoScale,t=tierNow(),floor=t?.6:.42;frames=0;elapsed=0;if(avg>.019)smooth=false;
+ const t1=performance.now();if(t1-roofAt>60000)roof=1;
+ if(avg>.0215){roof=Math.max(floor,autoScale*.97);roofAt=t1;autoScale=Math.max(floor,autoScale*(avg>.045?.78:.90))}else if(avg<.0182){if(++calm>5&&t1-fightAt>4000){calm=0;autoScale=Math.max(autoScale,Math.min(1,roof,autoScale*1.06))}}else calm=0;
  worn=avg>.0215&&old<=floor+.005?worn+1:Math.max(0,worn-1);
  if(t>0&&worn>1){Visual.warm(t-1);if(Visual.warmed(t-1)&&(worn>5||avg>.040||locals.every(p=>p.dead>0))){tierPick=t-1;autoScale=.8;worn=0;calm=-6;fit();return}}
  if(Math.abs(old-autoScale)>.01){if(autoScale<old)calm=-6;fit()}
 }
-let beat=16.7,lastBeat=0; // the screen's own rhythm, learned in the lobby
 function loop(now){
  if(!live||finished||paused&&!online())return;
- // a 120 Hz phone draws every second beat: steady 60, half the heat, and room for the better picture
- if(beat<9.4&&phone()&&config.quality!=='Ultra'&&now-lastTime<beat*1.5){raf=requestAnimationFrame(loop);return}
- const delta=Math.max(.001,(now-lastTime)*.001),dt=Math.min(delta,.21);lastTime=now;adapt(delta);
+ if(now-lastTime<beat*(pace.every-.5)){raf=requestAnimationFrame(loop);return} // not our beat yet
+ const gone_=now-lastTime,delta=Math.max(.001,gone_*.001),dt=Math.min(pace.step(Math.max(1,gone_))*.001,.21);lastTime=now;adapt(delta);pace.count(gone_,now);
  if(begin>0)begin-=dt;
  else{
   const n=Math.max(1,Math.ceil(dt*60-.01));
@@ -726,12 +751,12 @@ async function startGame(o={}){
  match.epoch=net?net.epoch:0;if(city){if(net&&!net.host)City.follow(match,n);else City.begin(match,n,o.step||0)}
  if(net&&net.away)match.players.slice(0,4).forEach((p,i)=>{p.away=net.away[i]});
  locals=net?[match.players[net.me]]:match.humans.slice();if(net&&!net.host)match.predicted=net.me;
- const least=city?(net?900:2600):700;if(!Visual.warmed(Visual.tier))await pause_(60);{const v={x:0,y:0,w:innerWidth,h:innerHeight,p:locals[0]};Visual.begin(match,[v]);Visual.render(match,locals[0],v,drawSize);Visual.end([{v}])}
+ const least=city?(net?900:2600):700;if(!Visual.warmed(Visual.tier))await pause_(60);{const v={x:0,y:0,w:innerWidth,h:innerHeight,p:locals[0]};Visual.begin(match,[v]);Visual.render(match,locals[0],v,drawSize);Visual.end([{v}]);Visual.readyAll();FX.prime(locals[0]);Visual.begin(match,[v]);Visual.render(match,locals[0],v,drawSize);Visual.end([{v}]);FX.clear()}
  await new Promise(resolve=>{
   const el=$('card'),end=()=>{clearTimeout(timeout);el.removeEventListener('pointerdown',end);resolve()};
   const timeout=setTimeout(end,Math.max(0,least-(performance.now()-t0)));el.addEventListener('pointerdown',end)
  });
- live=true;busy=false;locked=false;worn=0;smooth=true;begin=net?net.countdown??2:2.65;frames=elapsed=0;calm=0;feel.forEach(f=>{f.dead=0;f.roll=0});
+ live=true;busy=false;locked=false;worn=0;smooth=true;pace.reset();begin=net?net.countdown??2:2.65;frames=elapsed=0;calm=0;feel.forEach(f=>{f.dead=0;f.roll=0});
  $('game').classList.add('live');resize();uncard();if(!net)lockMouse();lastTime=performance.now();raf=requestAnimationFrame(loop)
 }
 const startMatch=net=>startGame({mode:'red',net}); // the flag game

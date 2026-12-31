@@ -12,9 +12,10 @@ uniform sampler2D uGrain;uniform samplerCube uEnv;uniform vec3 uAmb,uAmbD;unifor
 vec3 envAt(vec3 r,float lod){vec3 c=textureLod(uEnv,r,lod).rgb;return c/max(1.02-c,.03);}
 vec3 ambient(vec3 n){float k=min(length(uAmbD),1.);vec3 d=uAmbD/max(length(uAmbD),.01);float w=dot(n,d);return uAmb*mix(.92+.18*n.y,max(0.,w*.8+.42)*1.75,k)+vec3(.014,.021,.036);}
 vec3 shade(vec3 al,vec3 n,vec3 N,float ro,float me,float ao,vec3 V,vec3 w,float skin){
- ro=clamp(ro,.095,.98);me=clamp(me,0.,1.);ao=clamp(ao,0.,1.);vec3 E=ambient(n)*ao,S=vec3(0.),Ed=vec3(0.),Sd=vec3(0.);float a=max(ro*ro,.03),nv=clamp(abs(dot(n,V)),.03,1.);vec3 f0=mix(vec3(.04),al,me);
+ ro=clamp(ro,.095,.98);me=clamp(me,0.,1.);ao=clamp(ao,0.,1.);vec3 E=ambient(n)*ao,S=vec3(0.),Ed=vec3(0.),Sd=vec3(0.);float a=max(ro*ro,.03),nv=clamp(abs(dot(n,V)),.03,1.);vec3 f0=mix(vec3(mix(.04,.028,min(skin,1.))),al,me);
  float ml=dot(n,moon.xyz);vec3 sun=vec3(0.);
- if(ml>0.||skin>0.){float s=moonlit(w,ml<0.?-N:N);vec3 c=moonC.rgb*s;sun=c;Ed+=c*diffuseLight(ml,skin);Sd+=c*max(ml,0.)*min(ggx(max(dot(n,normalize(moon.xyz+V)),0.),a),24.)*.3;}
+ if(ml>0.||skin>0.){float s=moonlit(w+moon.xyz*.065*min(skin,1.)*(1.-smoothstep(.05,.45,ml)),ml<0.?-N:N); // past the edge of the light, skin glows a little: its own few centimetres must not count as shade
+ vec3 c=moonC.rgb*s;sun=c;Ed+=c*diffuseLight(ml,skin);Sd+=c*max(ml,0.)*min(ggx(max(dot(n,normalize(moon.xyz+V)),0.),a),24.)*.3;}
  live(w,n,V,a,Ed,Sd,skin);
  if(skin>0.){
   float incident=dot(n,normalize(uAmbD+vec3(.0,.001,.0)));
@@ -25,7 +26,7 @@ vec3 shade(vec3 al,vec3 n,vec3 N,float ro,float me,float ao,vec3 V,vec3 w,float 
  float so=clamp(pow(nv+ao,exp2(-12.*a-1.))-1.+ao,0.,1.),fr=pow(1.-nv,5.);vec3 F=f0+(max(vec3(1.-ro),f0)-f0)*fr;vec3 r=reflect(-V,n);
  vec3 R=envAt(r,ro*6.2)*(dot(uAmb,vec3(.4))*1.7+.06)*(1.+.45*me)*so;
  float a4=min(1.,ao*1.25+.1);
- vec3 color=al*(1.-me*.88)*(E+Ed*a4)+R*F*(1.1-ro*.45)+(S+Sd*a4)*(f0+(1.-f0)*fr*.6);
+ vec3 color=al*(1.-me*.88)*(E+Ed*a4)+R*F*(1.1-ro*.45)+(S+Sd*a4)*(f0+(max(vec3(1.-ro),f0)-f0)*fr); // dull cloth has no mirror edge
 #if SPEC
  // Fresnel rim uses the smooth silhouette and the actual light. A surface in
  // shadow receives only local bounce. No rim on the mirror-facing side of metal.
@@ -178,12 +179,13 @@ void main(){if(vO.y>uCut)discard;if(uHole.z>0.&&distance(gl_FragCoord.xy,uHole.x
   vec4 g=texture(uGrain,vU*30.);n=normalize(T*q.x+B*q.y+N*max(z,.12)+(T*(g.x-.5)+B*(g.y-.5))*.3*(1.-m.g));}
 #endif
  float ro=m.r,me=m.g,em=m.b,mk=0.;
- bool visor=vMat.x==40.,chris=vMat.x==39.,portrait=vMat.x==31.||chris;
+ bool glass=vMat.x==40.,lock=vMat.x==41.,chris=vMat.x==39.,portrait=vMat.x==31.||chris;
  if(vMat.x>30.){
   n=N;ao=1.;me=vMat.x>=33.&&vMat.x<=34.?.44:0.;ro=vMat.x==34.?.17:me>.0?.36:.64;
   bool armour=vMat.x==37.,lit=vMat.x==38.;
-  if(visor){ro=.07;me=0.;}
-  al=portrait?texture(uCC,vec3(vU,chris?8.:7.)).rgb:pow(vec3(vU,vMat.y),vec3(2.2));
+  al=portrait||glass||lock?texture(uCC,vec3(vU,vMat.x>38.5?8.:7.)).rgb:pow(vec3(vU,vMat.y),vec3(2.2));
+  if(glass)ro=.10;
+  if(lock||chris){float l=dot(al,vec3(.3,.6,.1)),k=lock?1.:(1.-smoothstep(.16,.34,al.r))*step(al.b,al.r);if(lock){float st=texture(uGrain,vec2(vU.x*21.,vU.y*2.3)).a*.6+texture(uGrain,vec2(vU.x*47.,vU.y*3.1)).b*.4;ro=.58;al=mix(al,vec3(.070,.045,.027),.30)*(.50+.95*st);l=dot(al,vec3(.3,.6,.1));}al=mix(al,mix(al,l*(lock?vec3(1.28,.96,.70):vec3(1.42,.93,.60)),.55)*.80,k);}
   em=vMat.x==34.?.10:lit?.62:0.;
   if(armour){ // coated plate: grain in the paint, bright metal where edges and high spots have been rubbed
    vec4 g=texture(uGrain,vO.xy*7.+vO.zy*vec2(3.,5.)),g2=texture(uGrain,vO.xy*31.+vO.z*17.);
@@ -193,7 +195,7 @@ void main(){if(vO.y>uCut)discard;if(uHole.z>0.&&distance(gl_FragCoord.xy,uHole.x
   }
  }else if(uUnit>=4.){
   // Disruptive cloth pattern stays locked to rest-space, including crouch and sprint.
-  float grain=texture(uGrain,floor((vO.xy+vO.zy*vec2(.93,.37))*60.)/32.).a;
+  float grain=textureLod(uGrain,(floor((vO.xy+vO.zy*vec2(.93,.37))*60.)+.5)/32.,0.).a; // blocks: a fixed level, or every block gets an outline of blurred noise
   vec3 dye=uUnit==5.?vec3(.154,.191,.087):uUnit==6.?vec3(.084,.144,.18):vec3(.041,.056,.076);
   float l=dot(al,vec3(.25,.64,.11));
   al=mix(dye*(.52+step(.38,grain)*.3+step(.65,grain)*.47)*(.48+min(l*4.,.89)),vec3(.053,.063,.071)+l*.29,smoothstep(.12,.62,me));
@@ -211,20 +213,16 @@ void main(){if(vO.y>uCut)discard;if(uHole.z>0.&&distance(gl_FragCoord.xy,uHole.x
  if(portrait){
   float area=(1.-smoothstep(1.66,1.70,vO.y))*smoothstep(.005,.033,vO.z);
   float warm=smoothstep(.002,.045,al.r-al.b*1.06)*smoothstep(.0,.022,al.r-al.g);
-  tissue=area*warm*smoothstep(.026,.105,al.r);
+  tissue=area*warm*(chris?smoothstep(.16,.34,al.r):smoothstep(.026,.105,al.r));
  }
  tissue*=1.-mk;
  vec3 c=shade(al,n,N,ro,me,ao*ao*.4+ao*.6,V,vW,tissue);
  c+=al*em*(3.4*uGlow+.05);
- if(visor){ // green mirror: the real surroundings, and the drawn-out lights of the street
-  vec3 r=reflect(-V,n);float f=.42+.58*pow(1.-clamp(dot(n,V),0.,1.),3.);vec3 e=textureLod(uEnv,r,1.2).rgb;e=e/max(1.02-e,.03);
-  float x=atan(vO.x,vO.z)*3.4+r.x*.12,y=vO.y*2.1+r.y*.1;vec4 g1=texture(uGrain,vec2(x*.31,y*.035)),g2=texture(uGrain,vec2(x*1.13+.3,y*.05));
-  float X=-vO.x,run=smoothstep(.56,.90,g1.a*.62+g2.b*.42),fall=smoothstep(1.594,1.628,vO.y)*(1.-.35*smoothstep(1.66,1.69,vO.y));
-  float side=smoothstep(.03,.05,X)*(1.-smoothstep(.066,.08,X));vec3 hue=mix(vec3(.02,.80,.15),vec3(.03,.72,.74),side);hue=mix(hue,vec3(.80,.55,.10),smoothstep(.062,.085,abs(X+.006))*.7);
-  float core=exp(-pow((X+.012)/.013,2.))*.75+exp(-pow((X-.052)/.009,2.))*.5+exp(-pow((X+.075)/.007,2.))*.25;
-  c=vec3(.001,.006,.003)+min(e*e*.8,vec3(1.5))*vec3(.10,.55,.22)*f+hue*(run*.30+core*(.25+.75*g2.a)*.75)*fall*.8;}
- if(portrait)c=mix(c,al*min(vec3(.64),ambient(N)*.42+.29),.38);c=mix(c,uTint.rgb,uTint.a*(.25+.75*pow(1.-clamp(dot(n,V),0.,1.),2.2)));
- if(misc.w>.5&&vW.y<-.006)discard; c=haze(c,vW);o=vec4(misc.w>.5?c/(1.+c):tone(c),portrait||tissue>.05?.98039:1.);}`;
+ if(glass){ // blue mirror shades: the colours of the picture under the real surroundings
+  vec3 e=textureLod(uEnv,reflect(-V,n),1.4).rgb;e=e/max(1.02-e,.03);float f=.30+.70*pow(1.-clamp(dot(n,V),0.,1.),3.),l=smoothstep(.01,.16,al.b);
+  c=al*min(vec3(1.),ambient(N)*.5+.45)+min(e,vec3(2.))*mix(vec3(.05),vec3(.16,.34,.62),l)*f;}
+ if(portrait||lock)c=mix(c,al*min(vec3(.64),ambient(N)*.42+.29),.38);c=mix(c,uTint.rgb,uTint.a*(.25+.75*pow(1.-clamp(dot(n,V),0.,1.),2.2)));
+ if(misc.w>.5&&vW.y<-.006)discard; c=haze(c,vW);o=vec4(misc.w>.5?c/(1.+c):tone(c),portrait||lock||glass||tissue>.05?.98039:1.);}`;
 // distant figures, mirror picture: colour kept in the corners
 const farVS=`${V.FRAME}${SKIN}layout(location=2) in vec4 aC;out vec3 vW,vN;out vec4 vC;uniform float uUnit;void main(){vec3 o;vW=pose(vN,o);vC=vec4(aC.rgb*aC.rgb*.74,aC.a);
  if(uUnit>=4.&&aB.w<30.){vec3 dye=uUnit==5.?vec3(.14,.165,.07):uUnit==6.?vec3(.083,.13,.16):vec3(.04,.05,.066);
@@ -296,7 +294,7 @@ void main(){vec2 p=q-uMid;float r=length(p),a=0.;
 const M4=()=>new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
 const axes=(r,u,f,p,o=new Float32Array(16))=>{o[0]=r[0];o[1]=r[1];o[2]=r[2];o[3]=0;o[4]=u[0];o[5]=u[1];o[6]=u[2];o[7]=0;o[8]=f[0];o[9]=f[1];o[10]=f[2];o[11]=0;o[12]=p[0];o[13]=p[1];o[14]=p[2];o[15]=1;return o};
 const euler=(x,y,z,a=0,b=0,c=0)=>{ // heading a (z towards x), nose up b, roll c (top towards right)
- const ca=cos(a),sa=sin(a),cb=cos(b),sb=sin(b),cc=cos(c),sc=sin(c),f=[sa*cb,sb,ca*cb],r0=[ca,0,-sa],u0=[-sa*sb,cb,-ca*sb];return axes([r0[0]*cc-u0[0]*sc,r0[1]*cc-u0[1]*sc,r0[2]*cc-u0[2]*sc],[u0[0]*cc+r0[0]*sc,u0[1]*cc+r0[1]*sc,u0[2]*cc+r0[2]*sc],f,[x,y,z])};
+ const ca=cos(a),sa=sin(a),cb=cos(b),sb=sin(b),cc=cos(c),sc=sin(c),ux=-sa*sb,uz=-ca*sb,o=new Float32Array(16);o[0]=ca*cc-ux*sc;o[1]=-cb*sc;o[2]=-sa*cc-uz*sc;o[4]=ux*cc+ca*sc;o[5]=cb*cc;o[6]=uz*cc-sa*sc;o[8]=sa*cb;o[9]=sb;o[10]=ca*cb;o[12]=x;o[13]=y;o[14]=z;o[15]=1;return o};
 const mul=V.mul,at=(m,p)=>[m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12],m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13],m[2]*p[0]+m[6]*p[1]+m[10]*p[2]+m[14]],dir=(m,p)=>[m[0]*p[0]+m[4]*p[1]+m[8]*p[2],m[1]*p[0]+m[5]*p[1]+m[9]*p[2],m[2]*p[0]+m[6]*p[1]+m[10]*p[2]];
 const add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot=V.dot,cross=V.cross,nrm=V.nrm,len=a=>hypot(a[0],a[1],a[2]),lerp=(a,b,t)=>a+(b-a)*t,lerp3=(a,b,t)=>[lerp(a[0],b[0],t),lerp(a[1],b[1],t),lerp(a[2],b[2],t)];
 const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t),span=(t,a,b)=>ease((t-a)/(b-a)),bump=(t,a,b,c,d)=>span(t,a,b)*(1-span(t,c,d));
@@ -312,7 +310,7 @@ function refit(pack){
  const vert=(p,N,rgb,uv=null,bone=4,metal=0)=>{
   const [x,y,z]=N,k=127/(abs(x)+abs(y)+abs(z)||1),ox=z<0?(127-abs(y*k))*(x<0?-1:1):x*k,oy=z<0?(127-abs(x*k))*(y<0?-1:1):y*k;
   const [r,g,bl]=rgb,l=far?r+(g<<8):uv?uv[0]*65535:r*257,t=far?bl:uv?uv[1]*65535:g*257;
-  const v=[p[0]*16,p[1]*16,p[2]*16,ox,oy,l,t,bone,bl,0,uv?(id===9?39:31):tones.includes(rgb)?(bone===3?36:Math.abs(p[0])>66&&p[1]>1576?35:36):32+metal,255,0,0,0]; // metal 5: armour plate, 6: lit trim
+  const v=[p[0]*16,p[1]*16,p[2]*16,ox,oy,l,t,bone,bl,0,uv?(id===9?metal?32+metal:39:31):tones.includes(rgb)?(bone===3?36:Math.abs(p[0])>66&&p[1]>1576?35:36):32+metal,255,0,0,0]; // metal 5: armour plate, 6: lit trim
   const i=h.nv+extra[0].length;for(let j=0;j<15;j++)extra[j].push(Math.round(v[j]));return i
  };
  // Closed strips with the winding used by the left-handed city camera.
@@ -407,56 +405,53 @@ function refit(pack){
    }
   }
  }
- // Chris: a sealed helmet, as on the cover. Drawn in the cover's own proportions: px() turns a spot on the picture (front view)
- // into a bearing round the head and a height, and every plate lies on the helmet's curve from there.
- const HULL=[[1514,30,78,34],[1524,46,92,44],[1545,72,107,58],[1575,96,117,82],[1605,109,122,104],[1640,115,124,116],[1668,119,126,122],[1700,118,125,124],[1730,108,115,115],[1758,88,95,95],[1778,64,70,70],[1792,38,42,42],[1801,.5,.5,.5]];
+ // Chris, as on the cover: long curls, wraparound mirror shades, a full beard. The head is laid out in the picture's own places:
+ // cx, cy are spots on the cover, 1.2 mm of head to a picture point, and the front takes its colour straight from the portrait.
+ const ctone=[190,128,100];tones.push(ctone);
+ // picture row, half width, depth in front, depth behind, all in millimetres but the first
+ const SKULL=[[480,1,80,20],[477,15,92,22],[472,29,99,25],[465,39,103,30],[455,46,105,34],[444,50,105,40],[432,56,104,52],[420,63,103,66],[408,68,101,78],[395,72,99,86],[375,75.5,98,92],[350,78,98,98],[327,79,99,102],[305,79.5,101,104],[285,79,100,104],[268,76,95,101],[254,69,84,93],[243,56,67,78],[235,36,44,52],[230,.6,.6,.6]];
  function chris(){
-  const plateC=[64,72,82],edgeC=[84,93,104],deep=[29,33,38],dark=[9,11,14],lit=[10,205,46],J=[190,28,0];void J;
-  const size=y=>{let k=1;while(k<HULL.length-1&&HULL[k][0]<y)k++;const a=HULL[k-1],b=HULL[k],t=clamp((y-a[0])/(b[0]-a[0]),0,1);return[1,2,3].map(e=>lerp(a[e],b[e],t))};
-  const on=(a,y,o=0)=>{const[w,f,b]=size(y),st=sin(a),ct=cos(a),q=(abs(st)**2.35+abs(ct)**2.35)**(-1/2.35);return[(w+o)*st*q,y+(y>1700?o*clamp((y-1700)/90,0,1):0),-4+((ct>0?f:b)+o)*ct*q]};
-  const px=(x,y)=>{const Y=1801-(y-95)*.386,X=(x-555)*.386,[w,f]=size(Y);let a=0;for(let k=0;k<14;k++)a+=(X-on(a,Y)[0])/Math.max(30,w)*.8;return[clamp(a,-1.5,1.5),Y]};
-  const mir=L=>L.map(([a,y])=>[-a,y]).reverse();
-  // a plate cut to an outline, with a worn bevel
-  function cut(L,off,rgb,m=5,lip=3.2,base=-3){
-   let area=0;L.forEach((p,k)=>{const q=L[(k+1)%L.length];area+=p[0]*q[1]-q[0]*p[1]});if(area>0)L=L.slice().reverse();
-   const c=[0,1].map(e=>L.reduce((t,p)=>t+p[e],0)/L.length),n=far?1:3,E=[];L.forEach((p,k)=>{const q=L[(k+1)%L.length];for(let i=0;i<n;i++)E.push([lerp(p[0],q[0],i/n),lerp(p[1],q[1],i/n)])});
-   const R=[[0,off],[.5,off],['in',off],[1,off-lip*.75],[1,base]].slice(far?1:0),mm=(p)=>hypot((p[0]-c[0])*110,p[1]-c[1])||1;
-   shell(R.length,E.length,(f,j)=>{const[k0,o]=R[j],g=f*E.length,i=Math.floor(g),t=g-i,p=E[((i%E.length)+E.length)%E.length],q=E[(((i+1)%E.length)+E.length)%E.length],e=[lerp(p[0],q[0],t),lerp(p[1],q[1],t)],k=k0==='in'?max(.6,1-lip/mm(e)):max(k0,.002);
-    return{p:on(c[0]+(e[0]-c[0])*k,c[1]+(e[1]-c[1])*k,o),c:rgb,m,b:4}})
-  }
-  const both=(L,...a)=>{const q=L.map(p=>px(...p));cut(q,...a);cut(mir(q),...a)},one=(L,...a)=>cut(L.map(p=>px(...p)),...a);
-  // neck: soft gaiter, then a stiff collar that stands up round it and opens in front
-  oval(0,1500,-4,70,92,72,dark,0,0,3);for(const y of far?[]:[1500,1512,1524])oval(0,y,-2,72,7,75,[17,20,24],0,0,3,.8);
-  shell(far?4:6,far?12:30,(f,j)=>{const H=[[1462,92,86],[1476,101,94],[1532,104,97],[1537,100,93],[1532,95,88],[1470,90,82]],h=far?H[[0,2,3,5][j]]:H[j],a=.42+f*(TAU-.84),dip=16*(1-span(min(a,TAU-a),.42,1.1));return{p:[h[1]*sin(a),h[0]-(j>0&&h[0]>1500?dip:0),-6+h[2]*cos(a)],c:j===2||j===3?edgeC:plateC,m:5,b:3}});
-  // inner hull
-  shell(far?8:16,far?16:36,(f,j)=>{const y=lerp(1514,1800,j/(far?7:15));return{p:on(TAU*f,y,-5),c:dark,m:1,b:4}});
-  // the bowl: low over the ears and the neck, a clean brow in front
-  const rim=a=>{const d=abs(wrap(a));return 1698-26*span(d,.55,1.25)-62*span(d,1.75,2.5)},wrap=a=>a-TAU*Math.round(a/TAU);
-  shell(far?6:11,far?18:44,(f,j)=>{const n=far?5:10,a=TAU*f,y0=rim(a);if(j===0)return{p:on(a,y0+1,-4),c:dark,m:5,b:4};const t=(j-1)/(n-1);return{p:on(a,lerp(y0,1800.5,t**.92),7),c:j<2?edgeC:plateC,m:5,b:4}});
-  // brow plates with their strips of light, rails along the sides, a seam plate over the back
-  both([[208,418],[214,335],[330,262],[362,262],[480,338],[486,362],[395,372],[300,392],[242,440]],14,plateC);
-  both([[326,297],[347,287],[417,364],[392,372]],17.5,lit,6,2,10);
-  if(!far){both([[250,262],[318,180],[372,150],[392,178],[340,232],[268,300]],12,deep);
-   both([[300,196],[345,163],[356,178],[312,214]],14.5,plateC,5,2)}
-  // the mount in front: a frame, two wells, a riveted block
-  one([[478,132],[496,96],[626,96],[646,132],[664,262],[632,330],[496,330],[468,262]],15,plateC);
-  one([[514,126],[616,126],[612,172],[520,172]],15.6,dark,1,1);
-  one([[506,182],[624,182],[634,248],[610,264],[522,264],[498,248]],22,edgeC);
-  if(!far)one([[526,272],[606,272],[600,318],[534,318]],15.8,dark,1,1);
-  // visor in its frame
-  const pane=[[306,470],[318,396],[430,384],[555,380],[680,384],[800,396],[822,470],[794,545],[690,622],[638,606],[596,576],[514,576],[472,606],[420,622],[322,545]];
-  one(pane.map(([x,y])=>[563+(x-563)*1.075,490+(y-490)*1.10]),3.5,deep,5,3);one(pane,5.5,[4,30,16],8,2,1);
-  // jaw: hollow cheeks, struts over them, a keel down the middle, pads at the hinge
-  both([[262,560],[330,560],[430,632],[505,610],[520,700],[528,822],[486,806],[352,738],[288,690]],7,deep);
-  both([[372,668],[474,676],[494,756],[408,722]],8.4,dark,1,1);
-  both([[322,590],[440,632],[506,600],[510,650],[474,668],[362,656]],12,plateC);
-  both([[474,664],[508,652],[532,812],[506,808]],12,plateC);both([[338,650],[366,662],[410,730],[494,766],[500,800],[384,752]],11.5,plateC);
-  one([[524,574],[590,574],[626,602],[648,634],[622,824],[534,824],[504,634],[488,602]],17,plateC);one([[526,642],[630,642],[606,802],[550,802]],21,edgeC,5,4);
-  both([[242,556],[262,532],[318,566],[326,622],[358,716],[334,744],[280,716],[246,644]],16,plateC);
-  // ear cups and the hinge of the visor
-  for(const q of[-1,1]){oval(q*122,1650,-4,17,47,40,deep,5,0,4,.52);oval(q*134,1652,-4,9,34,28,plateC,5,0,4,.55);if(!far){oval(q*142,1656,-4,4,13,12,edgeC,5,0,4,.7);oval(q*127,1688,8,12,12,46,plateC,5,q*.05,4,.5);oval(q*139,1626,8,5,7,12,dark,1)}}
-  if(!far){for(const q of[-1,1])for(const[x,y]of[[486,300],[492,140],[236,360],[300,330],[270,650],[520,612]]){const[a,y1]=px(x,y),p=on(a*q,y1,x>480&&y<320?15.5:x>500?17:15);oval(p[0],p[1],p[2],3,3,3,edgeC,1)}}
-  const bk=[[2.55,1712],[TAU-2.55-TAU,1712]];void bk;cut([[PI-.42,1735],[PI+.42,1735],[PI+.5,1668],[PI+.3,1636],[PI-.3,1636],[PI-.5,1668]],12,plateC);if(!far)cut([[PI-.2,1700],[PI+.2,1700],[PI+.2,1694],[PI-.2,1694]],15,lit,6,1,9);
+  const Y=cy=>1668-(cy-327)*1.2,cyOf=y=>327-(y-1668)/1.2,uv=(cx,cy)=>[(cx-557)/270,(cy-215)/270],hairC=far?[56,36,22]:[74,50,33],beardC=far?[78,42,22]:[104,66,40],dark=[10,11,13],plateC=[64,72,82],edgeC=[84,93,104];
+  const size=cy=>{let k=1;while(k<SKULL.length-1&&SKULL[k][0]>cy)k++;const a=SKULL[k-1],b=SKULL[k],t=clamp((cy-a[0])/(b[0]-a[0]),0,1);return[1,2,3].map(e=>lerp(a[e],b[e],t))};
+  const relief=(x,cy)=>21*exp(-(((cy-358)/11)**2+(x/15)**2))+12*exp(-(((cy-341)/16)**2+(x/11)**2))+6*exp(-(((cy-380)/8)**2+(x/32)**2))-3*exp(-(((cy-392)/4)**2+(x/22)**2))+4*exp(-(((cy-312)/9)**2+(x/50)**2));
+  const on=(a,cy,o=0)=>{const[w,f,b]=size(cy),st=sin(a),ct=cos(a),x=(w+o)*st;return[x,Y(cy),(ct>0?f+o:b+o)*ct-2+(ct>0?relief(x,cy)*ct:0)]};
+  // head: portrait in front, skin and hair colour behind
+  const N=far?12:SKULL.length*2-1;
+  shell(N,far?16:44,(f,j)=>{const g=j/(N-1)*(SKULL.length-1),k=min(SKULL.length-2,Math.floor(g)),cy=lerp(SKULL[k][0],SKULL[k+1][0],g-k),a=TAU*f,p=on(a,cy),ct=cos(a);
+   return{p,c:cy<264||ct<.1?hairC:cy>402&&abs(p[0])<60?beardC:ctone,u:uv(691.5-p[0]/1.2,cy)}});
+  // neck, black shirt, and the stiff collar standing open round it
+  oval(0,1494,-10,62,104,60,ctone,0,0,3);oval(0,1462,-4,80,40,78,dark,0,0,3,.7);oval(0,1490,-6,75,17,82,[16,18,22],0,0,3,.75);
+  shell(far?4:6,far?12:30,(f,j)=>{const H=[[1452,94,88],[1470,103,96],[1521,107,99],[1526,103,95],[1521,97,90],[1458,92,84]],h=far?H[[0,2,3,5][j]]:H[j],a=.62+f*(TAU-1.24),dip=26*(1-span(min(a,TAU-a),.62,1.4));return{p:[h[1]*sin(a),h[0]-(j>0&&h[0]>1490?dip:0),-6+h[2]*cos(a)],c:j===2||j===3?edgeC:plateC,m:5,b:3}});
+  // ears
+  for(const[X,w]of[[92,16],[-85,13]])shell(far?4:8,far?8:14,(f,j)=>{const phi=(j/(far?3:7)-.5)*3.1,c=cos(phi),x=X+w*c*sin(TAU*f),y=378+22*sin(phi);return{p:[x,Y(y),-6+x*0+13*c*cos(TAU*f)-abs(x-X*.86)*.25],c:ctone,u:uv(691.5-x/1.2,y)}});
+  // shades: one curved front standing off the face, arms running back over the ears
+  {const top=x=>313-3*cos(x/27)+max(0,abs(x)-52)*.75-(abs(x)<9?-4:0),low=x=>{const e=abs(x);return e<8?320+e*.9:e<20?327+(e-8)*1.45:e<52?345.5-abs(e-34)*.07:344-(e-52)*.75},R=far?3:7,C=far?10:46;
+   shell(R,C,(f,j)=>{const x=lerp(-65,65,f),t=R===3?clamp(j/2,0,1):(j-1)/(R-3),y=R===3?[low(x),(low(x)+top(x))/2,top(x)][clamp(Math.round(j),0,2)]:lerp(low(x),top(x),clamp(t,0,1)),X=x*1.2,a=Math.asin(clamp(X/80,-.985,.985)),p=on(a,y),edge=R===3?0:j<1?1-j:j>R-2?j-(R-2):0,bow=1-(abs(t*2-1)**2.4)*.35;
+    return{p:[X*1.02,p[1],p[2]-relief(p[0],y)*cos(a)+4+lerp(8*bow,-5,edge)+(abs(x)<14?10*(1-abs(x)/14):0)],c:[18,30,58],u:uv(691.5-x,y),m:8}});
+   for(const s of[-1,1])for(let k=0;k<(far?1:3);k++)oval(s*(82+k*.8),Y(326)-k*1.5,20-k*27,3.4,8-k*1.6,far?46:19,dark,1,0,4,.6)}
+  // hair. A lock is a tapering tube along a path, coloured from a patch of the curls (or the beard) in the picture.
+  let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647,PH=[[593,621,284,343],[636,668,238,254],[758,776,300,345]],PB=[[668,714,428,464]];
+  function lock(path,rad,patch,c,seg,m=9,flat=.62){const n=far?4:6,S=far?max(3,seg>>1):seg,off=rnd()*.35;
+   shell(S+1,n,(f,j)=>{const t=clamp(j/S,0,1),q=path(t),e=.02,T0=nrm(sub(path(min(1,t+e)),path(max(0,t-e)))),out=nrm([q[0]+.01,.2,q[2]]),R1=nrm(cross(T0,out)),F1=cross(R1,T0),r=rad(t),a=TAU*f,k=abs(2*((f+off)%1)-1);
+    return{p:q.map((v,i)=>v+R1[i]*r*sin(a)+F1[i]*r*flat*cos(a)),c,u:uv(lerp(patch[0],patch[1],k),lerp(patch[2],patch[3],t)),m}})}
+  // close cap under the locks, following the hairline
+  const line=a=>{const d=abs(a-TAU*Math.round(a/TAU));return d<.95?258+20*(d/.95)**2:d<1.3?lerp(278,345,(d-.95)/.35):d<1.75?350:lerp(350,432,span(d,1.75,2.2))};
+  shell(far?6:12,far?18:48,(f,j)=>{const n=far?5:11,t=j/n,a=TAU*f,cy=lerp(line(a),230.5,t),o=min(1,t*5)*(11+2.5*sin(a*13+t*9)+2*sin(a*29-t*14))-2,p=on(a,cy,o),k=abs(2*((f*9)%1)-1);p[1]+=12*span(t,.55,1)+o*.2;
+   return{p,c:hairC,u:uv(lerp(595,619,k),lerp(340,286,t)),m:9}});
+  // swept back over the crown, three rows, each lying on the one behind
+  const rows3=far?[[9,0,18]]:[[22,0,9.5],[24,.22,10],[22,.45,10.5]];
+  rows3.forEach(([nc,t0,rr])=>{for(let i=0;i<nc;i++){const x=lerp(-1,1,(i+.5+(rnd()-.5)*.8)/nc),a0=x*1.05,cy0=line(a0)+2,w=rnd()*7,l=1-t0-.2*rnd(),tw=rnd()*6,fan=rnd()*.3;
+   lock(t=>{const g=t0+t*l,ang=g*2.6,p=on(a0,cy0,1),yT=1783-34*x*x+w*.7,y=lerp(p[1],yT,sin(min(ang*1.25,PI/2)))-max(0,ang-1.35)*66;
+    return[p[0]*(1+(.30+fan*.5)*max(0,sin(ang*1.12)))+sin(t*8+tw)*(3+3*t),y,lerp(p[2]+2,-108-w,(1-cos(min(PI,ang*1.12)))/2)]},t=>rr*(.45+.55*sin(PI*min(1,t*1.5+.1)))*(1-.5*t),PH[(i*7)%3===1?1:0],i%5===2&&!far?[98,68,44]:hairC,far?6:12,9,.5)}});
+  // curls down the sides and the back, layer over layer
+  const rings=far?[[9,290,95,12,22]]:[[15,262,70,6,13],[19,290,75,9,14],[21,322,80,11,13.5],[21,352,75,12,13],[17,384,62,11,12]];
+  rings.forEach(([n,cy0,L,o,r],k)=>{for(let i=0;i<n;i++){const A0=k>2?1.78:k>1?1.52:1.2,q=(i+.5+(rnd()-.5)*.6)/n,a=lerp(A0,TAU-A0,q),y0=cy0+(rnd()-.5)*20,len0=L*(.8+.4*rnd()),ph=rnd()*TAU,tw=(rnd()<.5?-1:1)*(1.1+rnd()*.8),A=6+rnd()*5,back=abs(cos(a/2)),maxCy=lerp(446,466,1-back);
+    lock(t=>{const cy=min(y0+len0*t,maxCy+6*t),s=min(cy,400),p=on(a,s,o+10*sin(PI*min(1,t*.8))+5*t),h=ph+t*tw*TAU,d=nrm([p[0],0,p[2]]),amp=A*min(1,t*2.2);
+     return[p[0]+d[2]*amp*cos(h)+d[0]*amp*sin(h)*.8,Y(cy)+amp*.4*sin(h*2),p[2]-d[0]*amp*cos(h)+d[2]*amp*sin(h)*.8]},t=>r*(.5+.5*sin(PI*min(1,t*1.25+.15)))*(1-.62*t*t*t),PH[(i+k)%3===2?2:0],i%4||far?hairC:[104,72,46],far?6:14,9,.7)}});
+  if(far){oval(0,Y(378),101,38,7,12,beardC);for(const s of[-1,1])oval(s*33,Y(394),92,7,20,11,beardC)}
+  // beard: tufts breaking up its lower edge
+  if(!far)for(let i=0;i<54;i++){const x=(i/53-.5)*2,cy0=452-7*x*x+rnd()*14-20*abs(x)**4,a=x*.66+(rnd()-.5)*.08,L=17+rnd()*10-6*abs(x),w=rnd()-.5,ph=rnd()*6;
+   lock(t=>{const p=on(a,min(cy0+L*t*.7,468),1.2);return[p[0]*(1-.16*t)+w*6*t+1.6*sin(t*7+ph),Y(cy0+L*t),p[2]-3*t*t+2*sin(t*5+ph)]},t=>4.6*(1-.9*t)*min(1,t*4+.25),PB[0],beardC,7,0)}
  }
  // ---- what the four wear over their clothes. Faces, hair, hats and names are none of this function's business: nothing here goes above the collar.
  // A plate is a rounded block, turned to lie on the limb. u: along the limb, n: outwards. It is laid on the real surface of the model.
@@ -686,12 +681,12 @@ function makerMap(){
 }
 
 let raw=null;
-async function load(){const[a,b,c,d,e,f,c2,d2,e2,f2,heads,chrisHead]=await Promise.all([Load.pack('art/gear.bin'),Load.image('art/gear.webp'),Load.pack('art/crew.bin'),Load.image('art/crew_c.webp'),Load.image('art/crew_n.webp'),Load.image('art/crew_m.webp'),Load.pack('art/foes.bin'),Load.image('art/foes_c.webp'),Load.image('art/foes_n.webp'),Load.image('art/foes_m.webp'),Load.image('art/portraits.webp'),Load.image('art/chris.webp')]);raw={a:hardware(a),b,c:refit(recruit(join(c,c2))),d:[d,d2,heads,chrisHead],e:[e,e2],f:[f,f2]}}
+async function load(){const[a,b,c,d,e,f,c2,d2,e2,f2,heads,chrisHead]=await Promise.all([Load.pack('art/gear.bin'),Load.image('art/gear.webp'),Load.pack('art/crew.bin'),Load.image('art/crew_c.webp'),Load.image('art/crew_n.webp'),Load.image('art/crew_m.webp'),Load.pack('art/foes.bin'),Load.image('art/foes_c.webp'),Load.image('art/foes_n.webp'),Load.image('art/foes_m.webp'),Load.image('art/portraits.webp'),Load.image('art/chris2.webp')]);raw={a:hardware(a),b,c:refit(recruit(join(c,c2))),d:[d,d2,heads,chrisHead],e:[e,e2],f:[f,f2]}}
 // Chris wears the squad's own uniform, on a body of his own: the mesh is listed a second time, under number 9.
 function recruit(pack){const m=pack.head.mesh,g=m.find(o=>o.w===0);m.splice(m.indexOf(g)+1,0,{...g,w:9});return pack}
 // two character files become one: later vertices, indices and layers move up
 function join(a,b){const nv=a.head.nv,ni=a.out[15].length,L=6,out=a.out.map((x,i)=>{const y=b.out[i],z=new x.constructor(x.length+y.length);z.set(x);if(i===15)for(let k=0;k<y.length;k++)z[x.length+k]=y[k]+nv;else z.set(y,x.length);return z});return{head:{nv:nv+b.head.nv,mesh:a.head.mesh.concat(b.head.mesh.map(m=>({...m,layer:m.layer+L,m:[m.m[0]+ni,m.m[1]],far:[m.far[0]+ni,m.far[1]]}))),joints:a.head.joints},out}}
-function layers(ims,srgb,half){const n0=ims[0].naturalWidth,S=[];for(const im of ims)for(let i=0;i<(im.naturalHeight/im.naturalWidth|0);i++)S.push([im,i,im.naturalWidth]);const L=S.length,n=half?n0>>1:n0,t=gl.createTexture();gl.activeTexture(gl.TEXTURE15);gl.bindTexture(gl.TEXTURE_2D_ARRAY,t);gl.texStorage3D(gl.TEXTURE_2D_ARRAY,Math.log2(n)|0,srgb?gl.SRGB8_ALPHA8:gl.RGBA8,n,n,L);const c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d',{alpha:false,willReadFrequently:true});/* handed over as plain pixels: WebKit trips over a canvas that shows a whole picture one to one */for(let i=0;i<L;i++){x.drawImage(S[i][0],0,S[i][1]*S[i][2],S[i][2],S[i][2],0,0,n,n);gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,i,n,n,1,gl.RGBA,gl.UNSIGNED_BYTE,x.getImageData(0,0,n,n).data)}gl.generateMipmap(gl.TEXTURE_2D_ARRAY);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return t}
+function layers(ims,srgb,half){const n0=ims[0].naturalWidth,S=[];for(const im of ims)for(let i=0;i<(im.naturalHeight/im.naturalWidth|0);i++)S.push([im,i,im.naturalWidth]);const L=S.length,n=half?n0>>1:n0,t=gl.createTexture();gl.activeTexture(gl.TEXTURE15);gl.bindTexture(gl.TEXTURE_2D_ARRAY,t);gl.texStorage3D(gl.TEXTURE_2D_ARRAY,(Math.log2(n)|0)+1,srgb?gl.SRGB8_ALPHA8:gl.RGBA8,n,n,L);const c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d',{alpha:false,willReadFrequently:true});/* handed over as plain pixels: WebKit trips over a canvas that shows a whole picture one to one */for(let i=0;i<L;i++){x.drawImage(S[i][0],0,S[i][1]*S[i][2],S[i][2],S[i][2],0,0,n,n);gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,i,n,n,1,gl.RGBA,gl.UNSIGNED_BYTE,x.getImageData(0,0,n,n).data)}gl.generateMipmap(gl.TEXTURE_2D_ARRAY);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);if(V.A.aniso)gl.texParameterf(gl.TEXTURE_2D_ARRAY,V.A.aniso.TEXTURE_MAX_ANISOTROPY_EXT,min(4,V.A.anisoMax));return t}
 function setup(){
  gl=V.gl;G={};
  {const{head:h,out:b}=raw.a,n=h.nv,buf=new ArrayBuffer(n*16),i16=new Int16Array(buf),u16=new Uint16Array(buf),i8=new Int8Array(buf),u8=new Uint8Array(buf);
@@ -718,6 +713,8 @@ const prb=new Float32Array(7),pm=new Float32Array(128),partMatrix=new Float32Arr
 function light(q,x,y,z){V.probe(x,y,z,prb);gl.uniform3f(q.uAmb,prb[0],prb[1],prb[2]);gl.uniform3f(q.uAmbD,prb[3],prb[4],prb[5])}
 function begin(vp){const q=V.use(V.U.p.gear);if(q.uLocalRay)V.bind(9,V.U.nearMap||V.U.wet);V.bind(11,G.mat);V.bind(12,G.gear);V.bind(14,G.finish);V.bind(15,G.marks);V.bind(13,G.grain);gl.uniformMatrix4fv(q.uVP,false,vp);gl.uniform4f(q.uTint,0,0,0,0);gl.uniform1f(q.uFade,1);gl.uniform1f(q.uGlow,1);gl.uniform3f(q.uHole,0,0,0);gl.bindVertexArray(G.vao);return q}
 // o: far (use the light model), parts {k: matrix, or null to hide}
+// is this model in the picture (or, with B, in a light's beam; or with shade, near enough for its shadow to be)?
+function inView(c,name,w,o={}){const m=gear[name];if(!m?.lo)return true;const a=m.lo,b=m.hi,k=Math.max(hypot(w[0],w[1],w[2]),hypot(w[4],w[5],w[6]),hypot(w[8],w[9],w[10])),q=at(w,[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2]),R=hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])*.5*k*1.2+.05;return o.B?V.ball(o.B,q[0],q[1],q[2],R,16):o.shade?V.shadeSeen(q[0],q[1],q[2],R):V.sees(c,q[0],q[1],q[2],R)}
 function draw(q,name,world,o={}){const m=gear[name];if(!m)return;const L=o.far&&m.l?m.l:m.p;if(q.uFar)gl.uniform1f(q.uFar,o.far&&m.l?1:0);
  if(q.uGun)gl.uniform1f(q.uGun,m.gun??-1);for(let k=0;k<8;k++)pm.set(o.parts&&o.parts[k]?mul(world,o.parts[k],partMatrix):world,k*16);gl.uniformMatrix4fv(q.uPart,false,pm);
  for(const[k,s,all,mid]of L){if(o.only!==undefined&&k!==o.only||o.parts&&o.parts[k]===null)continue;const n=mid!==undefined&&V.tier<1?mid:all;gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_INT,s*4);V.stats.draws++;V.stats.tris+=n/3}}
@@ -725,9 +722,9 @@ function draw(q,name,world,o={}){const m=gear[name];if(!m)return;const L=o.far&&
 const B={PEL:0,SPI:1,CHE:2,NEC:3,HEA:4,CLR:5,UAR:6,FOR:7,HAR:8,CLL:9,UAL:10,FOL:11,HAL:12,THR:13,SHR:14,FTR:15,THL:16,SHL:17,FTL:18,CP1:19,CP2:20};
 const WG=[.0225,-.053,-.09],FG=[.30,-.28,-.91],UG=[0,.94,.34],WL=[-.018,-.031,-.064],FL=[-.38,-.40,-.835],UL=[0,.1,1];
 const R0={}; // rest frames
-function frame(d,pole){const y=nrm([-d[0],-d[1],-d[2]]);let z=sub(pole,[y[0]*dot(pole,y),y[1]*dot(pole,y),y[2]*dot(pole,y)]);z=nrm(len(z)<1e-5?[0,0,1]:z);return[cross(y,z),y,z]}
+function frame(d,pole){const L=-1/(sqrt(d[0]*d[0]+d[1]*d[1]+d[2]*d[2])||1),y0=d[0]*L,y1=d[1]*L,y2=d[2]*L,k=pole[0]*y0+pole[1]*y1+pole[2]*y2;let a=pole[0]-y0*k,b=pole[1]-y1*k,c=pole[2]-y2*k,l=sqrt(a*a+b*b+c*c);if(l<1e-5){a=b=0;c=l=1}a/=l;b/=l;c/=l;return[[y1*c-y2*b,y2*a-y0*c,y0*b-y1*a],[y0,y1,y2],[a,b,c]]}
 const compose=(a,b)=>{ // a * transpose(b), both as three axes; returns 3 rows
- const o=[];for(let r=0;r<3;r++){const w=[];for(let c=0;c<3;c++)w.push(a[0][r]*b[0][c]+a[1][r]*b[1][c]+a[2][r]*b[2][c]);o.push(w)}return o};
+ const A=a[0],B1=a[1],C=a[2],p=b[0],q=b[1],s=b[2];return[[A[0]*p[0]+B1[0]*q[0]+C[0]*s[0],A[0]*p[1]+B1[0]*q[1]+C[0]*s[1],A[0]*p[2]+B1[0]*q[2]+C[0]*s[2]],[A[1]*p[0]+B1[1]*q[0]+C[1]*s[0],A[1]*p[1]+B1[1]*q[1]+C[1]*s[1],A[1]*p[2]+B1[1]*q[2]+C[1]*s[2]],[A[2]*p[0]+B1[2]*q[0]+C[2]*s[0],A[2]*p[1]+B1[2]*q[1]+C[2]*s[1],A[2]*p[2]+B1[2]*q[2]+C[2]*s[2]]]};
 function handRest(wg,fg,ug,wr,fr,ur){const a=nrm(fg),b=nrm(add(ug,a,-dot(ug,a))),c=cross(a,b),p=nrm(fr),q=nrm(add(ur,p,-dot(ur,p))),s=cross(p,q),e=k=>[p[0]*a[k]+q[0]*b[k]+s[0]*c[k],p[1]*a[k]+q[1]*b[k]+s[1]*c[k],p[2]*a[k]+q[2]*b[k]+s[2]*c[k]];return[e(0),e(1),e(2)]}
 function rest(){const J=R0.J=crew.J[0];for(const s of['R','L']){const k=s==='R'?0:4,S=J[B.UAR+k],E=J[B.FOR+k],W=J[B.HAR+k],m=lerp3(S,W,.5),pole=sub(E,m);R0['U'+s]=frame(sub(E,S),pole);R0['F'+s]=frame(sub(W,E),pole);const h=s==='R'?0:3,H=J[B.THR+h],K=J[B.SHR+h],A=J[B.FTR+h];R0['T'+s]=frame(sub(K,H),[0,0,1]);R0['S'+s]=frame(sub(A,K),[0,0,1])}
  R0.HR=handRest(WG,FG,UG,J[B.HAR],sub(J[B.FOR],J[B.HAR]),[.15,.35,.94]);R0.HL=handRest(WL,FL,UL,J[B.HAL],sub(J[B.FOL],J[B.HAL]),[-.15,.35,.94]);R0.arm=len(sub(J[B.FOR],J[B.UAR]));R0.fore=len(sub(J[B.HAR],J[B.FOR]));R0.th=len(sub(J[B.SHR],J[B.THR]));R0.sh=len(sub(J[B.FTR],J[B.SHR]))}
@@ -897,25 +894,34 @@ function uniformFor(g,p){
  return 4+((p.id-(g.humans[0]?.id??0)+3)%4)%3
 }
 const shown=(p,s)=>s.P.pel&&!p.away&&(!p.dead||s.rag&&(!p.crew||s.rag.t<11));
-function drawCrew(c,g,me){
- const list=[];for(const p of g.players){const s=st[p.id];if(p.id===me.id&&!p.dead||!shown(p,s))continue;const P=s.P.pel,d=hypot(P[0]-c.x,P[2]-c.z),f=(P[0]-c.x)*c.f[0]+(P[2]-c.z)*c.f[2];if(f<-1.4)continue;
-  // Cull off-axis operators conservatively, allowing for a prone body or a long weapon.
-  const side=Math.abs((P[0]-c.x)*c.r[0]+(P[1]-c.y)*c.r[1]+(P[2]-c.z)*c.r[2]);
-  if(side>(Math.max(f,0)+2.8)*c.w/(2*c.focal)+2.5)continue;
+// Behind a wall? Four lines of sight. Whoever is hidden is drawn after the city, where the wall rejects him before any light is worked out, and in the
+// light model. Nobody is ever left out: if the test is wrong for a moment, he is still there.
+function hiddenFrom(c,p,s,t){
+ const m=s.unseen||(s.unseen=new Map()),k=c.p?.id??-1;let e=m.get(k);if(!e)m.set(k,e={at:-9,no:false});if(abs(t-e.at)<.045)return e.no;e.at=t;
+ const P=s.P.pel,rx=c.r[0]*.55,rz=c.r[2]*.55,clear=(x,y,z)=>!Ops.trace(c.x,c.y,c.z,x-c.x,y-c.y,z-c.z,.985);
+ const see=clear(P[0],P[1]+.62,P[2])||clear(P[0],P[1],P[2])||clear(P[0]+rx,P[1]+.35,P[2]+rz)||clear(P[0]-rx,P[1]+.35,P[2]-rz);
+ if(see){e.no=false;e.n=0}else if(++e.n>4)e.no=true;return e.no
+}
+function drawCrew(c,g,me,late=false){
+ const list=[];for(const p of g.players){const s=st[p.id];if(p.id===me.id&&!p.dead||!shown(p,s))continue;const P=s.P.pel,d=hypot(P[0]-c.x,P[2]-c.z),big=p.big||1;
+  // the whole figure, lying down or with a long gun, against the true sides of the picture
+  if(!V.sees(c,P[0],P[1]+.1,P[2],1.75*big))continue;
+  const behind=!s.rag&&hiddenFrom(c,p,s,g.time);if(behind!==!!late)continue;
   list.push([d,p,s])}list.sort((a,b)=>a[0]-b[0]);if(!list.length)return;
  const near_=V.tier<1?5.5:V.tier<2?16:40,crowded=list.length>5?.62:1;
  for(const pass of[0,1]){const q=V.use(pass?V.U.p.far:V.U.p.skin);if(!pass){V.bind(9,G.cc,gl.TEXTURE_2D_ARRAY);V.bind(10,G.cn,gl.TEXTURE_2D_ARRAY);V.bind(14,G.cm,gl.TEXTURE_2D_ARRAY)}V.bind(13,G.grain);gl.uniformMatrix4fv(q.uVP,false,c.VP);gl.uniform1f(q.uGlow,1);if(!pass){gl.uniform1f(q.uCut,9);gl.uniform3f(q.uHole,0,0,0)}gl.bindVertexArray(pass?G.skinFar:G.skin);
-  for(const[d,p,s]of list){if((me.id!==-1&&d*max(1,c.focal/500)**-1>near_*(p.id>3?crowded:1))!==!!pass)continue;const m=crew[uniformFor(g,p)][pass?'far':'m'],P=s.P.pel;light(q,P[0],P[1]+.35,P[2]);skinUniforms(q,s);gl.uniform1f(q.uFade,fadeOf(g,p,me));gl.uniform4f(q.uTint,...tintOf(g,p));gl.uniform1f(q.uUnit,unit(uniformFor(g,p)));if(!pass){gl.uniform1f(q.uLay,crew[uniformFor(g,p)].layer);NOHIT.fill(0);s.hits.forEach((h,i)=>NOHIT.set(h,i*4));gl.uniform4fv(q.uHit,NOHIT)}gl.drawElements(gl.TRIANGLES,m[1],gl.UNSIGNED_INT,m[0]*4);V.stats.draws++;V.stats.tris+=m[1]/3}}
- const q=begin(c.VP);gl.disable(gl.CULL_FACE);for(const[d,p,s]of list){gl.uniform1f(q.uFade,fadeOf(g,p,me));gl.uniform4f(q.uTint,...tintOf(g,p));const near=d<(c.scoped?min(40,7*V.magnification(me)):7)&&V.tier>0;for(const[m,wi,parts]of guns(p,s)){light(q,m[12],m[13],m[14]);draw(q,NAMES[wi],m,{far:!near,parts})}}gl.enable(gl.CULL_FACE)}
+  for(const[d,p,s]of list){if((me.id!==-1&&d*max(1,c.focal/500)**-1>near_*(p.id>3?crowded:1)||late)!==!!pass)continue;const m=crew[uniformFor(g,p)][pass?'far':'m'],P=s.P.pel;light(q,P[0],P[1]+.35,P[2]);skinUniforms(q,s);gl.uniform1f(q.uFade,fadeOf(g,p,me));gl.uniform4f(q.uTint,...tintOf(g,p));gl.uniform1f(q.uUnit,unit(uniformFor(g,p)));if(!pass){gl.uniform1f(q.uLay,crew[uniformFor(g,p)].layer);NOHIT.fill(0);s.hits.forEach((h,i)=>NOHIT.set(h,i*4));gl.uniform4fv(q.uHit,NOHIT)}gl.drawElements(gl.TRIANGLES,m[1],gl.UNSIGNED_INT,m[0]*4);V.stats.draws++;V.stats.tris+=m[1]/3}}
+ const q=begin(c.VP);gl.disable(gl.CULL_FACE);for(const[d,p,s]of list){gl.uniform1f(q.uFade,fadeOf(g,p,me));gl.uniform4f(q.uTint,...tintOf(g,p));const near=!late&&d<(c.scoped?min(40,7*V.magnification(me)):7)&&V.tier>0;for(const[m,wi,parts]of guns(p,s)){light(q,m[12],m[13],m[14]);draw(q,NAMES[wi],m,{far:!near,parts})}}gl.enable(gl.CULL_FACE)}
 function guns(p,s){if(s.rag){const a=[[s.rag.gun.m,s.rag.gun.wi]];if(s.rag.gun2)a.push([s.rag.gun2.m,8]);return a}const wi=weapon(p).i,a=[[s.gun,wi,s.parts]];if(s.gun2)a.push([s.gun2,wi,s.parts]);return a}
 function legs(c,g,p){ // your own legs and boots when you look down
  const s=st[p.id];if(p.dead||p.hideGun||c.f[1]>-.42||p.stance===2||!s.P.pel)return;const q=V.use(V.U.p.skin);V.bind(9,G.cc,gl.TEXTURE_2D_ARRAY);V.bind(10,G.cn,gl.TEXTURE_2D_ARRAY);V.bind(14,G.cm,gl.TEXTURE_2D_ARRAY);V.bind(13,G.grain);gl.uniformMatrix4fv(q.uVP,false,c.VP);gl.uniform1f(q.uGlow,1);gl.uniform1f(q.uCut,1.06);gl.uniform3f(q.uHole,0,0,0);gl.bindVertexArray(G.skin);const m=crew[uniformFor(g,p)].m,P=s.P.pel;light(q,P[0],P[1]+.2,P[2]);skinUniforms(q,s);gl.uniform1f(q.uFade,1);gl.uniform4f(q.uTint,0,0,0,0);gl.uniform1f(q.uUnit,unit(uniformFor(g,p)));gl.uniform1f(q.uLay,crew[uniformFor(g,p)].layer);NOHIT.fill(0);gl.uniform4fv(q.uHit,NOHIT);gl.drawElements(gl.TRIANGLES,m[1],gl.UNSIGNED_INT,m[0]*4);V.stats.draws++;V.stats.tris+=m[1]/3}
 function ghosts(c,g,me){ // Graham's scan: outlines through walls
  if(me.who!==0||!(me.active>0))return;const q=V.use(V.U.p.ghost);gl.uniformMatrix4fv(q.uVP,false,c.VP);gl.bindVertexArray(G.skinFar);gl.depthFunc(gl.GREATER);gl.blendFunc(gl.ONE,gl.ONE);for(const p of g.players){const s=st[p.id];if(!Ops.rival(me,p)||p.away||p.dead||!s.P.pel||!Ops.scan(me,p))continue;skinUniforms(q,s);const k=rgb(p);gl.uniform4f(q.uTint,k[0]*.6+.1,k[1]*.6+.25,k[2]*.6+.3,.8);const m=crew[uniformFor(g,p)].far;gl.drawElements(gl.TRIANGLES,m[1],gl.UNSIGNED_INT,m[0]*4)}gl.depthFunc(gl.LEQUAL);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
-hooks.cast.push((M,g)=>{ // shadows of everyone, your own included
- let q=V.use(V.U.p.skinDepth);gl.uniformMatrix4fv(q.uVP,false,M);gl.bindVertexArray(G.skinFar);for(const p of g.players){const s=st[p.id];if(!shown(p,s)||p.who===3&&p.active>0)continue;skinUniforms(q,s);const m=crew[uniformFor(g,p)].far;gl.drawElements(gl.TRIANGLES,m[1],gl.UNSIGNED_INT,m[0]*4)}
- q=V.use(V.U.p.gearDepth);gl.uniformMatrix4fv(q.uVP,false,M);gl.bindVertexArray(G.vao);for(const p of g.players){const s=st[p.id];if(!shown(p,s)||p.who===3&&p.active>0)continue;for(const[m,wi]of guns(p,s))draw(q,NAMES[wi],m,{far:true})}});
-hooks.mirror.push((c,g,me)=>{const q=V.use(V.U.p.far);V.bind(13,G.grain);gl.uniformMatrix4fv(q.uVP,false,c.VP);gl.uniform1f(q.uGlow,1);gl.bindVertexArray(G.skinFar);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);for(const p of g.players){const s=st[p.id];if(p.id===me.id&&!p.dead||!shown(p,s))continue;const P=s.P.pel;light(q,P[0],P[1]+.3,P[2]);skinUniforms(q,s);gl.uniform1f(q.uUnit,unit(uniformFor(g,p)));gl.uniform1f(q.uFade,fadeOf(g,p,me));gl.uniform4f(q.uTint,...tintOf(g,p));const m=crew[uniformFor(g,p)].far;gl.drawElements(gl.TRIANGLES,m[1],gl.UNSIGNED_INT,m[0]*4);V.stats.draws++;V.stats.tris+=m[1]/3}});
+const casts=(p,s,B)=>{const P=s.P.pel;return B?V.ball(B,P[0],P[1],P[2],1.8*(p.big||1),16):V.shadeSeen(P[0],P[1],P[2],1.8*(p.big||1))};
+hooks.cast.push((M,g,B)=>{ // shadows of everyone near the picture, your own included
+ let q=V.use(V.U.p.skinDepth);gl.uniformMatrix4fv(q.uVP,false,M);gl.bindVertexArray(G.skinFar);for(const p of g.players){const s=st[p.id];if(!shown(p,s)||p.who===3&&p.active>0||!casts(p,s,B))continue;skinUniforms(q,s);const m=crew[uniformFor(g,p)].far;gl.drawElements(gl.TRIANGLES,m[1],gl.UNSIGNED_INT,m[0]*4)}
+ q=V.use(V.U.p.gearDepth);gl.uniformMatrix4fv(q.uVP,false,M);gl.bindVertexArray(G.vao);for(const p of g.players){const s=st[p.id];if(!shown(p,s)||p.who===3&&p.active>0||!casts(p,s,B))continue;for(const[m,wi]of guns(p,s))draw(q,NAMES[wi],m,{far:true})}});
+hooks.mirror.push((c,g,me)=>{const q=V.use(V.U.p.far);V.bind(13,G.grain);gl.uniformMatrix4fv(q.uVP,false,c.VP);gl.uniform1f(q.uGlow,1);gl.bindVertexArray(G.skinFar);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);for(const p of g.players){const s=st[p.id];if(p.id===me.id&&!p.dead||!shown(p,s))continue;const P=s.P.pel;if(!V.sees(c,P[0],P[1]+.1,P[2],1.75*(p.big||1)))continue;light(q,P[0],P[1]+.3,P[2]);skinUniforms(q,s);gl.uniform1f(q.uUnit,unit(uniformFor(g,p)));gl.uniform1f(q.uFade,fadeOf(g,p,me));gl.uniform4f(q.uTint,...tintOf(g,p));const m=crew[uniformFor(g,p)].far;gl.drawElements(gl.TRIANGLES,m[1],gl.UNSIGNED_INT,m[0]*4);V.stats.draws++;V.stats.tris+=m[1]/3}});
 // ------------------------------------------------------------------ first-person weapon and arms
 const fpB=new Float32Array(63*4);
 const rows=(m,o,k)=>{for(let r=0;r<3;r++){o[k+r*4]=m[r];o[k+r*4+1]=m[4+r];o[k+r*4+2]=m[8+r];o[k+r*4+3]=m[12+r]}};
@@ -1029,8 +1035,8 @@ function optic(lens,box){
  gl.uniform1f(q.uKind,lens.kind);V.bind(8,V.U.env,gl.TEXTURE_CUBE_MAP);gl.uniform3f(q.uBR,...lens.r);gl.uniform3f(q.uBU,...lens.u);gl.uniform3f(q.uBF,...lens.f);gl.uniform1f(q.uPx,1/R);gl.uniform2f(q.uMid,0,0);
  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST)
 }
-hooks.solid.push({optic,transition:p=>st[p.id]?.sw>.5,draw(c,g,p){drawCrew(c,g,p);legs(c,g,p)},own,sight(){if(aimed)sight(...aimed);aimed=null}});
+hooks.solid.push({optic,transition:p=>st[p.id]?.sw>.5,draw(c,g,p){drawCrew(c,g,p);legs(c,g,p)},late(c,g,p){drawCrew(c,g,p,true)},own,sight(){if(aimed)sight(...aimed);aimed=null}});
 hooks.soft.push({over(c,g,p){ghosts(c,g,p)}});
 const bone=(id,b)=>{const o=st[id].B,k=b*12,J=R0.J[b];return axes([o[k],o[k+4],o[k+8]],[o[k+1],o[k+5],o[k+9]],[o[k+2],o[k+6],o[k+10]],[0,1,2].map(r=>o[k+r*4]*J[0]+o[k+r*4+1]*J[1]+o[k+r*4+2]*J[2]+o[k+r*4+3]))};
-const API={showcase:null,thumbs,NAMES,MARK,SHELLS,PUMP,RGB,rgb,B,st,get gear(){return gear},get G(){return G},get crew(){return crew},draw,begin,light,euler,axes,mul,at,dir,M4,T,add,sub,nrm,cross,dot,len,SHADE,tile,muzzle,screenFix,bodyHit,bone,fpv,fpPose,toWorld,gunVP,reset,advance,threw(id,kind){const s=st[id];s.throwT=.5;s.thrown=kind},onStep(f){steps=f},HOLD};return API
+const API={showcase:null,thumbs,NAMES,MARK,SHELLS,PUMP,RGB,rgb,B,st,get gear(){return gear},get G(){return G},get crew(){return crew},draw,inView,begin,light,euler,axes,mul,at,dir,M4,T,add,sub,nrm,cross,dot,len,SHADE,tile,muzzle,screenFix,bodyHit,bone,fpv,fpPose,toWorld,gunVP,reset,advance,threw(id,kind){const s=st[id];s.throwT=.5;s.thrown=kind},onStep(f){steps=f},HOLD};return API
 })();

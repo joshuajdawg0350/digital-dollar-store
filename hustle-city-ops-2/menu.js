@@ -30,7 +30,7 @@ const icons={
 const ico=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[k]+'"/></svg>';
 document.querySelectorAll('[data-icon]').forEach(e=>e.innerHTML=ico(e.dataset.icon));
 const {actors,arms}=Ops,M=City.MISSIONS;
-const config={order:[0,1,2,3,4],count:1,goal:3,diff:0,side:'free',mate:1,tough:1,level:0,open:0,best:[],online:'city',noinstall:false,gear:actors.map(a=>[a.weapon,7]),sens:100,alpha:82,size:100,sound:true,space:true,volume:90,assist:true,autoFire:false,fireAsk:1,mouseFire:false,lockOn:true,floating:true,adsSpeed:90,blur:!matchMedia('(prefers-reduced-motion:reduce)').matches,quality:'Auto',flip:false,vibe:true,soft:matchMedia('(prefers-reduced-motion:reduce)').matches,v:3};
+const config={order:[0,1,2,3,4],count:1,goal:3,diff:0,side:'free',mate:1,tough:1,level:0,open:0,best:[],online:'city',noinstall:false,gear:actors.map(a=>[a.weapon,7]),sens:100,alpha:82,size:100,sound:true,space:true,volume:90,assist:true,autoFire:false,fireAsk:1,mouseFire:false,lockOn:true,floating:true,adsSpeed:90,blur:!matchMedia('(prefers-reduced-motion:reduce)').matches,quality:'Auto',flip:false,vibe:true,slowKill:false,device:'Auto',soft:matchMedia('(prefers-reduced-motion:reduce)').matches,v:3};
 const bindings=['WASD','Arrows','IJKL','Numpad'],PLACES=['West Grid','Skyline','Foundry','East Link','Med Bay'],TOUGH=['Easy','Normal','Hard'],BOTS=['Rookie','Veteran','Elite'],SIDES={free:'Every man for himself',duo:'Two against two',crew:'All four together'};
 let menuPage='',menuOwner=0,menuSlot=0,wayBack=null,lastResult=null;
 // Split screen is a decision for this session, never a saved default.
@@ -44,6 +44,7 @@ try{ // progress and settings; from the first game only the settings and the gea
  if(!Array.isArray(config.gear))config.gear=[];
  config.gear=actors.map((a,i)=>{const g=config.gear[i];return Array.isArray(g)&&g.length===2&&g[0]!==g[1]&&g.every(k=>Number.isInteger(k)&&arms[k])?g:[a.weapon,7]});
  for(const [k,lo,hi,def] of [['tough',0,2,1],['diff',0,2,0],['adsSpeed',35,150,90],['sens',25,200,100],['size',78,118,100],['alpha',40,100,82]])config[k]=Number.isInteger(config[k])?Ops.clamp(config[k],lo,hi):def;
+ if(!['Auto','Phone','Xbox One','Computer'].includes(config.device))config.device='Auto';
  if(!['Auto','Battery','High','Ultra'].includes(config.quality))config.quality='Auto';
  if(!Array.isArray(config.best))config.best=[];config.open=Ops.clamp(config.open|0,0,M.length);config.level=Ops.clamp(config.level|0,0,M.length-1);if(!SIDES[config.side])config.side='free'
 }catch{}
@@ -53,7 +54,7 @@ const ready_=(w,who)=>w===actors[who]?.weapon||!(LOCK[w]>config.open),reached=n=
 function kit(i,gear=config.gear[i]){let[a,b]=gear;if(!ready_(a,i))a=actors[i].weapon;if(!ready_(b,i))b=7;if(a===b)b=a===7?actors[i].weapon:7;return[a,b]}
 // The squad is the first four in the list, the fifth sits out. Everybody keeps his own place; Chris takes the one that is free.
 const cast=()=>[0,1,2,3].map(k=>k===config.order[4]?4:k),slotOf=a=>a===4?config.order[4]:a,squad=()=>config.order.slice(0,4);
-const face=i=>i===4?'background:url(art/chris.webp) 50% 14%/128%;filter:brightness(1.12)':`background-position:${(i%2)*100}% ${i>1?100:0}%`;
+const face=i=>i===4?'background:url(art/chris2.webp) 50% 40%/100%':`background-position:${(i%2)*100}% ${i>1?100:0}%`;
 const minSec=t=>{t=Math.round(t);return(t/60|0)+':'+String(t%60).padStart(2,'0')};
 const rate=c=>c.downs===0&&c.total<=c.m.rank[0]?3:c.downs<3&&c.total<=c.m.rank[1]?2:1;
 function save(c){ // the mission is done
@@ -150,7 +151,8 @@ function armory(){
 function settings(){
  const slider=(k,t,min,max)=>`<div class="rows"><label for="range${k}">${t}</label><input type="range" min="${min}" max="${max}" id="range${k}" data-range="${k}" value="${config[k]}"><output>${config[k]}%</output></div>`;
  show('options','Settings',slider('volume','Volume',0,100)+slider('sens','Sensitivity',25,200)+slider('adsSpeed','Aim sensitivity',35,150)+slider('size','Button size',78,118)+slider('alpha','Button opacity',40,100)+
- options('space','Directional sound',['3D','Stereo'],[true,false])+options('quality','Graphics',['Auto','Battery','High','Ultra'])+options('autoFire','Touch auto-fire',['On','Off'],[true,false])+options('mouseFire','Mouse auto-fire',['On','Off'],[true,false])+options('lockOn','Close-range auto-lock',['On','Off'],[true,false])+options('floating','Floating joystick',['On','Off'],[true,false])+options('blur','Motion blur',['On','Off'],[true,false])+options('assist','Aim assist',['On','Off'],[true,false])+options('flip','Invert look',['On','Off'],[true,false])+options('sound','Sound',['On','Off'],[true,false])+options('vibe','Vibration',['On','Off'],[true,false])+options('soft','Softer flashes',['On','Off'],[true,false])+
+ options('device','Device',['Auto','Phone','Xbox One','Computer'])+`<p>Running as: <b>${deviceName()}</b>. Auto finds this by itself. It sets how sharp and how heavy the picture is. The game, the maps and the weapons are the same on all of them.</p>`+options('vibe','Vibration',['On','Off'],[true,false])+options('slowKill','Slow motion on a knockout',['On','Off'],[true,false])+
+ options('space','Directional sound',['3D','Stereo'],[true,false])+options('quality','Graphics',['Auto','Battery','High','Ultra'])+options('autoFire','Touch auto-fire',['On','Off'],[true,false])+options('mouseFire','Mouse auto-fire',['On','Off'],[true,false])+options('lockOn','Close-range auto-lock',['On','Off'],[true,false])+options('floating','Floating joystick',['On','Off'],[true,false])+options('blur','Motion blur',['On','Off'],[true,false])+options('assist','Aim assist',['On','Off'],[true,false])+options('flip','Invert look',['On','Off'],[true,false])+options('sound','Sound',['On','Off'],[true,false])+options('soft','Softer flashes',['On','Off'],[true,false])+
  '<p>Auto times your device when the game opens and keeps the picture smooth by changing its size. High and Ultra add planar puddle reflections and screen-space detail. Battery uses simpler lighting. Motion blur follows quick turns.</p>'+
  '<div class="foot">'+(canInstall()&&!live?btn('install','Put it on your home screen','','alt'):'')+btn('credits','Sound and picture credits','','alt')+btn('close','Done','','hot')+'</div>')
 }
@@ -229,7 +231,7 @@ function handleMenu(e){
   case'credits':{const p=menuPage;wayBack=p==='result'?lastResult:settings;credits();break}
   case'guide':{const p=menuPage;if(p&&p!=='guide')wayBack=()=>{menuPage=p;page_()};guide();break}
   case'tab':guide(n);break;
-  case'set':config[option]=JSON.parse(val);if(option==='quality'){autoScale=1;fit()}drawCards();{const w=wayBack;page_();wayBack=w}if(menuPage==='options'&&live&&paused)touchLayout();break;
+  case'set':config[option]=JSON.parse(val);if(option==='quality'){autoScale=1;fit()}if(option==='device'){tierPick=null;tierPick=tierNow();autoScale=phone()?.90:1;fit()}drawCards();{const w=wayBack;page_();wayBack=w}if(menuPage==='options'&&live&&paused)touchLayout();break;
   case'editseat':case'armory':{const p=menuPage;wayBack=p==='result'?lastResult:p?()=>{menuPage=p;page_()}:null;menuOwner=a==='editseat'?n:0;menuSlot=0;armory();break}
   case'slot':menuSlot=n;armory();break;
   case'hear':Sound.open();Sound.gun(config.gear[config.order[menuOwner]][menuSlot]);break;

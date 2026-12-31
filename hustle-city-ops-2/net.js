@@ -12,6 +12,7 @@ const Net=(()=>{
  // Deployments can supply short-lived relay access through ICE_SERVERS.
  // Keep the packaged client credential-free. A hosted room service can also relay over HTTPS.
  const ICE=window.ICE_SERVERS||[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']}];
+ let gap=.05,frameAt=0,due=0,age=0; // the usual time between two pictures of the others, and what is left of this one
  let pumping=0,rerun=0,doorJob=null;
  let service=location.protocol==='file:'?false:null; // does this site have a room service? Found out on the first room
  const now=()=>performance.now(),round=v=>typeof v==='number'?Math.round(v*1000)/1000:v,sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -62,6 +63,7 @@ const Net=(()=>{
   for(let i=0;i<4;i++)Ops.embody(g.players[i],h[32+i]===4?4:i);
   if(f.s<=sample||!Array.isArray(f.players)||f.players.length!==4||!Array.isArray(f.flag)||
    ![f.smoke,f.shots,f.feed,f.audio].every(rows=>Array.isArray(rows)&&rows.every(Array.isArray)))return;
+  {const t=now(),d=(t-frameAt)/1000;frameAt=t;if(d<.4)gap+=(Math.max(.02,d)-gap)*(d>gap?.25:.08);due=Math.min(.2,gap*1.12)}
   sample=f.s;{const d=num(f.time)-g.time;g.time+=Math.abs(d)>.35?d:d*.1}begin=num(f.count,0,4);
   for(let i=0;i<4;i++){const o=g.players[i],a=num(h[16+2*i],0,9)|0,b=num(h[17+2*i],0,9)|0;if(g.city)o.away=h[12+i]===-2;o.seat=h[12+i]===0||i===me?Math.max(0,o.seat):-1;if(o.gear[0]!==a||o.gear[1]!==b){o.gear=[a,b];if(i===me)delete mineAt.mag}}
   const m=fields.length,told=f.fx.find(a=>Array.isArray(a)&&a[0]===ACK);let held=0;ack=-1;
@@ -114,6 +116,9 @@ const Net=(()=>{
    const o=g.players[a[2]],w=num(a[11],0,9)|0,v={x:num(a[3]),z:num(a[4]),a:num(a[6])},dead=num(a[9]);if(o.gear[0]!==w){o.gear=[w,7];o.mag=[arms[w].mag,1]}o.slot=0;
    if(!first&&!dead&&!o.dead&&Ops.dist(o,v)<3)o.target=v;else{Object.assign(o,v);o.target=null}
    Object.assign(o,{y:num(a[5]),pitch:num(a[7]),hp:num(a[8]),dead,inv:num(a[10]),stance:num(a[12],0,2)|0,sprint:!!a[13],load:a[14]>0?1-num(a[14]):0,loadTime:1,score:num(a[15]),kills:num(a[16]),deaths:num(a[17]),rev:num(a[18]),eye:num(a[19])})}
+  age=0;{const at=num(f.time);for(const o of g.players){const t=o.target,q=o.past;if(!t){o.past=null;continue}
+   const d=q?at-q.at:0;if(d>.012&&d<.5){t.vx=(t.x-q.x)/d;t.vz=(t.z-q.z)/d;const v=Math.hypot(t.vx,t.vz);if(v>9.5)t.vx=t.vz=0}else if(q&&d<=.012){t.vx=q.vx;t.vz=q.vz}
+   o.past={x:t.x,z:t.z,at,vx:t.vx||0,vz:t.vz||0}}}
   let [x,z,own,delay]=f.flag;Object.assign(g.flag,{x:num(x),z:num(z),owner:g.players[own]||null,delay:num(delay)});
   g.med.forEach((m,i)=>m.respawn=num(f.meds?.[i]));
   g.smoke=f.smoke.slice(-8).map(([x,z,t,y])=>({x:num(x),z:num(z),t:num(t),y:num(y,0,12)}));
@@ -196,9 +201,13 @@ const Net=(()=>{
     for(const[i,k]of[[0,'x'],[1,'z']]){const d=fix[i]*q;if(d&&!p.ascent&&!Ops.blocked(i?p.x:p.x+d,i?p.z+d:p.z,.34,p.y)){p[k]+=d;off[i]+=d;fix[i]-=d}}
     trail[sent%512]=[sent,now(),clock,p.x-off[0],p.z-off[1],p.y,p.ascent?.id??-1];
    }
+   // The others run on at the speed they had, and the difference to the next picture fades out: no surging and stalling between packets
+   const even=due>dt?dt/due:1,reach=gap*1.4,run=age<reach?dt:0,on=Math.min(age+=dt,reach),soft=1-Math.exp(-dt*8);due=Math.max(0,due-dt);
    for(let o of g.players)if(o.target){
-    const t=o.target,k=1-Math.exp(-dt*20);o.x+=(t.x-o.x)*k;o.z+=(t.z-o.z)*k;o.a+=Ops.wrap(t.a-o.a)*k;
-    if(t.y!=null){o.y+=(t.y-o.y)*k;o.pitch+=(t.pitch-o.pitch)*k;o.eye+=(t.eye-o.eye)*k}
+    const t=o.target,vx=t.vx||0,vz=t.vz||0;let x=o.x+vx*run,z=o.z+vz*run;x+=(t.x+vx*on-x)*soft;z+=(t.z+vz*on-z)*soft;
+    if((vx||vz)&&Ops.blocked(x,z,.25,o.y)&&!Ops.blocked(o.x,o.z,.25,o.y)){x=o.x+(t.x-o.x)*soft;z=o.z+(t.z-o.z)*soft}
+    o.x=x;o.z=z;o.a+=Ops.wrap(t.a-o.a)*even;
+    if(t.y!=null){o.y+=(t.y-o.y)*even;o.pitch+=(t.pitch-o.pitch)*even;o.eye+=(t.eye-o.eye)*even}
    }
   }
  }

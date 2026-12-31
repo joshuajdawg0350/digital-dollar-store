@@ -23,7 +23,7 @@ vec3 tone(vec3 c){
  c=clamp(c*fwd.w,0.,64.);float peak=max(c.r,max(c.g,c.b));
  c=mix(c,vec3(dot(c,vec3(.2126,.7152,.0722))),.065*smoothstep(1.4,6.,peak));
  vec3 t=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);
- return pow(clamp(t,0.,1.),vec3(.454545));
+ t=clamp(t,0.,1.);return mix(t*12.92,1.055*pow(max(t,vec3(1e-6)),vec3(.4166667))-.055,step(vec3(.0031308),t)); // the screen's own curve (sRGB): black stays black
 }
 vec3 haze(vec3 c,vec3 p){
  vec3 d=p-cam.xyz;float l=length(d);d/=max(l,.001);
@@ -34,7 +34,7 @@ vec3 haze(vec3 c,vec3 p){
  float g=pow(max(dot(d,moon.xyz),0.),5.);
  // Let distant rooftop silhouettes recede into the same air as the panorama.
  f=1.-(1.-f)*exp(-.006*max(l-28.,0.)*smoothstep(3.,20.,p.y));
- vec3 k=fogC.rgb*(1.+1.4*g);
+ vec3 k=fogC.rgb*(1.+1.4*g),glow=vec3(0.);
 #if SEARCH
  // Finite scattering integral in the moving searchlight. Only march rays near its cone.
  if(beamP.w>0.&&l>2.){
@@ -47,11 +47,11 @@ vec3 haze(vec3 c,vec3 p){
     float u=dot(q,beamD.xyz),w=max(u*.095,.05);
     sum+=(1.-smoothstep(.18,1.,length(q-beamD.xyz*u)/w))*smoothstep(6.,19.,u);
    }
-   c+=beamC.rgb*beamP.w*sum*stepLen*.0045;
+   glow=beamC.rgb*beamP.w*sum*stepLen*.0045*exp(-max(mid-1.5,0.)*fogC.w*(.30+.70*rho)); // only the air in front of the beam dims it
   }
  }
 #endif
- return mix(c,k,min(f,.94));
+ return mix(c,k,min(f,.94))+glow;
 }
 `;
 const LIGHT=`
@@ -244,7 +244,7 @@ void main(){
   float ml=st<1.||st>2.?1.:st<2.?3.:0.;vec2 gu=(in2-lo)/(hi-lo),bw=vec2(.055,.045)/bay/(hi-lo),ga=aa/(hi-lo);
   float bars=max(1.-smoothstep(bw.x,bw.x+ga.x,min(gu.x,1.-gu.x)),1.-smoothstep(bw.y,bw.y+ga.y,min(gu.y,1.-gu.y)));
   if(ml>0.){float gx=abs(fract(gu.x*(ml+1.)+.5)-.5)/(ml+1.);bars=max(bars,1.-smoothstep(bw.x*.5,bw.x*.5+ga.x,gx));}bars=max(bars,1.-smoothstep(bw.y*.6,bw.y*.6+ga.y,abs(gu.y-(st<1.?.5:.68))));
-  vec3 k3=fract(vec3(id.xyx)*vec3(.1031,.103,.0973)+sd*7.1);k3+=dot(k3,k3.yzx+33.33);float h1=fract((k3.x+k3.y)*k3.z),h2=fract(h1*37.7),h3=fract(h1*91.3),flo=fract(sin(id.y*12.9+sd*78.2)*43758.5);
+  vec3 k3=fract(vec3(id.xyx)*vec3(.1031,.103,.0973)+sd*7.1);k3+=dot(k3,k3.yzx+33.33);float h1=fract((k3.x+k3.y)*k3.z),h2=fract(h1*37.7),h3=fract(h1*91.3),flo;{vec3 k4=fract(vec3(id.y,sd*61.7,id.y+9.)*vec3(.1031,.103,.0973));k4+=dot(k4,k4.yzx+33.33);flo=fract((k4.x+k4.y)*k4.z);} // no sine here: every graphics chip rounds a big sine its own way
   float mat=sd<.34?4.:sd<.67?2.:9.,sc=mat>8.?3.2:mat>3.?1.55:3.;vec3 w0=textureGrad(uAlb,vec3(wp/sc,mat),wx/sc,wy/sc).rgb;
 #if NORMAL
   rl=textureGrad(uRel,vec3(wp/sc,mat),wx/sc,wy/sc).rgb;
@@ -406,7 +406,8 @@ void main(){
 #if SPEC && !GROUND
  c+=al*min(envAt(N,6.5),vec3(.70))*mix(.135,.06,metal);
 #endif
- float fr=pow(1.-nv,5.);
+ // a bump that leans away from the eye is seen edge-on, not as a mirror: the wall itself sets the limit
+ float fr=pow(1.-max(nv,.55*clamp(dot(N,V),0.,1.)),5.);
 #if GROUND
  // Damp asphalt scatters the reflected light. Water uses an air/water F0 of .020.
  vec3 ray=reflect(-V,n);
@@ -434,7 +435,7 @@ void main(){
  if(gloss>.01){vec3 rr=envAt(reflect(-V,n),1.+ro*5.);float lum=clamp(dot(lm,vec3(.45))+.06,.0,1.2);c+=rr*lum*(f0+(max(vec3(1.-ro),f0)-f0)*fr)*((1.-ro*.55)*mix(.95,1.25,metal)*gloss);}
 #endif
 #endif
- c+=S*(f0*3.35+fr*.44);
+ c+=S*(f0*3.35+fr*.62*max(0.,1.-ro));
 #if SPEC && !GROUND
  if(metal>.5&&em<.1){
   float coat=(.042+.958*pow(1.-clamp(dot(N,V),0.,1.),5.))*(1.-smoothstep(.46,.90,ro))*(1.-rawSteel*.8)*.95;
@@ -654,6 +655,10 @@ const blurFS=`in vec2 v;out vec4 o;uniform sampler2D uT;uniform vec2 uP;void mai
 const copyFS=`in vec2 v;out vec4 o;uniform sampler2D uT;uniform vec2 uP;void main(){o=.25*(texture(uT,v+uP*vec2(-1.,-1.))+texture(uT,v+uP*vec2(1.,-1.))+texture(uT,v+uP*vec2(-1.,1.))+texture(uT,v+uP));}`;
 const postFS=`in vec2 v;out vec4 o;uniform sampler2D uT,uB,uB2;uniform vec2 uP;uniform vec4 uFx;uniform vec4 uView;
 uniform vec2 uBlur,uCrop;uniform float uClarity;
+#define GLOW .5
+#define AIR .3
+vec3 toLight(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(vec3(.04045),c));}
+vec3 toScreen(vec3 c){c=clamp(c,0.,1.);return mix(c*12.92,1.055*pow(max(c,vec3(1e-6)),vec3(.4166667))-.055,step(vec3(.0031308),c));}
 vec2 safeUV(vec2 p){return clamp(p,uView.xy+.51*uP,uView.xy+uView.zw-.51*uP);}
 #if SSR
 uniform highp sampler2D uDepth;uniform vec3 uProj,uUp,uAxisX,uAxisZ;
@@ -664,9 +669,10 @@ float sceneZ(vec2 p){return (.045*260.)/(260.-textureLod(uDepth,p,0.).x*(260.-.0
 float crowd(vec2 p,float z){
  if(z<1.1||z>48.)return 1.;
  vec2 r=.46*uProj.xy*uView.zw/z;float turn=6.2832*fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))),sum=0.;
- vec2 g=vec2(sceneZ(safeUV(p+vec2(uP.x*2.,0.)))-sceneZ(safeUV(p-vec2(uP.x*2.,0.))),sceneZ(safeUV(p+vec2(0.,uP.y*2.)))-sceneZ(safeUV(p-vec2(0.,uP.y*2.))));
- g=clamp(g/(4.*uP),-60.*vec2(z),60.*vec2(z)); // the slope of the surface itself is not a neighbour
- for(int i=0;i<12;i++){float a=turn+float(i)*2.39996,q=sqrt((float(i)+.5)/12.);vec2 o=vec2(cos(a),sin(a))*q*r;float d=z+dot(g,o)-sceneZ(safeUV(p+o));sum+=smoothstep(.035,.24,d)*(1.-smoothstep(.35,.9,d));}
+ // The surface's own slope is not a neighbour. A flat surface is a straight line in 1/z, not in z, and at an edge only the side that belongs to it counts.
+ float iz=1./z;vec2 s2=uP*2.;vec4 nb=vec4(1./sceneZ(safeUV(p-vec2(s2.x,0.))),1./sceneZ(safeUV(p+vec2(s2.x,0.))),1./sceneZ(safeUV(p-vec2(0.,s2.y))),1./sceneZ(safeUV(p+vec2(0.,s2.y))));
+ vec2 g=vec2(abs(iz-nb.x)<abs(nb.y-iz)?iz-nb.x:nb.y-iz,abs(iz-nb.z)<abs(nb.w-iz)?iz-nb.z:nb.w-iz)/s2;
+ for(int i=0;i<12;i++){float a=turn+float(i)*2.39996,q=sqrt((float(i)+.5)/12.);vec2 o=vec2(cos(a),sin(a))*q*r;float d=1./max(iz+dot(g,o),iz*.25)-sceneZ(safeUV(p+o));sum+=smoothstep(.035,.24,d)*(1.-smoothstep(.35,.9,d));}
  return 1.-.42*smoothstep(.10,.80,sum/12.);
 }
 // Moonlight in dry, dusty air: march the view ray through the moon's shadow map and add up the lit stretches.
@@ -682,7 +688,7 @@ vec3 shafts(vec3 color,vec2 p,float z){
   float lit=any(lessThan(s,vec3(0.)))||any(greaterThan(s,vec3(1.)))?1.:texture(uSh,vec3(s.xy,s.z-.0015));
   sum+=lit*exp(-max(q.y,0.)*.10);
  }
- return 1.-(1.-color)*(1.-min(vec3(.34,.47,.76)*sum*st*phase*uEye.w,vec3(.5)));
+ return toScreen(toLight(color)+min(vec3(.34,.47,.76)*sum*st*phase*uEye.w,vec3(.5))*AIR);
 }
 // World-up in the camera frame reflects rays off horizontal wet surfaces.
 // Disocclusions, occluded hits and screen edges retain the planar/environment result.
@@ -788,7 +794,7 @@ void main(){
 #else
  vec3 gl=texture(uB,p).rgb*.55+texture(uB2,p).rgb*.75;
 #endif
- if(uView.z<.999||uView.w<.999)gl*=smoothstep(1.,21.,margin);m=1.-(1.-m)*(1.-min(gl*uFx.x*(1.-.44*uClarity),vec3(.92)));
+ if(uView.z<.999||uView.w<.999)gl*=smoothstep(1.,21.,margin);{vec3 L=toLight(m);m=toScreen(L+(1.-L)*min(gl*uFx.x*(1.-.44*uClarity)*GLOW,vec3(.92)));} // light adds up as light, not as screen values
  vec2 q=(p-uView.xy)/uView.zw*2.-1.;float vg=dot(q,q);
  // grade: cool shadows, warm lights
  float l=lu(m);m=mix(m,m*vec3(.93,1.,1.09),(1.-smoothstep(0.,.5,l))*.34);m=mix(m,m*vec3(1.05,1.,.94),smoothstep(.35,1.,l)*.5);m=mix(vec3(l),m,mix(1.17,1.08,face)*uFx.z);
@@ -816,6 +822,8 @@ function finish(P){ // checks are deferred so that the driver can compile in par
  if(P.u.uTile)gl.uniform1fv(P.u.uTile,A.arena.head.tile);P.done=true;return P
 }
 const SLOT={uAlb:0,uRel:1,uLm:2,uLd:3,uSh:4,uShD:5,uShB:6,uPolar:7,uEnv:8,uPaint:9,uWet:10,uRefl:11,uSign:12,uSky:13,uMoon:14,uVapor:15,uPool:15,uDepth:12,uT:15,uB:14,uB2:13,uTex:12,uTex2:13};
+// finish every effect now, so none is finished in the middle of a fight
+function readyAll(){for(const q of Object.values(U.p))if(q&&!q.done)use(q);gl.useProgram(null)}
 function use(P){if(P.done)gl.useProgram(P.p);else finish(P);return P.u}
 function bind(slot,tex,target=gl.TEXTURE_2D){gl.activeTexture(gl.TEXTURE0+slot);gl.bindTexture(target,tex)}
 function tex(o){ // {w,h,f:[internal,format,type],data,min,mag,wrap,mip}
@@ -823,8 +831,19 @@ function tex(o){ // {w,h,f:[internal,format,type],data,min,mag,wrap,mip}
  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,!!o.flip);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,!!o.pre);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
  if(o.src)gl.texImage2D(g,0,i,f,y,o.src);else gl.texImage2D(g,0,i,o.w,o.h,0,f,y,o.data||null);
  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
+ if(o.levels!==undefined)gl.texParameteri(g,gl.TEXTURE_MAX_LEVEL,o.levels); // picture sheets stop before neighbouring pictures run into each other
  if(o.mip)gl.generateMipmap(g);const m=o.min||(o.mip?gl.LINEAR_MIPMAP_LINEAR:gl.LINEAR);gl.texParameteri(g,gl.TEXTURE_MIN_FILTER,m);gl.texParameteri(g,gl.TEXTURE_MAG_FILTER,o.mag||gl.LINEAR);gl.texParameteri(g,gl.TEXTURE_WRAP_S,o.wrap||gl.CLAMP_TO_EDGE);gl.texParameteri(g,gl.TEXTURE_WRAP_T,o.wrapT||o.wrap||gl.CLAMP_TO_EDGE);
  if(o.aniso&&A.aniso)gl.texParameterf(g,A.aniso.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(o.aniso,A.anisoMax));t.w=o.w;t.h=o.h;return t
+}
+// Smaller copies of the relief. Averaging bumps flattens them, and a flat wall shines where a rough one should not: what is lost as slope is kept as roughness.
+function gatherRough(t,n){
+ const P=finish(prog(fullVS,`in vec2 v;out vec4 o;uniform highp sampler2DArray uR;uniform ivec2 uL;void main(){ivec2 p=ivec2(gl_FragCoord.xy)*2;vec2 s=vec2(0.);float r=0.,e=0.;
+  for(int i=0;i<4;i++){vec3 c=texelFetch(uR,ivec3(p+ivec2(i&1,i>>1),uL.x),uL.y).rgb;vec2 q=c.rg*2.-1.;s+=q;e+=dot(q,q);r+=c.b*c.b*c.b*c.b;}
+  s*=.25;float lost=max(e*.25-dot(s,s),0.);o=vec4(s*.5+.5,sqrt(sqrt(min(1.,r*.25+min(lost,.35)))),1.);}`,{},'gatherRough')),f=gl.createFramebuffer();
+ gl.useProgram(P.p);bind(15,t,gl.TEXTURE_2D_ARRAY);gl.uniform1i(P.u.uR,15);gl.bindVertexArray(quadV);for(const k of[gl.BLEND,gl.DEPTH_TEST,gl.CULL_FACE,gl.SCISSOR_TEST])gl.disable(k);gl.bindFramebuffer(gl.FRAMEBUFFER,f);
+ for(let l=1,m=n>>1;m>=1;l++,m>>=1){const r=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,r);gl.renderbufferStorage(gl.RENDERBUFFER,gl.RGBA8,m,m);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.RENDERBUFFER,r);gl.viewport(0,0,m,m);
+  for(let i=0;i<16;i++){gl.uniform2i(P.u.uL,i,l-1);gl.drawArrays(gl.TRIANGLES,0,3);gl.copyTexSubImage3D(gl.TEXTURE_2D_ARRAY,l,0,0,i,0,0,m,m)}gl.deleteRenderbuffer(r)}
+ gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.deleteFramebuffer(f);gl.deleteProgram(P.p)
 }
 function depthTex(s,cmp=true){const t=gl.createTexture();gl.activeTexture(gl.TEXTURE15);gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,s,s,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);
  for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,cmp?gl.LINEAR:gl.NEAREST],[gl.TEXTURE_MAG_FILTER,cmp?gl.LINEAR:gl.NEAREST],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);if(cmp){gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL)}
@@ -986,7 +1005,7 @@ function buildWorld(){
   const v=gl.createVertexArray();gl.bindVertexArray(v);const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,buf,gl.STATIC_DRAW);const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,ix,gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,4,gl.SHORT,false,s,0);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,2,gl.BYTE,true,s,8);gl.enableVertexAttribArray(5);gl.vertexAttribPointer(5,2,gl.UNSIGNED_BYTE,false,s,10);gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,4,gl.UNSIGNED_BYTE,true,s,12);gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,2,gl.UNSIGNED_SHORT,true,s,16);if(st){gl.enableVertexAttribArray(4);gl.vertexAttribPointer(4,2,gl.UNSIGNED_SHORT,true,s,20)}gl.bindVertexArray(null);return{v,i16,s,buf:[vb,ib]}};
  const w=make(0,h.nv,b[12],false),s=make(13,h.sv,b[27],true);world={vao:w.v,buf:w.buf,i16:w.i16,idx:b[12],n:h.ni,chunks:h.chunks.map(c=>({...c,cx:(c.lo[0]+c.hi[0])/2,cy:(c.lo[1]+c.hi[1])/2,cz:(c.lo[2]+c.hi[2])/2,r:Math.hypot(c.hi[0]-c.lo[0],c.hi[1]-c.lo[1],c.hi[2]-c.lo[2])/2,d:0}))};signs={vao:s.v,buf:s.buf,n:h.si};
- for(const c of world.chunks)c.sort=c.k==='ground'||c.k==='outer'?1:0;
+ for(const c of world.chunks){c.sort=c.k==='ground'||c.k==='outer'?1:0;c.high=/^(city|far|tower|shaft)/.test(c.k)}
  // window glass
  const g=[];const q=(a,b2,c,d,n)=>{for(const p of[a,b2,c,a,c,d])g.push(...p,...n)};for(const p of panes){const{l,r,b:z0,t:z1,y,h:y1}=p,tram=p.of.kind!=='store',along=(p.of.side%2)===0;if(tram||along){q([l,y,z0],[r,y,z0],[r,y1,z0],[l,y1,z0],[0,0,-1]);q([r,y,z1],[l,y,z1],[l,y1,z1],[r,y1,z1],[0,0,1])}if(tram||!along){q([l,y,z1],[l,y,z0],[l,y1,z0],[l,y1,z1],[-1,0,0]);q([r,y,z0],[r,y,z1],[r,y1,z1],[r,y1,z0],[1,0,0])}}
  const v=gl.createVertexArray();gl.bindVertexArray(v);const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(g),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,24,12);gl.bindVertexArray(null);glass={vao:v,buf:[vb],n:g.length/6};
@@ -1091,9 +1110,10 @@ function init(canvas){
 }
 const rest=()=>new Promise(r=>setTimeout(r,0));
 // The files of one district: its model, its baked light, and the light in its air
-async function district(name){const d='art/'+(name==='springfield'?'':name+'/');const[a,l,g,p,upper]=await Promise.all([Load.pack(d+'arena.bin'),Load.image(d+'light.webp'),Load.image(d+'glow.webp'),Load.file(d+'probes.bin'),Load.file(d+'upper.bin').then(Load.inflate)]);
+async function district(name){const d='art/'+(name==='springfield'?'':name+'/');const[a,l,g,p,upper,see]=await Promise.all([Load.pack(d+'arena.bin'),Load.image(d+'light.webp'),Load.image(d+'glow.webp'),Load.file(d+'probes.bin'),Load.file(d+'upper.bin').then(Load.inflate),Load.file(d+'see.bin').then(Load.inflate)]);
  if(upper.length!==a.head.nv*2)throw Error('Upper lighting data does not match '+name);
- return{map:name,arena:a,light:l,glow:g,probes:p,upper}}
+ return{map:name,arena:a,light:l,glow:g,probes:p,upper,see:seeTable(see,a,name)}}
+function seeTable(b,a,name){try{const v=new DataView(b.buffer,b.byteOffset),k=v.getUint32(0,true),h=JSON.parse(new TextDecoder().decode(b.subarray(4,4+k)));return h.chunks===a.head.chunks.length&&h.ni===a.head.ni?{...h,bits:b.subarray(4+k)}:null}catch{return null}} // a table for another map says nothing: draw everything
 const fetched={};
 const prefetch=name=>fetched[name]??=district(name).catch(e=>{delete fetched[name];throw e});
 // Leave one district and enter another. Rules and picture change together.
@@ -1132,16 +1152,21 @@ async function setup(){
  if(!gl)throw Error('This browser needs WebGL 2. Open the game in Chrome or Safari with graphics acceleration on.');
  glLimits.scope=Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),gl.getParameter(gl.MAX_TEXTURE_SIZE));
  glLimits.viewport=Math.min(...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
- A.aniso=gl.getExtension('EXT_texture_filter_anisotropic');A.anisoMax=A.aniso?gl.getParameter(A.aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT):1;A.par=gl.getExtension('KHR_parallel_shader_compile');gl.getExtension('OES_texture_float_linear');
+ A.aniso=gl.getExtension('EXT_texture_filter_anisotropic');A.anisoMax=A.aniso?gl.getParameter(A.aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT):1;A.par=gl.getExtension('KHR_parallel_shader_compile');A.multi=gl.getExtension('WEBGL_multi_draw');gl.getExtension('OES_texture_float_linear');
  frameU=gl.createBuffer();gl.bindBuffer(gl.UNIFORM_BUFFER,frameU);gl.bufferData(gl.UNIFORM_BUFFER,F.byteLength,gl.DYNAMIC_DRAW);gl.bindBufferBase(gl.UNIFORM_BUFFER,0,frameU);quadV=gl.createVertexArray();
  // material arrays: 4 x 4 sheet cut into 16 layers
+ // pictures that do not quite meet where they repeat: share the difference out over a few dots on either side
+ const joinEdges=(x,n)=>{const I=x.getImageData(0,0,n,n),d=I.data,B=20;for(let k=0;k<n;k++)for(let e=0;e<3;e++){for(const[a,b,s]of[[k*n*4+e,(k*n+n-1)*4+e,4],[k*4+e,((n-1)*n+k)*4+e,n*4]]){const h=(d[b]-d[a])/2;for(let t=0;t<B;t++){const w=h*(1-t/B)**2;d[a+t*s]+=w;d[b-t*s]-=w}}}x.putImageData(I,0,0)};
  const sheet=(im,srgb)=>{const n=im.naturalWidth/4,t=gl.createTexture();gl.activeTexture(gl.TEXTURE15);gl.bindTexture(gl.TEXTURE_2D_ARRAY,t);const lv=Math.floor(Math.log2(n))+1;gl.texStorage3D(gl.TEXTURE_2D_ARRAY,lv,srgb?gl.SRGB8_ALPHA8:gl.RGBA8,n,n,16);const c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d',{alpha:false,willReadFrequently:false});gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
-  for(let i=0;i<16;i++){x.drawImage(im,(i%4)*n,(i>>2)*n,n,n,0,0,n,n);gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,i,n,n,1,gl.RGBA,gl.UNSIGNED_BYTE,c)}gl.generateMipmap(gl.TEXTURE_2D_ARRAY);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_T,gl.REPEAT);return t};
- U.alb=sheet(A.matter,true);await rest();U.rel=sheet(A.relief,false);await rest();
+  for(let i=0;i<16;i++){x.globalCompositeOperation='copy';x.drawImage(im,(i%4)*n,(i>>2)*n,n,n,0,0,n,n);
+   if(!srgb&&i===4){x.globalCompositeOperation='lighter';x.fillStyle='rgb(8,8,0)';x.fillRect(0,0,n,n)} // the brick picture leans 5 degrees: stand it upright
+   if(i===5||i===6||i===9||i===10)joinEdges(x,n);
+   gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,i,n,n,1,gl.RGBA,gl.UNSIGNED_BYTE,c)}gl.generateMipmap(gl.TEXTURE_2D_ARRAY);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D_ARRAY,gl.TEXTURE_WRAP_T,gl.REPEAT);return t};
+ U.alb=sheet(A.matter,true);await rest();U.rel=sheet(A.relief,false);gatherRough(U.rel,A.relief.naturalWidth/4);await rest();
  U.plate=tex({src:A.sky,wrap:gl.REPEAT,wrapT:gl.CLAMP_TO_EDGE,mip:true});
  U.pool=tex({...poolField(),mip:true,wrap:gl.REPEAT});
  const clouds=noiseField(384,9,6,137,true);
- U.vapor=tex({w:384,h:384,f:[gl.R8,gl.RED,gl.UNSIGNED_BYTE],data:Uint8Array.from(clouds,x=>Math.round(x*255)),mip:true,wrap:gl.REPEAT});U.moon=tex({src:A.moonI});await rest();
+ U.vapor=tex({w:384,h:384,f:[gl.R8,gl.RED,gl.UNSIGNED_BYTE],data:Uint8Array.from(clouds,x=>Math.round(x*255)),mip:true,wrap:gl.REPEAT});U.moon=tex({src:A.moonI,mip:true});await rest();
 
  U.polar=tex({w:512,h:8,f:[gl.RGBA32F,gl.RGBA,gl.FLOAT],data:polarD,min:gl.NEAREST,mag:gl.NEAREST});
  await enter();
@@ -1173,7 +1198,7 @@ function bakeSun(){
  // moon camera: orthographic, covers the arena, sees casters far behind it
  const[r,u,f]=frameOf([-A.moon[0],-A.moon[1],-A.moon[2]]),V=look(A.moon[0]*70,A.moon[1]*70,A.moon[2]*70,r,u,f);let ex=0,ey=0;for(const x of[-place.half,place.half])for(const z of[-place.half,place.half])for(const y of[0,12]){ex=Math.max(ex,Math.abs(r[0]*x+r[1]*y+r[2]*z));ey=Math.max(ey,Math.abs(u[0]*x+u[1]*y+u[2]*z))}
  ex+=.85;ey+=.85;A.span=ex+ey;const n=2,fr=130,O=new Float32Array([1/ex,0,0,0,0,1/ey,0,0,0,0,2/(fr-n),0,0,0,-(fr+n)/(fr-n),1]);A.SM=mul(O,V);
- gl.bindFramebuffer(gl.FRAMEBUFFER,fbo.sun.f);gl.viewport(0,0,T.sm,T.sm);gl.disable(gl.SCISSOR_TEST);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.depthFunc(gl.LEQUAL);gl.clearDepth(1);gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.3,3);gl.disable(gl.CULL_FACE);const q=use(U.p.depth);gl.uniformMatrix4fv(q.uM,false,A.SM);gl.bindVertexArray(world.vao);for(const c2 of world.chunks)if(c2.k!=='ground'&&c2.k!=='outer')gl.drawElements(gl.TRIANGLES,c2.n,gl.UNSIGNED_INT,c2.s*4);
+ gl.bindFramebuffer(gl.FRAMEBUFFER,fbo.sun.f);gl.viewport(0,0,T.sm,T.sm);gl.disable(gl.SCISSOR_TEST);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.depthFunc(gl.LEQUAL);gl.clearDepth(1);gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.3,3);gl.disable(gl.CULL_FACE);const q=use(U.p.depth);gl.uniformMatrix4fv(q.uM,false,A.SM);gl.bindVertexArray(world.vao);for(const c2 of world.chunks)if(c2.k!=='ground'&&c2.k!=='outer')gl.drawElements(gl.TRIANGLES,c2.n,gl.UNSIGNED_INT,c2.s*4);for(const h of hooks.still||[])h(A.SM);
  gl.disable(gl.POLYGON_OFFSET_FILL);gl.bindFramebuffer(gl.FRAMEBUFFER,null)
 }
 function binds(){bind(0,U.alb,gl.TEXTURE_2D_ARRAY);bind(1,U.rel,gl.TEXTURE_2D_ARRAY);bind(2,U.lm);bind(3,U.ld);bind(4,fbo.sun.t);bind(5,fbo.dyn.t);bind(6,fbo.beam.t);bind(7,U.polar);if(U.env)bind(8,U.env,gl.TEXTURE_CUBE_MAP);bind(9,U.paint);bind(10,U.wet);bind(12,U.sign);bind(13,U.sky);bind(14,U.moon);bind(15,U.vapor)}
@@ -1205,18 +1230,34 @@ function setFrame(c,v,time,scanR,beam){
  const n=Math.min(lights.length,T.lights);F.set([n,.5/place.half,scanR||0,c.mirrored?1:0, v[0],v[1],1/v[2],1/v[3]],80);for(let i=0;i<n;i++){const l=lights[i];F.set([l.x,l.y,l.z,l.r],88+i*4);F.set([l.c[0]*l.I,l.c[1]*l.I,l.c[2]*l.I,l.row],112+i*4)}
  gl.bindBuffer(gl.UNIFORM_BUFFER,frameU);gl.bufferSubData(gl.UNIFORM_BUFFER,0,F)
 }
-const vis=[],planes=Array.from({length:5},()=>new Float32Array(4));
-function cull(m,maxD,c){ // frustum planes from the matrix
- vis.length=0;
- for(let i=0;i<planes.length;i++){const a=i>>1,s=i%2?-1:1,p=planes[i];for(let j=0;j<4;j++)p[j]=m[j*4+3]+s*m[j*4+a];const l=Math.hypot(p[0],p[1],p[2]);for(let j=0;j<4;j++)p[j]/=l}
- for(const k of world.chunks){let ok=true;for(const p of planes)if(p[0]*(p[0]>0?k.hi[0]:k.lo[0])+p[1]*(p[1]>0?k.hi[1]:k.lo[1])+p[2]*(p[2]>0?k.hi[2]:k.lo[2])+p[3]<-.06){ok=false;break}if(!ok)continue;k.d=Math.hypot(Math.max(0,k.lo[0]-c.x,c.x-k.hi[0]),Math.max(0,k.lo[2]-c.z,c.z-k.hi[2]))+(k.sort?60:0);if(k.d>maxD)continue;vis.push(k)}
+// ---- what is in the picture. Four sides and the near plane, straight from the camera's own matrix, so tilt, roll, zoom and split screen are all in it
+function planesOf(m,o=new Float32Array(20)){
+ for(let i=0;i<5;i++){const a=i>>1,s=i%2?-1:1,k=i*4;for(let j=0;j<4;j++)o[k+j]=m[j*4+3]+s*m[j*4+a];const l=Math.hypot(o[k],o[k+1],o[k+2])||1;for(let j=0;j<4;j++)o[k+j]/=l}
+ return o
+}
+function inside(P,lo,hi,sides=20){for(let k=0;k<sides;k+=4){const a=P[k],b=P[k+1],c=P[k+2];if(a*(a>0?hi[0]:lo[0])+b*(b>0?hi[1]:lo[1])+c*(c>0?hi[2]:lo[2])+P[k+3]<-.06)return false}return true}
+const ball=(P,x,y,z,r,sides=20)=>{for(let k=0;k<sides;k+=4)if(P[k]*x+P[k+1]*y+P[k+2]*z+P[k+3]<-r)return false;return true};
+const sees=(c,x,y,z,r)=>ball(c.planes,x,y,z,r);
+// a shadow matters if it, or the thing that throws it, is near somebody's picture. Cameras of the frame before, with room for a quick turn
+let cams=null;const shadeSeen=(x,y,z,r)=>{if(!cams)return true;const h=Math.max(y,0)/Math.max(A.moon[1],.2),X=x-A.moon[0]*h,Z=z-A.moon[2]*h,L=h*.5;
+ return cams.some(c=>ball(c.planes,(x+X)/2,Math.max(y,0)/2,(z+Z)/2,L+r+2))}; // the whole way from the thing to where its shadow falls
+// Baked: which pieces of the city can be seen at all from each 3 m square and height (art/.../see.bin, made by map-builder/see.py)
+function seeFrom(c){const S=A.see;if(!S||c.mirrored)return-1;const e=place.half,x=Math.floor((c.x+e)/S.cell),z=Math.floor((c.z+e)/S.cell);let y=0;while(y<S.tops.length&&c.y>S.tops[y])y++;if(x<0||z<0||x>=S.n||z>=S.n||y>=S.tops.length||c.y<.05)return-1;return((y*S.n+z)*S.n+x)*S.w}
+const known=(at,i)=>at<0||(A.see.bits[at+(i>>3)]>>(i&7)&1)===1;
+const vis=[];
+function cull(c,maxD,P=c.planes){
+ vis.length=0;const at=seeFrom(c),L=world.chunks;
+ for(let i=0;i<L.length;i++){const k=L[i];if(!A.open&&(!known(at,i)||!inside(P,k.lo,k.hi)))continue;k.d=Math.hypot(Math.max(0,k.lo[0]-c.x,c.x-k.hi[0]),Math.max(0,k.lo[2]-c.z,c.z-k.hi[2]))+(k.sort?60:0);if(k.d<=maxD)vis.push(k)}
  vis.sort((a,b)=>a.d-b.d);return vis
 }
 // small parts (bolts, latches, brackets) are drawn only where they are big enough to see: a = big parts, b = without the tiniest, n = all
 const fine=k=>tierNow>2||tierNow>1&&(k.d<20||/^[ftc]/.test(k.k))||camera?.scoped&&k.d<95?k.n:tierNow>1?(k.d<42?k.b:k.a):tierNow?(k.d<22?k.n:k.b):k.d<7?k.n:k.d<20?k.b:k.a,rough=k=>k.d<8?k.b:k.a;
-function drawChunks(l,f,much=fine){for(const k of l)if(f(k)){const n=much(k);gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_INT,k.s*4);stats.draws++;stats.tris+=n/3}}
-function sceneLite(VP,g,all){ // cheap picture for the wet ground and the surroundings map
- use(U.p.lite);gl.bindVertexArray(world.vao);const c=camera||{x:0,y:2,z:0};drawChunks(all?world.chunks:cull(VP,62,c),k=>all||k.k!=='ground'&&k.k!=='outer'&&k.hi[1]>.001,all?k=>k.n:rough);
+// all pieces of one material in a single call where the browser can do that
+const many={n:new Int32Array(512),o:new Int32Array(512),k:0};
+function drawChunks(l,f,much=fine){many.k=0;for(const k of l)if(f(k)){many.n[many.k]=much(k);many.o[many.k++]=k.s*4}flushMany()}
+function flushMany(){const k=many.k;if(!k)return;if(A.multi&&k>1){A.multi.multiDrawElementsWEBGL(gl.TRIANGLES,many.n,0,gl.UNSIGNED_INT,many.o,0,k);stats.draws++}else for(let i=0;i<k;i++){gl.drawElements(gl.TRIANGLES,many.n[i],gl.UNSIGNED_INT,many.o[i]);stats.draws++}for(let i=0;i<k;i++)stats.tris+=many.n[i]/3;many.k=0}
+function sceneLite(VP,g,all,mc){ // cheap picture for the wet ground and the surroundings map
+ use(U.p.lite);gl.bindVertexArray(world.vao);const c=camera||{x:0,y:2,z:0};drawChunks(all?world.chunks:cull(mc,62),k=>all||k.k!=='ground'&&k.k!=='outer'&&k.hi[1]>.001,all?k=>k.n:rough);
  if(!all)gl.disable(gl.CULL_FACE);const q=use(U.p.skyLite);gl.uniformMatrix4fv(q.uInv,false,invert(VP));gl.depthFunc(gl.LEQUAL);gl.bindVertexArray(quadV);gl.drawArrays(gl.TRIANGLES,0,3);
  if(!all)gl.enable(gl.CULL_FACE);use(U.p.signLite);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1.5,-3);gl.depthMask(false);gl.bindVertexArray(signs.vao);gl.drawElements(gl.TRIANGLES,signs.n,gl.UNSIGNED_INT,0);gl.disable(gl.POLYGON_OFFSET_FILL);gl.disable(gl.BLEND);gl.depthMask(true)
 }
@@ -1256,7 +1297,7 @@ function setView(p,v,g){
  const k=p.view||{},dead=p.dead>0;let x=p.x+(k.x||0),y=dead?(k.dy??.35):gunY(p)+(k.y||0),zz=p.z+(k.z||0),pitch=(dead?(k.dp??-.1):p.pitch)+(k.p||0),a=p.a+(k.a||0),roll=k.r||0;
  const ca=Math.cos(a),sa=Math.sin(a),cp=Math.cos(pitch),sp=Math.sin(pitch),f=[sa*cp,sp,ca*cp];let r=[ca,0,-sa],u=cross(f,r);if(roll){const c=Math.cos(roll),s=Math.sin(roll),r2=r.map((q,i)=>q*c+u[i]*s);u=u.map((q,i)=>q*c-r[i]*s);r=r2}
  const V=look(x,y,zz,r,u,f),n=.045,fr=260,P=new Float32Array([2*focal/w,0,0,0,0,2*focal/h,0,0,0,0,(fr+n)/(fr-n),1,0,0,-2*fr*n/(fr-n),0]);
- return{x,y,z:zz,zoom:p.lens?1:z,ca,sa,cp,sp,focal,w,h,f,r,u,V,P,VP:mul(P,V),n,fr,asp,p}
+ const VP=mul(P,V);return{x,y,z:zz,zoom:p.lens?1:z,ca,sa,cp,sp,focal,w,h,f,r,u,V,P,VP,planes:planesOf(VP),n,fr,asp,p}
 }
 function project(c,x,y,z){const d=[x-c.x,y-c.y,z-c.z],dep=dot(d,c.f);if(dep<.08)return null;return{x:c.w*.5+dot(d,c.r)*c.focal/dep,y:c.h*.5-dot(d,c.u)*c.focal/dep,d:dep}}
 // Helicopter: circles the city, its lamp sweeps the arena. Position depends only on match time, so every player sees the same.
@@ -1264,13 +1305,13 @@ const heli={x:0,y:0,z:0,a:0,on:0,d:[0,-1,0],cos:.9962,M:null,tx:0,tz:0};
 function fly(t){if(A.indoor||A.noHeli){heli.on=0;heli.y=400;return}const a=t*.085+1.2,R=30+6*Math.sin(t*.05);heli.x=Math.sin(a)*R;heli.z=Math.cos(a)*R;heli.y=30+1.6*Math.sin(t*.31);heli.a=a+Math.PI/2;{const e=place.half/24;heli.tx=e*(13*Math.sin(t*.23)+5*Math.sin(t*.071+1));heli.tz=e*(13*Math.cos(t*.19)+5*Math.sin(t*.113))}const d=nrm([heli.tx-heli.x,-heli.y,heli.tz-heli.z]);heli.d=d;heli.on=T.search?clamp(.5+Math.sin(t*.13)*1.5,0,1)*1.25:0;if(!heli.on)return;
  const[r,u,f]=frameOf(d),V=look(heli.x,heli.y,heli.z,r,u,f),e=.093,n=14,fr=80;heli.M=mul(new Float32Array([1/e,0,0,0,0,1/e,0,0,0,0,(fr+n)/(fr-n),1,0,0,-2*fr*n/(fr-n),0]),V)}
 function begin(g,views){ // once per frame, before the views
- stats.draws=stats.tris=0;lights.length=0;A.noHeli=!!g.city&&g.rigs.some(r=>r.kind==='gunship');fly(g.time);for(const h of hooks.prep)h(g,views);
+ stats.draws=stats.tris=0;lights.length=0;cams=views&&views.length&&views.every(v=>v.camera?.planes)?views.map(v=>v.camera):null;A.noHeli=!!g.city&&g.rigs.some(r=>r.kind==='gunship');fly(g.time);for(const h of hooks.prep)h(g,views);
  lights.sort((a,b)=>b.I*b.r-a.I*a.r);const n=Math.min(lights.length,T.lights);let up=false;for(let i=0;i<n;i++){const l=lights[i];l.row=l.shadow?i:-1;if(l.shadow){polarRow(i,l,g);up=true}}
  if(up){bind(7,U.polar);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,512,n,gl.RGBA,gl.FLOAT,polarD,0)}
  // moving casters: moon and searchlight
  gl.disable(gl.SCISSOR_TEST);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.15,3);
  gl.bindFramebuffer(gl.FRAMEBUFFER,fbo.dyn.f);gl.viewport(0,0,T.dm,T.dm);gl.clear(gl.DEPTH_BUFFER_BIT);for(const h of hooks.cast)h(A.SM,g);
- if(heli.on>0){gl.bindFramebuffer(gl.FRAMEBUFFER,fbo.beam.f);gl.viewport(0,0,768,768);gl.clear(gl.DEPTH_BUFFER_BIT);const q=use(U.p.depth);gl.uniformMatrix4fv(q.uM,false,heli.M);gl.bindVertexArray(world.vao);for(const c of world.chunks){if(c.sort||/^(city|far|tower|shaft)/.test(c.k))continue;const dx=c.cx-heli.tx,dz=c.cz-heli.tz;if(Math.hypot(dx,dz)<c.r+4.5)gl.drawElements(gl.TRIANGLES,c.b,gl.UNSIGNED_INT,c.s*4)}for(const h of hooks.cast)h(heli.M,g)}
+ if(heli.on>0){gl.bindFramebuffer(gl.FRAMEBUFFER,fbo.beam.f);gl.viewport(0,0,768,768);gl.clear(gl.DEPTH_BUFFER_BIT);const q=use(U.p.depth);gl.uniformMatrix4fv(q.uM,false,heli.M);gl.bindVertexArray(world.vao);heli.planes=planesOf(heli.M,heli.planes);drawChunks(world.chunks,c=>!c.sort&&!c.high&&inside(heli.planes,c.lo,c.hi,16),c=>c.b);for(const h of hooks.cast)h(heli.M,g,heli.planes)}
  gl.disable(gl.POLYGON_OFFSET_FILL)
 }
 // At full eye relief, spend samples inside a square around the field stop.
@@ -1303,11 +1344,11 @@ function render(g,p,v,scale){
  // Render and filter only this view's reflection. Reuse the storage for equally sized views.
  if(T.mirror){
   const w=Math.max(16,Math.ceil((v.w/innerWidth)*fbo.main.w/T.mirror)),h=Math.max(16,Math.ceil((v.h/innerHeight)*fbo.main.h/T.mirror));
-  const b=[0,0,w,h],m={...c,mirrored:true,y:-c.y,f:[c.f[0],-c.f[1],c.f[2]],VP:mul(c.VP,reflectY)};
+  const b=[0,0,w,h],m={...c,mirrored:true,y:-c.y,f:[c.f[0],-c.f[1],c.f[2]],VP:mul(c.VP,reflectY)};m.planes=planesOf(m.VP);
   R=ensureTarget(v.w===innerWidth?'ref':'refSplit',w,h,true,{min:gl.LINEAR_MIPMAP_LINEAR});
   gl.bindFramebuffer(gl.FRAMEBUFFER,R.f);gl.viewport(...b);gl.disable(gl.SCISSOR_TEST);setFrame(m,b,g.time,0,beam);binds();
   gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-  gl.enable(gl.CULL_FACE);gl.cullFace(gl.FRONT);sceneLite(m.VP,g,false);for(const h2 of hooks.mirror)h2(m,g,p);
+  gl.enable(gl.CULL_FACE);gl.cullFace(gl.FRONT);sceneLite(m.VP,g,false,m);for(const h2 of hooks.mirror)h2(m,g,p);
   gl.invalidateFramebuffer(gl.FRAMEBUFFER,[gl.DEPTH_ATTACHMENT]);bind(11,R.t);gl.generateMipmap(gl.TEXTURE_2D);
  }
  gl.bindFramebuffer(gl.FRAMEBUFFER,M.f);gl.viewport(...box);gl.enable(gl.SCISSOR_TEST);gl.scissor(...box);
@@ -1315,7 +1356,8 @@ function render(g,p,v,scale){
  gl.clearColor(.01,.015,.03,1);gl.depthMask(true);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.BLEND);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);
  for(const h2 of hooks.solid)h2.first&&h2.first(c,g,p);
  for(const h2 of hooks.solid)h2.own&&h2.own(c,g,p);for(const h2 of hooks.solid)h2.draw&&h2.draw(c,g,p);binds();gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);gl.depthMask(true);gl.disable(gl.BLEND);
- cull(c.VP,1e9,c);use(U.p.world);gl.bindVertexArray(world.vao);drawChunks(vis,k=>k.k!=='ground');if(R)bind(11,R.t);bind(15,U.pool);use(U.p.ground);gl.bindVertexArray(world.vao);drawChunks(vis,k=>k.k==='ground');bind(15,U.vapor);gl.disable(gl.CULL_FACE);
+ cull(c,1e9);use(U.p.world);gl.bindVertexArray(world.vao);drawChunks(vis,k=>k.k!=='ground');if(R)bind(11,R.t);bind(15,U.pool);use(U.p.ground);gl.bindVertexArray(world.vao);drawChunks(vis,k=>k.k==='ground');bind(15,U.vapor);
+ for(const h2 of hooks.solid)h2.late&&h2.late(c,g,p);binds();gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);
  {const q=use(U.p.sky);gl.uniformMatrix4fv(q.uInv,false,invert(c.VP));gl.bindVertexArray(quadV);gl.drawArrays(gl.TRIANGLES,0,3)}
  gl.enable(gl.BLEND);gl.depthMask(false);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-1.5,-3);use(U.p.sign);gl.bindVertexArray(signs.vao);gl.drawElements(gl.TRIANGLES,signs.n,gl.UNSIGNED_INT,0);gl.disable(gl.POLYGON_OFFSET_FILL);
  for(const h2 of hooks.soft)h2.under&&h2.under(c,g,p);
@@ -1343,6 +1385,6 @@ function end(list){ // glow, smoothing, scaling. list: per view {v,hurt,sat,flas
  gl.disable(gl.SCISSOR_TEST);gl.enable(gl.DEPTH_TEST)
 }
 function restore(){ready=false;lost=true;U={};fbo={};return loading=setup().catch(e=>{loading=null;throw e})}
-const api={magnification,changePower,powers,get gl(){return gl},get U(){return U},get A(){return A},get T(){return T},get tier(){return tierNow},get camera(){return camera},hooks,prog,use,bind,tex,mul,travel,prefetch,look,cross,dot,nrm,frameOf,invert,FRAME,TONE,LIGHT,probe,addLight,lights,stats,mesh,heli,noiseField,fbo:()=>fbo,worldVAO:()=>world.vao,SLOT};
-return{init,travel,prefetch,render,begin,end,resize,project,setTier,warm,warmed,restore,api,get ready(){return ready},get tier(){return tierNow},tiers:tierSet,stats,heli}
+const api={planesOf,inside,ball,sees,shadeSeen,seeFrom,known,world:()=>world,magnification,changePower,powers,get gl(){return gl},get U(){return U},get A(){return A},get T(){return T},get tier(){return tierNow},get camera(){return camera},hooks,prog,use,bind,tex,mul,travel,prefetch,look,cross,dot,nrm,frameOf,invert,FRAME,TONE,LIGHT,probe,addLight,lights,stats,mesh,heli,noiseField,fbo:()=>fbo,worldVAO:()=>world.vao,SLOT};
+return{init,readyAll,travel,prefetch,render,begin,end,resize,project,setTier,warm,warmed,restore,api,get ready(){return ready},get tier(){return tierNow},tiers:tierSet,stats,heli}
 })();
