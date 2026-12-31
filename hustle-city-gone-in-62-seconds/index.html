@@ -595,7 +595,7 @@ body[data-page=book] .ticks10 i.active10{background:#ffbd57;box-shadow:0 0 8px #
 #records .target10{display:grid;grid-template-columns:1.18em min(19vw,94px) minmax(0,1fr) auto;align-items:center;gap:clamp(6px,2.1vw,13px);padding:11px 6px;line-height:1.24;border-bottom:1px solid #9cb4d32e;text-align:left;font-size:16px}
 #records .target10:last-child{border-bottom:none}
 #records .target10>b{font:400 18px/1 Anton,Impact,sans-serif;color:#92a4b9;text-shadow:0 2px 2px #0006}
-#records .profile10{display:block;width:100%;height:auto}
+
 #records .target10.current{border-radius:7px;box-shadow:inset 3px 0 #ffbd57,inset 0 1px #ffdf9833;border-color:#ffcf6a47;background:linear-gradient(110deg,#ffb33c27,#ffbf5210);padding-inline:10px;margin-inline:-4px}
 #records .identity10{min-width:0;display:grid;gap:1px;color:#f7fbff}
 #records .identity10 strong{font-size:16px;letter-spacing:.005em;line-height:1.15}
@@ -616,7 +616,7 @@ body[data-page=book] .ticks10 i.active10{background:#ffbd57;box-shadow:0 0 8px #
 }
 @media(max-width:335px){
  #records .target10{grid-template-columns:1.18em minmax(0,1fr) auto}
- #records .profile10{display:none}
+ 
 }
 @media(max-height:490px){
  body[data-page=book] #panel .book10{padding-block:8px}
@@ -624,6 +624,59 @@ body[data-page=book] .ticks10 i.active10{background:#ffbd57;box-shadow:0 0 8px #
  body[data-page=book] #panel .choices{padding-block:7px}
  #records .target10{padding-block:6px}
  #records .identity10 small{margin-top:0}
+}
+
+body[data-page=book] #panel:not(.home){width:min(628px,100%);scroll-padding-block:95px 86px}
+#records .target10{grid-template-columns:1.12em clamp(96px,28vw,154px) minmax(0,1fr) auto;gap:clamp(6px,2vw,14px);padding:11px 4px}
+#records .target10.current{padding-inline:8px}
+#panel #records .photo11{position:relative;display:block;padding:0;margin:0;width:100%;min-height:0;line-height:0;aspect-ratio:16/9;overflow:hidden;border:none;border-radius:7px;background:#152435;box-shadow:0 2px 6px #01070eb3;touch-action:pan-y;cursor:zoom-in}
+#records .photo11::after{content:"";position:absolute;inset:0;border:1px solid #abc4dc45;border-radius:inherit;pointer-events:none}
+#records .current .photo11::after{border-color:#facc808c}
+#records .photo11 img{pointer-events:none;display:block;width:100%;height:auto;transition:transform .2s ease}
+#records .photo11:is(:focus-visible,:hover) img{transform:scale(1.045)}
+#panel #records .photo11:focus-visible,#roster11 button:focus-visible{outline:2px solid #ffd17c;outline-offset:2px}
+#records .identity10 small{line-height:1.15;font-size:11px;letter-spacing:.05em}
+#records .identity10 strong{font-size:clamp(15px,3vw,18px)}
+#records .identity10 span{font-size:14px}
+#records .state10:empty{display:none}
+#roster11{position:fixed;box-sizing:border-box;inset:0;color:#f8faff;padding:0;margin:auto;width:min(94vw,542px,calc((100dvh - 175px)*1.778));min-width:min(300px,94vw);max-height:95dvh;overflow:auto;background:linear-gradient(125deg,#19293d,#09121f);border:1px solid #50647a;border-radius:16px;box-shadow:0 25px 80px #020407a8;font-family:Arial,sans-serif;text-align:left}
+#roster11::backdrop{background:#02070fdb}
+#roster11 .frame11{position:relative;line-height:1}
+#roster11 img{display:block;width:100%;height:auto;touch-action:pan-y;user-select:none}
+#roster11 .counter11,#roster11 .close11{position:absolute;top:9px;color:white;background:#09121ed6;border:1px solid #eaf4ff35}
+#roster11 .counter11{left:10px;padding:6px 9px;border-radius:5px;font-size:12px;font-weight:700;letter-spacing:.09em;color:#ffd289}
+#roster11 .close11{right:9px;min-height:0;height:40px;width:40px;display:grid;place-items:center;padding:0;font:400 28px/1 Arial;border-radius:50%}
+#roster11 .caption11{padding:15px 17px 13px}
+#roster11 h2{font:400 clamp(20px,6.2vw,30px)/1.13 Anton,Impact,sans-serif;text-transform:uppercase;margin:0 0 6px}
+#roster11 .finish11{font-size:14px;line-height:1.2;color:#bed1e5}
+#roster11 .turn11{display:grid;gap:10px;grid-template-columns:1fr 1fr;padding:0 16px 16px}
+#roster11 .turn11 button{font-size:15px;font-weight:750;min-height:46px;border-radius:8px;background:linear-gradient(#2b3e52,#101c2b);color:#f8faff;border:1px solid #52657a}
+#roster11 .turn11 button.next11{background:linear-gradient(#ffdc8a,#f4a832);color:#15120e;border-color:#f5c977}
+@media(max-width:410px){
+ #records .target10{gap:6px;grid-template-columns:17px 27vw minmax(0,1fr) auto}
+ #records .target10>b{font-size:15px}
+ #records .identity10 small{font-size:10px;letter-spacing:.015em}
+ #records .identity10 span{font-size:13px}
+ #records .state10{font-size:12px}
+ #records .state10 span{font-size:10px;letter-spacing:0}
+}
+@media(max-width:360px){
+ #records .target10{grid-template-columns:24% minmax(0,1fr) auto;gap:7px}
+ #records .target10>b{display:none}
+ #panel #records .photo11{min-height:44px}
+ #records .identity10 strong{font-size:14px}
+}
+@media(max-height:490px){
+ #records .target10{grid-template-columns:1.2em min(19vw,106px) minmax(0,1fr) auto;padding-block:6px}
+ #roster11{width:min(95vw,620px)}
+ #roster11[open]{display:grid;grid-template-columns:58% 42%;align-items:center}
+ #roster11 .frame11{grid-row:1/3}
+ #roster11 .turn11{padding:0 10px 10px;gap:6px}
+ #roster11 .turn11 button{font-size:13px;padding:5px}
+ #roster11 .caption11{padding:12px}
+ #roster11 h2{font-size:20px}
+ #roster11 .finish11{font-size:13px}
+ #roster11 .close11{top:4px;right:4px}
 }
 
 </style><script defer src="heist10/assets-01.js"></script>
@@ -639,7 +692,8 @@ body[data-page=book] .ticks10 i.active10{background:#ffbd57;box-shadow:0 0 8px #
 <script defer src="heist10/assets-11.js"></script>
 <script defer src="heist10/assets-12.js"></script>
 <script defer src="heist10/assets-13.js"></script>
-<script defer src="heist10/heist.js"></script>
+<script defer src="heist10/assets-14.js"></script>
+<script defer src="heist10/heist.js?v=11"></script>
 </head>
 <body><canvas id="view"></canvas><div id="shade"></div>
 <div id="message"><div class="loading9" role="status" aria-label="Loading Hustle City Heist"><div class="loadArt9"></div><div class="meter9"><div><span id="part9">Starting Hustle City</span><strong id="point9">01 / 06</strong></div><div class="rail9"><i id="level9"></i></div><div class="steps10" aria-hidden="true" id="steps10" data-part="1"><span>Fleet</span><span>Light</span><span>City</span><span>Driver</span><span>Paint</span><span>Shop</span></div></div></div></div>
