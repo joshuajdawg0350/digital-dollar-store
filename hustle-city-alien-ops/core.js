@@ -48,7 +48,7 @@ const M4={
 const hex=s=>[1,3,5].map(i=>(parseInt(s.slice(i,i+2),16)/255)**2.2);
 // ------------------------------------------------------------------ files
 const Load={done:0,total:0,watch:null,base:'art/',
- async raw(p){for(let i=0;;i++)try{const r=await fetch(Load.base+p);if(!r.ok)throw Error(r.status);return await r.arrayBuffer()}catch(e){if(i>2)throw Error('Part of the game did not load ('+p+'). Check your connection and try again.');await new Promise(r=>setTimeout(r,400+900*i))}},
+ async raw(p){for(let i=0;;i++)try{const r=await fetch(Load.base+p+'?v=2');if(!r.ok)throw Error(r.status);return await r.arrayBuffer()}catch(e){if(i>2)throw Error('Part of the game did not load ('+p+'). Check your connection and try again.');await new Promise(r=>setTimeout(r,400+900*i))}},
  async step(j){Load.total++;try{return await j}finally{Load.done++;Load.watch&&Load.watch(Load.done/Load.total)}},
  // geometry travels squeezed
  bin:p=>Load.step(Load.big(p)),

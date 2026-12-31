@@ -23,7 +23,7 @@ const Meet=(()=>{
  async function derive(code){const s=await crypto.subtle.importKey('raw',enc.encode(code),'PBKDF2',false,['deriveBits']);return place(new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',iterations:200000,salt:enc.encode('hustle city alien ops, squad code')},s,384)))}
  // ------------------------------------------------------------------ the two kinds of meeting point. say() reaches everyone else in the room
  function peer(url,addr,got,up){ // a PeerJS server knows names, not rooms: everyone takes the first free of eight names and speaks to the other seven
-  let ws,beat,retry,over=false,ready=false,k=0,taken=0;const token=rand(12),name=i=>'hcao-'+addr+'-'+i;
+  let ws,beat,retry,over=false,ready=false,k=Math.floor(Math.random()*SEATS),taken=0;const token=rand(12),name=i=>'hcao-'+addr+'-'+i;
   function open(){if(over)return;const mine=ws=new WebSocket(url+'&id='+name(k)+'&token='+token+'&version=1.5.5');let next=0;
    ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}if(m.type==='OPEN'){ready=true;taken=0;up()}else if(m.type==='ID-TAKEN'){next=1;ws.close()}else if(m.type==='OFFER'&&m.payload)got(m.payload.box)};
    ws.onopen=()=>{clearInterval(beat);beat=setInterval(()=>{if(ws.readyState===1)ws.send('{"type":"HEARTBEAT"}')},5000)};

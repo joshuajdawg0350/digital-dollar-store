@@ -141,8 +141,10 @@ float bedG(vec2 p){float x=p.x,z=p.y,s=sin(x*.9+1.3*sin(z*.37))*sin(z*.61+1.1*si
  float v=pow(1.-abs(sin(x*.55+1.9*sin(z*.31+.6)+.6*sin(z*1.7))),9.)*smoothstep(-.3,.7,sin(x*.33-z*.19+1.)),w=pow(1.-abs(sin(z*.47+1.6*sin(x*.6+1.1)+.5*sin(x*2.1))),9.)*smoothstep(0.,.9,sin(x*.27+z*.24));
  return .50*smoothstep(.62,1.25,s)+.62*(v+w)+1.15*bedS(p);}
 uniform sampler2D uRp;uniform vec4 uRc;
-// dripstone: flutes that run down it and the rings it grew in, as a height
-float drip(vec3 p){vec2 q=p.xz*1.05+p.y*vec2(.035,.05);float a=texture(uGrain,q).r,b=texture(uGrain,q.yx*2.3+.3).g,y=p.y+(a-.5)*.30;float r=texture(uGrain,vec2(y*.62,.37+(p.x+p.z)*.022)).b;return a*.085+b*.030+r*.040;}
+// dripstone as a height: thin rings it grew in, folds that wander as they run down, and pits. seen from the side it faces, so nothing is drawn out along it
+vec3 gW;float gF=0.;float tri(vec3 p,float k){return texture(uGrain,p.zy*k).r*gW.x+texture(uGrain,p.xz*k+.37).g*gW.y+texture(uGrain,p.xy*k+.71).b*gW.z;}
+float gC;float drip(vec3 p){float w=tri(p,.46),y=p.y+(w-.5)*.10,a=y/.085+sin(y*2.3)*1.1,q=floor(a),f=a-q,rn=fract(sin(q*78.2)*4375.5);float ring=f*(1.-smoothstep(.72,1.,f))*(.25+rn);
+ float fo=gF>.5?texture(uGrain,p.xz*1.05+p.y*vec2(.13,.17)).r:tri(p,.83);gC=ring*.35+fo;return .016*ring+.045*fo+.013*tri(p,1.9)+.005*texture(uGrain,p.xy*6.3+p.zy*4.1).r;}
 // something long swims down there, dark against the light
 float eel(vec2 p,float t,float s){float L=4.6,z=mod(t*1.05*s+31.*s,150.)-22.,a=(z-p.y),u=a/L;if(u<0.||u>1.)return 0.;float c=2.7*sin(p.y*.058)+1.3*sin(p.y*.131+2.2)-1.05+s*1.6*sin(p.y*.21+s),w=.30*sin(u*8.-t*2.6)*(.25+u);float r=.26*pow(1.-u,.6)*smoothstep(0.,.08,u);return smoothstep(r+.05,r*.7,abs(p.x-c-w));}
 // the bed as the moving surface lets you see it: its light slides and swims, more the deeper it lies
@@ -206,11 +208,13 @@ void main(){
  if(grd){al=mix(al,textureGrad(uAlb,vec3(w/2.7+.37,14.),(vec3((w+GX)/2.7+.37,14.)-vec3(w/2.7+.37,14.)).xy,(vec3((w+GY)/2.7+.37,14.)-vec3(w/2.7+.37,14.)).xy).rgb,smoothstep(.4,.7,gMix));}
 #endif
  vec3 g2=textureGrad(uGrain,w*.53+.3,((w+GX)*.53+.3-w*.53+.3),((w+GY)*.53+.3-w*.53+.3)).rgb,g3=textureGrad(uGrain,mat2(.87,.5,-.5,.87)*w*1.7,(mat2(.87,.5,-.5,.87)*(w+GX)*1.7-mat2(.87,.5,-.5,.87)*w*1.7),(mat2(.87,.5,-.5,.87)*(w+GY)*1.7-mat2(.87,.5,-.5,.87)*w*1.7)).rgb;
+ vec3 nT=vec3(0.);bool org=vK.x==10;if(org){vec3 b3=pow(abs(N),vec3(5.));b3/=b3.x+b3.y+b3.z;vec3 q=vW/vB.y;vec2 ux=q.zy,uy=q.xz,uz=q.xy;vec4 rx=texture(uRel,vec3(ux,vB.x)),ry=texture(uRel,vec3(uy,vB.x)),rz=texture(uRel,vec3(uz,vB.x));al=texture(uAlb,vec3(ux,vB.x)).rgb*b3.x+texture(uAlb,vec3(uy,vB.x)).rgb*b3.y+texture(uAlb,vec3(uz,vB.x)).rgb*b3.z;rl=rx.rgb*b3.x+ry.rgb*b3.y+rz.rgb*b3.z;vec2 sx=rx.xy*2.-1.,sy=ry.xy*2.-1.,sz=rz.xy*2.-1.;nT=vec3(0.,sx.y,sx.x)*b3.x+vec3(sy.x,0.,sy.y)*b3.y+vec3(sz.x,sz.y,0.)*b3.z;}
  Mat m;al*=al;if(grd)al=mix(al,vec3(dot(al,vec3(.33,.45,.22)))*vec3(1.05,1.,.90),.50)*.70;vec3 tint=vA.rgb;al*=tint;al*=.70+.60*mix(g1.r,g2.g,.3);
  m.ro=clamp(rl.z*1.02+.10*(g2.b-.5),.08,1.);m.me=vB.z;m.em=max(vA.w,0.);if(vK.x==3)m.ro=.62+.36*m.ro;bool paint=vA.w<0.;gCoat=0.;m.ao=1.;float up=N.y*.5+.5,wall=1.-abs(N.y);
  vec3 n=N;vec2 bb=slope(rl.xy)*max(vB.w,1.)*1.12*mix(.45,1.,smoothstep(.06,.55,length(abs(GX)+abs(GY))/vB.y*1024.));
  // age. metal: paint lifts, rust blooms under it and bleeds down. stone and brick: stains, salt, moss in the damp
  float run=two(textureGrad(uGrain,vec2(w.x*.42,w.y*.031),vec2(GX.x*.42,GX.y*.031),vec2(GY.x*.42,GY.y*.031)).bbb,textureGrad(uGrain,vec2(w.x*.171+.3,w.y*.019+.6),vec2(GX.x*.171,GX.y*.019),vec2(GY.x*.171,GY.y*.019)).bbb).r;
+ if(vK.x>=18||vK.x==10){gW=pow(abs(N),vec3(4.));gW/=gW.x+gW.y+gW.z;if(vK.x==19){run=.5+(run-.5)*.2;gF=1.;}}
  bool plate=vK.x==9||vK.x==17,sheet=paint||vK.x==6||vK.x==7||vK.x==13||vK.x==14;
  if(sheet){ // sheet steel: paint and its clear coat on top, a thin edge of primer, scale and rust that lift in flakes, and bright bare metal where it is rubbed, folded or torn
   float near=smoothstep(34.,6.,dist),burnt=paint?0.:1.,zinc=vK.x==6||paint?0.:1.;vec2 wr2=mat2(.6,.8,-.8,.6)*w;
@@ -270,7 +274,10 @@ void main(){
  al=mix(al,al*1.35+.012,smoothstep(.80,.62,hgt)*smoothstep(.30,.5,hgt)*.8);al*=mix(.16,1.,smoothstep(.12,.55,hgt));m.ro=mix(m.ro,.96,1.-smoothstep(.5,.8,hgt));
  bb+=wn;float so1=1.;
 #if DETAIL
- {vec3 t1=normalize(T-N*dot(T,N)),b1=normalize(B-N*dot(B,N));n=normalize(N+t1*bb.x+b1*bb.y);}
+ {vec3 t1=normalize(T-N*dot(T,N)),b1=normalize(B-N*dot(B,N));n=normalize(N+t1*bb.x+b1*bb.y);
+  if(org){float dn=smoothstep(30.,6.,dist),k1=tri(vW,1.7),k2=tri(vW+5.,5.3);vec3 dx=dFdx(vW),dy=dFdy(vW),r1=cross(dy,N),r2=cross(N,dx);float dt=dot(dx,r1),H=k1*.030+k2*.008;vec3 gd=sign(dt)*(dFdx(H)*r1+dFdy(H)*r2);n=normalize(N+nT*1.5+(n-N)*.25-gd/max(abs(dt),1e-12)*min(1.,dn)*.9);
+   // ridges are rubbed pale and dry, hollows stay dark and damp
+   float cv=clamp(vE*1.2+(k1-.5)*.7,-1.,1.);al*=mix(1.,.70+.42*smoothstep(-.5,.5,cv)+.30*(k2-.5),dn);m.ao*=mix(.55,1.,smoothstep(-.8,.1,cv));m.ro=mix(m.ro,clamp(.36+.30*k1+.12*cv,.2,.8),.7);}}
 #endif
 #ifndef LITE
  {float tp=length(abs(GX)+abs(GY))/vB.y*1024.;m.ro=sqrt(sqrt(m.ro*m.ro*m.ro*m.ro+.055*smoothstep(1.,14.,tp)*max(vB.w,.4)));}
@@ -287,7 +294,9 @@ void main(){
   if(vK.x==19){float yw=vW.y+(g1.r-.5)*.55+(texture(uGrain,vW.xz*.31).g-.5)*.35;float rg=texture(uGrain,vec2(yw*.052,.13+vW.x*.01)).b;tn=mix(vec3(1.05,.93,.78),vec3(.78,.62,.46),smoothstep(.44,.70,rg*.7+g1.g*.3));tn*=mix(.80,1.08,smoothstep(.38,.60,texture(uGrain,vec2(yw*.19,.6+vW.z*.02)).r));}
   al*=tn;float ww=smoothstep(.36,.66,run*.62+g1.g*.30+g2.r*.10)*(vK.x==8?.4:1.);ww=max(ww,.9*smoothstep(1.0,.05,vW.y-fogK.w+(g1.r-.5)*.9));m.ro=mix(m.ro,.13+.20*g3.g,ww*.88);al*=1.-.34*ww;gCoat=max(gCoat,ww*.55);{float lu=dot(al,vec3(.34,.45,.21));al=mix(al,vec3(lu)*vec3(1.06,1.,.90),.62)*1.18;}
 #if DETAIL
-  if(vK.x>=18){float dn=smoothstep(34.,9.,dist);if(dn>.01){float ep=.012+dist*.0016,h0=drip(vW);vec3 gr=(vec3(drip(vW+vec3(ep,0.,0.)),drip(vW+vec3(0.,ep,0.)),drip(vW+vec3(0.,0.,ep)))-h0)/ep;n=normalize(n-(gr-N*dot(gr,N))*1.5*dn);float cr=smoothstep(.052,.100,h0);al*=mix(1.,mix(.50,1.12,cr),dn);m.ao*=mix(1.,mix(.6,1.,cr),dn);}}
+  if(vK.x>=18){float dn=smoothstep(34.,9.,dist);if(dn>.01){float h0=drip(vW),c0=gC;{vec3 dx=dFdx(vW),dy=dFdy(vW),r1=cross(dy,N),r2=cross(N,dx);float dt=dot(dx,r1);vec3 gr=sign(dt)*(dFdx(h0)*r1+dFdy(h0)*r2)/max(abs(dt),1e-12);n=normalize(n-gr*min(1.,3./max(length(gr),.01))*1.4*dn);}float cr=vK.x==19?smoothstep(.36,.62,c0):.25+.75*smoothstep(.36,.78,c0);if(vK.x==19){cr=cr*.55+.45*smoothstep(-.75,.35,vE);vec3 k=vec3(g1.r*.5+g1.g*.5,tri(vW+3.1,.9),g3.g);float bd=vW.y+(k.x-.5)*.8+vE*.12,b3=texture(uGrain,vec2(bd*.33,.41)).g*.6+texture(uGrain,vec2(bd*1.3,.77)).r*.4;
+    // cream and honey bands, rust where iron came through
+    vec3 cl=mix(vec3(.255,.175,.105),vec3(.44,.375,.28),smoothstep(.40,.60,b3));cl=mix(cl,vec3(.20,.115,.060),smoothstep(.57,.70,k.x*.7+k.y*.3)*.55);al=mix(al,cl*(.80+.28*k.z+.22*(k.y-.5)),.90*dn);m.ro=mix(m.ro,mix(.15,.34,k.y),.85*dn);gCoat=max(gCoat,.70*dn);}al*=mix(1.,mix(.42,1.08,cr),dn);m.ao*=mix(1.,mix(.4,1.,cr),dn);}}
 #endif
  }
  // soot and dust: dust lies on what faces up, dark runs hang below edges
