@@ -1,0 +1,1 @@
+Put a .glb file here named after a car on the list (firefly.glb) and run: node build.cjs. It replaces that car up close. Name the wheel parts "wheel" so they turn.

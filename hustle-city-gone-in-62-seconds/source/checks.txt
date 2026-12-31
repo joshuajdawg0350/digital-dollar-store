@@ -1,0 +1,224 @@
+// Test driver. Uses only steering, throttle, brake, handbrake and nitrous.
+let apStuck=0,apRev=0;
+function autopilot(dt,goal){
+ const p=ie.position,line=pathTo(p,goal),v=nt,L=distPath(line);
+ const at=m=>m<L?atPath(line,m):goal,near=at(Dt(v*.45+6,7,34)),far=at(Dt(v*1.5+10,16,150));
+ const da=q=>{const g=hi(p.x-q.x,p.z-q.z);return hi(ze(ie.rotation.y-g),wt(ie.rotation.y-g))},d=da(near),turn=ot(da(far));
+ let want=turn>.2?Math.sqrt(12.5*lt(10,Un(p,far)/(2*ze(jt(turn,1.5))))):75;const left=Un(p,goal);if(goal===job.yard.p||L<200)want=jt(want,Math.sqrt(11*11+2*13*lt(0,L-16)));
+ // Dodge what is dead ahead.
+ let dodge=0;for(const o of B){if(o===ie||!o.visible)continue;const dx=o.position.x-p.x,dz=o.position.z-p.z,sn=ze(ie.rotation.y),cs=wt(ie.rotation.y),f=-(dx*sn+dz*cs),s1=dx*cs-dz*sn;if(f>2&&f<v*.9+6&&ot(s1)<2.5&&v>(o.velocity||0)+2)dodge+=(s1>0?-1:1)*.5*(1-f/(v*.9+6))}
+ if(ot(v)<1.5)apStuck+=dt;else apStuck=lt(0,apStuck-dt);if(apStuck>.7){apRev=1.1;apStuck=0}
+ if(apRev>0){apRev-=dt;stepGame(dt,d>0?-1:1,-1);return}
+ kt.n=turn<.12&&v>25&&L>150;
+ stepGame(dt,Dt(d*2.4+dodge,-1,1),v>want+1?-1:v<want?1:0)
+}
+if(headless){buildCity();
+console.log('lots',structures.length,jobs.filter(q=>!q.building).map(q=>q.name));
+for(let q of jobs){
+ launchRun(q.id);assert(nearby()===q.car,q.name+" nearest "+nearby()?.modelName);assert(walkOK(ee.position),q.name);interact();assert.equal(stage,'lock');mission(.4);latch();assert(ie,q.name);
+ // Route and bay check for every contract with the street cleared. Pursuits are measured below.
+ for(const c of B)if(c!==ie&&(c.auto||c.cop))c.visible=false;hot=false;const len=distPath(pathTo(ie.position,q.yard.p));
+ let t=0;while(stage==='run'&&t<120){autopilot(1/60,Un(Mn(),job.yard.p)<60?job.yard.p:job.yard.gate);t+=1/60;for(const c of traffic)c.visible=false}
+ assert.equal(stage,"finish",q.name+' '+finishName); console.log(q.name,stage,Math.round(clock),'hp',Math.round(xi(ie)),'route',Math.round(len)+' m','to',q.yard.label);
+}
+}
+assert.equal(record.done,25);
+let wins=record.elapsed.filter(d=>d<=62).length;
+console.log('PASS 25 thefts & handoffs, timed bonuses',wins,'cash',record.cash);
+assert(wins>0);assert.equal(jobs[0].kind,'Torque','first car on the list is a Charger');const earned=record.cash;record=fresh();readProgress();assert(record.done===25&&record.cash===earned);console.log("PASS progress round trip");
+clearRun();started=false;mode='menu';showcase(hero);draw(.02);
+assert.equal(testOrder.length,6);for(let j=0;j<6;j++){
+ runImpact(testOrder[j],9);const q=crashWorld.trial;
+ assert.equal(q.index,j);assert(!ie.hcDynamics?.skin);
+ for(let k=0;k<380;k++){reviewFrame(.0333);if(k%30===0)draw(.0333)}
+ assert(q.at!==null);if(q.rear)assert(crashWorld.pieces.length>0&&chassis(ie).lost?.bumper1,'rear bumper stayed on');else assert(!crashWorld.pieces.length);
+ if(j===1)assert(q.rival.visible&&q.rival.hcDynamics.skin.length);
+ if(j===4)assert(q.prop.yield>0&&q.hit.z<q.contact.z);if(j===5)assert(q.fired);
+ console.log('PASS',q.kind,Math.round(q.mph),'mph',q.after.toFixed(2),'m/s exit')
+}
+runImpact(testOrder[0]);assert.equal(crashWorld.trial.index,0);exitTrack();assert.equal(mode,'menu');console.log('PASS clean repeat and main menu');
+for(let q of jobs){
+ launchRun(q.id,'free',q.id);const c=ie;let panel=c.panels.find(p=>p.material===c.paint),raw=panel.geometry;
+ const hit=Object.assign(c.position.clone().add(Ci(1,.6,0)),{nx:-1,nz:0,target:{}});
+ dent(c,hit,16);let p=panel.geometry.attributes.position,orig=raw.attributes.position,delta=0;
+ for(let i=0;i<p.count;i++){
+  if(orig.getX(i)<0)assert.equal(orig.getX(i),p.getX(i));
+  delta=Math.max(delta,orig.getX(i)-p.getX(i))
+ }
+ assert(delta>.12,q.name+delta);assert(raw!==panel.geometry);
+ const slots=chassis(c).springs;ie.roll(.064,-.04);ie.updateMatrixWorld(true);
+ for(let k of slots)assert(Math.abs(k.wheel.getWorldPosition(Ci()).y-c.tuneHC.r)<.002);
+ ie.roll(0,0);repairShell(c);assert.equal(raw,panel.geometry);
+ carRange(c,true);assert(c.roadModel.visible&&!panel.visible);carRange(c,false);assert(panel.visible);
+}
+console.log('PASS both LODs, side deformation, wheel contact and repair on all 25');
+launchRun(24,'free',24);for(let c of B)if(c!==ie)c.visible=false;
+let times=[];
+for(let k=0;k<7*60;k++){
+ stepGame(1/60,0,1);if(nt>=26.822&&!times.length)times.push(k/60)
+}
+assert(nt>55);assert(times[0]<2.2);console.log('PASS Demon launch',times[0].toFixed(2),'s to 60, 7 s speed',Math.round(nt*2.237),'mph');
+const pace=nt;for(let j=0;j<21;j++)stepGame(1/60,1,0);assert(ot(chassis(ie).slip)>0);
+console.log('PASS 7-second straight, high speed steering',pace.toFixed(1));
+let c=jobs[0].car;restoreCar(c,point(0,26),0);ie=null;
+let p=Ci(0,1.32,12);sendRound(p,Ci(0,1.32,27));assert.equal(flightHC.live.length,1);tickRounds(.01);assert.equal(flightHC.live.length,1);tickRounds(.08);assert(c.hcDynamics.window);
+crashTick(5.4);assert.equal(crashWorld.pieces.length,0);
+console.log('PASS projectile flight, window and glass cleanup');
+function solo(n=24){
+ launchRun(n,'free',n);for(const a of B)if(a!==ie)a.visible=false;assert(!hot);
+}
+function inputTime(n,turn,gas){for(let i=0;i<n;i++)stepGame(1/60,turn,gas)}
+let measurements=[];
+for(let job of jobs){
+ solo(job.id);inputTime(180,0,1);const speed=nt;let start=ie.position.clone();
+ let n=0;while(nt>.1&&n++<250)stepGame(1/60,0,-1);
+ assert(n<250);let d=Un(start,ie.position);assert(d>0);
+ measurements.push(speed.toFixed(4));
+ console.log(job.name,ie.modelName,'3s launch',Math.round(speed*2.237),'mph, stop',d.toFixed(1),'m')
+}
+assert.equal(new Set(measurements).size,25);
+console.log("PASS 25 distinct acceleration runs and braking to a stop");
+{solo();nt=26.8;let z=ie.position.z;for(let i=0;i<360&&nt>.1;i++)stepGame(1/60,0,-1);assert(nt<.1&&z-ie.position.z<26);console.log('PASS 60 mph stop',(z-ie.position.z).toFixed(1),'m')}
+solo();ie.position.z=55;inputTime(120,0,1);kt[' ']=true;inputTime(32,1,0);kt[' ']=false;let slip=ot(chassis(ie).slip);assert(rubberFX.puffs.length&&rubberFX.marks.length&&slip>1);inputTime(50,0,0);assert(ot(chassis(ie).slip)<slip);
+console.log('PASS slide, smoke, tire marks, traction recovery, peak sample',slip.toFixed(1),'m/s lateral');
+solo();inputTime(120,0,1);let ref=nt;solo();kt.n=true;inputTime(120,0,1);assert(boost<99&&nt>ref);console.log('PASS boost consumption and acceleration');
+for(let type=0;type<3;type++){
+ solo();let q=forecourts.find(d=>d.type===type),p=q.prop;
+ ie.position.set(p.x,0,p.z+5.9);nt=23;inputTime(22,0,0);
+ assert(type===2?p.yield:p.broken);assert(crashWorld.pieces.length>0);let rebound=nt;
+ solo();assert(!q.prop.broken&&!q.prop.yield&&q.prop!==p);
+ console.log('PASS city impact & reset',p.kind,rebound.toFixed(1),'m/s')
+}
+solo();const ammo=roundSpecs.slice(0,4);
+for(let i=0;i<4;i++){
+ S.street.current=i;
+ const origin=Ci(0,3,117);sendRound(origin,Ci(0,3,5));
+ assert.equal(flightHC.live.length,i===3?7:1);
+ let round=flightHC.live[0];tickRounds(.1);
+ assert(ot(round.p.z-117+.1*ammo[i].speed)<.001);assert(ot(round.p.y-3+.04905)<.0001);wipeFX()
+}
+let obj=structures[0],z=obj.z+obj.h+2;let a=Ci(obj.x,2,z),b=Ci(obj.x,2,obj.z);
+let hit=rayHC(a,b,s,null);assert(hit&&hit.obj===obj&&ot(hit.point.z-z+2)<.002);
+console.log("PASS flight speed and drop on all 4 weapons, solid building interception");
+launchRun(0);draw(.05);assert.equal(job.car.driver.visible,false);interact();mission(.40);latch();draw(.05);assert.equal(job.car.driver.visible,true);
+console.log('PASS empty parked target, occupied after theft');
+clearRun();launchRun(0,'practice');inputTime(150,0,.45);assert.equal(stage,'finish');assert.equal(record.cash,earned);assert.equal(record.done,25);
+console.log('PASS chop shop practice without altering campaign');
+
+{ // 25 models, 25 silhouettes: compare side and top outlines pairwise
+ const names=new Set(jobs.map(q=>q.car.modelName));assert.equal(names.size,25);
+ const line=q=>{const g=q.car.panels.find(p=>p.material===q.car.paint).geometry.attributes.position,z=q.car.tuneHC.z,out=new Float32Array(56);for(let i=0;i<g.count;i++){const k=Dt(Math.floor((g.getZ(i)*z+3.5)/7*28),0,27);out[k]=lt(out[k],g.getY(i));if(g.getY(i)<1)out[28+k]=lt(out[28+k],ot(g.getX(i)))}return out};
+ const lines=jobs.map(line);let least=9,pair='';for(let a=0;a<25;a++)for(let b=0;b<a;b++){let d=0;for(let i=0;i<56;i++)d+=ot(lines[a][i]-lines[b][i]);d/=56;const kin=['Torque','Demon','Patrol'];if(kin.includes(jobs[a].kind)&&kin.includes(jobs[b].kind))continue;if(d<least){least=d;pair=jobs[a].car.modelName+' / '+jobs[b].car.modelName}}
+ assert(least>.028,least+pair);console.log('PASS 25 models, 25 bodies. Closest pair outside the Charger sedans:',pair,(least*100).toFixed(1),'cm average outline difference');
+ for(const [k,f] of fleetForms)for(const o of f.shell.children.concat(f.compact.children))for(const v of o.geometry.attributes.position.array)assert(Number.isFinite(v),k)
+}
+{ // the getaway: nose down an open street, a head start, and gas alone gets you clear
+ let first=1e9,far=1e9,least=1e9,wait=1e9;for(const q of jobs){launchRun(q.id);assert(!cops.some(c=>c.visible),q.name);assert(nearby()===q.car&&walkOK(ee.position),q.name+' prompt');assert(!B.some(c=>c!==q.car&&c.visible&&!c.auto&&Un(c.position,q.car.position)<4.6),q.name+' boxed in');interact();mission(.4);latch();
+  const p=ie.position.clone(),want=[0,26,22,19,16,14][q.heat];let t=0,seen=null,at6=0;while(t<want+.5){stepGame(1/60,0,1);t+=1/60;if(ie&&ot(t-6)<.009)at6=Un(ie.position,p);if(seen==null&&cops.some(c=>c.visible)){seen=t;first=jt(first,...cops.filter(c=>c.visible).map(c=>Un(c.position,Mn())))}}
+  assert(at6>50&&stage==='run',q.name+' only '+at6);assert(seen>want-.2,q.name+' police at '+seen);least=jt(least,at6);wait=jt(wait,seen)}
+ assert(first>60);console.log('PASS all 25 getaways on gas alone: at least',Math.round(least),'m away after 6 s, first patrol after',wait.toFixed(0),'to 26 s and at least',Math.round(first),'m out')
+}
+{ // Free race police: earned by speeding, and three and four stars bring their tactics
+ const saw={};for(const set of [1,3,4]){raceHeat=set;let t=0,when=null,block=null,air=null,spk=null;launchRun(0,'free',24);let goal=nodes[Ii(Ai()*36)];while(t<75){if(!ie||stage==='fail'){launchRun(0,'free',24);goal=nodes[Ii(Ai()*36)]}if(Un(ie.position,goal)<40)goal=nodes[Ii(Ai()*36)];autopilot(1/60,goal);t+=1/60;if(hot&&when==null)when=t;if(blockade&&block==null)block=t;if(spikes&&spk==null)spk=t;if(heli?.visible&&air==null)air=t}saw[set]={when,block,air,spk}}
+ raceHeat=1;const f=v=>v==null?'none':v.toFixed(0)+' s';console.log('Free race police  earn it: stars after',f(saw[1].when),'| 3 stars: roadblock',f(saw[3].block),'air unit',f(saw[3].air),'| 4 stars: roadblock',f(saw[4].block),'spikes',f(saw[4].spk),'air unit',f(saw[4].air));
+ assert(saw[1].when!=null&&saw[3].block!=null&&saw[3].air!=null&&saw[4].spk!=null);raceHeat=0;launchRun(0,'free',24);for(let i=0;i<60*20;i++)stepGame(1/60,0,1);assert(!hot);raceHeat=1;console.log('PASS Free race police: earned, start at 3, start at 4, and off')
+}
+{ // top speed, on Route 62 as built, from a standstill
+ const run=(id,n2o)=>{raceHeat=0;launchRun(0,'free',id);for(const c of B)if(c!==ie)c.visible=false;const L=loop62,out={};let t=0,best=0;const a=loopAt(5,5),b=loopAt(15,5);ie.position.set(a.x,groundAt(a.x,a.z),a.z);ie.rotation.y=hi(a.x-b.x,a.z-b.z);nt=0;while(t<40){const at=loopNear(ie.position.x,ie.position.z),q=loopAt(at.q+16+nt*.55,5),ang=hi(ie.position.x-q.x,ie.position.z-q.z),d=hi(ze(ang-ie.rotation.y),wt(ang-ie.rotation.y));kt.n=n2o&&(nt>91||kt.n&&boost>1);for(const c of B)if(c!==ie)c.visible=false;stepGame(1/60,Dt(d*2.4,-1,1),1);t+=1/60;const v=nt*2.237;best=lt(best,v);for(const k of [100,150,200])if(v>=k&&!out[k])out[k]=t.toFixed(1)+' s'}kt.n=false;return [best,out]};
+ let tight=1e9;for(const q of jobs){const [v,o]=run(q.id,false),say=topShown(q.kind);assert(v>=say,q.car.modelName+' '+v+' < '+say);tight=jt(tight,v-say);if([0,24].includes(q.id))console.log('Route 62, gas only:',q.car.modelName,Math.round(v),'mph, screen says',say,' 100/150/200 in',o[100],o[150],o[200]||'-')}
+ {const [v]=run(24,true);assert(v>topShown('Demon')+12);console.log('Route 62, nitrous spent above 200: Charger Demon 170',Math.round(v),'mph')}
+ console.log('PASS all 25 cars reach the top speed printed on their screen, closest margin',tight.toFixed(1),'mph');raceHeat=1
+}
+{ // the name on the gauge is the car you are in, the spec line matches the paint, and nobody stands on a roof
+ for(const q of jobs){launchRun(0,'free',q.id);assert(ie===q.car&&ie.modelName===modelNames[q.kind],q.name)}
+ assert(/green/i.test(paintName(jobs[6].paint))&&!/onyx/i.test(jobs[6].car.wheelFinish),paintName(jobs[6].paint)+jobs[6].car.wheelFinish);
+ launchRun(0,'free',0);let over=0,n=0;for(let i=0;i<60*40;i++){stepGame(1/60,wt(i*.02)*.4,.6);if(!ie)break;e.position.copy(ie.position);e.position.y+=3;e.updateMatrixWorld();crowd(1/60);for(const o of people)if(o.live)for(const c of carsBy){const dx=o.pos.x-c.position.x,dz=o.pos.z-c.position.z,a=c.rotation.y;n++;if(ot(dx*wt(a)-dz*ze(a))<.9&&ot(dx*ze(a)+dz*wt(a))<2.2)over++}}
+ assert(over/n<.0001,over+' / '+n);console.log('PASS gauge name, paint and wheel text on all 25, pedestrians inside a car footprint:',over,'of',n,'checks')
+}
+{ // the body shows the number, front and rear
+ for(const end of [-1,1]){solo(0);const out=[];for(const hp of [80,50,22]){while(xi(ie)>hp)yl(ie,6,{x:ie.position.x,y:.6,z:ie.position.z+2.5*end});for(let i=0;i<60;i++)stepGame(1/60,0,0);out.push(lt(...chassis(ie).grids.get(end).map(n=>n.rest)));ie.position.set(7,0,118);nt=0}
+  assert(out[0]>.1&&out[1]>out[0]+.1&&out[2]>out[1],out.join());console.log('PASS',end<0?'front':'rear','crumple at 80 / 50 / 22 percent body:',out.map(v=>Math.round(v*100)+' cm').join(', '))}
+}
+{ // shots: flash, tracer, impact, prop reaction
+ launchRun(0);S.street.current=2;const n=propKinds.bin.items.find(o=>!o.hidden&&o.box);{const d=[[0,1],[0,-1],[1,0],[-1,0]].find(([x,z])=>rayHC(Ci(n.x+x*5,.6,n.z+z*5),Ci(n.x,.6,n.z),s,null)?.obj===n.box);sendRound(Ci(n.x+d[0]*5,.6,n.z+d[1]*5),Ci(n.x,.6,n.z))}assert(flightHC.effects.length>=4&&flightHC.live.length===1);let seen=0;for(let i=0;i<20;i++){tickRounds(1/120);if(flightHC.live[0]?.line.visible)seen++}assert(seen&&n.box.broken);wipeFX();resetProps();console.log('PASS muzzle flash, tracer in flight, bin knocked over by a round')
+}
+// ---- The eight crash words, measured.
+{ // collision mesh: every hull matches its body length and width within 12 cm
+ for(const q of jobs){const h=bodyBox(q.car,0,0,0),g=q.car.panels.find(p=>p.material===q.car.paint).geometry;p=g.attributes.position,z=q.car.tuneHC.z;let F=0,K=0,W=0;for(let i=0;i<p.count;i++){F=jt(F,p.getZ(i)*z);K=lt(K,p.getZ(i)*z);if(p.getY(i)<.8)W=lt(W,ot(p.getX(i)))}const front=q.car.tuneHC.hullO-h.h,back=q.car.tuneHC.hullO+h.h;assert(ot(F-front)<.16&&ot(K-back)<.16&&ot(W-h.w)<.10,q.name+' '+[F,front,K,back,W,h.w])}
+ console.log('PASS collision mesh fits all 25 bodies')
+}
+{ // gravity
+ solo();ie.position.set(522,0,0);ie.rotation.y=rt=0;nt=40;let top=0,air=0;for(let i=0;i<300;i++){stepGame(1/60,0,.3);top=lt(top,chassis(ie).y);if(chassis(ie).y>.1)air+=1/60}
+ assert(top>3&&air>1&&chassis(ie).y<.05);console.log('PASS gravity: ramp at 90 mph',top.toFixed(1),'m high',air.toFixed(2),'s air, landed')
+}
+{ // rigid bodies
+ solo();const o=traffic[0];restoreCar(o,point(4,60),Ke/2);o.auto=false;ie.position.set(4,0,90);nt=38;let low=1,t=0;for(let i=0;i<620;i++){stepGame(1/60,0,0);if(chassis(o).tumble){t+=1/60;low=jt(low,Ci(0,1,0).applyQuaternion(o.quaternion).y);assert(o.position.y<9&&Number.isFinite(o.position.x))}}
+ assert(t>1&&low<.3&&!chassis(o).tumble);console.log('PASS rigid bodies: T-boned car rolled for',t.toFixed(1),'s and settled')
+ solo();const L=propKinds.lamp.items.find(q=>q.box);ie.position.set(L.x,0,L.z+14);nt=30;for(let i=0;i<40;i++)stepGame(1/60,0,0);assert(L.box.broken&&nt>24);clearRun();assert(!L.box.broken&&!L.hidden);console.log('PASS lamp post sheared at 67 mph, car kept going, post restored')
+}
+{ // tire friction
+ solo(0);ie.position.set(6,0,100);nt=24;let ps=0;for(let i=0;i<70;i++){kt[' ']=i<28;stepGame(1/60,1,.6);ps=lt(ps,ot(chassis(ie).slip))}kt[' ']=false;for(let i=0;i<60;i++)stepGame(1/60,0,0);assert(ps>5&&ot(chassis(ie).slip)<1);console.log('PASS tire friction: handbrake slide',ps.toFixed(1),'m/s sideways, grip recovered')
+}
+// restitution, spring suspension, soft body
+for(const v of [10,18,30,45]){
+ solo();const st=structures[3];ie.position.set(st.x,0,st.z+st.h+4.5+v*.1);ie.rotation.y=rt=0;nt=v;let far=1e9,back=0,vm=0,hit=false,spring=0,lunge=0;
+ for(let i=0;i<150;i++){stepGame(1/60,0,1);if(nt<v*.6)hit=true;far=jt(far,ie.position.z);if(hit){back=lt(back,ie.position.z-far);vm=jt(vm,nt);spring=lt(spring,...chassis(ie).springs.map(k=>ot(k.d)));lunge=lt(lunge,ot(chassis(ie).lungeZ||0))}}
+ const fold=lt(0,...[...(chassis(ie).grids?.values()||[])].flat().map(n=>n.rest));
+ assert(-vm>4&&back>2.5&&spring>.02&&lunge>.1&&(v<18||fold>.1),[v,vm,back,spring,lunge,fold].join());
+ console.log('PASS restitution: wall at',Math.round(v*2.237),'mph, rebounds at',(-vm*2.237).toFixed(0),'mph, rolls back',back.toFixed(1),'m, body lunge',(lunge*100).toFixed(0),'cm, spring',(spring*100).toFixed(0),'cm, crumple',(fold*100).toFixed(0),'cm')
+}
+{ // Voronoi
+ const cells=voronoi(2.5,2,.5,.5,25);let area=0;for(const p of cells){let a=0;for(let i=0;i<p.length;i++){const q=p[(i+1)%p.length];a+=p[i][0]*q[1]-q[0]*p[i][1]}area+=ot(a)/2}assert(ot(area-1)<1e-6);console.log('PASS Voronoi fracture: 25 cells tile the pane exactly')
+}
+{ // Route 62: closed, drivable, flat out
+ raceHeat=0; solo();const L=loop62;for(let q=0;q<L.length;q+=37){const a=loopAt(q,5),b=loopNear(a.x,a.z);assert(ot(b.off-5)<.01&&(ot(b.q-q)<.05||ot(ot(b.q-q)-L.length)<.05))}
+ const a=loopAt(3*L.quarter+L.c+40,-3);ie.position.set(a.x,a.y,a.z);ie.rotation.y=rt=hi(-a.dx,-a.dz);let t=0,done=0,last=loopNear(a.x,a.z).q,top=0;
+ while(done<L.length&&t<140){const n=loopNear(ie.position.x,ie.position.z);let d=n.q-last;if(d<-2000)d+=L.length;done+=d;last=n.q;const n2=loopAt(n.q,0),g=loopAt(n.q+18+nt*.55,0),k=hi(ie.position.x-g.x,ie.position.z-g.z),f=hi(ze(ie.rotation.y-k),wt(ie.rotation.y-k));stepGame(1/60,Dt(f*3,-1,1),nt>((h2=>ot(h2.dx*n2.dz-h2.dz*n2.dx)>.03)(loopAt(n.q+30+nt*1.5,0))?62:100)?-1:1);for(const c of traffic)c.visible=false;t+=1/60;top=lt(top,nt)}
+ assert(done>=L.length&&xi(ie)>95);console.log('PASS Route 62 lap',(L.length/1000).toFixed(2),'km in',t.toFixed(1),'s, top',Math.round(top*2.237),'mph');raceHeat=1;
+}
+{ // a wedged car is recovered, and a suspect who hides can lose the police
+ solo(3);restoreCar(ie,point(-292.4,-329.85),-4.14);nt=0;for(let i=0;i<60*6;i++)stepGame(1/60,0,i%120<60?1:-1);assert(Un(snap(ie.position).p,ie.position)<snap(ie.position).r.width/2+1);console.log('PASS pinned car set back on its lane')
+ let out=0,when=[];for(let r=0;r<8;r++){launchRun(24,'free',24);chase(1+r%3);let t=0,goal=nodes[Ii(Ai()*48)];job=jobs[0];while(hot&&t<110&&stage!=='fail'){heatClock=0;if(Un(ie.position,goal)<40)goal=nodes.filter(n=>!cops.some(c=>c.visible&&Un(c.position,n)<120))[Ii(Ai()*60)]||nodes[Ii(Ai()*140)];autopilot(1/60,goal);t+=1/60}if(!hot&&stage!=='fail'){out++;when.push(Math.round(t))}}
+ assert(out>=4,'escapes '+out);assert(when.every(v=>v>7),'lost before a chase '+when);console.log('PASS police can be lost at heat 1 to 3:',out,'of 8 bot runs, after',when.join(' '),'s')
+}
+{ // the head start is real, the bust timer needs a real trap, and an idle car is caught in the end
+ let soon=1e3,first=[];
+ for(const id of [0,1,7,17,24]){launchRun(id);interact();mission(.4);latch();let t=0,hit=null;const n=job.heat,free=[0,26,22,19,16,14][n]+[0,6,6,5,5,5][n];
+  while(t<free&&stage==='run'){stepGame(1/60,0,t%.9<.35&&nt<16?1:0);t+=1/60;for(const c of cops)if(c.visible)soon=jt(soon,Un(c.position,Mn()));assert(caught===0,'timer ran in the head start')}first.push(free)}
+ assert(soon>30,'cruiser at '+soon.toFixed(0)+' m in the head start');
+ launchRun(0);interact();mission(.4);latch();for(let i=0;i<60*33;i++)stepGame(1/60,0,0);chase(1);holdUntil=Ae-1;
+ for(const c of cops)c.visible=false;const c=cops[0],a=ie.rotation.y;restoreCar(c,point(ie.position.x+wt(a)*2.6,ie.position.z-ze(a)*2.6),a);assert(!boxedIn(),'one cruiser alongside is not a trap');
+ let t=0;while(t<120&&stage==='run'){stepGame(1/60,0,0);t+=1/60}assert(stage==='fail','idle car never busted');
+ console.log('PASS head start: tapping the gas, nearest cruiser',soon.toFixed(0),'m through the first',first.join('/'),'s of five jobs; alongside is not boxed in; parked car busted after',t.toFixed(0),'s more')
+}
+{ // crash lab: one recorded crash per test. Cars, crumple and debris are the same at any moment, on every replay, at any frame rate, scrubbed or played
+ const hash=()=>{let h=0;const add=v=>{h=(Math.imul(h,31)+Math.round(v*1e5))|0};labPose(crashWorld.trial).forEach(add);for(const d of crashWorld.pieces)d.node.position.toArray().forEach(add);for(const c of [ie,crashWorld.trial.rival])for(const g of c&&chassis(c).grids?.values()||[])g.forEach(k=>add(k.u));return h},out=[];
+ clearRun();if(crashWorld.before)exitTrack();for(const kind of testOrder){const all=[];for(const h of [1/60,1/19,1/144,1/8]){started=false;runImpact(kind,9);const T=labTape[kind];Ae+=17.3+h*91;for(let i=0;i<9000&&(crashWorld.trial.n||0)<150;i++)reviewFrame(h);const got=[];for(const f of [.55,1,.7,.55]){labSeek(T.poses.length*f);got.push(hash())}assert(got[0]===got[3],kind+' scrub');assert(JSON.stringify(labTape[kind])===JSON.stringify(T));all.push(got.join())}
+  assert(all.every(x=>x===all[0]),kind+' differs between replays');const T=labTape[kind];out.push(kind+' '+(T.through?'goes through at '+Ii(T.after*2.237)+' mph':T.back.toFixed(1)+' m'));
+  if(kind==='Rear impact')assert(lt(...chassis(ie).grids.get(1).map(k=>k.u))>.22,'tail crush')}
+ exitTrack();console.log('PASS crash lab: six recorded crashes, identical on every replay and scrub at 8, 19, 60 and 144 fps:',out.join(', '))
+}
+{ // star start: 3, 4 and 5 stars on a driver who only taps the gas, with Can't lose on
+ const all=[];raceSafe=true;for(const h of [3,4,5]){raceHeat=h;launchRun(24,'free',24);let t=0,goal=nodes[Ii(Ai()*140)],seen={},least=100;
+  while(t<150){assert(stage!=='fail','lost with Can’t lose on: '+finishName);const p=ie.position;if(Un(p,goal)<40)goal=nodes[Ii(Ai()*140)];const q=atPath(pathTo(p,goal),Dt(nt*.6+7,8,30)),a=hi(p.x-q.x,p.z-q.z),d=hi(ze(ie.rotation.y-a),wt(ie.rotation.y-a));stepGame(1/60,Dt(d*2.4,-1,1),t%.9<.5&&nt<30?1:0);t+=1/60;least=jt(least,xi(ie));if(hot)seen.stars??=t;if(blockade)seen.roadblock??=t;if(spikes)seen.spikes??=t;if(heli?.visible)seen.helicopter??=t;if(runStats.pits)seen.PIT??=t}
+  assert(least>=45);for(const k of ['stars','roadblock','helicopter','PIT',...(h>3?['spikes']:[])])assert(seen[k]!=null,h+' stars, no '+k);all.push(h+' stars: '+Object.entries(seen).map(([k,v])=>k+' '+v.toFixed(0)+' s').join(', ')+', '+runStats.pits+' PIT tries')}
+ raceSafe=false;raceHeat=1;console.log('PASS star start:',all.join(' | '))
+}
+// ---- Pursuits with live traffic. The bot is a poor driver, so this proves pressure, not balance.
+let won=0,busy=0,touches=0,blocks2=0,maxHeat=0,downs=0,escapes=0;
+for(const q of jobs){
+ launchRun(q.id);interact();mission(.4);latch();let t=0,lb=null;
+ while(stage==='run'&&t<130&&ie){autopilot(1/60,Un(Mn(),job.yard.p)<60?job.yard.p:job.yard.gate);t+=1/60;if(!ie)break;if(cops.some(c=>c.visible&&!c.burnt&&Un(c.position,ie.position)<25))busy+=1/60;if(cops.some(c=>c.touch===Ae))touches++;maxHeat=lt(maxHeat,heat);if(blockade&&blockade!==lb){lb=blockade;blocks2++}for(const c of B)assert(Number.isFinite(c.position.x+c.position.y+c.position.z+c.rotation.y),'bad pose '+c.modelName)}
+ if(stage==='finish')won++;downs+=runStats.takedowns||0;escapes+=runStats.escaped?1:0
+}
+assert(won>=8&&busy>120&&maxHeat===5&&blocks2>3&&downs>5);
+console.log('PASS 25 live pursuits: bot delivered',won,'| cruisers within 25 m for',Math.round(busy),'s | contact frames',touches,'| roadblocks',blocks2,'| takedowns',downs,'| escapes',escapes,'| peak heat',maxHeat);
+{ // every car on the list is its own car
+ const seen={};const uniq=(kind,key,who)=>{const k=kind+JSON.stringify(key);assert(!seen[k],'shared '+kind+': '+who+' and '+seen[k]);seen[k]=who};const hsl=[];
+ for(const q of jobs){const o=q.car.own,b=bodySpec(q.kind,true);assert(o&&emblemArt[q.kind]&&skinFiles[q.name.toLowerCase()],q.name+' is not personalised');
+  uniq('paint colour',q.paint,q.name);uniq('paint finish',o.paint,q.name);uniq('paint name',o.name,q.name);uniq('emblem',String(emblemArt[q.kind][2]),q.name);uniq('wheels',[q.car.rim,o.rim[1]],q.name);uniq('hardware',b.kit,q.name);uniq('skin',skinFiles[q.name.toLowerCase()],q.name);
+  uniq('face',[b.F,b.drl,b.nose,q.kind==='Patrol'],q.name);uniq('tail',[b.T,b.split,b.noLip,b.tail],q.name);
+  const near=B.find(c=>c.lineName===q.kind&&!c.job);if(near)assert(near.shell.children.length!==q.car.shell.children.length||near.paint!==q.car.paint);}
+ for(let i=0;i<25;i++)for(let k=i+1;k<25;k++){const a=jobs[i].paint,b=jobs[k].paint,d=Hi((a>>16)-(b>>16),(a>>8&255)-(b>>8&255),(a&255)-(b&255));assert(d>14,jobs[i].name+' and '+jobs[k].name+' are nearly the same colour');}
+ console.log('PASS 25 cars, 25 colours, finishes, faces, tails, wheel sets, emblems, hardware kits and skins, none shared')
+}
