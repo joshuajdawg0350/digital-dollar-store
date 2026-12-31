@@ -2,33 +2,33 @@
 'use strict';
 // The arcade's own pages handle game access, purchases and free tests.
 const games = [
-  ["g-brick-bot-beef","Brick Bot Beef","../assets/arcade-cover-brick-bot-beef.webp","Free test"],
-  ["g-hustle-city-ops-2","Hustle City Ops 2","../assets/arcade-cover-hustle-city-ops-2.webp","Day pass"],
-  ["g-hustle-city-alien-ops","Alien Ops","../assets/arcade-cover-hustle-city-alien-ops.webp","Free test"],
-  ["g-gone-in-62-seconds","Gone in 62 Seconds","../assets/arcade-cover-gone-in-62-seconds.webp","Free demo"],
-  ["g-cosmic-bowling","Cosmic Bowling","../assets/arcade-cover-cosmic-bowling.webp","Day pass"],
-  ["g-mini-golf","Mini Golf","assets/mini-golf-cover.webp","Day pass"],
-  ["g-hc3","Hustle City 3","../assets/arcade-cover-hustle-city-3.webp","Day pass"],
-  ["g-hustle-city-ops","Hustle City Ops","../assets/arcade-cover-hustle-city-ops.webp","Day pass"],
-  ["g-war-game","Politician Hunter","assets/war-game-cover.jpg","Day pass"],
-  ["hoverboard","Hoverboard","../assets/hoverboard-cover.jpg","Day pass"],
-  ["g-drag-racing","Drag Racing","assets/drag-charger-cover.webp","Day pass"],
-  ["g-skyline-rush","Skyline Rush","assets/coaster-skyline-rush.jpg","Day pass"],
-  ["g-hc-coaster","HC Coaster","assets/coaster-carlo-v2.jpg","Day pass"],
-  ["g-skyrail","Skyrail","assets/coaster-skyrail.jpg","Day pass"],
-  ["g-hc1","Hustle City","../assets/hc1-cover.webp","Day pass"],
-  ["g-hc2","Hustle City 2","../assets/hc2-cover.webp","Day pass"],
-  ["g-springfield-shift","Charger Tour","../assets/arcade-cover-springfield-shift.webp","Free demo"],
-  ["g-farms","Farms","../assets/arcade-cover-hustle-city-farms.webp","Day pass"],
-  ["g-xray-mirror","Phone Bones","assets/xray-mirror-cover.webp","Day pass"],
-  ["g-craps","Craps","../assets/arcade-cover-hustle-city-craps.webp","Day pass"],
-  ["g-solitaire","Solitaire","assets/solitaire-grownup-cover.jpg","Day pass"],
-  ["g-slots-classics","Casino Classics","assets/slots-classics-grownup-cover.webp","Day pass"],
-  ["g-slots-skyline","Midnight Skyline","assets/slots-skyline-grownup-cover.webp","Day pass"],
-  ["g-slots-luxe","Poker Luxe","assets/slots-luxe-grownup-cover.webp","Day pass"],
-  ["g-play-midas","Play Midas","../assets/play-midas-cover.png","Day pass"],
-  ["g-holdem","Hold'em","../assets/arcade-cover-hustle-city-holdem.webp","Day pass"],
-  ["g-spades","Spades","../assets/arcade-cover-hustle-city-spades.webp","Day pass"]
+  ["g-brick-bot-beef","Brick Bot Beef","fb3a18","Free test"],
+  ["g-hustle-city-ops-2","Hustle City Ops 2","129cff","Day pass"],
+  ["g-hustle-city-alien-ops","Alien Ops","9dfc29","Free test"],
+  ["g-gone-in-62-seconds","Hustle City Heist","ffc334","Free demo"],
+  ["g-cosmic-bowling","Cosmic Bowling","f738ff","Day pass"],
+  ["g-mini-golf","Mini Golf","85ed1b","Day pass"],
+  ["g-hc3","Hustle City 3","ff9d1a","Day pass"],
+  ["g-hustle-city-ops","Hustle City Ops","ea2942","Day pass"],
+  ["g-war-game","Politician Hunter: All-Out War","ff7209","Day pass"],
+  ["hoverboard","Hoverboard","05ddf9","Day pass"],
+  ["g-drag-racing","Drag Racing","ff3112","Day pass"],
+  ["g-skyline-rush","Skyline Rush","ff9f17","Day pass"],
+  ["g-hc-coaster","Hustle City Coaster","24a7fc","Day pass"],
+  ["g-skyrail","Skyrail Beyond the Moon","aa67ff","Day pass"],
+  ["g-hc1","Hustle City","13ed95","Day pass"],
+  ["g-hc2","Hustle City 2","ffc151","Day pass"],
+  ["g-springfield-shift","Springfield Shift · Charger Tour","954dfd","Free demo"],
+  ["g-farms","Hustle City Farms","92ea29","Day pass"],
+  ["g-xray-mirror","Phone Bones","00e5ff","Day pass"],
+  ["g-craps","Craps","ef2d22","Day pass"],
+  ["g-solitaire","Solitaire","ffcc55","Day pass"],
+  ["g-slots-classics","Casino Classics","ff9c15","Day pass"],
+  ["g-slots-skyline","Midnight Skyline","ff57d4","Day pass"],
+  ["g-slots-luxe","Poker Luxe","f4375b","Day pass"],
+  ["g-play-midas","Play Midas","ffb92b","Day pass"],
+  ["g-holdem","Hold'em","e52850","Day pass"],
+  ["g-spades","Spades","5ed0ff","Day pass"]
 ];
 const $ = selector => document.querySelector(selector);
 const main=$('main'), outside=$('#outside'), floor=$('#floor'), exit=$('#exit');
@@ -95,7 +95,7 @@ function layout() {
     if(!el.firstChild){
       for(const cls of ['mirror','model']){
         const image=new Image();
-        image.alt=''; image.className=cls;image.src=assets+fronts[i]+'.webp';el.append(image);
+        image.alt=''; image.className=cls;image.src=assets+fronts[i]+'.webp?v=2';el.append(image);
       }
     }
     const size=height*(1-.029*row);
@@ -209,49 +209,122 @@ addEventListener('popstate',()=>{
   go(location.hash==='#floor');
 });
 
+// The same three independent texture regions drive both the solid cabinet
+// and the layered reduced GPU version. Only the current bank is fetched.
+const stage=document.createElement('canvas');
+stage.id='models';stage.setAttribute('aria-hidden','true');rack.append(stage);
+let display, frameId=0, shift=0, motionStart=0, yaw=0, widthStep=0, spacing=0;
+let size=0, visible=1;
+const departing=new Map();
+function flat(){display=null;rack.classList.remove('rendered');}
+stage.addEventListener('webglcontextlost',e=>{e.preventDefault();flat()});
+stage.addEventListener('webglcontextrestored',()=>{display=undefined;arrange()});
+function art(i){return assets+'series/'+String(i+1).padStart(2,'0')+'.webp'}
 function cabinet(i){
-  const [id,title,cover]=games[i],a=document.createElement('a');
+  const [id,title]=games[i],a=document.createElement('a');
   a.className='machine';a.href=destination+'#'+id;
   a.setAttribute('aria-label',title);a.draggable=false;
-  const label=document.createElement('span');label.className='label';label.textContent=title;a.append(label);
-  for(const cls of ['game','decal','shell']){
-    const image=new Image();image.className=cls;image.alt='';image.draggable=false;
-    image.src=cls==='shell'?assets+'blank.webp':cover;a.append(image);
+  const image=new Image();
+  a.skin=image;
+  image.onload=()=>schedule();
+  image.src=art(i);
+  a.style.setProperty('--print','url("'+image.src+'")');
+  a.style.setProperty('--trim','#'+games[i][2]);
+  for(const cls of ['label','game','decal','shell','shine']){
+    const part=document.createElement('span');part.className=cls;a.append(part);
   }
-  const sheen=document.createElement('i');sheen.className='shine';a.append(sheen);
-  a.onclick=e=>{if(dragged){e.preventDefault();return}if(i!==chosen){e.preventDefault();select(i)}};
+  a.onclick=e=>{
+    if(dragged&&e.detail){e.preventDefault();return}
+    if(i!==chosen){e.preventDefault();select(i)}
+  };
   rack.append(a);cabs.set(i,a);
   return a;
 }
+function schedule(){
+  if(!frameId&&display&&!floor.hidden)frameId=requestAnimationFrame(project);
+}
+function project(now){
+  frameId=0;
+  if(!display||floor.hidden||!size)return;
+  const t=reduce.matches?1:clamp((now-motionStart)/460);
+  const slide=shift*Math.pow(1-t,3);
+  const items=[];
+  const width=stage.clientWidth,height=stage.clientHeight;
+  if(t===1)departing.clear();
+  for(let j=-visible-(t<1?Math.max(0,shift):0);j<=visible+(t<1?Math.max(0,-shift):0);j++){
+    const i=wrap(chosen+j);
+    const image=cabs.get(i)?.skin||departing.get(i);
+    if(!image?.naturalWidth){
+      if(j===0)rack.classList.remove('rendered');
+      continue;
+    }
+    const pos=j+slide;
+    const k=Math.abs(pos),s=Math.sign(pos);
+    const f=Math.min(1,k);
+    const x=spacing*pos*(1-.099*clamp(k-1));
+    const scale=1/(1+.239*k);
+    const angle=(.158+.185*yaw)*(1-f)-s*f*(.298+Math.atan(Math.abs(x)/4.8))+.07*slide;
+    const rgb=games[i][2].match(/../g).map(v=>parseInt(v,16)/255);
+    items.push({image,x,scale,yaw:angle,light:1-.235*f-.166*clamp(k-1),rgb});
+  }
+  if(cabs.get(chosen)?.skin.naturalWidth){
+    try{
+      const ok=display(items,width,height,size,0,yaw);
+      rack.classList.toggle('rendered',ok);
+    }catch(error){console.warn('Using layered cabinets',error);flat()}
+  }
+  if(t<1)schedule();
+}
 function arrange(){
-  const [id,title,,access]=games[chosen];
+  const [id,title,accent,access]=games[chosen];
   choose.href=destination+'#'+id;
   $('.selection h2').textContent=title;
+  $('.selection').classList.toggle('long',title.length>20);
   $('.position').textContent='Cabinet '+String(chosen+1).padStart(2,'0')+' / '+games.length+'  ·  '+access;
-  const h=Math.min(rack.offsetHeight*.98,view.w*1.04);
-  if(!h)return;
-  const distance=Math.min(h*.58,Math.max(view.w*.237,h*.44));
-  const count=view.w/h>1.6?2:1;
+  floor.style.setProperty('--lit','#'+accent);
+  size=Math.min(rack.offsetHeight*.976,view.w*1.14);
+  if(!size)return;
+  if(display===undefined){
+    try{display=window.makeArcadeRenderer?.(stage)||null}
+    catch(error){console.warn('Using layered cabinets',error);flat()}
+  }
+  widthStep=Math.min(size*.63,Math.max(view.w*.236,size*.519));
+  spacing=2*widthStep/size;
+  visible=view.w/size>1.54?2:1;
   const alive=new Set();
-  for(let j=-count;j<=count;j++){
+  for(let j=-visible;j<=visible;j++){
     const i=wrap(chosen+j), side=Math.sign(j),level=Math.abs(j);
     const a=cabs.get(i)||cabinet(i);alive.add(i);
-    const scale=[1,.824,.685][level];
-    const x=distance*j*(level===2?.895:1);
+    const scale=[1,.818,.687][level];
+    const x=widthStep*j*(level===2?.901:1);
     const on=j===0;
     a.tabIndex=on?0:-1;
     a.style.zIndex=5-level;
-    a.style.opacity=1;
-    a.querySelector('.label').style.fontSize=h*(games[i][1].length>15?.041:games[i][1].length>9?.048:.057)+'px';
-    a.style.transform='translateX('+x+'px) scale('+scale+') rotateY('+(-side*(level===2?26:17))+'deg)';
-    a.style.filter='brightness('+[1,.75,.53][level]+')';
+    a.style.height=size+'px';
+    a.style.transform='translateX('+x+'px) scale('+scale+') rotateY('+(-side*(level===2?23:13))+'deg)';
+    a.style.filter='brightness('+[1,.77,.60][level]+')';
   }
   for(const [i,a] of cabs) if(!alive.has(i)){a.remove();cabs.delete(i)}
+  schedule();
 }
 function select(i){
-  chosen=wrap(i);arrange();
+  const next=wrap(i),delta=wrap(next-chosen+13)-13;
+  if(!delta)return;
+  departing.clear();
+  if(display&&!reduce.matches)for(const [index,a] of cabs)departing.set(index,a.skin);
+  shift=delta;
+  motionStart=performance.now();yaw=0;
+  chosen=next;arrange();
   if(location.hash==='#floor')try{history.replaceState({...history.state,game:chosen},'')}catch{}
 }
+floor.addEventListener('pointermove',e=>{
+  if(reduce.matches||running)return;
+  if(e.pointerType!=='mouse'&&!pointer)return;
+  const amount=pointer?(e.clientX-pointer.x)/Math.max(90,view.w*.28):2*e.clientX/view.w-1;
+  yaw=Math.max(-1,Math.min(1,amount));
+  schedule();
+});
+floor.addEventListener('pointerleave',()=>{yaw=0;schedule()});
 $('.prev').onclick=()=>select(chosen-1);
 $('.next').onclick=()=>select(chosen+1);
 let pointer=null,dragged=false;
@@ -262,7 +335,7 @@ floor.addEventListener('pointerdown',e=>{
 floor.addEventListener('pointerup',e=>{
   if(!pointer)return;
   const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y;
-  pointer=null;
+  pointer=null;yaw=0;schedule();
   if(Math.abs(dx)>36&&Math.abs(dx)>Math.abs(dy)){
     dragged=true;select(chosen-Math.sign(dx));
     setTimeout(()=>dragged=false,400);
