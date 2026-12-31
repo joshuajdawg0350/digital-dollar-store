@@ -265,3 +265,35 @@
 
   window.HC_HS = { offer: offer, renderBoard: renderBoard, GAMES: GAMES, _read: readBoard };
 })();
+
+/* The Arcade room keeps its original cabinet ID so bookmarks still work.
+   Render the Heist art and copy only in that cabinet and its shelf tile. */
+(function showHeistDemo() {
+  var cabinet = document.getElementById("g-gone-in-62-seconds");
+  if (!cabinet) return;
+  var shelf = document.querySelector('a[href="#g-gone-in-62-seconds"]');
+  var poster = "../assets/arcade-cover-gone-in-62-seconds.webp?v=heist-10";
+  function label(parent, selector, value) {
+    var element = parent.querySelector(selector);
+    if (element) element.textContent = value;
+  }
+  function cover(parent) {
+    var image = parent.querySelector("img");
+    if (!image) return;
+    image.alt = "Hustle City Heist — black Charger and the JDAWGS driver under the city lights";
+    if (image.hasAttribute("width")) {
+      image.width = 1550;
+      image.height = 872;
+    }
+    image.src = poster;
+  }
+  cover(cabinet);
+  if (shelf) {
+    cover(shelf);
+    label(shelf, "span", "Hustle City Heist");
+  }
+  label(cabinet, "h3", "Hustle City Heist");
+  label(cabinet, ".badge.demo", "Test demo");
+  label(cabinet, ".badge.free", "Free — no pass needed");
+  label(cabinet, ".body p", "Steal 25 cars, lose the cops and roll into JDAWGS Chop Shop. Make a delivery in 62 seconds for a cash bonus. Try Free Race or Crash Test, day or night. Touch, keyboard or controller. For adults 18+.");
+})();
