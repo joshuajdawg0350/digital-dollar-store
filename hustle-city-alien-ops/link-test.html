@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Alien Ops link test</title>
+<body style="background:#0a0c0b;color:#eef1ea;font:15px/1.5 sans-serif"><h1>Alien Ops link test</h1><p>Five pretend players link up on this one device.</p><pre id="out">Starting</pre><p id="end"></p>
+<script src="meet.js?v=1"></script><script>
+(async()=>{const R=[],T=performance.now(),say=s=>{out.textContent+='\n'+((performance.now()-T)/1000).toFixed(1)+'s  '+s},wait=ms=>new Promise(r=>setTimeout(r,ms)),code=Array.from(crypto.getRandomValues(new Uint8Array(7)),v=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[v%32]).join('');
+let k=0;setInterval(()=>{k++;for(const r of R)if(r)r.presence({v:1,q:k,pad:'x'.repeat(600)})},66);
+const add=async i=>{const t=performance.now();R[i]=await Meet.join(await Meet.derive(code));say('player '+(i+1)+' reached a meeting point in '+((performance.now()-t)/1000).toFixed(1)+'s')};
+const all=async(n,ms)=>{const t=performance.now();while(performance.now()-t<ms){const l=R.filter(Boolean);if(l.length===n&&l.every(r=>r.links===n-1&&r.peers().length===n))return true;await wait(50)}return false};
+const show=()=>say('direct links: '+R.map(r=>r?r.links:'-').join(' ')+'   players seen: '+R.map(r=>r?r.peers().length-1:'-').join(' '));
+try{say('able: '+Meet.able());await add(0);await Promise.all([1,2,3].map(add));say(await all(4,15000)?'four linked':'NOT all linked');show();await add(4);say(await all(5,15000)?'fifth dropped in':'fifth NOT linked');show();
+const x=R[2];R[2]=null;await x.leave();await wait(1500);show();await add(2);say(await all(5,15000)?'left and came back':'NOT back');show();
+const a=R[0].peers().filter(p=>!p.sameTab).map(p=>p.presence.q);await wait(2000);const b=R[0].peers().filter(p=>!p.sameTab).map(p=>p.presence.q);say('updates each second: '+b.map((v,i)=>Math.round((v-(a[i]||0))/2)).join(' '));
+let good=false;try{await Meet.unlock('A'.repeat(102),'wrong')}catch(e){good=true}say('wrong password refused: '+good);end.textContent='FINISHED'}catch(e){say('ERROR '+e.message);end.textContent='FINISHED'}
+for(const r of R)r&&r.leave()})()
+</script></body></html>
