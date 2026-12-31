@@ -12,6 +12,7 @@ uniform sampler2D uGrain;uniform samplerCube uEnv;uniform vec3 uAmb,uAmbD;unifor
 vec3 envAt(vec3 r,float lod){vec3 c=textureLod(uEnv,r,lod).rgb;return c/max(1.02-c,.03);}
 vec3 ambient(vec3 n){float k=min(length(uAmbD),1.);vec3 d=uAmbD/max(length(uAmbD),.01);float w=dot(n,d);return uAmb*mix(.92+.18*n.y,max(0.,w*.8+.42)*1.75,k)+vec3(.014,.021,.036);}
 vec3 shade(vec3 al,vec3 n,vec3 N,float ro,float me,float ao,vec3 V,vec3 w,float skin){
+ {vec3 dx=dFdx(n),dy=dFdy(n);float lost=min(.5*(dot(dx,dx)+dot(dy,dy))*.5,.10);ro=sqrt(sqrt(ro*ro*ro*ro+lost));}
  ro=clamp(ro,.095,.98);me=clamp(me,0.,1.);ao=clamp(ao,0.,1.);vec3 E=ambient(n)*ao,S=vec3(0.),Ed=vec3(0.),Sd=vec3(0.);float a=max(ro*ro,.03),nv=clamp(abs(dot(n,V)),.03,1.);vec3 f0=mix(vec3(mix(.04,.028,min(skin,1.))),al,me);
  float ml=dot(n,moon.xyz);vec3 sun=vec3(0.);
  if(ml>0.||skin>0.){float s=moonlit(w+moon.xyz*.065*min(skin,1.)*(1.-smoothstep(.05,.45,ml)),ml<0.?-N:N); // past the edge of the light, skin glows a little: its own few centimetres must not count as shade
@@ -65,7 +66,7 @@ vec3 localReflection(vec3 d,float rough){
 }
 void main(){if(uHole.z>0.&&distance(gl_FragCoord.xy,uHole.xy)<uHole.z)discard;${DITHER}
  vec3 N=normalize(vN),V=normalize(cam.xyz-vW),n=N,al=vC.rgb;float ao,we,ro=vR.x,me=vR.y;
- if(uFar>.5){ao=vU.x;we=vU.y*.5;}else{ao=vTag.x>=98.?.94:texture(uGear,vU).r;
+ bool added=vU.y>.99985;if(uFar>.5){ao=vU.x;we=added?0.:vU.y*.5;}else{ao=added?mix(.25,1.,vU.x):vTag.x>=98.?.94:texture(uGear,vU).r;
   // softened edges bend the normal quickly: that is where paint wears through
   we=smoothstep(170.,620.,length(fwidth(N))/max(length(fwidth(vO)),1e-6));}
  vec2 d=vA.x>.5?vO.zy:vA.y>.5?vO.xz:vO.xy;vec4 g=texture(uGrain,d*9.);
@@ -168,8 +169,8 @@ const SKIN=`layout(location=0) in vec3 aP;layout(location=1) in vec2 aN;layout(l
 vec3 pose(out vec3 n,out vec3 o){vec4 r0=vec4(0.),r1=vec4(0.),r2=vec4(0.);for(int i=0;i<4;i++){float w=aW[i];if(w>0.){int b=int(aB[i]+.5)*3;r0+=uBn[b]*w;r1+=uBn[b+1]*w;r2+=uBn[b+2]*w;}}
  o=aP*.0000625;vec3 q=vec3(aN,1.-abs(aN.x)-abs(aN.y));if(q.z<0.)q.xy=(1.-abs(q.yx))*vec2(q.x>=0.?1.:-1.,q.y>=0.?1.:-1.);n=vec3(dot(r0.xyz,q),dot(r1.xyz,q),dot(r2.xyz,q));vec4 p=vec4(o,1.);return vec3(dot(r0,p),dot(r1,p),dot(r2,p));}
 `;
-const skinVS=`${V.FRAME}${SKIN}layout(location=2) in vec2 aU;out vec3 vW,vN,vO;out vec2 vU;flat out vec2 vMat;void main(){vMat=vec2(aB.w,aB.y/255.);vec3 n;vW=pose(n,vO);vN=n;vU=aU;gl_Position=uVP*vec4(vW,1.);}`;
-const skinFS=`${V.FRAME}in vec3 vW,vN,vO;in vec2 vU;flat in vec2 vMat;out vec4 o;uniform sampler2DArray uCC,uCN,uCM;uniform float uLay,uFade,uCut,uUnit;uniform vec4 uTint,uHit[6];uniform vec3 uHole;
+const skinVS=`${V.FRAME}${SKIN}layout(location=2) in vec2 aU;out vec3 vW,vN,vO;out vec2 vU;out float vAO;flat out vec2 vMat;void main(){vMat=vec2(aB.w,aB.y/255.);vAO=aB.w>30.?aB.z/255.:1.;vec3 n;vW=pose(n,vO);vN=n;vU=aU;gl_Position=uVP*vec4(vW,1.);}`;
+const skinFS=`${V.FRAME}in vec3 vW,vN,vO;in vec2 vU;in float vAO;flat in vec2 vMat;out vec4 o;uniform sampler2DArray uCC,uCN,uCM;uniform float uLay,uFade,uCut,uUnit;uniform vec4 uTint,uHit[6];uniform vec3 uHole;
 ${V.TONE}${V.LIGHT}${SHADE}
 void main(){if(vO.y>uCut)discard;if(uHole.z>0.&&distance(gl_FragCoord.xy,uHole.xy)<uHole.z)discard;${DITHER}
  vec3 N=normalize(vN),V=normalize(cam.xyz-vW),n=N,uv=vec3(vU,uLay);vec3 al=texture(uCC,uv).rgb*.74,m=texture(uCM,uv).rgb;vec4 t=texture(uCN,uv);float ao=t.b;
@@ -181,7 +182,7 @@ void main(){if(vO.y>uCut)discard;if(uHole.z>0.&&distance(gl_FragCoord.xy,uHole.x
  float ro=m.r,me=m.g,em=m.b,mk=0.;
  bool glass=vMat.x==40.,lock=vMat.x==41.,chris=vMat.x==39.,portrait=vMat.x==31.||chris;
  if(vMat.x>30.){
-  n=N;ao=1.;me=vMat.x>=33.&&vMat.x<=34.?.44:0.;ro=vMat.x==34.?.17:me>.0?.36:.64;
+  n=N;ao=portrait?1.:mix(lock?.42:.28,1.,vAO);me=vMat.x>=33.&&vMat.x<=34.?.44:0.;ro=vMat.x==34.?.17:me>.0?.36:.64;
   bool armour=vMat.x==37.,lit=vMat.x==38.;
   al=portrait||glass||lock?texture(uCC,vec3(vU,vMat.x>38.5?8.:7.)).rgb:pow(vec3(vU,vMat.y),vec3(2.2));
   if(glass)ro=.10;
@@ -191,7 +192,7 @@ void main(){if(vO.y>uCut)discard;if(uHole.z>0.&&distance(gl_FragCoord.xy,uHole.x
    vec4 g=texture(uGrain,vO.xy*7.+vO.zy*vec2(3.,5.)),g2=texture(uGrain,vO.xy*31.+vO.z*17.);
    float edge=smoothstep(60.,240.,length(fwidth(N))/max(length(fwidth(vO)),1e-6)),worn=clamp(edge*smoothstep(.35,.7,g.a)+smoothstep(.80,.93,g2.a*.55+g.a*.5)*.55,0.,1.);
    al=mix(al*(.82+.36*g.b),vec3(.36,.38,.41),worn*.62);me=mix(.62,.95,worn);ro=clamp(mix(.40,.25,worn)+(g2.b-.5)*.16,.18,.6);
-   n=normalize(N+((g2.xyz-.5)*.10+(g.xyz-.5)*.07));ao=.94;
+   n=normalize(N+((g2.xyz-.5)*.10+(g.xyz-.5)*.07));ao*=.97;
   }
  }else if(uUnit>=4.){
   // Disruptive cloth pattern stays locked to rest-space, including crouch and sprint.
@@ -221,10 +222,10 @@ void main(){if(vO.y>uCut)discard;if(uHole.z>0.&&distance(gl_FragCoord.xy,uHole.x
  if(glass){ // blue mirror shades: the colours of the picture under the real surroundings
   vec3 e=textureLod(uEnv,reflect(-V,n),1.4).rgb;e=e/max(1.02-e,.03);float f=.30+.70*pow(1.-clamp(dot(n,V),0.,1.),3.),l=smoothstep(.01,.16,al.b);
   c=al*min(vec3(1.),ambient(N)*.5+.45)+min(e,vec3(2.))*mix(vec3(.05),vec3(.16,.34,.62),l)*f;}
- if(portrait||lock)c=mix(c,al*min(vec3(.64),ambient(N)*.42+.29),.38);c=mix(c,uTint.rgb,uTint.a*(.25+.75*pow(1.-clamp(dot(n,V),0.,1.),2.2)));
+ if(portrait||lock)c=mix(c,al*(portrait?1.:ao)*min(vec3(.64),ambient(N)*.42+.29),.38);c=mix(c,uTint.rgb,uTint.a*(.25+.75*pow(1.-clamp(dot(n,V),0.,1.),2.2)));
  if(misc.w>.5&&vW.y<-.006)discard; c=haze(c,vW);o=vec4(misc.w>.5?c/(1.+c):tone(c),portrait||lock||glass||tissue>.05?.98039:1.);}`;
 // distant figures, mirror picture: colour kept in the corners
-const farVS=`${V.FRAME}${SKIN}layout(location=2) in vec4 aC;out vec3 vW,vN;out vec4 vC;uniform float uUnit;void main(){vec3 o;vW=pose(vN,o);vC=vec4(aC.rgb*aC.rgb*.74,aC.a);
+const farVS=`${V.FRAME}${SKIN}layout(location=2) in vec4 aC;out vec3 vW,vN;out vec4 vC;uniform float uUnit;void main(){vec3 o;vW=pose(vN,o);vC=vec4(aC.rgb*aC.rgb*.74*(aB.w>30.?.45+.55*aB.z/255.:1.),aC.a);
  if(uUnit>=4.&&aB.w<30.){vec3 dye=uUnit==5.?vec3(.14,.165,.07):uUnit==6.?vec3(.083,.13,.16):vec3(.04,.05,.066);
  vC=vec4(dye*(.49+dot(vC.rgb,vec3(.48,1.6,.33))),0.);}gl_Position=uVP*vec4(vW,1.);}`;
 const farFS=`${V.FRAME}in vec3 vW,vN;in vec4 vC;out vec4 o;uniform float uFade;uniform vec4 uTint;
@@ -304,13 +305,14 @@ const T=(x,y,z)=>{const m=M4();m[12]=x;m[13]=y;m[14]=z;return m};
 // ------------------------------------------------------------------ loading
 // Refit the two body LODs before creating the shared VAO. Marker data occupies unused
 // zero-weight bone slots. The heads inherit the neck and head poses, including shadows.
-function refit(pack){
+const WIND=-1; // which way round the faces of the figures go
+function refit(pack,shade){
  const {head:h,out:b}=pack,extra=b.slice(0,15).map(()=>[]),indices=[],old=b[15];
  let far=false,id=0;
  const vert=(p,N,rgb,uv=null,bone=4,metal=0)=>{
   const [x,y,z]=N,k=127/(abs(x)+abs(y)+abs(z)||1),ox=z<0?(127-abs(y*k))*(x<0?-1:1):x*k,oy=z<0?(127-abs(x*k))*(y<0?-1:1):y*k;
   const [r,g,bl]=rgb,l=far?r+(g<<8):uv?uv[0]*65535:r*257,t=far?bl:uv?uv[1]*65535:g*257;
-  const v=[p[0]*16,p[1]*16,p[2]*16,ox,oy,l,t,bone,bl,0,uv?(id===9?metal?32+metal:39:31):tones.includes(rgb)?(bone===3?36:Math.abs(p[0])>66&&p[1]>1576?35:36):32+metal,255,0,0,0]; // metal 5: armour plate, 6: lit trim
+  const v=[p[0]*16,p[1]*16,p[2]*16,ox,oy,l,t,bone,bl,0,uv?(id===9?metal?32+metal:39:31):tones.includes(rgb)?(bone===3?36:Math.abs(p[0])>66&&p[1]>1576?35:36):32+metal,255,0,0,0];v[9]=255; // metal 5: armour plate, 6: lit trim
   const i=h.nv+extra[0].length;for(let j=0;j<15;j++)extra[j].push(Math.round(v[j]));return i
  };
  // Closed strips with the winding used by the left-handed city camera.
@@ -499,6 +501,13 @@ function refit(pack){
    const b0=put([0,1318,0],up,[0,0,-1],74*big,84,16,plateC,5,2,.42,.25);trim(b0,46,0,44,3.2);for(const s of[1,-1]){trim(b0,-14,s*48,3,36);if(!far)put([s*52,1250,0],up,[0,0,-1],20,46,17,deep,5,2,.7,.1)}
   }else for(const s of[1,-1]){const b1=put([s*66,1392,0],[s,-.2,0],[0,.5,-1],24,46,10,plateC,5,2,.42,.3);trim(b1,0,0,2.8,30)}
  }
+ // Checked in Blender: faces without size go, and faces that look the opposite way to all three of their corners are turned round (they were small holes)
+ function tidy(from){
+  const g=(k,i)=>i<h.nv?b[k][i]<<16>>16:extra[k][i-h.nv]<<16>>16,o=i=>{const e=k=>(i<h.nv?b[k][i]:extra[k][i-h.nv])<<24>>24,x=e(3)/127,y=e(4)/127,z=1-abs(x)-abs(y);return z<0?[(1-abs(y))*(x<0?-1:1),(1-abs(x))*(y<0?-1:1),z]:[x,y,z]};let to=from;
+  for(let k=from;k<indices.length;k+=3){const i=[indices[k],indices[k+1],indices[k+2]],P=i.map(v=>[g(0,v),g(1,v),g(2,v)]),n=cross(sub(P[1],P[0]),sub(P[2],P[0])),L=len(n);if(L<1e-6)continue;
+   const c=i.map(v=>dot(n,o(v))/L*WIND);if(c[0]<-.25&&c[1]<-.25&&c[2]<-.25)i.reverse();indices[to++]=i[0];indices[to++]=i[1];indices[to++]=i[2]}
+  indices.length=to
+ }
  for(const item of h.mesh){
   id=item.w;
   for(const lod of ['m','far']){
@@ -510,17 +519,18 @@ function refit(pack){
     indices.push(a,c,d)
    }
    if(id<4||id===9){skinPts=[];const seen=new Set();for(let i=off;i<off+count;i++){const a=old[i];if(!seen.has(a)&&b[1][a]<1500*16){seen.add(a);const g=v=>v<<16>>16;skinPts.push([g(b[0][a])/16,g(b[1][a])/16,g(b[2][a])/16])}}id===9?chris():boy();kit()}else if(id<8)commando();
-   item[lod]=[start,indices.length-start]
+   tidy(start);item[lod]=[start,indices.length-start]
   }
  }
  h.nv+=extra[0].length;b[15]=new Uint32Array(indices);
+ if(shade&&shade.length===extra[9].length)extra[9]=shade; // baked in Blender: how much of the sky each point of the armour, hats, hair and shades can see
  extra.forEach((v,i)=>{const t=new b[i].constructor(h.nv);t.set(b[i]);t.set(v,b[i].length);b[i]=t});
  return pack
 }
 
 // Cosmetic relief uses the existing skinned-part matrices. Mount coordinates
 // are sampled directly on each model's side faces, in model millimetres.
-function hardware(pack){
+function hardware(pack,shade){
  const {head:h,out:b}=pack,extra=b.map(()=>[]),idx=extra[9],mounts=[[[-11.84,29,-22],[-11.84,29,89],[-11.84,29,158],[11.84,29,-22],[11.84,29,57],[11.84,29,132]],[[-17.82,29,-22],[-17.82,29,158],[-20.02,43,57],[17.82,29,-22],[17.82,29,158],[20.02,43,57]],[[-24.78,29,-5],[-24.78,29,57],[-24.78,29,106],[24.78,29,-5],[24.78,29,158],[24.78,43,57]],[[-17.21,29,-22],[-17.21,43,57],[-17.21,43,106],[17.21,29,-22],[17.21,43,57],[17.21,43,106]],[[-16.85,29,-22],[-16.85,58,89],[-16.85,58,158],[16.85,29,-22],[17.94,43,89],[16.85,53,158]],[[-22.58,29,-22],[-20.51,29,57],[-20.51,29,106],[22.58,29,-22],[20.51,29,57],[20.51,29,106]],[[-24.41,29,57],[-24.41,29,106],[-24.41,29,158],[24.41,29,57],[24.41,29,106],[24.41,29,158]],[[-13.06,33,7],[-13.06,33,93],[13.06,33,7],[13.06,33,93]],[[-13.06,40,7],[-12.45,40,93],[13.06,40,7],[12.45,40,93]],[]];
  const dark=h.mats.length,steel=dark+1,bronze=dark+2,cut=dark+3,gun=dark+4;
  h.mats.push([.16,.172,.19,0,.36,.76,1],[.49,.51,.55,0,.23,.95,3],[.74,.51,.23,0,.29,.91,3],[.027,.03,.036,0,.84,0,0],[.20,.21,.23,0,.30,.9,3]);
@@ -533,7 +543,7 @@ function hardware(pack){
  // a block with cut edges, in millimetres of the model
  function slab(x0,y0,z0,x1,y1,z1,c,m){
   const lo=[x0,y0,z0],hi=[x1,y1,z1],P=(sx,sy,sz,ax)=>[sx,sy,sz].map((s,k)=>k===ax?(s>0?hi[k]:lo[k]):s>0?hi[k]-c:lo[k]+c);
-  const poly=(pts,n)=>{const i=pts.map(p=>vert(p,n,m));for(let k=1;k+1<i.length;k++)idx.push(i[0],i[k],i[k+1])};
+  const poly=(pts,n)=>{if(dot(cross(sub(pts[1],pts[0]),sub(pts[2],pts[0])),n)>0)pts=pts.slice().reverse();const i=pts.map(p=>vert(p,n,m));for(let k=1;k+1<i.length;k++)idx.push(i[0],i[k],i[k+1])};
   for(let a=0;a<3;a++)for(const s of[1,-1]){const u=(a+1)%3,v=(a+2)%3,n=[0,0,0];n[a]=s;poly([[1,1],[-1,1],[-1,-1],[1,-1]].map(([p,q])=>{const t=[0,0,0];t[a]=s;t[u]=p;t[v]=q;return P(...t,a)}),n)}
   for(let a=0;a<3;a++)for(const p of[1,-1])for(const q of[1,-1]){const u=(a+1)%3,v=(a+2)%3,n=[0,0,0];n[u]=p*.7071;n[v]=q*.7071;const f=(s,face)=>{const t=[0,0,0];t[a]=s;t[u]=p;t[v]=q;return P(...t,face)};poly([f(1,u),f(-1,u),f(-1,v),f(1,v)],n)}
   for(const a of[1,-1])for(const b0 of[1,-1])for(const d of[1,-1])poly([0,1,2].map(k=>P(a,b0,d,k)),[a*.577,b0*.577,d*.577])
@@ -561,7 +571,7 @@ function hardware(pack){
  function vert(p,n,m){
   const [x,y,z]=n,k=127/(abs(x)+abs(y)+abs(z)||1),nx=z<0?(127-abs(y*k))*(x<0?-1:1):x*k,ny=z<0?(127-abs(x*k))*(y<0?-1:1):y*k;
   const id=h.nv+extra[0].length;
-  const data=[p[0]*8.192,p[1]*8.192,p[2]*8.192,nx,ny,65535,0,m,part];
+  const data=[p[0]*8.192,p[1]*8.192,p[2]*8.192,nx,ny,65535,65535,m,part];
   for(let i=0;i<data.length;i++)extra[i].push(Math.round(data[i]));return id
  }
  // Revolve one bevel profile segment about a side pin or an optical axis.
@@ -639,6 +649,10 @@ function hardware(pack){
   const count=b[9].length+idx.length-base;
   if(count)model.p.push([part,base,count,count,count])
  }
+ // checked in Blender: every added face wound the same way as the rest of the gun
+ {const E=extra,o=i=>{const x=(E[3][i]<<24>>24)/127,y=(E[4][i]<<24>>24)/127,z=1-abs(x)-abs(y);return z<0?[(1-abs(y))*(x<0?-1:1),(1-abs(x))*(y<0?-1:1),z]:[x,y,z]},I=extra[9],V0=h.nv,P=i=>[E[0][i],E[1][i],E[2][i]];
+  for(let k=0;k<I.length;k+=3){const a=I[k]-V0,b=I[k+1]-V0,c=I[k+2]-V0,A=P(a),n=cross(sub(P(b),A),sub(P(c),A));if(dot(n,o(a))+dot(n,o(b))+dot(n,o(c))>0){const t=I[k+1];I[k+1]=I[k+2];I[k+2]=t}}}
+ if(shade&&shade.length===extra[5].length)extra[5]=Array.from(shade,v=>v*257); // baked in Blender
  h.nv+=extra[0].length;
  for(let i=0;i<10;i++){const a=new b[i].constructor(b[i].length+extra[i].length);a.set(b[i]);a.set(extra[i],b[i].length);b[i]=a}
  return pack
@@ -681,7 +695,9 @@ function makerMap(){
 }
 
 let raw=null;
-async function load(){const[a,b,c,d,e,f,c2,d2,e2,f2,heads,chrisHead]=await Promise.all([Load.pack('art/gear.bin'),Load.image('art/gear.webp'),Load.pack('art/crew.bin'),Load.image('art/crew_c.webp'),Load.image('art/crew_n.webp'),Load.image('art/crew_m.webp'),Load.pack('art/foes.bin'),Load.image('art/foes_c.webp'),Load.image('art/foes_n.webp'),Load.image('art/foes_m.webp'),Load.image('art/portraits.webp'),Load.image('art/chris2.webp')]);raw={a:hardware(a),b,c:refit(recruit(join(c,c2))),d:[d,d2,heads,chrisHead],e:[e,e2],f:[f,f2]}}
+// art/shade.bin, made by map-builder/shade.py: figures, then guns, one byte for each point added at load time
+function shades(d){if(!d)return[];const v=new DataView(d.buffer,d.byteOffset),a=v.getUint32(4,true)-v.getUint32(0,true),b=v.getUint32(12,true)-v.getUint32(8,true);return[d.subarray(16,16+a),d.subarray(16+a,16+a+b)]}
+async function load(){const[a,b,c,d,e,f,c2,d2,e2,f2,heads,chrisHead,shade]=await Promise.all([Load.pack('art/gear.bin'),Load.image('art/gear.webp'),Load.pack('art/crew.bin'),Load.image('art/crew_c.webp'),Load.image('art/crew_n.webp'),Load.image('art/crew_m.webp'),Load.pack('art/foes.bin'),Load.image('art/foes_c.webp'),Load.image('art/foes_n.webp'),Load.image('art/foes_m.webp'),Load.image('art/portraits.webp'),Load.image('art/chris2.webp'),Load.file('art/shade.bin').then(Load.inflate).catch(()=>null)]);const[sc,sg]=shades(shade);raw={a:hardware(a,sg),b,c:refit(recruit(join(c,c2)),sc),d:[d,d2,heads,chrisHead],e:[e,e2],f:[f,f2]}}
 // Chris wears the squad's own uniform, on a body of his own: the mesh is listed a second time, under number 9.
 function recruit(pack){const m=pack.head.mesh,g=m.find(o=>o.w===0);m.splice(m.indexOf(g)+1,0,{...g,w:9});return pack}
 // two character files become one: later vertices, indices and layers move up
