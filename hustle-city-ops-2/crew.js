@@ -169,8 +169,8 @@ const SKIN=`layout(location=0) in vec3 aP;layout(location=1) in vec2 aN;layout(l
 vec3 pose(out vec3 n,out vec3 o){vec4 r0=vec4(0.),r1=vec4(0.),r2=vec4(0.);for(int i=0;i<4;i++){float w=aW[i];if(w>0.){int b=int(aB[i]+.5)*3;r0+=uBn[b]*w;r1+=uBn[b+1]*w;r2+=uBn[b+2]*w;}}
  o=aP*.0000625;vec3 q=vec3(aN,1.-abs(aN.x)-abs(aN.y));if(q.z<0.)q.xy=(1.-abs(q.yx))*vec2(q.x>=0.?1.:-1.,q.y>=0.?1.:-1.);n=vec3(dot(r0.xyz,q),dot(r1.xyz,q),dot(r2.xyz,q));vec4 p=vec4(o,1.);return vec3(dot(r0,p),dot(r1,p),dot(r2,p));}
 `;
-const skinVS=`${V.FRAME}${SKIN}layout(location=2) in vec2 aU;out vec3 vW,vN,vO;out vec2 vU;out float vAO;flat out vec3 vMat;void main(){vMat=vec3(aB.w,aB.y/255.,aB.x);vAO=aB.w>30.?aB.z/255.:1.;vec3 n;vW=pose(n,vO);vN=n;vU=aU;gl_Position=uVP*vec4(vW,1.);}`;
-const skinFS=`${V.FRAME}in vec3 vW,vN,vO;in vec2 vU;in float vAO;flat in vec3 vMat;out vec4 o;uniform sampler2DArray uCC,uCN,uCM;uniform float uLay,uFade,uCut,uUnit;uniform vec4 uTint,uHit[6];uniform vec3 uHole;
+const skinVS=`${V.FRAME}${SKIN}layout(location=2) in vec2 aU;out vec3 vW,vN,vO;out vec2 vU;out float vAO;flat out vec2 vMat;void main(){vMat=vec2(aB.w,aB.y/255.);vAO=aB.w>30.?aB.z/255.:1.;vec3 n;vW=pose(n,vO);vN=n;vU=aU;gl_Position=uVP*vec4(vW,1.);}`;
+const skinFS=`${V.FRAME}in vec3 vW,vN,vO;in vec2 vU;in float vAO;flat in vec2 vMat;out vec4 o;uniform sampler2DArray uCC,uCN,uCM;uniform float uLay,uFade,uCut,uUnit;uniform vec4 uTint,uHit[6];uniform vec3 uHole;
 ${V.TONE}${V.LIGHT}${SHADE}
 void main(){if(vO.y>uCut)discard;if(uHole.z>0.&&distance(gl_FragCoord.xy,uHole.xy)<uHole.z)discard;${DITHER}
  vec3 N=normalize(vN),V=normalize(cam.xyz-vW),n=N,uv=vec3(vU,uLay);vec3 al=texture(uCC,uv).rgb*.74,m=texture(uCM,uv).rgb;vec4 t=texture(uCN,uv);float ao=t.b;
@@ -218,16 +218,6 @@ void main(){if(vO.y>uCut)discard;if(uHole.z>0.&&distance(gl_FragCoord.xy,uHole.x
  }
  tissue*=1.-mk;
  vec3 c=shade(al,n,N,ro,me,ao*ao*.4+ao*.6,V,vW,tissue);
- // Local fill for the dark woven face guard and separate glove meshes.
- bool glove=vMat.x<30.&&(uLay==4.||vMat.z==8.||vMat.z==12.);
- bool guard=uUnit>=4.&&vMat.x>=32.&&vMat.x<=33.;
- if(glove||guard){
-   float relief=texture(uGrain,vO.xy*9.5+vO.zy*vec2(5.3,3.)).a;
-   float weave=.78+.44*relief;
-   float bounce=(.48+.26*N.y+.26*abs(dot(N,V)))*(.35+.65*ao);
-   vec3 neutral=vec3(.016,.020,.025);
-   c+=.8*weave*bounce*(min(al,vec3(.05))*.62+neutral)*(1.-mk);
- }
  c+=al*em*(3.4*uGlow+.05);
  if(glass){ // blue mirror shades: the colours of the picture under the real surroundings
   vec3 e=textureLod(uEnv,reflect(-V,n),1.4).rgb;e=e/max(1.02-e,.03);float f=.30+.70*pow(1.-clamp(dot(n,V),0.,1.),3.),l=smoothstep(.01,.16,al.b);
