@@ -104,7 +104,7 @@ function layout() {
   }
   const actionY=Math.min(h-26,by+bh*(vertical?.838:.875));
   $('.action').style.top=actionY+'px';
-  if(cabs.size) arrange();
+  if(cabs.size&&inRoom)arrange();else syncClips();
   draw(progress);
 }
 
@@ -141,7 +141,8 @@ function settle(inside,focus) {
   floor.hidden=!inside;outside.hidden=inside;
   floor.inert=!inside;outside.inert=inside;
   $('.brand').hidden=inside;exit.hidden=!inside;
-  if(inside) arrange();
+  releaseWindows();
+  if(inside)arrange();else syncClips();
   draw(inside?1:0);
   if(focus)(inside?choose:enter).focus({preventScroll:true});
 }
@@ -151,6 +152,10 @@ function go(inside,animate=true){
   const start=progress, target=inside?1:0;
   inRoom=inside;
   if(inside) {
+    // Hold the last frame behind the doors as the camera passes the glass.
+    for(const [i,c] of players)if(c.host===units[i]){
+      c.video.pause();heldWindows.push(c.video);players.delete(i)
+    }
     floor.hidden=false;
     arrange();
   }else outside.hidden=false;
@@ -217,8 +222,99 @@ let display, frameId=0, shift=0, motionStart=0, yaw=0, widthStep=0, spacing=0;
 let size=0, visible=1;
 const departing=new Map();
 function flat(){display=null;rack.classList.remove('rendered');}
+// Silent attract loops. Only the visible bank owns decoders. The still
+// artwork stays in place until the first decoded frame has arrived.
+const animation=$('#animation');
+const players=new Map();
+const heldWindows=[];
+function releaseWindows(){
+  for(const v of heldWindows){v.removeAttribute('src');v.load();v.remove()}
+  heldWindows.length=0;
+}
+let autoplay=null, nextPaint=0;
+try{
+  const pref=localStorage.getItem('hcPreviews');
+  if(pref)autoplay=pref==='play';
+}catch{}
+const enabledClips=()=>autoplay??(!reduce.matches&&!window.navigator?.connection?.saveData);
+function showMotion(){
+  const on=enabledClips();
+  animation.title=on?'Pause previews':'Play previews';
+  animation.setAttribute('aria-label',animation.title);
+  animation.setAttribute('aria-pressed',String(on));
+}
+function stopLoop(i,player){
+  players.delete(i);
+  const v=player.video;
+  v.onplaying=v.onerror=v.onloadeddata=null;
+  v.pause();
+  v.removeAttribute('src');v.load();v.remove();
+}
+function startLoop(i,host){
+  const v=document.createElement('video');
+  v.muted=v.defaultMuted=v.loop=v.playsInline=true;
+  v.setAttribute('muted','');v.setAttribute('playsinline','');
+  v.disablePictureInPicture=true;v.tabIndex=-1;
+  v.setAttribute('aria-hidden','true');v.className='preview';
+  const clip={video:v,host,ready:false};
+  const ready=()=>{
+    if(players.get(i)!==clip||v.readyState<2)return;
+    clip.ready=true;v.classList.add('ready');
+    if(inRoom){schedule();tickLoops()}
+  };
+  v.onplaying=ready;
+  v.onloadeddata=()=>{if(!v.paused)ready()};
+  v.onerror=()=>{
+    clip.ready=false;v.classList.remove('ready');schedule();
+  };
+  players.set(i,clip);host.append(v);
+  v.src=assets+'play/'+String(i+1).padStart(2,'0')+'.mp4';
+  v.play()?.catch(()=>{});
+}
+function tickLoops(){
+  if(nextPaint||!inRoom||!display||document.hidden)return;
+  nextPaint=setTimeout(()=>{
+    nextPaint=0;
+    if(!inRoom||!display||document.hidden)return;
+    for(const clip of players.values()){
+      if(clip.ready&&!clip.video.paused){schedule();tickLoops();break}
+    }
+  },1000/15);
+}
+function syncClips(){
+  const wanted=new Map();
+  if(!enabledClips()||document.hidden||!inRoom)releaseWindows();
+  if(enabledClips()&&!document.hidden){
+    if(inRoom){
+      // Request the selected cabinet first on slow connections.
+      for(let step=0;step<=visible;step++)for(const j of step?[step,-step]:[0]){
+        const i=wrap(chosen+j),cab=cabs.get(i);
+        if(cab)wanted.set(i,cab.querySelector('.game'));
+      }
+    }else units.forEach((el,i)=>{if(!el.hidden)wanted.set(i,el)});
+  }
+  for(const [i,c] of players)if(wanted.get(i)!==c.host)stopLoop(i,c);
+  for(const [i,el] of wanted)if(!players.has(i))startLoop(i,el);
+  if(inRoom){schedule();if(players.size)tickLoops()}
+}
+function resumeClips(){
+  if(document.hidden||!enabledClips())return;
+  for(const {video} of players.values())if(video.paused&&!video.error)video.play()?.catch(()=>{});
+}
+animation.onclick=()=>{
+  autoplay=!enabledClips();
+  try{localStorage.setItem('hcPreviews',autoplay?'play':'pause')}catch{}
+  showMotion();syncClips();
+};
+showMotion();
+document.addEventListener('visibilitychange',syncClips);
+document.addEventListener('pointerdown',resumeClips,{passive:true});
+addEventListener('pagehide',()=>{releaseWindows();for(const [i,c] of players)stopLoop(i,c)});
+addEventListener('pageshow',syncClips);
+reduce.addEventListener('change',()=>{autoplay=null;showMotion();syncClips()});
+
 stage.addEventListener('webglcontextlost',e=>{e.preventDefault();flat()});
-stage.addEventListener('webglcontextrestored',()=>{display=undefined;arrange()});
+stage.addEventListener('webglcontextrestored',()=>{display=undefined;if(inRoom)arrange()});
 function art(i){return assets+'series/'+String(i+1).padStart(2,'0')+'.webp'}
 function cabinet(i){
   const [id,title]=games[i],a=document.createElement('a');
@@ -265,7 +361,9 @@ function project(now){
     const scale=1/(1+.239*k);
     const angle=(.158+.185*yaw)*(1-f)-s*f*(.298+Math.atan(Math.abs(x)/4.8))+.07*slide;
     const rgb=games[i][2].match(/../g).map(v=>parseInt(v,16)/255);
-    items.push({image,x,scale,yaw:angle,light:1-.235*f-.166*clamp(k-1),rgb});
+    const clip=players.get(i);
+    const movie=clip?.ready&&clip.video.readyState>=2?clip.video:null;
+    items.push({image,movie,x,scale,yaw:angle,light:1-.235*f-.166*clamp(k-1),rgb});
   }
   if(cabs.get(chosen)?.skin.naturalWidth){
     try{
@@ -305,7 +403,7 @@ function arrange(){
     a.style.filter='brightness('+[1,.77,.60][level]+')';
   }
   for(const [i,a] of cabs) if(!alive.has(i)){a.remove();cabs.delete(i)}
-  schedule();
+  syncClips();
 }
 function select(i){
   const next=wrap(i),delta=wrap(next-chosen+13)-13;
@@ -356,6 +454,7 @@ main.addEventListener('pointermove',e=>{
   if(inRoom||running||reduce.matches||e.pointerType!=='mouse')return;
   front.style.setProperty('--glint',(e.clientX/view.w-.5)*view.aperture*.18+'px');
 });
+if(location.hash==='#floor')inRoom=true;
 layout();
 new ResizeObserver(layout).observe(main);
 portrait.addEventListener('change',layout);
