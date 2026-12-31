@@ -212,12 +212,27 @@ function pose(o,b,rival,time,menu,g,won,done,terrain){
  o.head.position.z=.142+.089*tuck;
  o.head.rotation.set(-.05+(won?-.19:0)+breath*.058+.035*small-.205*idle*tuck*peek-.24*hit+.18*recover-.91*lean+.08*wind,
  d*(menu?-.086:.061-.015*small-.79*turn-.34*drive-.245*hit),wob*1.4-.18*hit*d-.54*weave*d-.159*scurry+d*sway*(.091+.081*sin(phase*.57)));
+ // Plant the ram, tip into the launch, or brace against the returning hooks.
+ if(q?.type==='burst'){
+   if(id===4){
+     o.body.position.y-=.31*reach;
+     o.body.rotation.x+=.27*reach;
+     o.head.rotation.x+=.19*reach;
+   }else if(id===5){
+     o.body.rotation.x-=.37*reach;
+     o.head.rotation.x-=.13*reach;
+     o.body.rotation.y+=d*reach*.24;
+   }else if(id===6){
+     o.body.position.y-=.19*reach;
+     o.body.rotation.x-=.36*sin(PI*after);
+   }
+ }
  o.material.emissive.setRGB(.56*b.flash,b.flash*.23+.57*b.shimmer,b.flash*.065+1.62*b.shimmer);
  o.material.userData.bodyScale=s;o.material.userData.wear=1-Battle.fraction(b.hp);o.material.userData.floorY=b.ground||0;
  for(let p of o.parts)p.mesh.visible=b.hp>=(p.battleRank??p.rank);
  for(let i=0;i<2;i++){
    const side=i===0?-1:1,front=side===d,sign=front?1:-1;
-   const l=o.legs[i],a=o.arms[i],fire=!!q&&(q.type==='grab'||q.type==='burst'&&id===0||q.slam||front!==rear);
+   const l=o.legs[i],a=o.arms[i],fire=!!q&&(q.type==='grab'||q.type==='burst'&&(id===0||id===6)||q.slam||front!==rear);
    const aim=clamp((2.88*s+b.y-rival.y-2.74*rival.size)/(2.6*s),-1,1);
    const stride=step*sign*(.59-.12*tuck);
    // Keep the joint centers connected as each shoulder draws inward.
@@ -258,10 +273,19 @@ function pose(o,b,rival,time,menu,g,won,done,terrain){
      let angle=-1.50+aim*.82;
      if(q.type==='burst'&&id===2)angle=-2.32;
      if(q.type==='burst'&&id===3)angle=-.46;
+     if(q.type==='burst'&&id===4)angle=-1.02;
+     if(q.type==='burst'&&id===5)angle=-2.27-.45*after;
+     if(q.type==='burst'&&id===6)angle=-1.72+aim*.61;
      let ext=clamp(reach*1.27);
      u=linear(u,angle,ext)+pull*.88;v=linear(v,-.09,ext)+pull*.24;z=linear(z,-side*.43,ext);
    }else if(punch){
      u-=.27*wind+.142*drive;v-=.43*wind+.46*drive;z-=side*.056*drive;
+   }
+   if(q?.type==='burst'&&id===6){
+     const haul=sin(PI*after);
+     z+=side*(.47*reach+.26*haul);
+     v-=.64*haul;
+     u+=.41*haul;
    }
    a.fist.position.y=-.96;
    if(leader){
@@ -636,7 +660,7 @@ class Stage {
    const extent=(dist+(4.36+.44*zoomOut)*mean+.45*scale)/side;
    const highStep=max(0,topY-floorY-5.13*max(a.size,b.size));
    const fitH=max(extent,(5.13*mean+highStep)*1.155);
-   const introHeight=max(10.96,13.97/side)*scale;
+   const introHeight=max(10.96,(a.id===5||b.id===5?17.3:13.97)/side)*scale;
    const sweepH=fin?max(5.75*max(a.size,b.size),6.8*mean/side):
      g?max(11.65*g.s+.75*(g.base-baseY),11*g.s/side):0;
    const height=menu?introHeight:max(normalH,fitH,sweepH);
@@ -695,6 +719,9 @@ class Stage {
    if(this.director)this.director(this,camera,fight);
    for(let i=0;i<2;i++){
      let p=fight.bots[i],bot=this.bots[i],sh=this.shadows[i];
+     // On narrow pick screens Rift folds the wing tips up. The intro
+     // interpolates both hinge rotations back to their full fighting span.
+     for(const {hinge,s} of bot.hinges)hinge.rotation.z=menu?s*.68*clamp((1.96-side)/.56):0;
      pose(bot,p,fight.bots[1-i],tm,menu,g,phase==='result'&&i===fight.winner,done,fight.terrain);
      // A sideways landing carries a lower center of mass. Keep the
      // rendered body on that contact point until the bounce lifts it.
@@ -780,7 +807,7 @@ class Stage {
        const r=clamp(min(w,h)*.014,6,30),y=my-r*.99;
        c.save();c.globalAlpha=clamp((.425-b.size)*11)*clamp((.32-5*b.size*u/h)*12);
        c.strokeStyle='#020613';c.lineJoin='round';c.lineWidth=.31*r;
-       c.fillStyle=['#51eaff','#ff9436','#68ffdb','#d9ff43'][b.id];
+       c.fillStyle=window.BrickRoster[b.id][1];
        c.beginPath();c.moveTo(mx-r,y-r);c.lineTo(mx,y-r*.78);c.lineTo(mx+r,y-r);c.lineTo(mx,y+.07*r);
        c.closePath();c.stroke();c.fill();c.restore();
      }

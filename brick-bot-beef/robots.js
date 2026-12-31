@@ -2,14 +2,27 @@
 (function(T) {
   'use strict';
   const H=Math.PI/2, PI=Math.PI;
+  // Shared pick order, HUD accent, panel tint, Blitz, effect and glow color.
+  window.BrickRoster=[
+    ['Volt','#5aecff','#0753eb','Arc Flash','Stun','#32ddff'],
+    ['Inferno','#ffab41','#cc1b21','Meteor Fist','Launch','#ff912f'],
+    ['Vex','#68ffdb','#7022b5','Vortex','Spin','#52f9d9'],
+    ['Titan','#d9ff43','#dc7800','Quake','Bounce','#dcff69'],
+    ['Tusk','#b8ff49','#387405','Stampede','Ram','#ff981a'],
+    ['Rift','#ff79bd','#aa0b54','Split Sky','Lift','#ff3394'],
+    ['Kraken','#58fff2','#006474','Undertow','Pull','#39fbe1']
+  ];
   // Main shell, shade, raised panels, trim, warning paint, optics, dark ABS, light ABS, steel.
   const palettes=[
     [0x0d37a2,0x071c56,0x1654c4,0xf1efe9,0xb9d5df,0x00d6ff,0x111720,0x303742,0xa2acba],
     [0xbc1018,0x74090f,0xe72120,0x222c36,0xee9b18,0xff6700,0x1d1e29,0x403944,0x9e928d],
     [0x6720af,0x341454,0x9944fc,0x09ac95,0xb682ea,0x00fac2,0x17182a,0x393751,0x8c87ad],
-    [0xf39304,0xad4900,0xffbe06,0x262e3b,0x0c1826,0xbcff20,0x161c27,0x3e4858,0x99a9b8]
+    [0xf39304,0xad4900,0xffbe06,0x262e3b,0x0c1826,0xbcff20,0x161c27,0x3e4858,0x99a9b8],
+    [0x76bf11,0x325607,0xb1ef23,0xffe8b0,0xffaf12,0xff5304,0x17211d,0x354135,0xabb7a9],
+    [0xd0085a,0x52072d,0xff277e,0x171731,0xf2e2ef,0xff1686,0x0d1120,0x352d48,0xa69caf],
+    [0x067f86,0x063a4b,0x16b8b1,0xbe6329,0xffb541,0x20ffeb,0x102433,0x2b5262,0xa0c2c6]
   ];
-  const geometryCache=[[],[],[],[]], colors=new Map();
+  const geometryCache=palettes.map(()=>[]), colors=new Map();
   function color(c){
     if(!colors.has(c)) colors.set(c,new T.Color(c));
     return colors.get(c);
@@ -208,11 +221,11 @@
   }
 
   window.buildBot=function(index=0){
-    index=(index|0)&3;
+    index=palettes[index|0]?(index|0):0;
     const [P,D,B,TN,A,E,K,M,S]=palettes[index];
     const N=0x070b13,white=0xecffff;
     const root=group(null,0,0,0),body=group(root,0,2.1,0),head=group(body,0,1.711,.142),
-      arms=[],legs=[],parts=[], material=plastic(), cache=geometryCache[index];
+      arms=[],legs=[],hinges=[],parts=[], material=plastic(), cache=geometryCache[index];
     let seq=0;const pieces=[],batches=[];
     function put(parent,health=0){
       const id=seq++,b=new Batch(cache[id]);
@@ -222,11 +235,12 @@
       };
       return b;
     }
-    const pair=[-1,1],hero=index===0,brute=index===1,ninja=index===2,tank=index===3;
+    const pair=[-1,1],hero=index===0,brute=index===1,ninja=index===2,tank=index===3,
+      tusk=index===4,rift=index===5,kraken=index===6;
     const mirror=(pts,s)=>pts.map(([u,v])=>[s*u,v]);
     const steel=brute?A:S;
-    const core=hero?0x82faff:brute?0xffcc62:ninja?0x89ffdf:0xedff9b;
-    const shell=brute||tank;
+    const core=hero?0x82faff:brute?0xffcc62:ninja?0x89ffdf:tusk?0xffd777:rift?0xffddf5:kraken?0xb4fffb:0xedff9b;
+    const shell=brute||tank||tusk||kraken;
     const trimColor=hero?TN:P;
     // Stud sizes use the same pitch throughout the suit. Leave clearance between
     // the molded panels so a dark backing tile shows through as a real seam.
@@ -307,11 +321,43 @@
         breast.box(brute?A:B,.736*s,.694,.744,.325,.123,.172,.015,0,0,s*.321);
         breast.box(P,s*.76,1.43,-.579,.33,.311,.45,.018);
         breast.studs(P,s*.76,1.583,-.58,1,1);
+        if(tusk){
+          front(breast,B,.756*s,1.185,1.017,.39,.374,.11,1,.27,.118);
+          breast.box(K,.674*s,.91,1.017,.421,.127,.093,.011,0,0,s*.31);
+          breast.box(A,.68*s,.927,1.07,.251,.07,.037,.01,0,0,s*.31);
+        }else if(rift){
+          breast.plate(TN,0,1.117,1.012,mirror([[.21,.055],[1.062,.429],[.81,.017],[.23,-.21]],s),.087,.012);
+          breast.plate(E,0,1.117,1.064,mirror([[.24,.039],[.94,.331],[.76,.133],[.24,-.082]],s),.024,.006,0,0,0,.82);
+        }else if(kraken){
+          breast.box(TN,.704*s,1.109,1.011,.268,.624,.146,.022,0,0,-s*.38);
+          for(const j of pair)breast.disc(A,(.704+.073*j)*s,1.109+.176*j,1.094,.073,.048,0,0,8);
+        }
         breast.commit();
       }
-      // Four unique reactor housings remain legible after the chest panels shear off.
+      // Distinct reactor housings remain legible after the chest panels shear off.
       const sides=tank?6:14;
-      if(hero){
+      if(tusk){
+        t.box(D,0,1.075,.866,1.093,.973,.247,.102);
+        t.box(B,0,1.075,.991,1.004,.823,.174,.084);
+        t.box(N,0,1.075,1.095,.886,.674,.113,.054);
+        t.box(E,0,1.075,1.159,.744,.479,.055,.021,0,0,0,1.09);
+        for(let j=-2;j<=2;j++)t.box(K,j*.163,1.075,1.2,.08,.581,.132,.012);
+        for(const j of pair)t.box(S,0,1.075+j*.303,1.207,.817,.052,.104,.012);
+      }else if(rift){
+        t.disc(K,0,1.083,.935,.487,.222,0,0,8,.041);
+        for(const s of pair){
+          t.box(P,0,1.086,1.06,.237,1.05,.096,.021,0,0,s*.59);
+          t.box(E,0,1.086,1.124,.118,.976,.079,.016,0,0,s*.59,1.29);
+        }
+        t.disc(core,0,1.088,1.188,.125,.088,0,0,6,.014,1.36);
+      }else if(kraken){
+        for(const [z,c,r,l] of [[.844,K,.54,0],[.969,TN,.536,0],[1.06,A,.471,0],[1.14,K,.401,0],[1.196,E,.326,.82],[1.24,D,.219,0],[1.272,core,.131,1.11]])
+          t.disc(c,0,1.075,z,r,.145,0,0,12,.018,l);
+        for(let k=0;k<8;k++){
+          const a=k*PI/4;
+          t.box(TN,.293*Math.sin(a),1.075+.293*Math.cos(a),1.282,.074,.183,.075,.009,0,0,.41-a);
+        }
+      }else if(hero){
         for(const [z,c,r,l] of [[.895,TN,.667,0],[.972,TN,.638,0],[1.046,D,.507,0],[1.112,E,.395,1],[1.152,D,.301,0],[1.198,core,.22,1.35]]){
           t.plate(c,0,1.167,z,[[-r,.504*r],[r,.504*r],[.107*r,-.967*r],[-.107*r,-.967*r]],.086,.014,0,0,0,l);
         }
@@ -351,7 +397,13 @@
         x.box(P,.819*s,.220,.519,.334,.336,.21,.026,0,0,s*-.12);
         x.studs(P,.825*s,.217,.62,1,1,'front',.31,.102);
         x.commit();
-        const pack=put(body,s===-1?.81:.66);
+        let mount=body;
+        if(rift){
+          const hinge=group(body,.51*s,1.17,-.86);
+          mount=group(hinge,-.51*s,-1.17,.86);
+          hinges.push({hinge,s});
+        }
+        const pack=put(mount,s===-1?.81:.66);
         pack.box(K,.51*s,1.13,-.81,.474,.977,.417,.046);
         pack.box(D,.51*s,1.169,-.952,.489,.231,.269,.016);
         pack.studs(D,.51*s,1.169,-1.086,2,1,'back',.221,.074);
@@ -367,12 +419,136 @@
           pack.disc(S,s*.671,2.1,-.724,.137,.078,-H);
           pack.disc(N,s*.671,2.14,-.724,.093,.039,-H);
         }
+        if(rift){
+          // Two separate delta fins, split at the bright trailing edge.
+          pack.plate(TN,0,0,-.913,mirror([[.38,1.42],[.51,2.03],[2.74,3.44],[1.68,1.59]],s),.352,.038);
+          pack.plate(P,0,0,-.704,mirror([[.53,1.98],[2.68,3.408],[2.19,2.517],[.729,1.693]],s),.136,.024);
+          pack.plate(B,0,0,-.619,mirror([[.696,2.041],[2.655,3.382],[2.321,3.011],[.774,1.959]],s),.068,.015);
+          pack.plate(E,0,0,-.647,mirror([[.699,1.599],[2.208,2.478],[1.941,2.11],[.822,1.529]],s),.115,.012,0,0,0,.95);
+          for(let j=0;j<3;j++)front(pack,K,(.841+.29*j)*s,2.097+.181*j,-.557,.252,.232,.151,1,.25,.071);
+          pack.plate(TN,0,0,-1.01,mirror([[.76,1.635],[2.89,2.371],[2.188,1.53],[.819,1.101]],s),.251,.021);
+          pack.plate(P,0,0,-.854,mirror([[1.222,1.667],[2.857,2.352],[2.53,1.971],[1.323,1.56]],s),.101,.016);
+        }else if(kraken){
+          const x=s*.81;
+          pack.disc(TN,x,1.998,-.813,.316,1.664,-H,0,12,.049);
+          for(const y of [1.553,2.429,2.793])pack.disc(y<2.6?K:A,x,y,-.813,.354,.135,-H,0,12,.021);
+          pack.disc(M,x,2.901,-.813,.212,.185,-H);
+          top(pack,TN,x,3.039,-.813,.416,.124,.371,1,1,.25,.112);
+        }
         pack.commit();
       }
     }
-    // The face stays fully enclosed. Mechanical cheek guards and brow armor detach
-    // around a single continuous fiber-optic slit recessed into smoked ABS.
-    {
+    // Keep the eyes, jaw and inner helmet intact at zero armor. Bolt larger
+    // silhouette pieces to the head so they turn and recoil with the neck.
+    if(tusk){
+      const h=put(head);
+      h.box(K,0,.518,.019,1.348,.929,1.058,.159);
+      h.box(P,0,.785,.054,1.402,.401,1.052,.084);
+      h.box(N,0,.634,.488,1.311,.411,.405,.071);
+      h.box(D,0,.305,.506,1.147,.477,.721,.079);
+      h.box(P,0,.313,.773,.968,.381,.483,.049);
+      h.box(K,0,.135,.831,.786,.142,.503,.038);
+      for(const s of pair){
+        h.box(E,.391*s,.661,.699,.437,.174,.126,.032,0,0,.258*s,1.37);
+        h.box(core,.381*s,.661,.764,.288,.071,.026,.008,0,0,.258*s,1.27);
+        h.box(B,.391*s,.828,.647,.621,.138,.325,.026,0,0,.258*s);
+        h.disc(K,.262*s,.331,1.027,.119,.073,0,0,8,.012);
+        h.disc(N,.262*s,.337,1.064,.079,.026,0,0,8,.01);
+        h.disc(S,s*.661,.529,-.047,.241,.151,0,s*H,10,.026);
+      }
+      h.commit();
+      const mask=put(head,.125);
+      for(const s of pair){
+        port(mask,P,s,.699,.379,.301,.189,.404,.716,2,.328,.11);
+        mask.box(TN,.495*s,.204,.869,.165,.367,.286,.051,-.227,0,-s*.129);
+        mask.disc(K,s*.735,.592,-.087,.382,.149,0,s*H,10,.028);
+        mask.disc(B,s*.821,.596,-.087,.267,.115,0,s*H,10,.022);
+        mask.disc(M,s*.885,.596,-.087,.129,.071,0,s*H,8);
+      }
+      mask.box(B,0,.561,.864,.526,.232,.546,.043);
+      mask.box(M,0,.686,.899,.465,.113,.432,.025);
+      // Upturned two-facet ivory ram with a dark steel mounting shoe.
+      mask.plate(TN,0,0,0,[[.669,.685],[1.092,.685],[1.348,1.068],[1.021,1.17]],.373,.032,0,-H);
+      mask.plate(TN,0,0,0,[[1.004,1.155],[1.335,1.039],[1.493,1.656],[1.444,1.692]],.251,.022,0,-H);
+      mask.commit();
+      const crown=put(head,.384);
+      for(const s of pair){
+        top(crown,P,.348*s,1.01,.021,.669,.244,1.027,2,3,.297,.093);
+        crown.plate(K,0,0,-.236,mirror([[.363,.942],[.901,1.424],[.827,.949],[.595,.778]],s),.385,.031);
+        crown.plate(B,0,0,-.036,mirror([[.481,.965],[.851,1.33],[.741,.907]],s),.074,.013);
+      }
+      crown.plate(B,0,0,.602,[[-.52,1.139],[.52,1.139],[.18,.738],[-.18,.738]],.303,.034);
+      crown.studs(B,0,.987,.752,2,1,'front',.282,.089);
+      crown.commit();
+    }else if(rift){
+      const h=put(head);
+      h.plate(K,0,.57,0,[[-.681,.115],[-.351,.537],[.351,.537],[.681,.115],[.39,-.318],[0,-.584],[-.39,-.318]],.947,.076);
+      h.disc(M,0,.624,.404,.51,.38,0,0,10,.029);
+      h.disc(N,0,.624,.606,.465,.14,0,0,12,.024);
+      h.disc(P,0,.624,.684,.321,.071,0,0,12,.021);
+      h.disc(E,0,.624,.741,.265,.067,0,0,12,.014,1.49);
+      h.disc(core,0,.624,.783,.149,.043,0,0,12,.011,1.72);
+      h.disc(white,-.057,.69,.812,.052,.031,0,0,10,.008,1.41);
+      h.plate(P,0,.273,.537,[[-.333,.066],[.333,.066],[0,-.327]],.283,.027);
+      for(const s of pair)h.disc(E,s*.613,.656,.028,.153,.103,0,s*H,10,.018,.84);
+      h.commit();
+      const mask=put(head,.163);
+      for(const s of pair){
+        mask.plate(TN,0,0,.61,mirror([[.212,.204],[.651,.865],[.776,.696],[.614,.329],[.252,.028]],s),.246,.019);
+        mask.plate(B,0,0,.75,mirror([[.179,.133],[.722,.765],[.636,.393],[.237,.052]],s),.088,.011);
+        mask.disc(P,s*.685,.631,.013,.305,.187,0,s*H,12,.028);
+        mask.disc(K,s*.798,.631,.013,.221,.089,0,s*H,12,.012);
+        mask.disc(E,s*.842,.631,.013,.122,.052,0,s*H,12,.009,1.19);
+        mask.plate(P,s*.705,0,0,[[-.254,.716],[1.04,1.312],[.527,.505],[.103,.324]],.172,.021,0,H);
+        mask.plate(A,s*.807,0,0,[[.048,.715],[.954,1.247],[.593,.818],[.001,.591]],.067,.011,0,H);
+      }
+      mask.commit();
+      const crown=put(head,.279);
+      top(crown,TN,0,1.033,-.073,1.019,.222,.91,3,2,.302,.088);
+      for(const s of pair){
+        crown.plate(P,0,0,.503,mirror([[.013,.958],[.688,.776],[.938,1.25],[.032,1.167]],s),.451,.027);
+        crown.plate(B,0,0,.736,mirror([[.038,1.085],[.909,1.24],[.659,1.021],[.068,.959]],s),.066,.012);
+        crown.studs(B,s*.419,1.105,.771,1,1,'front',.21,.067);
+      }
+      crown.plate(P,0,0,0,[[-.52,1.094],[.243,1.603],[1.107,1.642],[.437,.946]],.252,.027,0,H);
+      crown.plate(B,0,0,0,[[-.411,1.171],[.219,1.653],[1.144,1.707],[.258,1.473]],.166,.019,0,H);
+      crown.commit();
+    }else if(kraken){
+      const h=put(head);
+      h.disc(K,0,.638,.009,.722,.951,0,0,12,.089);
+      h.disc(P,0,.651,.071,.697,.993,0,0,12,.065);
+      h.disc(TN,0,.627,.443,.628,.39,0,0,12,.046);
+      h.disc(A,0,.627,.652,.563,.112,0,0,12,.022);
+      h.disc(N,0,.627,.711,.492,.092,0,0,14,.021);
+      h.disc(D,0,.627,.763,.419,.052,0,0,14,.017);
+      for(const s of pair){
+        h.box(E,s*.188,.642,.797,.174,.304,.061,.037,0,0,s*.181,1.38);
+        h.box(core,s*.191,.645,.832,.09,.208,.024,.01,0,0,s*.181,1.28);
+        h.disc(TN,s*.661,.62,-.018,.285,.168,0,s*H,10,.02);
+      }
+      h.commit();
+      const mask=put(head,.109);
+      for(let j=0;j<8;j++)mask.disc(TN,.53*Math.cos(j*PI/4),.627+.53*Math.sin(j*PI/4),.719,.061,.077,0,0,8,.009);
+      for(const s of pair){
+        mask.box(TN,0,.627+s*.221,.838,.855,.069,.108,.016);
+        mask.disc(TN,.722*s,.629,.004,.396,.202,0,s*H,12,.032);
+        mask.disc(A,.836*s,.629,.004,.297,.084,0,s*H,12,.016);
+        mask.disc(N,.903*s,.629,.004,.222,.09,0,s*H,12,.013);
+        mask.disc(E,.95*s,.629,.004,.157,.046,0,s*H,12,.009,1.09);
+        mask.disc(K,.697*s,.251,.379,.197,.403,0,0,10,.025);
+        mask.disc(A,.697*s,.251,.603,.163,.089,0,0,10,.015);
+        mask.disc(M,.697*s,.251,.655,.102,.058,0,0,10,.011);
+      }
+      mask.box(TN,0,.627,.841,.067,.968,.121,.014);
+      mask.commit();
+      const crown=put(head,.341);
+      top(crown,TN,0,1.257,.022,.957,.206,.816,3,2,.272,.092);
+      crown.disc(A,0,1.368,.022,.294,.11,-H,0,10);
+      crown.disc(K,0,1.47,.022,.152,.194,-H,0,10);
+      crown.disc(TN,0,1.551,.022,.338,.107,-H,0,10,.026);
+      crown.disc(A,0,1.621,.022,.113,.06,-H,0,8);
+      crown.commit();
+    }else{
       const h=put(head);
       h.box(K,0,.49,-.042,1.193,.918,1.02,.119);
       h.box(M,0,.745,-.138,1.216,.451,.93,.082);
@@ -486,7 +662,48 @@
       arm.box(steel,.11*s,-.062,.422,.644,.069,.072,.009);
       arm.commit();
       const shoulder=put(upper,s<0?.612:.804);
-      if(hero){
+      if(tusk){
+        // A layered snowplow shell. The paired tusks angle out past the frame.
+        shoulder.box(K,s*.161,.32,-.076,1.426,.68,1.433,.084);
+        for(let j=-1;j<=1;j++){
+          const z=j*.417;
+          top(shoulder,j?P:B,s*.068,.646,z,1.161,.261,.405,4,1,.283,.094);
+          shoulder.plate(P,0,0,z,mirror([[.598,.727],[.984,.388],[1.049,-.054],[.591,.025]],s),.395,.029);
+          port(shoulder,K,s,.924,.228,z,.166,.327,.347,1,.31,.101);
+        }
+        shoulder.plate(B,0,0,.67,mirror([[-.503,.612],[.674,.647],[.952,.257],[.634,.091],[-.438,.181]],s),.258,.038);
+        shoulder.studs(B,s*.003,.403,.798,3,1,'front',.305,.111);
+        shoulder.box(M,.601*s,.416,.823,.479,.462,.261,.074);
+        shoulder.disc(S,.601*s,.428,.946,.204,.094,0,0,8,.017);
+        shoulder.plate(TN,0,0,1.038,mirror([[.411,.316],[.784,.329],[1.096,.95],[.824,.884],[.447,.593]],s),.325,.026);
+        shoulder.plate(TN,0,0,1.045,mirror([[.805,.847],[1.101,.939],[1.107,1.467],[1.047,1.478]],s),.202,.022);
+        for(let j=0;j<3;j++)shoulder.box(A,(-.231+j*.207)*s,.159,.821,.098,.118,.065,.012,0,0,-s*.472);
+      }else if(rift){
+        // Compact axial jet housings leave space for the swept-back wings.
+        shoulder.disc(K,.132*s,.308,-.047,.527,1.473,0,0,10,.056);
+        shoulder.disc(P,.132*s,.308,.072,.561,.806,0,0,10,.048);
+        shoulder.disc(TN,.132*s,.308,.626,.51,.284,0,0,10,.03);
+        shoulder.disc(B,.132*s,.308,.773,.427,.092,0,0,10,.017);
+        shoulder.disc(N,.132*s,.308,.837,.354,.074,0,0,10,.017);
+        shoulder.disc(E,.132*s,.308,.891,.251,.051,0,0,10,.013,1.18);
+        shoulder.disc(TN,.132*s,.308,.923,.141,.058,0,0,8,.013);
+        top(shoulder,P,.15*s,.802,.092,.663,.138,.836,2,3,.26,.082);
+        shoulder.plate(K,0,0,-.141,mirror([[.322,.544],[.851,.522],[1.046,.132],[.552,-.122]],s),1.042,.036);
+        shoulder.plate(P,0,0,.373,mirror([[.464,.515],[.861,.485],[1.031,.173],[.567,.224]],s),.222,.025);
+        shoulder.plate(B,.881*s,0,0,[[-.425,.253],[.422,.661],[1.091,.781],[.481,.204]],.106,.012,0,H);
+      }else if(kraken){
+        // Riveted boiler bells with a three-part depth gauge on the front.
+        shoulder.disc(TN,.192*s,.321,-.028,.719,.754,-H,0,12,.052);
+        shoulder.disc(K,.192*s,.138,-.028,.757,.146,-H,0,12,.021);
+        shoulder.disc(A,.192*s,.673,-.028,.713,.118,-H,0,12,.021);
+        shoulder.disc(P,.192*s,.775,-.028,.562,.182,-H,0,12,.039);
+        top(shoulder,B,.193*s,.876,-.023,.698,.131,.683,2,2,.318,.103);
+        shoulder.disc(K,.192*s,.394,.629,.366,.181,0,0,12,.025);
+        shoulder.disc(A,.192*s,.394,.724,.308,.085,0,0,12,.018);
+        shoulder.disc(D,.192*s,.394,.778,.236,.066,0,0,12,.013);
+        for(let j=-1;j<=1;j++)shoulder.box(E,(.192+.105*j)*s,.403,.817,.054,.207-.067*j,.053,.01,0,0,0,1.21);
+        for(let j=-1;j<=1;j++)shoulder.disc(A,s*(.913-.09*Math.abs(j)),.411,.304*j,.085,.086,0,s*H,8,.011);
+      }else if(hero){
         // White wing: a rising row of wedges under short staggered white quads.
         shoulder.plate(K,0,.157,-.074,mirror([[-.471,.101],[.559,.565],[.839,.562],[.62,-.089],[-.455,-.159]],s),1.035,.031);
         for(let j=0;j<3;j++){
@@ -584,6 +801,14 @@
       cuff.box(D,.112*s,-.008,-.398,.801,.128,.174,.013);
       cuff.box(K,.041*s,-.168,.477,.749,.234,.104,.022);
       cuff.box(E,.041*s,-.157,.533,.54,.072,.038,.012,0,0,0,.97);
+      if(rift){
+        cuff.plate(TN,.57*s,0,0,[[-.481,-.462],[.026,-.48],[1.106,.764],[.324,.351]],.178,.02,0,H);
+        cuff.plate(B,.67*s,0,0,[[-.298,-.383],[.02,-.401],[1.068,.741],[.227,.043]],.066,.013,0,H);
+      }else if(kraken){
+        for(const y of [-.441,-.102])cuff.disc(TN,0,y,0,.649,.163,-H,0,12,.025);
+      }else if(tusk){
+        for(let j=0;j<3;j++)cuff.box(A,.629*s,-.181,-.309+j*.298,.086,.289,.111,.01,-.272);
+      }
       cuff.commit();
 
       const glove=put(fist);
@@ -626,6 +851,31 @@
         for(const j of pair)gauntlet.plate(TN,.547*s,-.01,j*.288,[[-.044,-.549],[.225,.846],[.349,.932],[.266,-.341]],.094,.011);
       }
       if(tank||brute)gauntlet.box(K,.142*s,-.442,.574,.875,.283,.211,.029);
+      if(kraken){
+        // Opposed hook jaws carried by the individual wrist, open at the tips.
+        gauntlet.disc(K,.605*s,-.31,0,.558,.207,0,s*H,12,.044);
+        gauntlet.disc(TN,.718*s,-.31,0,.459,.142,0,s*H,12,.022);
+        gauntlet.disc(A,.792*s,-.31,0,.341,.099,0,s*H,10,.017);
+        gauntlet.disc(M,.851*s,-.31,0,.223,.086,0,s*H,10,.017);
+        gauntlet.disc(E,.907*s,-.31,0,.118,.062,0,s*H,10,.012,1.03);
+        for(const j of pair){
+          gauntlet.plate(TN,.152*s,0,0,mirror([[.063,-.57],[.529,-.436],[.772,-.816],[.609,-1.134],[.355,-1.071]],j),.884,.045,0,H);
+          gauntlet.plate(A,.152*s,0,0,mirror([[.358,-.98],[.654,-1.039],[.492,-1.311],[.143,-1.421],[.105,-1.334]],j),.579,.036,0,H);
+          gauntlet.disc(K,.596*s,-.798,.485*j,.121,.093,0,s*H,8);
+          gauntlet.disc(S,.658*s,-.798,.485*j,.073,.044,0,s*H,8);
+        }
+      }else if(tusk){
+        gauntlet.box(K,.123*s,-.557,0,1.153,.294,1.316,.051);
+        for(let j=-1;j<=1;j++){
+          gauntlet.box(B,.128*s,-.693,j*.425,1.208,.254,.399,.042);
+          gauntlet.box(M,.124*s,-.843,j*.425,1.164,.137,.374,.025);
+          gauntlet.disc(K,.733*s,-.695,j*.425,.098,.062,0,s*H,10,.01);
+          gauntlet.disc(S,.127*s,-.915,j*.425,.129,.058,H,0,8,.012);
+        }
+      }else if(rift){
+        gauntlet.plate(TN,.681*s,0,0,[[-.555,.371],[.442,.346],[.623,.023],[-.192,-.706],[-.554,-.429]],.133,.021,0,H);
+        for(let j=0;j<3;j++)gauntlet.box(j===1?E:B,.766*s,-.054,.219-j*.226,.068,.476,.118,.009,.48,0,0,j===1?1.24:0);
+      }
       gauntlet.commit();
     }
     for(const s of pair){
@@ -671,6 +921,15 @@
       for(const j of pair){
         greave.plate(P,0,.052,.606,mirror([[.009,.277],[.416,.277],[.344,-.112],[.009,-.26]],j),.144,.021);
         greave.studs(P,j*.193,.166,.674,1,1,'front',.31,.097);
+      }
+      if(tusk){
+        for(const j of pair)greave.box(B,j*.235,-.103,.743,.44,.286,.121,.018,0,0,j*.113);
+      }else if(kraken){
+        for(const [r,c,z] of [[.318,TN,.696],[.236,A,.78],[.156,D,.831],[.087,E,.89]])
+          greave.disc(c,0,.082,z,r,.113,0,0,10,.012,c===E?1.18:0);
+      }else if(rift){
+        greave.plate(TN,0,0,.728,[[-.41,.297],[.41,.297],[0,-.377]],.139,.023);
+        greave.plate(E,0,0,.811,[[-.21,.191],[.21,.191],[0,-.177]],.057,.013,0,0,0,1.09);
       }
       greave.commit();
       const shin=put(lower,s<0?.952:.763);
@@ -905,6 +1164,6 @@
     }
     // Older view code may still refer to the retired optional accessory rig.
     const faces=[], pupils=[], hatRotor=group(head,0,0,0);
-    return {root,body,head,arms,legs,parts,pieces,batches,splitFrame,packArmor,looseMaterial:plastic,colors:[P,D,B,TN,A,K,S],material,faces,pupils,hatRotor};
+    return {root,body,head,arms,legs,hinges,parts,pieces,batches,splitFrame,packArmor,looseMaterial:plastic,colors:[P,D,B,TN,A,K,S],material,faces,pupils,hatRotor};
   };
 })(THREE);

@@ -1,24 +1,72 @@
 (()=>{
 'use strict';
 const by=id=>document.getElementById(id),icon=id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
-const roster=[
- ['Volt','#5aecff','#0753eb','Arc Flash'],['Inferno','#ffab41','#cc1b21','Meteor Fist'],
- ['Vex','#68ffdb','#7022b5','Vortex'],['Titan','#d9ff43','#dc7800','Quake']
-];
+const roster=window.BrickRoster;
 const arenas=['Skybreak','Magma Jacks','Gravity Wheel','Floodgates','Avalanche Express'];
 const fieldColors=[['#41deff','#0e2553','#fa3593'],['#ffbf23','#391716','#ff822a'],['#51ffe2','#102954','#56a2ff'],['#76ffdb','#062e2d','#efbf55'],['#9beeff','#162b51','#ff5754']];
 const tactics=['Smash the central span to drop both fighters. Watch for the bridge to rise again.','Hammer a piston down to drive the opposite lift up.','Strike one side of the ring to tip it and take the high ground.','Slam a terrace to drain its gate. The water pressure builds back up between hits.','Knock cargo off a train car to lower its roof for the rest of the fight.'];
 let armor=Battle.maxArmor;
-const modeNames=['1P vs CPU','1P vs 2P'],ranks=['Rookie','Pro','Rival'];
+const modeNames=['1P Arcade','1P vs CPU','1P vs 2P'],ranks=['Rookie','Pro','Rival'];
 const hand='ontouchstart' in window||matchMedia('(pointer:coarse)').matches;
 const consoleMode=/Xbox/i.test(navigator.userAgent);
-const cfg={ids:[1,0],stage:1,angle:0,mode:0,rank:1,res:consoleMode||hand?0:1,mute:false,steady:false,layout:0};
+const cfg={ids:[1,0],stage:1,angle:0,mode:0,single:0,rank:0,res:consoleMode||hand?0:1,mute:false,steady:false,layout:0};
 try{let prev=JSON.parse(localStorage.getItem('blitz-3'));if(prev)Object.assign(cfg,prev)}catch(e){}
+// The old game started on Pro. Switch that default once, then honor
+// the player's saved choice on every subsequent visit.
+if(!cfg.arcadeDebut){
+  if(cfg.rank===1)cfg.rank=0;
+  cfg.arcadeDebut=true;
+}
+if(!Number.isInteger(cfg.rank)||!ranks[cfg.rank])cfg.rank=0;
+cfg.mode=Number(cfg.mode===1||cfg.mode===true);
+cfg.single=Number(cfg.single===1);
 if(cfg.rumble===undefined)cfg.rumble=!cfg.steady;
-const save=()=>{try{localStorage.setItem('blitz-3',JSON.stringify(cfg))}catch(e){}};
+const save=(patch={})=>{try{localStorage.setItem('blitz-3',JSON.stringify({...cfg,...patch}))}catch(e){}};
 const view=new Stage();
 if(!cfg.magmaDebut){cfg.ids=[1,0];cfg.stage=1;cfg.magmaDebut=true;save()}
+if(!Array.isArray(cfg.ids)||cfg.ids.length!==2||cfg.ids.some(k=>!Number.isInteger(k)||!roster[k])||cfg.ids[0]===cfg.ids[1])cfg.ids=[1,0];
 if(!arenas[cfg.stage])cfg.stage=1;
+// Each pilot keeps their own list of victories, also when changing
+// modes. Sanitize old or partial saves before using them for matchmaking.
+const totalRivals=roster.length-1;
+const arcade=()=>!cfg.mode&&!cfg.single;
+const format=()=>cfg.mode?2:cfg.single;
+cfg.runs=roster.map((_,i)=>{
+  const list=cfg.runs?.[i];
+  if(!Array.isArray(list))return [];
+  const clean=[...new Set(list.filter(j=>Number.isInteger(j)&&roster[j]&&j!==i))];
+  return clean.length<totalRivals?clean:[]
+});
+cfg.titles=roster.map((_,i)=>cfg.titles?.[i]===true);
+const cleared=()=>cfg.runs[cfg.ids[0]];
+const eligibleRival=k=>k!==cfg.ids[0]&&!cleared().includes(k);
+function rivalAfter(k,step=1){
+  for(let j=0;j<roster.length;j++){
+    k=(k+step+roster.length)%roster.length;
+    if(eligibleRival(k))return k
+  }
+  return (cfg.ids[0]+1)%roster.length
+}
+let runResult=null;
+function recordWin(){
+  if(!arcade()||runResult||fight.winner!==0)return;
+  const [hero,rival]=fight.bots.map(b=>b.id);
+  const list=cfg.runs[hero];
+  if(!list.includes(rival))list.push(rival);
+  const complete=list.length===totalRivals;
+  runResult={complete,beaten:list.slice(),next:complete?null:rivalAfter(rival)};
+  if(complete){cfg.titles[hero]=true;cfg.runs[hero]=[]}
+  // The arena on screen still belongs to this KO. Advance only in the save
+  // and at the next start, so the finisher and score stay on the correct deck.
+  save(complete?{}:{ids:[hero,runResult.next],stage:(cfg.stage+1)%arenas.length})
+}
+function nextRival(){
+  if(runResult&&!runResult.complete){
+    cfg.ids[1]=runResult.next;
+    cfg.stage=(cfg.stage+1)%arenas.length;
+  }
+  runResult=null;
+}
 view.angle=cfg.angle;
 if(!view.r&&!localStorageSafe())cfg.res=0;
 function localStorageSafe(){try{return !!localStorage.getItem("blitz-3")}catch(e){return false}}
@@ -103,6 +151,7 @@ function showArmor(){
   by('armor').classList.toggle('damaged',armor!==Battle.maxArmor)
 }
 function lobby(){
+  nextRival();
   window.stopRumble?.();
   armor=Battle.maxArmor;view.snapCamera=true;showArmor();
   resetKeys();close();state='lobby';elapsed=0;view.clear();
@@ -112,12 +161,17 @@ function lobby(){
 function sync(){
   const root=by('game');
   ['--field','--deepfield','--trim'].forEach((key,j)=>root.style.setProperty(key,fieldColors[cfg.stage][j]));
-  by('modeName').textContent=modeNames[cfg.mode];
+  if(arcade()&&!eligibleRival(cfg.ids[1]))cfg.ids[1]=rivalAfter(cfg.ids[1]);
+  by('modeName').textContent=modeNames[format()];
   by('stageName').lastElementChild.textContent=arenas[cfg.stage];
   cfg.ids.forEach((k,i)=>{
     let p=by('p'+(1+i)),bar=by('bar'+i),name=roster[k][0],tag=i?(cfg.mode?'P2':'CPU'):'P1';
     paint(p,k);paint(bar,k);paint(by('finish'+i),k);
-    p.querySelector('.name').textContent=name;p.querySelector('small').textContent=tag;
+    const label=p.querySelector('.name');
+    label.textContent=name;
+    label.setAttribute('aria-label',tag+' '+name+'. Choose fighter');
+    label.setAttribute('aria-haspopup','dialog');
+    p.querySelector('small').textContent=arcade()&&i?'Rival '+(cleared().length+1)+'/'+totalRivals:tag+'  ·  '+(k+1)+'/'+roster.length;
     bar.querySelector('small').textContent=tag;bar.querySelector('.bot').textContent=name.toUpperCase()
   });
   view.clear();view.setBots(cfg.ids);view.setArena(cfg.stage);
@@ -127,20 +181,28 @@ function sync(){
 function cycle(i,step){
   if(i===2)cfg.stage=(cfg.stage+step+arenas.length)%arenas.length;
   else{
-    let n=(cfg.ids[i]+step+4)%4;
-    if(cfg.ids[1-i]===n)cfg.ids[1-i]=cfg.ids[i];
-    cfg.ids[i]=n
+    const k=i===1&&arcade()?rivalAfter(cfg.ids[i],step):(cfg.ids[i]+step+roster.length)%roster.length;
+    choose(i,k);return
   }
   fx.play('select');sync();save()
 }
+function choose(side,id){
+  if(!roster[id]||side===1&&arcade()&&!eligibleRival(id))return;
+  if(cfg.ids[1-side]===id)cfg.ids[1-side]=cfg.ids[side];
+  cfg.ids[side]=id;
+  fx.play('select');sync();save()
+}
 function start(){
+  if(state==='result'&&runResult){
+    nextRival();sync();save()
+  }else if(state==='lobby'||state==='tour')save();
   window.stopRumble?.();
   // Only carry a full-sized lobby pose into the match, even while a preview is resizing.
   const entry=state==='lobby'&&!cfg.steady&&armor===Battle.maxArmor&&fight.bots.every(b=>b.size>=Battle.sizeAt(Battle.maxArmor)-.001);
   close();resetKeys();fx.unlock();fx.play('start');
   state='intro';view.snapCamera=true;elapsed=0;acc=0;view.clear();if(entry)view.startArrival();hudMemo=['',''];cool=-1;
   by('lobby').hidden=true;by('match').hidden=false;by('game').classList.add('live');
-  by('callout').className='';by('callout').textContent='READY';by('score').hidden=true;by('pauseButton').hidden=false;by('controls').hidden=false;
+  by('callout').className='';by('callout').textContent=arcade()?'FIGHT '+(cleared().length+1)+'/'+totalRivals:'READY';by('score').hidden=true;by('pauseButton').hidden=false;by('controls').hidden=false;
   fight=new Battle(cfg.rank,event,cfg.mode,cfg.ids,cfg.stage);
   buildControls();hud();setFocus(null)
 }
@@ -178,6 +240,7 @@ function event(kind,b,info={}){
     view.announce(roster[b.id][3].toUpperCase()+'!',roster[b.id][1],.91);fx.play('ready',pan)
   }else if(kind==='block'){view.block(b,info.parry);fx.play('block',pan)}
   else if(kind==='ko'){
+    recordWin();
     state='ko';elapsed=0;by('controls').hidden=true;by('finishers').hidden=true;by('pauseButton').hidden=true;by('callout').className='knockout';by('callout').textContent='';fx.play('ko',pan);resetKeys()
   }else fx.play(kind,pan,.63+.43*b.size)
 }
@@ -221,7 +284,43 @@ function finish(){
   by('score').hidden=false;
   by('winner').textContent=cfg.mode?'P'+(w.side+1)+' WINS!':won?'VICTORY!':'DEFEAT';
   by('result').textContent=roster[w.id][0]+' wins with '+w.hp+' brick'+(w.hp===1?'':'s')+' left';
+  const again=by('rematch').querySelector('span'),track=by('runTrack');
+  again.textContent='Rematch';track.hidden=!arcade();
+  if(arcade()){
+    recordWin();
+    const hero=fight.bots[0].id,opp=fight.bots[1].id;
+    const done=runResult?.beaten||cleared();
+    const next=won?runResult.next:opp;
+    const order=done.slice();
+    if(next!=null){
+      for(let j=0;j<roster.length;j++){
+        const k=(next+j)%roster.length;
+        if(k!==hero&&!done.includes(k))order.push(k)
+      }
+    }
+    track.innerHTML=order.map(k=>portrait(k,done.includes(k)?'cleared':k===next?'upnext':'')).join('');
+    if(runResult?.complete){
+      by('winner').textContent='CHAMPION!';
+      by('result').textContent=roster[hero][0]+' beat all '+totalRivals+' rivals!';
+      again.textContent='New run'
+    }else{
+      by('result').textContent=done.length+'/'+totalRivals+' wins  ·  '+(won?'Next up, ':'Retry ')+roster[next][0];
+      again.textContent=won?'Next fight':'Retry'
+    }
+  }
   fx.play(won?'win':'lose');focusDefault()
+}
+function portrait(k,state=''){
+  return '<span class="portrait '+state+'" style="--col:'+roster[k][1]+';--base:'+roster[k][2]+';--slot:'+(100*k/totalRivals)+'%" role="img" aria-label="'+roster[k][0]+(state==='cleared'?' defeated':state==='upnext'?' next':'')+'"></span>'
+}
+function picker(side){
+  const versus=side&&arcade();
+  return '<div class="pickgrid">'+roster.map(([name,col,base,move],k)=>{
+    const current=cfg.ids[side]===k,locked=versus&&!eligibleRival(k);
+    const hint=locked?(k===cfg.ids[0]?'Your bot':'Defeated'):move;
+    const badge=!side&&arcade()?(cfg.runs[k].length?cfg.runs[k].length+'/'+totalRivals:cfg.titles[k]?'Champ':''):'';
+    return '<button type="button" class="robotcard'+(current?' on':'')+'" data-action="bot'+side+'-'+k+'" style="--col:'+col+';--base:'+base+'" aria-pressed="'+current+'"'+(locked?' disabled':'')+'>'+portrait(k)+'<b>'+name+'</b><small>'+hint+'</small>'+(badge?'<i>'+badge+'</i>':'')+'</button>'
+  }).join('')+'</div>'+(arcade()?'<p>'+(side?'Choose any rival you haven’t beaten yet.':'Beat the other six bots to win the title. Each bot keeps its own progress on this device.')+'</p>':'')
 }
 function button(action,text,on=false){return '<button class="pill '+(on?'on':'')+'" data-action="'+action+'">'+text+'</button>'}
 function row(key,choices){return '<div class="row">'+choices.map((x,i)=>button(key+'-'+i,x,cfg[key]===i)).join('')+'</div>'}
@@ -244,10 +343,18 @@ function open(kind){
   }
   if(kind==='settings'&&state==='lobby')body+='<div class="row">'+button('arcade','Back to Arcade')+'</div>';
   if(kind==='mode'){
-    title='Fight mode';body=row('mode',modeNames);
-    if(!cfg.mode)body+='<h3>CPU difficulty</h3>'+row('rank',ranks)+'<p>'+['Practice your combos against a slower rival.','Fast fights with chances to counter.','Expect grabs, counters and perfectly timed blocks.'][cfg.rank]+'</p>';
+    title='Fight mode';
+    body='<div class="row">'+modeNames.map((name,i)=>button('format-'+i,name,format()===i)).join('')+'</div>';
+    if(arcade())body+='<p>Pick a bot and take on all six rivals. Wins carry over when you retry a fight.</p><div class="row">'+button('picker0','Pick your bot')+button('picker1','Pick rival')+'</div>';
+    else if(!cfg.mode)body+='<p>Play a single fight. Tap either name to pick a bot.</p>';
+    if(!cfg.mode)body+='<h3>CPU difficulty</h3>'+row('rank',ranks)+'<p>'+['A slower start and lighter CPU hits give you time to counter.','Fast fights with chances to counter.','Expect grabs, counters and perfectly timed blocks.'][cfg.rank]+'</p>';
     else body+='<p>Two players on one screen. Share a keyboard or touch controls, or use two controllers. With one controller, use player two’s keyboard keys for the other fighter.</p>';
     body+='<div class="row">'+button('close','Done',true)+'</div>'
+  }
+  if(kind==='picker0'||kind==='picker1'){
+    const side=Number(kind==='picker1');
+    title=side?(cfg.mode?'Player 2':'Pick a rival'):(cfg.mode?'Player 1':'Pick your bot');
+    body=picker(side)
   }
   if(kind==='help'){
     title='How to play';
@@ -267,7 +374,7 @@ function open(kind){
   }
   if(kind==='moves'){
     title='Special moves';
-    body='<p>Get close and push the <em>right stick down</em> to throw, or press Grab. The left stick picks the throw.</p><table class="pairs"><tr><th>Left stick</th><th>Throw</th></tr><tr><td>Centered</td><td>Hyper Powerbomb</td></tr><tr><td>Toward rival</td><td>Cyclone Slam</td></tr><tr><td>Away from rival</td><td>Ultra Piledriver</td></tr></table><p>Jump to escape a grab.</p><p>Move forward and flick the right stick up for an uppercut. Push both up for a Sky Slam. Guard just before contact to parry.</p><h3>Blitz supers</h3><p>Deal or take damage to fill the gold meter. At 100%, push <em>both sticks down</em> or hit <em>Blitz</em> to unleash your robot’s super.</p><table>'+roster.map((r,i)=>'<tr><td>'+r[0]+'</td><td>'+r[3]+'</td><td>'+['Stun','Launch','Spin','Bounce'][i]+'</td></tr>').join('')+'</table><div class="row" style="margin-top:16px">'+button('help','Controls')+button('close','Done',true)+'</div>'
+    body='<p>Get close and push the <em>right stick down</em> to throw, or press Grab. The left stick picks the throw.</p><table class="pairs"><tr><th>Left stick</th><th>Throw</th></tr><tr><td>Centered</td><td>Hyper Powerbomb</td></tr><tr><td>Toward rival</td><td>Cyclone Slam</td></tr><tr><td>Away from rival</td><td>Ultra Piledriver</td></tr></table><p>Jump to escape a grab.</p><p>Move forward and flick the right stick up for an uppercut. Push both up for a Sky Slam. Guard just before contact to parry.</p><h3>Blitz supers</h3><p>Deal or take damage to fill the gold meter. At 100%, push <em>both sticks down</em> or hit <em>Blitz</em> to unleash your robot’s super.</p><table>'+roster.map(r=>'<tr><td>'+r[0]+'</td><td>'+r[3]+'</td><td>'+r[4]+'</td></tr>').join('')+'</table><div class="row" style="margin-top:16px">'+button('help','Controls')+button('close','Done',true)+'</div>'
   }
   by('sheet').innerHTML='<button id="close" aria-label="Close" data-action="close">'+icon('cross')+'</button><h2 id="heading">'+title+'</h2>'+body;
   by('sheet').scrollTop=0;focusDefault()
@@ -279,7 +386,13 @@ function closePanel(){if(paused()&&dialog!=='pause')open('pause');else close()}
 function doAction(a,btn){
  if(a==='arcade'){location.assign('../arcade/inside.html#g-brick-bot-beef');return}
  const [key,val]=a.split('-');
- if(key==='angle'){
+ if(key==='format'){
+   cfg.mode=Number(val==='2');
+   if(!cfg.mode)cfg.single=Number(val);
+   sync();save();open('mode')
+ }else if(key==='bot0'||key==='bot1'){
+   choose(key==='bot1'?1:0,Number(val));close();return
+ }else if(key==='angle'){
    view.angle=cfg.angle=Number(val);view.snapCamera=view.needsFrame=true;save();open(dialog)
  }else if(key==='layout'){
    cfg.layout=Number(val);save();if(paused())buildControls();open(dialog)
@@ -351,7 +464,11 @@ document.addEventListener('click',e=>{
    if(b.id==='tourPrev'||b.id==='tourNext')tourLevel(b.id==='tourNext'?1:-1);
    return
  }
- if(b.dataset.cycle!=null){cycle(+b.dataset.cycle,+b.dataset.step);return}
+ if(b.dataset.cycle!=null){
+   if(b.classList.contains('name'))open('picker'+b.dataset.cycle);
+   else cycle(+b.dataset.cycle,+b.dataset.step);
+   return
+ }
  if(b.id==='build'){openBuild();return}
  if(b.id==='armor'){armorTest();return}
  if(b.id==='fight'||b.id==='rematch'){start();return}

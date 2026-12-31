@@ -3,7 +3,7 @@
 'use strict';
 const {PI,sin,cos,abs,max,min,exp}=Math, V=T.Vector3, Q=T.Quaternion,TAU=PI*2;
 const clamp=x=>min(1,max(0,x)),ease=x=>clamp(x)**2*(3-2*clamp(x));
-const colors=['#32ddff','#ff912f','#52f9d9','#dcff69'];
+const colors=window.BrickRoster.map(r=>r[5]);
 const view=Stage.prototype;
 view.exitAssembly=function(){
  if(!this.bench)return;

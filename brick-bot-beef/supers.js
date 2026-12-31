@@ -1,9 +1,10 @@
-// Screen-space finishers. Coordinates are normalized to fighter world units.
+// Screen-space super moves. Coordinates are normalized to fighter world units.
 (()=>{
 const PI=Math.PI, TAU=PI*2, {sin,cos}=Math;
 const sat=t=>Math.max(0,Math.min(1,t)), ease=t=>1-(1-sat(t))**3;
 const noise=i=>{let n=Math.sin(i*573.76+19.8)*39145;return n-Math.floor(n)};
-const tones=[['#077aff','#39e8ff'],['#ff3205','#ffcf23'],['#e52aff','#58ffcc'],['#ff8c00','#ffef44']];
+const tones=[['#077aff','#39e8ff'],['#ff3205','#ffcf23'],['#e52aff','#58ffcc'],['#ff8c00','#ffef44'],
+  ['#70c600','#e2ff6c'],['#ec0077','#ff65df'],['#008b9d','#59ffe5']];
 window.superFX=function(c,index,t,x,y,targetX,targetY,s,dir,width,height,time,groundY){
  if(!(t>0&&t<1&&s>0)||!tones[index])return;
  const [deep,light]=tones[index],X=(targetX-x)*dir/s,Y=(targetY-y)/s;
@@ -105,7 +106,7 @@ window.superFX=function(c,index,t,x,y,targetX,targetY,s,dir,width,height,time,gr
      const f=(noise(i+12)+t*.97)%1,a=i*2+t*14,r=.9+f*1.31;
      spike(hx+cos(a)*r,hy+1.48-f*3.71+sin(a)*.43,-1.55-sin(a)*.92,0,.34,.05,i%2?light:'#f4b7ff',sin(f*PI))
    }
- }else{
+ }else if(index===3){
    // Quake
    const q=rise*(1-.55*hit);
    glow(cx,B,1.73,deep,q);
@@ -137,6 +138,88 @@ window.superFX=function(c,index,t,x,y,targetX,targetY,s,dir,width,height,time,gr
         c.beginPath();c.moveTo(-.47,.56);c.lineTo(-.47,1.18);stroke('#fff899',.27);
         c.restore()
      }
+   }
+ }else if(index===4){
+   // Stampede — skid sparks and two ivory horns cutting a lime slipstream.
+   const drive=1-ease(hit*.92),tip=hit?X:Math.min(cx,2.3),py=cy+.44*(1-travel);
+   glow(tip,py,1.85,deep,.74*drive);
+   for(let i=0;i<18;i++){
+     const f=(noise(i+4)+t*2.9)%1,skid=i<8;
+     const z=skid?B-.08-f*f*noise(i)*1.52:(noise(i)-.5)*3.2;
+     spike(.7-3.5*f,z,PI+(skid?.42*f:0),0,(1+1.6*noise(i+40))*drive,
+       skid?.052:.095,i%3?light:'#fff',sin(PI*f)*drive)
+   }
+   for(const k of [-1,1]){
+     c.save();c.translate(tip,py);c.scale(1,k);
+     const g=c.createLinearGradient(-4,0,.34,0);
+     g.addColorStop(0,'#73f40800');g.addColorStop(.69,deep);g.addColorStop(1,light);
+     c.beginPath();c.moveTo(-4.6,.65);c.bezierCurveTo(-2,1.52,-.19,1.61,.38,.02);
+     c.quadraticCurveTo(-.56,.84,-4.6,.23);c.closePath();fill(g,.89*drive);
+     c.beginPath();c.moveTo(-1.36,1.02);c.quadraticCurveTo(-.09,.91,.45,-.1);
+     c.quadraticCurveTo(-.29,.55,-1.54,.64);c.closePath();fill('#fffdec',drive);
+     c.restore()
+   }
+   if(hit>0)for(let i=0;i<3;i++){
+     const p=sat(hit*1.75-i*.13),r=.53+p*2.03;
+     if(p>0)ring(X-.3-i*.72,Y,r*.33,r,i===0?'#ffffff':light,.13*(1-p),1-p,-2.3,4.6,.16)
+   }
+ }else if(index===5){
+   // Split Sky — twin jet trails tear open a rising, violet-edged slit.
+   const lift=ease(hit*2.4),u=travel*.51+lift*.49;
+   const blade=rise*(1-.86*hit),angle=-.68+.29*u;
+   glow(cx,cy,1.93,deep,.58*blade);
+   c.save();c.translate(cx,cy);c.rotate(angle);
+   for(let j=0;j<2;j++){
+     c.save();c.translate(.34-j*.7,.22+j*.11);c.scale(1-j*.2,1-j*.14);
+     const head=.40-2.25*u,tail=head+.92+u*.95,w=blade*(j?.66:1);
+     // Sweep from the lower edge of the wing up past the victim.
+     c.beginPath();c.arc(-2.65,0,2.72,head,tail);
+     for(let i=1;i<=14;i++){
+       const angle=tail-(tail-head)*i/14,r=2.72-.43*w*sin(i*PI/14);
+       c.lineTo(-2.65+r*cos(angle),r*sin(angle))
+     }
+     c.closePath();fill('#280732',.94*blade);stroke(deep,.15*w,.82*blade);
+     ring(-2.65,0,2.72,2.72,j?light:'#fff4ff',.084*w,blade,head,tail-head);
+     glow(-2.65+2.72*cos(head),2.72*sin(head),.39,light,blade)
+     c.restore()
+   }
+   c.restore();
+   for(let i=0;i<13;i++){
+     const f=(noise(i+14)+t*1.58)%1,rx=cx+(noise(i)-.5)*3.25,ry=cy+2.7-f*5.4;
+     const v=sin(f*PI)*blade;
+     spike(rx,ry,angle-PI*.5,0,.65+noise(i+46),.041,i%2?light:'#ffcaff',v);
+     if(i%3===0)spike(rx,ry,angle,-.23,.46,.036,'#fff',v)
+   }
+ }else if(index===6){
+   // Undertow — a pair of hooked currents wind around the target and reel in.
+   const reel=1-ease((hit-.39)*1.67);
+   for(const k of [-1,1]){
+     c.beginPath();
+     for(let i=0;i<=24;i++){
+       const u=i/24,f=sin(PI*u),h=sin(t*21+u*TAU);
+       const px=origin+(cx-origin)*u,py=cy*u+k*(.25+.56*f+.24*h*rise+.24*u);
+       if(i)c.lineTo(px,py);else c.moveTo(px,py)
+     }
+     c.bezierCurveTo(cx+1.3,cy+k*.8,cx+1.23,cy-k*.58,cx+.36,cy-k*.4);
+     stroke('#002e46',.45*reel,.7*reel);stroke(deep,.34*reel,.96*reel);
+     stroke(light,.14*reel,.85*reel);stroke('#dcffff',.044*reel,reel);
+     for(let j=0;j<6;j++){
+       const u=(j/6+1-t)%1,px=origin+(cx-origin)*u;
+       const py=cy*u+k*(.25+.56*sin(PI*u)+.24*sin(t*21+u*TAU)*rise+.24*u);
+       const r=(.065+.058*sin(PI*u))*reel;
+       orb(px,py,r,'#164457',reel);ring(px,py,r,r,'#ffcd71',.035,reel)
+     }
+   }
+   glow(cx,cy,1.43,light,.5*reel);
+   for(let i=0;i<16;i++){
+     const f=(noise(i)+t*1.32)%1,h=(noise(i+37)-.5)*3.17;
+     const px=cx+(noise(i+16)-.5)*3.3-f*.52,py=cy+h-1.76*f;
+     const r=.036+.123*noise(i+48);
+     ring(px,py,r,r,light,.027,1-f);orb(px-r*.27,py-r*.35,r*.31,'#fff',1-f)
+   }
+   if(hit>0)for(let i=0;i<3;i++){
+     const f=(hit*1.57+i/3)%1,r=.3+(1-f)*1.93;
+     ring(X,Y+1.61-2.34*f,r,r*.27,light,.08,1-f,t*12+i*2.1,4.6,-.16)
    }
  }
  // Common hit language: razor shards, expanding corona and a white-hot core.

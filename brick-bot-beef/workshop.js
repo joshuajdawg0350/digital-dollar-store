@@ -1,10 +1,7 @@
 /* Brick-by-brick inspection. The view reads this state after each animation step. */
 (function(host){
 'use strict';
-const robots=[
- ['Volt','#62ebff','#0c4ddd'],['Inferno','#ffb14b','#c82319'],
- ['Vex','#6cffcf','#772edd'],['Titan','#e3ff54','#d28b00']
-];
+const robots=window.BrickRoster;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const glyphs={
  back:'<path d="M20 12H4m7-7-7 7 7 7"/>',
@@ -71,7 +68,7 @@ function present(w){
   previous=marker;
   const [title,accent,tone]=robots[w.id];
   el.style.setProperty('--ws-accent',accent);el.style.setProperty('--ws-tone',tone);
-  name.textContent=title;index.textContent=String(w.id+1).padStart(2,'0')+' / 04';
+  name.textContent=title;index.textContent=String(w.id+1).padStart(2,'0')+' / '+String(robots.length).padStart(2,'0');
   const icon=w.playing?'pause':w.count===w.total?'replay':'play';
   const text=icon==='pause'?'Pause build':icon==='replay'?'Replay build':'Play build';
   toggle.setAttribute('aria-label',text);toggle.title=text+' (Space)';toggle.innerHTML=svg(icon);
@@ -108,7 +105,7 @@ const model=host.workshop={
  active:false,id:0,total:Battle.maxArmor,count:0,speed:1,playing:false,yaw:.36,zoom:1,panX:0,panY:0,explode:false,
  open(id,onClose){
    if(!this.active)returnTo=document.activeElement;
-   this.active=true;callback=onClose;this.id=clamp(id|0,0,3);this.speed=1;this.explode=false;
+   this.active=true;callback=onClose;this.id=clamp(id|0,0,robots.length-1);this.speed=1;this.explode=false;
    el.hidden=false;this.reset();this.replay();el.focus({preventScroll:true})
  },
  close(){
@@ -139,7 +136,7 @@ const model=host.workshop={
  toggle(){if(this.count===this.total)this.replay();else{this.playing=!this.playing;present(this)}},
  replay(){fraction=0;this.count=0;this.playing=true;present(this)},
  cycle(dir){
-   this.id=(this.id+dir+4)%4;this.reset();this.replay()
+   this.id=(this.id+dir+robots.length)%robots.length;this.reset();this.replay()
  },
  toggleExplode(){this.explode=!this.explode;present(this)},
  nextSpeed(){this.speed=speeds[(speeds.indexOf(this.speed)+1)%speeds.length];present(this)},

@@ -278,3 +278,34 @@ h1{width:min(95vw,73vh);top:max(10%,calc(var(--safe) + var(--control) + 10px))}
  #stageName{padding:0 .12em;gap:.3em}
 }
 @media(max-height:520px) and (orientation:landscape){#tourOpen{bottom:max(.3vh,env(safe-area-inset-bottom));height:9.3vh;min-width:34px}#tourOpen span{display:none}}
+
+/* Full roster and solo progress use the same portraits as the model picker. */
+.pick .name:after{content:'';width:.32em;height:.32em;border-right:.095em solid var(--bright);border-bottom:.095em solid var(--bright);transform:translateY(-.09em) rotate(45deg);margin-left:-.28em}
+.pickgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(7px,1.5vw,12px)}
+.robotcard{display:flex;flex-direction:column;gap:0;min-width:0;color:#fff;background:linear-gradient(175deg,var(--base),#06132d 73%);border:1px solid #96b8f761;border-radius:10px;overflow:hidden;box-shadow:0 3px #00081e;padding:0 0 .55em}
+.robotcard.on{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold),0 2px 10px #0009}
+.robotcard b{font:var(--type);font-size:clamp(13px,3.8vw,21px);margin-top:.36em}
+.robotcard small{font-size:clamp(9px,2.05vw,11px);line-height:1.2;margin-top:.24em;color:var(--col);text-transform:none}
+.robotcard i{position:absolute;top:.35em;left:.35em;border-radius:4px;background:#031431ec;color:#ffdf23;font:700 11px Tomorrow,sans-serif;padding:.25em .5em}
+.robotcard:disabled{opacity:.52}
+.portrait{display:block;position:relative;width:100%;aspect-ratio:1;background: url('roster.webp?v=19') var(--slot) center / 700% 100% no-repeat,radial-gradient(ellipse at 45% 96%,var(--col),var(--base) 48%,#031336);border-bottom:2px solid var(--col)}
+#runTrack{position:absolute;display:flex;left:50%;bottom:18%;transform:translateX(-50%);justify-content:center;align-items:center;gap:clamp(4px,.6vw,12px);background:#020819cf;padding:clamp(5px,.7vw,11px);border-radius:10px;box-shadow:0 2px 10px #0006}
+#runTrack .portrait{width:min(10vh,11.7vw,96px);border-radius:5px;box-shadow:0 0 0 1px #a3d1ff50}
+#runTrack .cleared:after{content:'✓';position:absolute;inset:0;background:#001735bf;display:grid;place-items:center;color:#a1ff68;font:900 min(6vh,7vw,60px)/1 system-ui;text-shadow:1px 2px 4px #040918}
+#runTrack .upnext{box-shadow:0 0 0 2px var(--gold),0 0 16px #ffb80071}
+@media(max-aspect-ratio:1/1){#runTrack{bottom:25%}}
+@media(max-height:560px) and (orientation:landscape){
+ #runTrack{bottom:20%}
+ .robotcard .portrait{width:min(100%,21vh);border-radius:6px}
+ .robotcard b{font-size:16px}
+ .robotcard{padding:0 0 .3em}
+}
+@media(max-width:365px){.pickgrid{grid-template-columns:repeat(3,minmax(0,1fr))}.endbuttons button{padding:0 .7em;font-size:13px}}
+
+/* Fit even the widest name between the borders on small touch cards. */
+.robotcard{container-type:inline-size}
+.robotcard b{font-size:clamp(11px,3vw,17px);letter-spacing:-.035em}
+@supports (width:1cqw){
+ .robotcard b{font-size:min(15.6cqw,18px)}
+ .robotcard small{font-size:clamp(9px,11.8cqw,13px)}
+}

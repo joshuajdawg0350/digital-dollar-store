@@ -29,6 +29,8 @@ const moves={
  smash:{wind:.267,total:.61,dmg:12,push:11.8,stun:.31,reach:2.95},
  burst:{wind:.257,total:.78,dmg:22,push:21,stun:.42,reach:3.34}
 };
+// Excess distance beyond shoulder contact. Re-evaluate as armor falls away.
+const clearance=(a,b)=>Math.max(0,Math.abs(a.x-b.x)-1.41*(a.size+b.size)-.18);
 function fighter(side){
  return {side,dir:side?-1:1,x:side?3.3:-3.3,y:0,ground:0,grounded:true,deckSpeed:0,vy:0,kick:0,v:0,walk:0,pace:0,
    hp:maxArmor,carry:0,size:sizeAt(maxArmor),energy:0,combo:0,chain:0,hits:0,move:null,arm:0,guard:0,blocking:false,
@@ -70,7 +72,8 @@ class Battle{
    this.stage=stage;
    this.terrain=host.createTerrain?.(stage)||{tick(){},height(){return 0},smash(){return false}};
    for(const bot of this.bots)bot.y=bot.ground=this.terrain.height(bot.x);
-   this.wait=.2;this.intent={};this.time=0;this.freeze=0;this.over=false;this.finisher=false;
+   // Let a solo player move before the first attack. Keep Rival immediate.
+   this.wait=local?.2:[.64,.41,.2][difficulty];this.intent={};this.time=0;this.freeze=0;this.over=false;this.finisher=false;
  }
  // Keep each foot attached to the same moving tile during contraction.
  // A jump keeps its height above the deck and a throw holds its landing plane.
@@ -164,22 +167,22 @@ class Battle{
  }
  ai(){
    let [b,a]=this.bots,L=this.level,d=a.x-b.x;
-   this.wait=[.26,.19,.125][L]+rnd()*[.3,.21,.15][L];
+   this.wait=[.26,.228,.125][L]+rnd()*[.3,.253,.15][L];
    const r=this.reach(a,b,'jab'),threat=b.move&&!b.move.done;
    if(L===2&&b.move?.type==='jab'&&b.move.done&&b.combo&&d<r+1.2&&b.move.total-b.move.t<.14&&rnd()<.6){
      this.wait=b.move.total-b.move.t+.11;return {guard:true};
    }
-   if(threat&&d<r+1.45&&rnd()<[.05,.26,.51][L]) return {guard:true};
+   if(threat&&d<r+1.45&&rnd()<[.05,.18,.51][L]) return {guard:true};
    if(a.energy>=100&&d<r+3.9&&rnd()>.15)return {burst:true};
    if(d>r+.68) return {axis:-1,jump:d>r+2&&rnd()<.08,smash:d<r+1.6&&rnd()<.18};
    if(a.ground>b.ground+b.size*3.8+.1&&a.y>b.y+b.size*3.8+.1){
      return a.grounded?{axis:-1,jump:true}:{axis:-1,smash:true}
    }
    if(b.ground>a.ground+a.size*3.95+.2&&b.y>a.y+a.size*3.95+.2)return {axis:-1,smash:true};
-   if(L>0&&d<r&&!a.grabLock&&rnd()<(b.blocking?.62:.083))return {axis:[0,-1,1][Math.floor(rnd()*3)],grab:true};
+   if(L>0&&d<r&&!a.grabLock&&rnd()<(L===1?(b.blocking?.45:.052):(b.blocking?.62:.083)))return {axis:[0,-1,1][Math.floor(rnd()*3)],grab:true};
    let pick=rnd();
-   if(pick<[.32,.18,.08][L])return {axis:rnd()<.35?1:0};
-   if(pick<[.41,.31,.21][L])return {guard:true};
+   if(pick<[.32,.233,.08][L])return {axis:rnd()<.35?1:0};
+   if(pick<[.41,.345,.21][L])return {guard:true};
    return (b.blocking||rnd() < [.27,.35,.46][L])?{smash:true}:{jab:true};
  }
  control(a,b,c,dt){
@@ -203,7 +206,7 @@ class Battle{
      if(m==='grab'&&(a.grabLock||!a.grounded))m=null;
      if(m){
        let stats=moves[m],speed=1+.16*(1-a.size);
-       if(a.side&&!this.local&&m!=="burst")speed*=[.80,.93,1.06][this.level];
+       if(a.side&&!this.local&&m!=="burst")speed*=[.80,.875,1.06][this.level];
        if(m==='burst'){a.energy=0;speed=1}
        if(!a.combo)a.arm=0;else a.arm=1-a.arm;
        a.move={type:m,t:0,total:stats.total/speed,wind:stats.wind/speed,done:false,
@@ -221,11 +224,21 @@ class Battle{
      const move=a.move; move.t+=dt;
      if(move.slam&&move.t>.11&&!a.grounded)a.vy=-11;
      const gap=Math.abs(a.x-b.x)-this.reach(a,b,move.type);
-     vel=move.done?.13*ax*speed:move.type==='burst'?(a.id===1||a.id===2?Math.min(40,Math.max(0,gap+.65)*14)*a.dir:0):gap>-.29?a.dir*(move.type==='smash'?7.3:9):.24*speed*a.dir;
+     if(move.done)vel=.13*ax*speed;
+     else if(move.type!=='burst')vel=gap>-.29?a.dir*(move.type==='smash'?7.3:9):.24*speed*a.dir;
+     else if(a.id===4||a.id===5){
+       // Arrive at impact even from the far rail. Rift needs room for the upswing.
+       const room=Math.max(0,clearance(a,b)-(a.id===5?.40*a.size:0));
+       vel=a.dir*Math.min(66,1.16*room/Math.max(.048,move.wind-move.t));
+     }else vel=(a.id===1||a.id===2)?a.dir*Math.min(40,Math.max(0,gap+.65)*14):0;
    }
    a.v+=(vel-a.v)*(1-Math.exp(-dt*(a.move?52:26)));
    a.pace+=(clamp(Math.abs(a.v)/6,0,1)-a.pace)*(1-Math.exp(-dt*18));
    a.walk+=dt*clamp(a.v, -10,10)*a.dir*2.9;
+   // Undertow reels toward the moving shoulder line, easing off before contact.
+   if(a.stun&&b.id===6&&b.move?.type==='burst'&&b.move.done){
+     a.kick=a.dir*Math.min(50,12*clearance(a,b));
+   }
    a.x+=(a.v+a.kick)*dt;
    a.kick*=Math.exp(-5.1*dt);
  }
@@ -253,7 +266,7 @@ class Battle{
    let big=m.finisher||move!=='jab';
    let power=stat.dmg+(m.upper?1:0)+(m.finisher?4:0)+(m.air?2:0);
    if(edge)power=Math.round(power*.60);
-   if(a.side&&!this.local)power=Math.round(power*[.75,1,1.05][this.level]);
+   if(a.side&&!this.local)power=Math.round(power*[.75,.91,1.05][this.level]);
    const dmg=this.loss(a,b,power);
    if(!dmg){this.checkFinish(a,b);return}
    // Charge supers from the blow, independent of armor density.
@@ -264,6 +277,16 @@ class Battle{
    if(m.upper||move==='burst'&&a.id===2){b.vy=8.7;b.kick*=.57;b.stun=.40;a.vy=3.5}
    if(m.slam||move==='burst'&&a.id===3){b.vy=6.4;b.kick*=.72}
    if(move==='burst'&&a.id===0){b.stun=.57;b.kick*=.37}
+   if(move==='burst'&&a.id===4){ // Stampede: low, fast rail launch.
+     a.v*=.15;b.kick=a.dir*(edge?20:29);b.vy=edge?2.8:4.25;b.stun=.44;
+   }
+   if(move==='burst'&&a.id===5){ // Split Sky: chase the rising target.
+     a.v*=.1;a.vy=edge?5.2:8.2;b.vy=edge?8.15:12.3;b.kick*=.285;b.stun=.43;
+   }
+   if(move==='burst'&&a.id===6){ // Undertow: ground and stagger to set up a throw.
+     b.v=0;b.kick=-a.dir*Math.min(50,12*clearance(a,b));
+     b.vy=Math.min(0,b.vy);b.stun=edge?.47:.61;
+   }
    b.stagger=b.stun;b.flinch=b.stun;b.blocking=false;b.move=null;b.queued=null;b.combo=b.chain=0;
    a.combo++;a.chain=.68;a.hits++;
    this.freeze=move==='burst'?.093:big?.067:.038;
@@ -543,7 +566,7 @@ class Battle{
    const energy=.5*mass*impact*impact+rotEnergy;
    const transfer=(pile?1.19:spin?.90:1)*(.89+.11*a.size);
    const loss=Math.round(8+energy*.044*transfer);
-   const power=Math.round(loss*(a.side&&!this.local&&this.level===0?.78:1));
+   const power=Math.round(loss*(a.side&&!this.local?[.78,.91,1][this.level]:1));
    const dmg=this.loss(a,b,power);
    const charge=Math.min(armorLoad(b.hp),power);
    b.hp-=dmg;b.stun=b.stagger=b.flinch=.49;b.vy=Math.max(0,impact*.325+deckVelocity);b.kick=impact*(spin?.72:pile?.29:.54)*a.dir;
