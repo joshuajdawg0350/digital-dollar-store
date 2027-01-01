@@ -51,10 +51,10 @@ function sizes(){
  // Keep the display and final sight marks legible even when Auto backs
  // off the internal scene. The budget is shared across all local seats.
  const floor=Math.min(d,1.5,Math.sqrt([680e3,1150e3,1650e3,2300e3][t]/(w*h)));
- const out=Math.max(floor,t?Math.min(d,Math.max(drawSize,Math.min(2,Math.sqrt([0,xb?2080e3:1700e3,2300e3,3200e3][t]/(w*h)))*(.6+.4*auto))):drawSize);
+ const out=Math.max(floor,t?Math.min(d,Math.max(drawSize,Math.min(2,Math.sqrt([0,xb?2080e3:1700e3,2300e3,3200e3][t]/(w*h)))*.9)):drawSize);
  return{w:Math.round(w*drawSize),h:Math.round(h*drawSize),sw:Math.round(w*out),sh:Math.round(h*out)}
 }
-function fit(){if(!Visual.ready)return;if(Visual.tier!==tierNow())Visual.setTier(tierNow());const s=sizes();Visual.resize(s.w,s.h,s.sw,s.sh)}
+function fit(){if(!Visual.ready)return;Visual.spare=config.quality!=='Auto'&&tierNow()>1;if(Visual.tier!==tierNow())Visual.setTier(tierNow());const s=sizes();Visual.resize(s.w,s.h,s.sw,s.sh)}
 const probe=document.createElement('div');probe.style.cssText='position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';document.body.append(probe);
 const inset=()=>{const c=getComputedStyle(probe);return{t:parseFloat(c.paddingTop)||0,r:parseFloat(c.paddingRight)||0,b:parseFloat(c.paddingBottom)||0,l:parseFloat(c.paddingLeft)||0}};
 function resize(){
@@ -678,10 +678,11 @@ const pace={every:1,n:0,late:0,carry:0,upAt:0,wait:15000,
 function adapt(delta){ // Auto quality: the picture size follows the frame time; a lower level is a last resort, built in the background first
  if(config.quality!=='Auto'||frames++<3)return;elapsed+=Math.min(delta,.3);if(elapsed<.75&&frames<48)return;
  const avg=elapsed/(frames-3)/Math.max(1,beat*pace.every/16.7),old=autoScale,t=tierNow(),floor=t?.6:.42;frames=0;elapsed=0;if(avg>.019)smooth=false;
- const t1=performance.now();if(t1-roofAt>60000)roof=1;
- if(avg>.0215){roof=Math.max(floor,autoScale*.97);roofAt=t1;autoScale=Math.max(floor,autoScale*(avg>.045?.78:.90))}else if(avg<.0182){if(++calm>5&&t1-fightAt>4000){calm=0;autoScale=Math.max(autoScale,Math.min(1,roof,autoScale*1.06))}}else calm=0;
+ const t1=performance.now();if(t1-roofAt>240000)roof=1;
+ if(avg>.0215){roof=Math.max(floor,autoScale*.90);roofAt=t1;autoScale=Math.max(floor,autoScale*Math.min(.88,Math.max(.6,Math.sqrt(.0165/avg))))} // one step to a size that fits, not a string of rebuilds in the middle of a fight
+ else if(avg<.0182){if(++calm>5&&t1-fightAt>12000){calm=0;autoScale=Math.max(autoScale,Math.min(1,roof,autoScale*1.06))}}else calm=0;
  worn=avg>.0215&&old<=floor+.005?worn+1:Math.max(0,worn-1);
- if(t>0&&worn>1){Visual.warm(t-1);if(Visual.warmed(t-1)&&(worn>5||avg>.040||locals.every(p=>p.dead>0))){tierPick=t-1;autoScale=.8;worn=0;calm=-6;fit();return}}
+ if(t>0&&worn>1){Visual.warm(t-1);if(Visual.warmed(t-1)&&(t1-fightAt>3000?worn>5||avg>.040:worn>9&&avg>.034||locals.every(p=>p.dead>0))){tierPick=t-1;autoScale=.8;worn=0;calm=-6;fit();return}}
  if(Math.abs(old-autoScale)>.01){if(autoScale<old)calm=-6;fit()}
 }
 function loop(now){

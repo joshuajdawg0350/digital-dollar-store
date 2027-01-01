@@ -21,7 +21,7 @@ svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.9;stroke-l
 /* ---------- loading */
 #load{position:fixed;inset:0;z-index:40;background:var(--ink);transition:opacity .45s}
 #load.gone{opacity:0;pointer-events:none}
-.poster{position:absolute;inset:0;background:url(art/cover2.webp?v=33) 50% 0/cover}
+.poster{position:absolute;inset:0;background:url(art/cover2.webp?v=35) 50% 0/cover}
 .poster::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 48%,rgba(8,18,28,.9) 92%)}
 .plate{position:absolute;left:calc(var(--l) + 24px);right:calc(var(--r) + 24px);bottom:calc(var(--b) + 26px);max-width:520px}
 .plate strong{font:900 clamp(44px,13vmin,92px)/.86 Strike,Impact,sans-serif;display:block}
@@ -337,13 +337,13 @@ body:has(#skyview:not([hidden])) #install{display:none}
 #load.coverReady .plate{width:auto}
 /* Keep the full wordmark visible above the four faces on every poster. */
 @media(max-aspect-ratio:6999/10000){
- .poster{background-image:url(art/cover2p.webp?v=33);background-image:linear-gradient(#050c1800 80%,#050c18 97%),url(art/cover2p.webp?v=33);background-size:100% 100%,clamp(100vw,56.28vh,118vw) auto}
+ .poster{background-image:url(art/cover2p.webp?v=35);background-image:linear-gradient(#050c1800 80%,#050c18 97%),url(art/cover2p.webp?v=35);background-size:100% 100%,clamp(100vw,56.28vh,118vw) auto}
 }
 @media(min-aspect-ratio:7/10) and (max-aspect-ratio:11/10){
- .poster{background-image:url(art/cover2.webp?v=33);background-size:158vw auto}
+ .poster{background-image:url(art/cover2.webp?v=35);background-size:158vw auto}
 }
 @media(min-aspect-ratio:2/1){
- .poster{background:url(art/cover2.webp?v=33) 50% 0/auto 109% no-repeat,linear-gradient(#050c18c4,#050c18c4),url(art/cover2.webp?v=33) 50% 30%/cover}
+ .poster{background:url(art/cover2.webp?v=35) 50% 0/auto 109% no-repeat,linear-gradient(#050c18c4,#050c18c4),url(art/cover2.webp?v=35) 50% 30%/cover}
 }
 #ending{background:var(--ink)}
 

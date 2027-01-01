@@ -1309,7 +1309,7 @@ function fly(t){if(A.indoor||A.noHeli){heli.on=0;heli.y=400;return}const a=t*.08
  const[r,u,f]=frameOf(d),V=look(heli.x,heli.y,heli.z,r,u,f),e=.093,n=14,fr=80;heli.M=mul(new Float32Array([1/e,0,0,0,0,1/e,0,0,0,0,(fr+n)/(fr-n),1,0,0,-2*fr*n/(fr-n),0]),V)}
 // Full-resolution sight windows share one atlas per frame. Split views must all
 // write into the same storage, regardless of which of the local players aims.
-let frameTarget;
+let frameTarget,spare=true;
 function sightStrength(p){
  if(!p||p.id<0||p.hideGun||p.dead||p.lens||p.swap>0||p.load>0||p.melee>0||!p.ads||hooks.solid.some(h=>h.transition?.(p)))return 0;
  return clamp((p.ads-.38)/.50,0,1)
@@ -1324,7 +1324,9 @@ function checkedSightTarget(key,w,h){
 }
 function chooseFrame(views){
  const M=fbo.main;
- if(!views.some(v=>sightStrength(v.p)>.5))return M;
+ // A bigger picture while aiming is only for a device with time to spare: never in the middle of a fight that already costs too much,
+ // and never one that has to be allocated between two shots.
+ if(!spare||!views.some(v=>sightStrength(v.p)>.5))return M;
  // Telescopes already spend their samples on a cropped square in solo play.
  if(views.length===1&&powers[weapon(views[0].p).i])return M;
  const w=cv.width,h=cv.height,limit=Math.min(glLimits.scope,glLimits.viewport);
@@ -1414,5 +1416,5 @@ function end(list){ // glow, smoothing, scaling. list: per view {v,hurt,sat,flas
 }
 function restore(){ready=false;lost=true;U={};fbo={};return loading=setup().catch(e=>{loading=null;throw e})}
 const api={planesOf,inside,ball,sees,shadeSeen,seeFrom,known,world:()=>world,magnification,changePower,powers,get gl(){return gl},get U(){return U},get A(){return A},get T(){return T},get tier(){return tierNow},get camera(){return camera},hooks,prog,use,bind,tex,mul,travel,prefetch,look,cross,dot,nrm,frameOf,invert,FRAME,TONE,LIGHT,probe,addLight,lights,stats,mesh,heli,noiseField,fbo:()=>fbo,worldVAO:()=>world.vao,SLOT};
-return{init,readyAll,travel,prefetch,render,begin,end,resize,project,setTier,warm,warmed,restore,api,get ready(){return ready},get tier(){return tierNow},tiers:tierSet,stats,heli}
+return{set spare(v){spare=!!v},init,readyAll,travel,prefetch,render,begin,end,resize,project,setTier,warm,warmed,restore,api,get ready(){return ready},get tier(){return tierNow},tiers:tierSet,stats,heli}
 })();
