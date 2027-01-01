@@ -41,7 +41,12 @@ main{height:calc(100svh - var(--header));height:calc(100dvh - var(--header));min
 .bank{overflow:hidden}
 .unit{position:absolute;bottom:3.6%;height:81%;width:max-content;isolation:isolate}
 .bank:before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#020616cb,#01061766 calc(50% - var(--clear) - 3%),transparent calc(50% - var(--clear)),transparent calc(50% + var(--clear)),#01061766 calc(50% + var(--clear) + 3%),#020616cb);mask-image:linear-gradient(transparent,#000 20%,#000 85%,transparent)}
-.unit img{height:100%;width:100%;display:block;position:relative}
+.bank:not(.ready){visibility:hidden!important}
+.unit .model,.unit .mirror,.machine .print,.machine .reflection{
+  position:absolute;inset:0;display:block;background-image:var(--cabinet-sheet);
+  background-size:600% 600%;background-position:var(--sheet-x) var(--sheet-y);background-repeat:no-repeat;
+}
+.unit .model,.unit .mirror{width:100%;height:100%}
 .unit .model{filter:brightness(1.14) contrast(1.05)}
 .unit:before{content:'';position:absolute;inset:89% -9% -5%;background:radial-gradient(ellipse closest-side,#000 48%,#020408c7 75%,transparent)}
 .unit .mirror{position:absolute;top:100%;left:0;transform:scaleY(-1);filter:blur(2px);opacity:.43}
@@ -135,20 +140,10 @@ footer b{color:#eef5ff}footer a{pointer-events:auto}
 #floor{background:linear-gradient(to top,#020407 2%,#02050bed 13%,transparent 40%),radial-gradient(ellipse at 50% 45%,#02133515,#0104179c 80%);touch-action:pan-y pinch-zoom;user-select:none}
 .rack{perspective:1400px;pointer-events:none;top:2%;bottom:24%;display:flex;align-items:center;justify-content:center}
 .machine{position:absolute;aspect-ratio:500/880;height:min(98%,104vw);display:block;pointer-events:auto;transition:transform .43s cubic-bezier(.2,.7,.22,1),opacity .35s,filter .35s;transform-origin:50% 72%;will-change:transform}
-.machine:not(.painted){visibility:hidden;pointer-events:none}
-.machine>*{position:absolute;display:block}
-.machine:before,.machine:after{content:'';position:absolute;inset:92% -11% -4%;background:radial-gradient(ellipse closest-side,#000 45%,transparent 100%)}
-.machine:after{inset:20% 19% 40%;background:linear-gradient(105deg,transparent 10%,#cff8ff1c 38%,transparent 39%);pointer-events:none}
-/* Both rendering paths retain real links and focus targets. */
-#models{position:absolute;pointer-events:none;width:100%;height:122%;top:-11%;left:0;display:block;visibility:hidden}
-.rendered #models{visibility:visible}
-.rendered .machine>*,.rendered .machine:before,.rendered .machine:after{visibility:hidden}
-.machine .label,.machine .game,.machine .decal{background-image:var(--print);background-repeat:no-repeat}
-.machine .label{left:14%;top:3%;width:72%;height:10.5%;background-size:100% 800%;background-position:top;box-shadow:0 0 13px color-mix(in srgb,var(--trim) 35%,transparent);filter:brightness(1.08)}
-.machine .game{left:18%;top:19%;width:64%;height:23%;background-size:100% 320%;background-position:50% 18.181818%;box-shadow:inset 0 0 8px #0013337a}
-.machine .decal{left:16.5%;top:57%;width:67%;height:33.5%;background-size:100% 200%;background-position:50% 87.5%;filter:brightness(.89);box-shadow:inset 0 10px 20px #000a}
-.machine .shell{width:100%;height:100%;background:url(blank.webp) center/100% 100% no-repeat;pointer-events:none;filter:drop-shadow(0 0 4px color-mix(in srgb,var(--trim) 39%,transparent))}
-.machine .shine{top:20%;height:21%;left:19%;width:61%;background:repeating-linear-gradient(0,#0313231a 0 1px,transparent 1px 3px);box-shadow:0 0 24px #129aff34;pointer-events:none}
+.machine>*{position:absolute;display:block;pointer-events:none}
+.machine:before{content:'';position:absolute;inset:91% -9% -2%;background:radial-gradient(ellipse closest-side,var(--trim),transparent 90%);opacity:.24;filter:blur(7px);pointer-events:none}
+.machine .print{filter:drop-shadow(0 8px 7px #000b)}
+.machine .reflection{transform:translateY(96%) scaleY(-1);opacity:.28;filter:blur(1px);mask-image:linear-gradient(to top,#000 0%,#0009 7%,transparent 30%);-webkit-mask-image:linear-gradient(to top,#000 0%,#0009 7%,transparent 30%)}
 .machine:focus-visible{border-radius:5px}
 #floor:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 33% 7% at 50% 73%,var(--lit),transparent);opacity:.16;pointer-events:none}
 .selection.long h2{font-size:min(5.9vw,4svh);padding-inline:.3em}
