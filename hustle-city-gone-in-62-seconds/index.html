@@ -732,6 +732,41 @@ body.tv #panel .choices{gap:clamp(8px,1.24vh,15px)}
 body.pad #panel .choices button:focus,#panel .choices button:focus-visible,body.pad #mapFull:focus{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 5px #0c131b,0 0 15px #57dffc73;filter:brightness(1.25)}
 @media(min-width:950px) and (pointer:fine){body:not(.tv) #legend{font-size:clamp(12px,1.62vh,16px);width:45vw;line-height:1.42;text-wrap:balance}}
 @media(max-height:660px){body.tv #panel.home{zoom:.92}body.tv #panel:not(.home){zoom:1;max-height:85vh}body.tv #legend{zoom:1}body.tv #panel.home .choices button{min-height:35px}}
+
+/* Hybrid touchscreen laptops: touch support is independent of the primary
+   mouse/trackpad. The existing game pointer handlers work for both. */
+#hud #touch21{display:none}
+@media(min-width:861px){
+ body:not(.tv) #hud:not(.inShop62) #top{width:153px}
+ body:not(.tv) #hud:not(.inShop62) #top #touch21{display:flex;align-items:center;justify-content:center;flex:1;font:750 10px/1 var(--sf62);letter-spacing:.035em;white-space:nowrap;pointer-events:auto}
+ #hud #top #touch21[aria-pressed=true]{color:#92f9d3;border-color:#6affcba0;background:linear-gradient(#254a40,#102b26)}
+}
+body.touch21:not(.tv) #hud:not(.inShop62) #pad{display:block!important;position:absolute;pointer-events:auto;touch-action:none}
+body.touch21:not(.tv) #hud:not(.inShop62) #keys{display:grid!important}
+body.touch21:not(.tv) #hud:not(.inShop62) #legend{display:none!important}
+body.touch21off:not(.tv) #hud:not(.inShop62) :is(#pad,#keys){display:none!important}
+body.touch21off:not(.tv) #hud:not(.inShop62) #legend{display:block}
+@media(min-width:861px){
+ body.touch21:not(.tv) #hud:not(.inShop62) #pad{
+  --pad21:clamp(105px,20vh,172px);width:var(--pad21);height:var(--pad21);aspect-ratio:1;
+  left:var(--side62);bottom:max(16px,env(safe-area-inset-bottom));border-radius:50%;overflow:visible
+ }
+ body.touch21:not(.tv) #hud:not(.inShop62) #stick{position:absolute;left:30%;top:30%;width:40%;height:40%;border-radius:50%;pointer-events:none}
+ body.touch21:not(.tv) #hud:not(.inShop62) #map{width:clamp(78px,15.5vh,140px);left:var(--side62);bottom:calc(max(16px,env(safe-area-inset-bottom)) + clamp(105px,20vh,172px) + 20px);transform:none}
+ body.touch21:not(.tv) #hud:not(.inShop62) #keys{
+  bottom:max(16px,env(safe-area-inset-bottom));right:var(--side62);grid-template-columns:repeat(3,clamp(60px,8.9vh,76px));grid-auto-rows:clamp(54px,8.1vh,70px)
+ }
+ body.touch21:not(.tv) #hud.driving12:not(.inShop62) #keys{grid-template-columns:repeat(2,clamp(60px,8.9vh,76px))}
+ body.touch21:not(.tv) #hud:not(.inShop62) #keys button{display:flex;width:100%;height:100%;min-width:0;min-height:0;pointer-events:auto}
+ body.touch21:not(.tv) #hud:not(.inShop62) #keys button[hidden],body.touch21:not(.tv) #hud.driving12:not(.inShop62) #keys #gas{display:none!important}
+ body.touch21:not(.tv) #hud.driving12:not(.inShop62) #pad:before,body.touch21:not(.tv) #hud.driving12:not(.inShop62) #pad:after{
+  content:"";position:absolute;pointer-events:none;inset:auto;left:45%;width:10%;height:10%;border:solid currentColor;border-width:0 2.5px 2.5px 0;border-radius:1px;
+  bottom:9%;color:#ff947d;transform:rotate(45deg)
+ }
+ body.touch21:not(.tv) #hud.driving12:not(.inShop62) #pad:before{top:9%;bottom:auto;transform:rotate(225deg);color:#78f6c7}
+ body.touch21:not(.tv) #hud.driving12:not(.inShop62) #pad.push12{border-color:#66ecc0}
+ body.touch21:not(.tv) #hud.driving12:not(.inShop62) #pad.stop12{border-color:#ff997c}
+}
 </style><script defer src="heist10/assets-01.js?v=13"></script>
 <script defer src="heist10/assets-02.js"></script>
 <script defer src="heist10/assets-03.js"></script>
@@ -760,7 +795,7 @@ body.pad #panel .choices button:focus,#panel .choices button:focus-visible,body.
    <div id="travel7" hidden><div>WHEEL TRAVEL <span>mm</span></div><div><b>FL</b><i></i><em>0</em></div><div><b>FR</b><i></i><em>0</em></div><div><b>RL</b><i></i><em>0</em></div><div><b>RR</b><i></i><em>0</em></div></div><div id="radio"></div>
    <div id="alert"></div>
   </div>
-  <div id="top"><button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg></button><button id="camera" aria-label="Change camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round"><path d="M3 6.5h4L9 4h6l2 2.5h4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg></button></div>
+  <div id="top"><button id="touch21" type="button" aria-pressed="false" aria-label="Toggle touchscreen controls">TOUCH</button><button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg></button><button id="camera" aria-label="Change camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round"><path d="M3 6.5h4L9 4h6l2 2.5h4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg></button></div>
   <div id="style"></div><div id="letter"></div>
     <div id="goal"></div><div id="reticle"></div>
   <button id="map" aria-label="Open map"><canvas width="360" height="360" id="radar"></canvas></button>
@@ -795,4 +830,36 @@ body.pad #panel .choices button:focus,#panel .choices button:focus-visible,body.
   </div>
 </div>
 
+
+<script id="touchSetup21">
+(()=>{
+ const body=document.body,button=document.getElementById('touch21');
+ const coarse=matchMedia('(any-pointer: coarse)'),primary=matchMedia('(pointer: coarse)'),small=matchMedia('(max-width:860px)');
+ let choice=null,observedTouch=false;
+ try{const v=localStorage.getItem('heist.touch21');if(v==='on'||v==='off')choice=v==='on'}catch{}
+ const detect=()=>observedTouch||Number(navigator.maxTouchPoints||0)>0||coarse.matches||primary.matches||small.matches;
+ function apply(){
+  const active=choice===null?detect():choice;
+  body.classList.toggle('touch21',active);
+  body.classList.toggle('touch21off',choice===false);
+  button.setAttribute('aria-pressed',String(active));
+  button.title=active?'Hide on-screen controls':'Show on-screen controls';
+ }
+ button.addEventListener('click',()=>{
+  // Ending a captured drag also prevents stuck throttle when hiding controls.
+  const pad=document.getElementById('pad');
+  if(activePointer!==null&&pad.hasPointerCapture?.(activePointer))pad.releasePointerCapture(activePointer);
+  choice=!body.classList.contains('touch21');
+  try{localStorage.setItem('heist.touch21',choice?'on':'off')}catch{}
+  apply()
+ });
+ let activePointer=null;
+ const pad=document.getElementById('pad');
+ pad.addEventListener('pointerdown',e=>{activePointer=e.pointerId});
+ pad.addEventListener('lostpointercapture',()=>activePointer=null);
+ document.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&!observedTouch){observedTouch=true;apply()}},true);
+ for(const m of [coarse,primary,small]){if(m.addEventListener)m.addEventListener('change',apply);else m.addListener?.(apply)}
+ apply()
+})();
+</script>
 </body></html>
