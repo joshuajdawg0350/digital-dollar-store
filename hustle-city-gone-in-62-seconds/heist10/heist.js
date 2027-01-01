@@ -9375,6 +9375,43 @@ function highway19(p,y){
  return path
 }
 
+
+// After entering a highway exit, continue down its actual curved centreline.
+// A point a few metres into the exit is still close to the highway, so a
+// nearest-road snap alone would falsely report that the exit was missed.
+function inboundRamp20(p,y){
+ if(y.edge||!ie)return null;
+ const n=loopNear(p.x,p.z),t=loopAt(n.q),yaw=ie.rotation.y,fx=-ze(yaw),fz=-wt(yaw),loopDot=ot(fx*t.dx+fz*t.dz);
+ if(n.off>-.006||n.off< -135)return null;
+ let best=null;
+ for(const g of curves14){
+   if(!g.gate||Un(p,g.b)>g.total+22)continue;
+   const x=p.x-g.begin.x,z=p.z-g.begin.z;
+   const theta=Dt(hi(x*g.ux+z*g.uz,g.r-g.turn*(x*g.rx+z*g.rz)),0,g.span);
+   const arc=g.start+g.r*theta;
+   const lin=Dt((p.x-g.a.x)*g.ux+(p.z-g.a.z)*g.uz,0,g.start);
+   for(const m of [arc,lin]){
+     if(m<.1||m>g.total-.15)continue;
+     const c=g.at(m),d=Hi(c.x-p.x,c.z-p.z),dot=-(c.dx*fx+c.dz*fz);
+     if(d>g.w-1.2||dot<.82)continue;
+     if(n.off> -15.5&&(d+.004>=ot(n.off)||dot<=loopDot+.000025))continue;
+     const score=d+5*(1-dot);
+     if(!best||score<best.score)best={g,m,d,score};
+   }
+ }
+ if(!best)return null;
+ const {g,m}=best,a=approach18(y),core=roadPath18(snap(g.a),snap(a));
+ if(!core)return null;
+ const path=[p.clone()];
+ for(let j=m-7;j>0;j-=7){const f=g.at(j);appendNav18(path,point(f.x,f.z))}
+ appendNav18(path,g.a);
+ for(const pt of core)appendNav18(path,pt);
+ appendNav18(path,a);appendNav18(path,y.gate);appendNav18(path,y.p);
+ if(path.length<2||!clearNav18(p,path[1],ie))return null;
+ path.ramp20=g.title;
+ return path
+}
+
 function bayPath18(p,y){
  const a=approach18(y),gate=y.gate,depth=(y.z-p.z)*y.side,lane=Un(a,y.p);
  const dist=Un(p,y.p);
@@ -9383,6 +9420,7 @@ function bayPath18(p,y){
  if(ot(p.x-y.x)<5.4&&depth>=-.4&&depth<=lane+4&&clearNav18(p,depth>11?gate:y.p,ie)){
    const path=[p.clone()];if(depth>11.2)appendNav18(path,gate);appendNav18(path,y.p);return path
  }
+ const ramp=inboundRamp20(p,y);if(ramp)return ramp;
  const highway=highway19(p,y);if(highway)return highway;
  const target=snap(a),ranked=roads.map(r=>{const at=projectRoad(p,r);return {at,d:Un(p,at.p)}}).sort((u,v)=>u.d-v.d);
  const near=ranked[0].d;
@@ -9445,6 +9483,7 @@ function chooseShop18(){
 function direction18(path,y){
  const p=Mn(),depth=(y.z-p.z)*y.side;
  if(path.recover18)return 'Return to the road · chop shop GPS active';
+ if(path.ramp20)return 'Follow '+path.ramp20+' into the city';
  if(path.highway19){
    const h=path.highway19,d=Ii(h.distance);
    return h.direct?(d<=24?'Chop shop entrance ahead':'Chop shop ahead · stay on Route 62'):(d<=80?'Take '+h.name+' exit':'Take '+h.name+' in '+d+' m');
@@ -16705,7 +16744,7 @@ function drawGPS(){
      // Begin on the street centre when already driving on that street.
      let trail=route.slice(route.roadStart18||0),total=distPath(trail);
      if(trail.length>1){
-       for(let m=2;m<Math.min(total,route.highway19?245:170)&&count<194;m+=route.highway19?7:5.3){
+       for(let m=2;m<Math.min(total,(route.highway19||route.ramp20)?245:170)&&count<194;m+=(route.highway19||route.ramp20)?7:5.3){
          const p=atPath(trail,m),a=atPath(trail,Math.max(0,m-.75)),b=atPath(trail,Math.min(total,m+.75)),yaw=hi(b.x-a.x,b.z-a.z),gy=groundAt(p.x,p.z);
          for(let d of [-1,1]){
            tmp.position.set(p.x+d*.48*wt(yaw),gy+(route.highway19?.28:.17),p.z-d*.48*ze(yaw));tmp.rotation.set(0,yaw-d*.73,0);tmp.scale.set(route.highway19?.32:.235,.032,route.highway19?2.2:1.62);tmp.updateMatrix();laneLine.setMatrixAt(count++,tmp.matrix)
