@@ -9188,7 +9188,7 @@ function launchRun(index,kind='story',choice=24){
  }
  if(ln){
    const car=jobs[choice].car;
-   stolenSet.add(car);taxi.visible=false;car.position.copy(hub);car.rotation.y=0;enter(car);
+   stolenSet.add(car);taxi.visible=false;car.position.copy(hub);car.rotation.y=0;enter(car);chooseShop18();
  }else if(practice){
    const c=job.car;c.position.copy(job.yard.gate);c.position.z-=job.yard.side*12;c.rotation.y=job.yard.side>0?Ke:0;
    enter(c);hot=false;for(let c of cops)c.visible=false
@@ -9198,7 +9198,7 @@ function launchRun(index,kind='story',choice=24){
    ee.position.copy(pos||point(q.x+q.lx*2.35,q.z+q.lz*2.35));ee.visible=true;rt=q.yaw+.52;ee.rotation.y=rt+Ke
  }
  if(kind==='story')introT=headless?0:3.6;syncLight9();
- if(!headless){if(renderer?.cpu)resize();screen('play');notify(ln?'Open city  /  Pause to switch cars':practice?'Follow the arrows. Enter '+shopBrand9+' below 30 mph.':job.tip,4.5);updateHUD(true)}
+ if(!headless){if(renderer?.cpu)resize();screen('play');notify(ln?'Follow the mint arrows to the chop shop':practice?'Follow the arrows. Enter '+shopBrand9+' below 30 mph.':job.tip,4.5);updateHUD(true)}
 }
 function enter(c){
  if(touchID!==null)resetTouch();motion7.go=false;
@@ -9272,7 +9272,7 @@ function blocksSight(p,q){
 // turn-in. Do not switch to a straight line through the back wall near a shop.
 function deliveryYard18(){
  if(ln)return freeYard18;
- return stage==='run'&&ie===job.car?job.yard:null
+ return stolen===job.car&&stage==='run'?job.yard:null
 }
 function approach18(y){
  return point(y.x,y.edge?Math.sign(y.edge)*loop62.half:streets[y.j])
@@ -9317,6 +9317,64 @@ function clearNav18(a,b,car){
  }
  return true
 }
+// Directed Route 62 guidance. The loop is a two-way highway; never send a
+// driver back around against their current heading just to reach a closer exit.
+const loopWrap19=q=>((q%loop62.length)+loop62.length)%loop62.length;
+function highway19(p,y){
+ const n=loopNear(p.x,p.z),base=loopAt(n.q),yaw=ie?ie.rotation.y:rt;
+ if(ot(n.off)>16.1)return null;
+ const fx=-ze(yaw),fz=-wt(yaw),dot=fx*base.dx+fz*base.dz;
+ // At an interchange, detect a driver actually following the curved ramp.
+ // At the shared merge end its tangent is the highway's, so keep the loop.
+ if(n.off< -2&&ot(dot)<.965){
+   let near=Infinity,aligned=0;
+   for(const r of links14){
+     if(!r.name.includes('Gate'))continue;
+     const at=projectRoad(p,r),d=Un(p,at.p);
+     if(d<near){near=d;aligned=ot((fx*(r.b.x-r.a.x)+fz*(r.b.z-r.a.z))/r.length)}
+   }
+   if(near+1.2<ot(n.off)&&aligned>ot(dot)+.08)return null
+ }
+ const dir=dot>=0?1:-1,q=loopWrap19(n.q),a=approach18(y);
+ const ahead=t=>loopWrap19((loopWrap19(t)-q)*dir);
+ let best=null;
+ if(y.edge){
+   const to=loopNear(a.x,a.z).q,d=ahead(to);
+   best={d,total:d+Un(a,y.p),name:y.label,direct:true,at:a}
+ }else{
+   const target=snap(a);
+   for(const g of curves14){
+     if(!g.gate)continue;
+     const e=g.at(g.total),to=loopNear(e.x,e.z).q,t=loopAt(to);
+     // The ramp's inbound direction must match the current travelling lane.
+     if(-(e.dx*t.dx+e.dz*t.dz)*dir<.9)continue;
+     const d=ahead(to);
+     const core=roadPath18(snap(g.a),target);if(!core)continue;
+     const total=d+g.total+distPath(core)+Un(a,y.p);
+     if(!best||total<best.total)best={d,total,name:g.title,g,core,at:point(e.x,e.z)}
+   }
+ }
+ if(!best)return null;
+ const path=[p.clone()],d=best.d;
+ // Put the first arrows in the player's actual lane, then gracefully blend
+ // toward the route centre ahead. Samples follow the authored arc, not chords.
+ const merge=Math.max(1,Math.min(64,d*.82));
+ for(let j=Math.min(9,d);j<d-.1;j+=9){
+   const f=loopAt(q+dir*j,n.off*(1-Dt(j/merge,0,1)));
+   appendNav18(path,point(f.x,f.z))
+ }
+ appendNav18(path,best.at);
+ if(best.g){
+   const g=best.g;
+   for(let j=g.total-7;j>0;j-=7){const f=g.at(j);appendNav18(path,point(f.x,f.z))}
+   appendNav18(path,g.a);
+   for(const pt of best.core)appendNav18(path,pt)
+ }
+ appendNav18(path,a);appendNav18(path,y.gate);appendNav18(path,y.p);
+ path.highway19={distance:d,name:best.name,direct:!!best.direct,dir};
+ return path
+}
+
 function bayPath18(p,y){
  const a=approach18(y),gate=y.gate,depth=(y.z-p.z)*y.side,lane=Un(a,y.p);
  const dist=Un(p,y.p);
@@ -9325,6 +9383,7 @@ function bayPath18(p,y){
  if(ot(p.x-y.x)<5.4&&depth>=-.4&&depth<=lane+4&&clearNav18(p,depth>11?gate:y.p,ie)){
    const path=[p.clone()];if(depth>11.2)appendNav18(path,gate);appendNav18(path,y.p);return path
  }
+ const highway=highway19(p,y);if(highway)return highway;
  const target=snap(a),ranked=roads.map(r=>{const at=projectRoad(p,r);return {at,d:Un(p,at.p)}}).sort((u,v)=>u.d-v.d);
  const near=ranked[0].d;
  let best=null,bestCost=Infinity;
@@ -9385,7 +9444,11 @@ function chooseShop18(){
 }
 function direction18(path,y){
  const p=Mn(),depth=(y.z-p.z)*y.side;
- if(path.recover18)return 'Return to the road · use the front entrance';
+ if(path.recover18)return 'Return to the road · chop shop GPS active';
+ if(path.highway19){
+   const h=path.highway19,d=Ii(h.distance);
+   return h.direct?(d<=24?'Chop shop entrance ahead':'Chop shop ahead · stay on Route 62'):(d<=80?'Take '+h.name+' exit':'Take '+h.name+' in '+d+' m');
+ }
  if(ot(p.x-y.x)<5.4&&depth>=-.4&&depth<=Un(approach18(y),y.p)+4&&path.length<=3)
    return ln?'Enter the shop':'Brake under 30 mph · enter bay';
  const start=path.roadStart18||0,segments=[];let total=start?Un(path[0],path[start]):0;
@@ -16642,10 +16705,10 @@ function drawGPS(){
      // Begin on the street centre when already driving on that street.
      let trail=route.slice(route.roadStart18||0),total=distPath(trail);
      if(trail.length>1){
-       for(let m=2;m<Math.min(total,170)&&count<194;m+=5.3){
+       for(let m=2;m<Math.min(total,route.highway19?245:170)&&count<194;m+=route.highway19?7:5.3){
          const p=atPath(trail,m),a=atPath(trail,Math.max(0,m-.75)),b=atPath(trail,Math.min(total,m+.75)),yaw=hi(b.x-a.x,b.z-a.z),gy=groundAt(p.x,p.z);
          for(let d of [-1,1]){
-           tmp.position.set(p.x+d*.48*wt(yaw),gy+.17,p.z-d*.48*ze(yaw));tmp.rotation.set(0,yaw-d*.73,0);tmp.scale.set(.235,.032,1.62);tmp.updateMatrix();laneLine.setMatrixAt(count++,tmp.matrix)
+           tmp.position.set(p.x+d*.48*wt(yaw),gy+(route.highway19?.28:.17),p.z-d*.48*ze(yaw));tmp.rotation.set(0,yaw-d*.73,0);tmp.scale.set(route.highway19?.32:.235,.032,route.highway19?2.2:1.62);tmp.updateMatrix();laneLine.setMatrixAt(count++,tmp.matrix)
          }
        }
      }
@@ -17846,7 +17909,14 @@ function drawMap(full=false){
  }
  const dest=goalPoint();if(dest){circle(dest,'#161c2b',full?18:8);circle(dest,'#ffdf43',full?13:5)}
  g.translate(p.x,p.z);g.rotate(-(ie?ie.rotation.y:rt));let r=full?19:9;
- g.beginPath();g.moveTo(0,-r);g.lineTo(r*.72,r*.77);g.lineTo(0,r*.49);g.lineTo(-r*.72,r*.77);g.closePath();g.fillStyle='white';g.fill();g.restore();if(full)cursorDraw15(canvas,g)
+ g.beginPath();g.moveTo(0,-r);g.lineTo(r*.72,r*.77);g.lineTo(0,r*.49);g.lineTo(-r*.72,r*.77);g.closePath();g.fillStyle='white';g.fill();g.restore();
+ if(!full&&targetYard){
+   const angle=ie?camYaw:rt,dx=targetYard.x-p.x,dz=targetYard.z-p.z,c=wt(angle),ss=ze(angle),sx=(dx*c-dz*ss)*scale,sy=(dx*ss+dz*c)*scale;
+   if(Math.max(ot(sx),ot(sy))>w*.40){
+     const f=w*.40/Math.max(ot(sx),ot(sy));g.save();g.translate(w/2+sx*f,w/2+sy*f);g.rotate(hi(sx,-sy));g.beginPath();g.moveTo(0,-9);g.lineTo(6,6);g.lineTo(-6,6);g.closePath();g.fillStyle='#ffdf43';g.strokeStyle='#07131a';g.lineWidth=2.5;g.stroke();g.fill();g.restore()
+   }
+ }
+ if(full)cursorDraw15(canvas,g)
 }
 
 let cursor15=null;
@@ -17874,9 +17944,9 @@ function mapMove15(dx,dz){
 function mapSet15(x,z,keys){
  if(!ln||!cursor15||menuId!=='map')return;
  const pin=snap(point(x,z));if(!pin?.p)return;
- freeYard18=null;freeMark=pin.p;refreshPath();
- Object.assign(cursor15,{x:freeMark.x,z:freeMark.z,show:!!keys});
- pe('route15').textContent='Route set · '+pin.r.name;
+ if(!freeYard18)chooseShop18();
+ Object.assign(cursor15,{x:pin.p.x,z:pin.p.z,show:!!keys});
+ pe('route15').textContent='Chop shop GPS locked · '+freeYard18.label;
  drawMap(true)
 }
 function bigMap(){
@@ -17884,7 +17954,7 @@ function bigMap(){
  const fromPause=menuId==='pause',origin=freeMark||Mn();
  paused=true;stopKeys();refreshPath();
  cursor15=ln?{x:origin.x,z:origin.z,show:padUsed||keyMenus15,fromPause}: {fromPause};
- const prompt=ln?'<span id="route15" role="status">Tap a street or move the crosshair</span><br>Arrows / D-pad / stick · Enter / A to set · M / View to drive':deliveryYard18()?'Deliver to '+shopBrand9+' · '+job.yard.label+' (yellow marker)': 'Steal '+job.name+' (yellow marker)';
+ const prompt=ln?'<span id="route15" role="status">Chop shop GPS locked</span><br>Arrows / D-pad / stick to explore · M / View to drive':deliveryYard18()?'Deliver to '+shopBrand9+' · '+job.yard.label+' (yellow marker)': 'Steal '+job.name+' (yellow marker)';
  panelUI('map',heading(district(Mn()),'Hustle City')+'<canvas width="840" height="840" id="mapFull" '+(ln?'tabindex="0" aria-label="City map. Move with the arrow keys and press Enter to set your route."':'aria-label="City map"')+'></canvas><small style="display:block">'+prompt+'<br>Follow the mint route to the yellow destination</small>',[['Resume',resume,'primary wide'],...(ln?[['Route to nearest chop shop',()=>{chooseShop18();resume()},'wide']]:[])]);
  const map=pe('mapFull');drawMap(true);
  map.onclick=ev=>{
