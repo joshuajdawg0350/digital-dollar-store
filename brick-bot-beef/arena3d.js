@@ -117,9 +117,13 @@ class Ring{
      o.updateMatrix();this.rim.setMatrixAt(n,o.matrix)
    }
    this.rim.instanceMatrix.needsUpdate=true;
-   if(!this.still||b){
+   const eye=this.stage.camera.position,look=this.stage.look||eye,ex=eye.x-look.x,ez=eye.z-look.z,el=hypot(ex,ez)||1;
+   {
      this.towers.forEach((t,n)=>{
-       const q=b?ease(b.t,.15+t.l*.09+(t.k%5)*.05,.75+t.l*.09+(t.k%5)*.05):1;
+       // Towers on the camera's side of the ring sink out of the shot.
+       const along=((t.x-look.x)*ex+(t.z-look.z)*ez)/el,side=abs((t.x-look.x)*ez-(t.z-look.z)*ex)/el;
+       const hide=this.stage.tour?0:along>2&&side<11?1:0;t.sink=mix(t.sink||0,hide,b?1:1-exp(-dt*7));
+       const q=(1-t.sink)*(b?ease(b.t,.15+t.l*.09+(t.k%5)*.05,.75+t.l*.09+(t.k%5)*.05):1);
        o.position.set(t.x,t.y-(1-q)*14,t.z);o.rotation.set(0,t.rot+(1-q)*3,0);o.scale.set(max(.001,t.w*q),1.5,max(.001,t.w*q));
        o.updateMatrix();this.city.setMatrixAt(n,o.matrix)
      });

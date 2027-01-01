@@ -782,7 +782,7 @@ class Stage {
    // of a hit. Camera distance is proportional to size, not remaining HP.
    const mean=.5*(a.size+b.size),scale=mean/Battle.sizeAt(Battle.maxArmor);
    const land={height:(x,z=0)=>fight.groundAt(x,z)};this.square();this.duel.visible=true;this.tour=false;
-   const real=this.real??dt,canon=menu||!!entrance||fin||(done&&!!fight.contact);
+   const real=this.real??dt,canon=menu||!!entrance||fin||(done&&!!fight.contact&&phase!=='result');
    const dist=abs(a.x-b.x),baseY=menu?0:min(a.ground,b.ground);
    const zoomOut=clamp((dist/scale-6)/6.6);
    const lift=fin?1:g?clamp(g.t*5):0;
@@ -897,16 +897,36 @@ class Stage {
      if(snap&&!entrance&&phase==='intro'&&!this.rebuild)this.camYaw=behind+(this.camSide||1)*wide;
      else this.camYaw=wrap(this.camYaw+pick*(1-exp(-real*(phase==='intro'?3.4:abs(wrap(behind-this.camYaw))<wide*.8?(fight.pending?7:5.2):abs(pick)>1.1?3.1:1.9))));
    }else if(menu)this.camYaw=0;
+   const champ0=phase==='result'&&done;
    const fovW=Q.fov*deg,sep=PA.distanceTo(PB),half=abs(sin(wide));
-   const need=max((5.7*max(mean,.62*max(a.size,b.size))+.36*sep)*Q.near,(sep*half*1.04+4.5*mean+.6*max(a.size,b.size))/side*.96,2.1)*(1-.05*dolly)+recoil.pull*3*scale;
+   const need=champ0?this.span:max((5.7*max(mean,.62*max(a.size,b.size))+.36*sep)*Q.near,(sep*half*1.04+4.5*mean+.6*max(a.size,b.size))/side*.96,2.1)*(1-.05*dolly)+recoil.pull*3*scale;
    this.span=snap?need:linear(this.span,need,1-exp(-real*(need>this.span?8:3.2)));
    const wAim=PA.clone().lerp(PB,.53);wAim.y=linear(min(PA.y,PB.y),max(PA.y,PB.y),.42)+2.35*mean;
    // Lean in on the loser while they melt down to the last brick.
    if(fight.pending){const q=clamp(fight.pending.t/.9),L=fight.pending.b.side?PB:PA;wAim.lerp(new V(L.x,L.y+fight.pending.b.size*1.2,L.z),.42*q)}
+   // After the bell, frame the winner alone from a clean, raised angle.
+   const champ=phase==='result'&&done?fight.bots[fight.winner]:null;
+   if(champ){const c=champ.side?PB:PA;wAim.set(c.x,c.y+2.5*champ.size,c.z);this.span=linear(this.span,max(6.4*champ.size,7.4*champ.size/side),1-exp(-real*3.5))}
    if(snap)this.look.copy(wAim);else this.look.lerp(wAim,1-exp(-real*9));
    const el=(Q.tilt+(portrait?7:0))*deg,far=this.span/(2*Math.tan(fovW/2)),y0=this.camYaw+(reduced?0:sweep*.6);
    const wEye=new V(sin(y0)*cos(el),sin(el),cos(y0)*cos(el)).multiplyScalar(far).add(this.look);
    wEye.y=max(wEye.y,(Math.hypot(wEye.x,wEye.z)<9*(fight.terrain.scale||1)?fight.terrain.height(wEye.x):-99)+.8*scale+.5);
+   // Never let a raised step of the deck come between the lens and a fighter.
+   // Trace to the boots and waist of both and lift the eye over the crest.
+   let lift0=0;
+   for(const [p,q] of [[a,PA],[b,PB]]){
+     if(champ?p!==champ:!p.hp)continue;
+     for(const h of [.25,1.6]){
+       const fy=q.y+h*p.size;
+       for(let k=1;k<26;k++){
+         const f=k/26,x=linear(q.x,wEye.x,f),z=linear(q.z,wEye.z,f);
+         if(Math.hypot(x,z)>9.3*(fight.terrain.scale||1)||Math.hypot(x-q.x,z-q.z)<1.25*p.size)continue;
+         lift0=max(lift0,(fight.terrain.height(x)+.22*scale+.12-fy)/f+fy-wEye.y)
+       }
+     }
+   }
+   lift0=min(lift0,far*.95);
+   this.rise=snap?lift0:linear(this.rise||0,lift0,1-exp(-real*(lift0>(this.rise||0)?11:2.4)));wEye.y+=this.rise;
    if(!reduced){wEye.x+=sin(tm*137)*shake*1.6;wEye.y+=cos(tm*129)*shake*1.6}
    this.cine=canon&&!entrance?linear(this.cine,1,menu?1:1-exp(-real*7)):entrance?1-docked:linear(this.cine,0,snap?1:1-exp(-real*5));
    const mixT=this.cine,sEye=cEye.applyMatrix4(this.duel.matrix),sAim=cAim.applyMatrix4(this.duel.matrix);
