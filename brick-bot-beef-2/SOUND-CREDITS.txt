@@ -1,0 +1,62 @@
+Brick Bot Beef 2
+Demolition and brick impacts
+
+These recordings are dedicated to the public domain under CC0 1.0.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Wrecking balls
+
+Ohrwurm — Demolition excavator with wrecking ball.wav
+https://freesound.org/people/Ohrwurm/sounds/97850/
+
+Friedrich.beckmann — Abrissbirne-augsburg.webm
+https://commons.wikimedia.org/wiki/File:Abrissbirne-augsburg.webm
+
+Masonry strikes and fractures
+
+bruno.auzet — wall destruction
+https://freesound.org/people/bruno.auzet/sounds/640198/
+
+JesterWhoo — Hitting a brick with a sledgehammer. OWI.wav
+https://freesound.org/people/JesterWhoo/sounds/706979/
+
+cejordi84 — Bricks.wav
+https://freesound.org/people/cejordi84/sounds/232396/
+
+dslrguide — Concrete Hit 2 (metal axe striking a piece of brick)
+https://freesound.org/people/dslrguide/sounds/321478/
+
+georgesavic — Throwing Brick
+https://freesound.org/people/georgesavic/sounds/593473/
+
+LittleRainySeasons — Brick Falling.mp3
+https://freesound.org/people/LittleRainySeasons/sounds/418861/
+
+Jadester64 — Breaking concrete.mp3
+https://freesound.org/people/Jadester64/sounds/370711/
+
+Debris and steel
+
+Hankof — brick falling on metal grate.wav
+https://freesound.org/people/Hankof/sounds/655620/
+
+Hankof — brick falling on floor.wav
+https://freesound.org/people/Hankof/sounds/655621/
+
+Hankof — brick falling on brick.wav
+https://freesound.org/people/Hankof/sounds/655622/
+
+jackthemurray — Brick dropped on other bricks
+https://freesound.org/people/jackthemurray/sounds/429402/
+
+Richard27 — Debris Falling on Tank 1.wav
+https://freesound.org/people/Richard27/sounds/530209/
+
+Production notes
+
+The game layers two demolition-site recordings with separate close
+recordings of bricks cracking, concrete being crushed, and clay bricks
+and rocks landing on steel. The clips were trimmed, filtered, retimed,
+levelled and mixed into 28 variations. The combat system triggers them
+at the instant of contact. The arenas, robot movements, guard, crowd and
+interface retain electronic effects.
