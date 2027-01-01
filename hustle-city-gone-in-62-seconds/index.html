@@ -2,9 +2,10 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Hustle City Heist</title>
+<link rel="canonical" href="https://digitaldollarstore.org/hustle-city-gone-in-62-seconds/">
 <meta name="description" content="Steal 25 cars. Lose the cops and deliver each ride to JDAWGS Chop Shop. Get there in 62 seconds for a cash bonus. For adults 18+.">
 <meta name="theme-color" content="#0b1420">
-<link rel="canonical" href="https://digitaldollarstore.org/hustle-city-gone-in-62-seconds/">
+
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='7' fill='%23071829'/%3E%3Cpath fill='%23fcbe58' d='M12 6H19L17 16H24L26 6H33L28 34H21L23 23H16L14 34H7Z'/%3E%3C/svg%3E">
 <meta property="og:title" content="Hustle City Heist">
 <meta property="og:description" content="25 cars. A city full of cops. Make it to JDAWGS Chop Shop in 62 seconds.">
@@ -707,6 +708,30 @@ body[data-page=book] #panel:not(.home){width:min(628px,100%);scroll-padding-bloc
  #hud.driving12 #keys{grid-template-columns:repeat(2,57px);grid-auto-rows:48px}
  #hud.driving12 #pad{bottom:max(12px,env(safe-area-inset-bottom))}
 }
+
+/* TV safe area, menus and explicit focus rings on keyboard and controller. */
+body:is(.tv,.pad) #hud :is(#keys,#pad){display:none!important}
+body.tv #hud{--side62:4vw;--hud62:4.5vh}
+body.tv #hud #legend{display:block;bottom:4.3vh;width:48vw;max-width:49vw;font-size:clamp(11px,1.39vh,17px);padding:7px 13px;line-height:1.5;text-wrap:balance}
+body.tv #hud #map{bottom:5vh;left:4vw;width:min(20vh,15vw);height:min(20vh,15vw)}
+body.tv #panel.home{zoom:1.1;max-height:79vh;overflow:visible}
+body.tv #panel:not(.home){max-height:71vh;padding-inline:clamp(15px,2.4vw,36px)}
+body.tv #panel.home .choices button{min-height:clamp(38px,5.2vh,63px);font-size:clamp(15px,1.85vh,23px)}
+body.tv #panel.home .choices button.primary{font:400 clamp(19px,2.35vh,26px)/1.1 Anton,Impact,sans-serif}
+body.tv #panel.home p{font-size:clamp(14px,1.7vh,21px);margin-bottom:1vh;line-height:1.33}
+body.tv #panel.home .guideTV{color:#dceafa;text-wrap:balance}
+#panel.home .hd14{letter-spacing:.18em;color:#ffbc59;font:bold clamp(12px,1.62vh,19px)/1.6 Arial,sans-serif;text-shadow:0 1px 8px black}
+body.tv:is([data-page=cover],[data-page=menu]) #ui{padding-bottom:5.3vh}
+body.tv[data-page=cover] #panel.home{width:min(80vw,595px)}
+body.tv[data-page=cover] #shade{--width:min(100vw,132vh)}
+body.tv[data-page=menu] #shade{--width:min(100vw,125vh)}
+body.tv[data-page=cover] #ui:before{background:linear-gradient(transparent 42%,#03071187 61%,#030711fa 97%)}
+body.tv[data-page=cover] #panel.home .choices button:first-child:nth-last-child(3){grid-column:1/-1}
+body.tv #panel .choices{gap:clamp(8px,1.24vh,15px)}
+#panel:not(.home) .choices button.loop14:not(.primary){background:linear-gradient(160deg,#155450,#0a2c37);color:#a1ffdf;border:1px solid #54e4bb87;letter-spacing:.04em}
+body.pad #panel .choices button:focus,#panel .choices button:focus-visible,body.pad #mapFull:focus{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 5px #0c131b,0 0 15px #57dffc73;filter:brightness(1.25)}
+@media(min-width:950px) and (pointer:fine){body:not(.tv) #legend{font-size:clamp(12px,1.62vh,16px);width:45vw;line-height:1.42;text-wrap:balance}}
+@media(max-height:660px){body.tv #panel.home{zoom:.92}body.tv #panel:not(.home){zoom:1;max-height:85vh}body.tv #legend{zoom:1}body.tv #panel.home .choices button{min-height:35px}}
 </style><script defer src="heist10/assets-01.js?v=13"></script>
 <script defer src="heist10/assets-02.js"></script>
 <script defer src="heist10/assets-03.js"></script>
@@ -721,7 +746,7 @@ body[data-page=book] #panel:not(.home){width:min(628px,100%);scroll-padding-bloc
 <script defer src="heist10/assets-12.js"></script>
 <script defer src="heist10/assets-13.js"></script>
 <script defer src="heist10/assets-14.js"></script>
-<script defer src="heist10/heist.js?v=13"></script>
+<script defer src="heist10/heist.js?v=17"></script>
 </head>
 <body><canvas id="view"></canvas><div id="shade"></div>
 <div id="message"><div class="loading9" role="status" aria-label="Loading Hustle City Heist"><div class="loadArt9"></div><div class="meter9"><div><span id="part9">Starting Hustle City</span><strong id="point9">01 / 06</strong></div><div class="rail9"><i id="level9"></i></div><div class="steps10" aria-hidden="true" id="steps10" data-part="1"><span>Fleet</span><span>Light</span><span>City</span><span>Driver</span><span>Paint</span><span>Shop</span></div></div></div></div>
