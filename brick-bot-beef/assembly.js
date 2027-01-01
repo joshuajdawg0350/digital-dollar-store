@@ -76,7 +76,7 @@ view.fitAssembly=function(w){
  w.setTotal(steps.length);
  this.bench={model,steps,id:w.id,previous:0,time:0,explode:0,lastClick:0,fog:this.scene.fog};
  this.scene.fog=null;
- this.bots.forEach(bot=>bot.root.visible=false);this.crumbs.visible=false;this.scene.add(model.root)
+ this.square();if(this.ring)this.ring.root.visible=false;this.bots.forEach(bot=>bot.root.visible=false);this.crumbs.visible=false;this.scene.add(model.root)
 };
 function ring(c,x,y,rx,ry,color,width,start=0,end=TAU){
  c.beginPath();c.ellipse(x,y,rx,ry,0,start,end);c.strokeStyle=color;c.lineWidth=width;c.stroke()
@@ -174,7 +174,7 @@ view.powerLight=function(m,id,sz=1){
    if(face<.09)continue;
    const z=-axis.copy(point).applyMatrix4(cam.matrixWorldInverse).z;
    if(z<=cam.near||z>=cam.far)continue;
-   const [x,y]=this.project(point.x,point.y,point.z);
+   const [x,y]=this.projectWorld(point.x,point.y,point.z);
    if(x<0||x>=this.width||y<0||y>=this.height)continue;
    // Reuse the existing CPU depth sample. WebGL uses posed joint blockers
    // rather than forcing a synchronous GPU pixel readback.
@@ -187,7 +187,7 @@ view.powerLight=function(m,id,sz=1){
    const u=focal*scale/z,k=clamp((face-.09)*1.55)*clamp(u*l.width*.31);
    if(k<.015)continue;
    axis.fromArray(a,l.axis).multiplyScalar(l.width*.5).add(point);
-   const [tx,ty]=this.project(axis.x,axis.y,axis.z);
+   const [tx,ty]=this.projectWorld(axis.x,axis.y,axis.z);
    const core=Math.hypot(tx-x,ty-y),bleed=(.136+.47*l.height+.18*l.width)*u;
    const w=core*1.42+bleed,h=.69*l.height*u+bleed;
    c.save();c.translate(x,y);c.rotate(Math.atan2(ty-y,tx-x));
@@ -256,7 +256,7 @@ view.assemble=function(dt,w,reduced=false){
  for(let j=max(0,n-14);j<n;j++){
    const st=b.steps[j],age=b.time-st.at;
    if(st.at<0||age<.156||age>.353)continue;
-   const v=st.q.center.clone().applyMatrix4(st.q.mesh.matrixWorld),[x,y]=this.project(v.x,v.y,v.z);
+   const v=st.q.center.clone().applyMatrix4(st.q.mesh.matrixWorld),[x,y]=this.projectWorld(v.x,v.y,v.z);
    const r=(age-.156)/.197;
    fx.globalAlpha=.44*(1-r)**2;
    halo(fx,x,y,this.unit*.37,this.unit*.36,colors[w.id]+'dc');halo(fx,x,y,this.unit*.22,this.unit*.06,'#ffffffe5')

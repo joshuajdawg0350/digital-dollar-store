@@ -123,7 +123,7 @@ window.impactFX=function(stage,c,battle,dt,reduced=false){
    const impact=p.grab, finish=p.kind==='finish';
    const n=reduced?8:Math.round((p.block?29:finish?123:impact?91:power>1.22?68:44)*(HD?1.36:1));
    const seed=((p.x*911+p.y*53+p.pow*2651)|0)^0x86e31;
-   const g=22.5*scale,deck=battle.terrain.height(p.x);
+   const g=22.5*scale,deck=battle.groundAt(p.x);
    for(let k=0;k<n;k++){
      const id=seed+k*19,t=p.t-hash(id)*.055;
      const ttl=life*(.32+.65*hash(id+1));
@@ -140,7 +140,7 @@ window.impactFX=function(stage,c,battle,dt,reduced=false){
        const delta=q-bounce;
        const yy=delta>0?deck+.036+delta*((g*bounce-vy)*.31-.5*g*delta):startY+vy*q-.5*g*q*q;
        const drag=1-exp(-2.27*min(q,bounce)),flight=drag/2.27+max(0,delta)*.18;
-       return proj(p.x+vx*flight,max(.035+battle.terrain.height(p.x+vx*flight),yy),.61*scale+vz*flight)
+       return proj(p.x+vx*flight,max(.035+battle.groundAt(p.x+vx*flight),yy),.61*scale+vz*flight)
      }
      if(fall>0&&fall>=(g*bounce-vy)*.62/g)continue;
      const [x,y]=point(t),tail=max(0,t-(.024+hash(id+8)*.061)*lead);
@@ -162,7 +162,7 @@ window.impactFX=function(stage,c,battle,dt,reduced=false){
    const r=power*u,fade=1-time,pal=p.block?ice:fire;
    const heat=exp(-(p.grab?7.8:13.9)*t),shine=heat*sat(1.1-t*2.1);
    if(p.grab){
-     const [fx,fy]=proj(p.x,battle.terrain.height(p.x)+.042,.1);
+     const [fx,fy]=proj(p.x,battle.groundAt(p.x)+.042,.1);
      const radius=r*(.31+ease(t/(finish?.79:.56))*(finish?5.37:4.02));
      const strength=fade*fade, shock=ease(time*6)*strength;
      c.globalCompositeOperation='source-over';
@@ -203,7 +203,7 @@ window.impactFX=function(stage,c,battle,dt,reduced=false){
    const b=g.b,core=[b.x,g.cy,g.z||0],rig=stage.bots?.[g.a.side],target=stage.bots?.[b.side];
    function joint(bone,fallback){
      const m=bone?.matrixWorld?.elements;
-     return m?[m[12],m[13],m[14]]:fallback
+     return m?stage.into(new THREE.Vector3(m[12],m[13],m[14])).toArray():fallback
    }
    const palm=[g.a.x+d*g.a.size,g.a.y+3.1*g.a.size,0];
    const now={k,core,left:joint(rig?.arms[0].fist,palm),right:joint(rig?.arms[1].fist,palm),
@@ -258,7 +258,7 @@ window.impactFX=function(stage,c,battle,dt,reduced=false){
      for(let i=0;i<n;i++){
        const id=i*53+41,age=(k*5.87+hash(id))%1,t=age/5.87;
        if(t>=k)continue;
-       const p=at(key,k-t),x=p[0],y=deck?battle.terrain.height(x)+.08*s:p[1],z=p[2];
+       const p=at(key,k-t),x=p[0],y=deck?battle.groundAt(x)+.08*s:p[1],z=p[2];
        if(deck&&p[1]-y>2.65*g.b.size+1.12*s)continue;
        const dx=(dir*(.6+hash(id+2))+(hash(id+1)-.5)*spread)*s;
        const dy=lift*(.33+hash(id+7)*.84)*s,dz=(hash(id+3)-.5)*2.2*s;
@@ -302,10 +302,10 @@ window.impactFX=function(stage,c,battle,dt,reduced=false){
        const points=[];
        for(let i=0;i<=19;i++){
          const f=i/19,p=at('core',k-min(.19,k)*(1-f)),x=p[0];
-         const y=drag?battle.terrain.height(x)+.04*s:p[1]-wave(f)*s*(.65+1.75*(1-held));
+         const y=drag?battle.groundAt(x)+.04*s:p[1]-wave(f)*s*(.65+1.75*(1-held));
          points.push(proj(x,y,drag?j*.68*s:p[2]+j*1.38*s))
        }
-       const contact=sat(1-(core[1]-battle.terrain.height(core[0])-2.5*b.size)/(3*s));
+       const contact=sat(1-(core[1]-battle.groundAt(core[0])-2.5*b.size)/(3*s));
        trail(points,.087*r,accent,charge*(drag?contact:.6),false)
      }
      spray('core',accent,drag?35:20,-d*(drag?3.35:1.27),drag?4.03:2.67,3.3,
@@ -328,7 +328,7 @@ window.impactFX=function(stage,c,battle,dt,reduced=false){
      for(const j of [-1,1])wake('core',rail?.16:.115,primary,.133,.77,j*1.16);
      if(rail)spray('core',accent,35,-3.42*vx/(len||1),4.51,2.9,.79*speed);
      else{
-       const p=pt([core[0],battle.terrain.height(core[0])+.04*s,0]);
+       const p=pt([core[0],battle.groundAt(core[0])+.04*s,0]);
        glow(...p,2.69*r,primary[1],.68*charge,.42*r);
        for(let j=0;j<3;j++){
          const f=(3.27*k+j/3)%1;
@@ -353,7 +353,7 @@ window.impactFX=function(stage,c,battle,dt,reduced=false){
    }else if(style==='geyser'){
      // The spillway is fixed to the deck, not the panning camera. Dry
      // venues use the same nozzle with incandescent thrust and sparks.
-     const ox=path.origin[0],floor=battle.terrain.height(ox),lift=max(.2*s,core[1]-floor);
+     const ox=path.origin[0],floor=battle.groundAt(ox),lift=max(.2*s,core[1]-floor);
      const jet=charge*sat(lift/(3.47*s));
      for(let j=-3;j<=3;j++){
        const points=[];
@@ -385,7 +385,7 @@ window.impactFX=function(stage,c,battle,dt,reduced=false){
    if(drop>0){
      const fall=ease(drop);
      for(const j of [-1,1])wake('core',.093,j>0?primary:accent,.152,.89*fall,j*1.67,.23);
-     const floor=battle.terrain.height(core[0]),p=proj(core[0],floor+.045*s,core[2]);
+     const floor=battle.groundAt(core[0]),p=proj(core[0],floor+.045*s,core[2]);
      glow(...p,r*2.89,primary[1],.54*fall,.46*r);
      wavefront(...p,(3.05-1.66*drop)*r,.18,primary,.52*fall,drop*4)
    }
@@ -393,7 +393,7 @@ window.impactFX=function(stage,c,battle,dt,reduced=false){
  function vortex(g){
    const fin=g.kind==='finish',s=g.s,t=g.t,dir=g.a.dir,lift=g.lift||1.65;
    const k=sat(t/lift),r=stage.unit*s,top=g.cy,center=g.pivot;
-   const ground=battle.terrain.height(center),rise=ease(t*5),drop=g.falling?sat((g.release-top)/max(s,g.release-ground-1.36*g.b.size)):0;
+   const ground=battle.groundAt(center),rise=ease(t*5),drop=g.falling?sat((g.release-top)/max(s,g.release-ground-1.36*g.b.size)):0;
    const on=rise*(1-drop),height=max(s,top-ground);
    const shade=fin?ice:stage.zone===2?jewel:stage.zone===1?fire:ice;
    const secondary=stage.zone===2?violet:fin?fire:stage.zone===1?ice:fire;
@@ -506,7 +506,7 @@ window.impactFX=function(stage,c,battle,dt,reduced=false){
    }
    glow(hx,hy+r*.74,r*2.5,shift[0],burn*.57,r*1.12);
    flare(hx,hy+r*.81,r*2.6,shift,burn*.86);
-   const [landX,landY]=proj(g.b.x,battle.terrain.height(g.b.x)+.04,g.z);
+   const [landX,landY]=proj(g.b.x,battle.groundAt(g.b.x)+.04,g.z);
    const hit=sat((drop-.29)*1.39);
    glow(landX,landY,3.12*r,fire[1],hit*.85,.47*r);
    wavefront(landX,landY,r*(3.62-2.58*drop),.19,fire,hit*.87,t*7)

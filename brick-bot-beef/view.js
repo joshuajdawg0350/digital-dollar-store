@@ -3,13 +3,18 @@
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),{PI,sin,cos,abs,min,max,exp,random:rnd}=Math;
 const V=T.Vector3,up=new V(0,1,0),Z=new V(0,0,1);
 // Lens height in world units, vertical field of view, yaw and elevation.
-const cameras=window.fightCameras=[
-  {name:'Ringside', height:8.78, fov:35, yaw:0, tilt:11, center:2.34},
-  {name:'Ground level',height:8.64, fov:45, yaw:14, tilt:-5, center:2.49},
-  {name:'Shoulder', height:10.08, fov:43, yaw:-39, tilt:19, center:2.51},
-  {name:'Sky cam', height:10.4, fov:36, yaw:31, tilt:39, center:2.18},
-  {name:'Stadium', height:12.45, fov:42, yaw:-9, tilt:16, center:2.02}
+const cameras=[{height:8.78,fov:35,yaw:0,tilt:11,center:2.34}];
+// The fight camera rides behind player one and swings all the way round.
+// off is the angle away from the fight line, tilt the elevation.
+const views=window.fightCameras=[
+  {name:'Chase',off:54,tilt:21,fov:43,near:1},
+  {name:'Shoulder',off:24,tilt:16,fov:50,near:.94},
+  {name:'Low',off:54,tilt:8,fov:48,near:.97},
+  {name:'Sky cam',off:38,tilt:50,fov:42,near:1.12},
+  {name:'Wide',off:62,tilt:27,fov:44,near:1.32}
 ];
+const wrap=a=>Math.atan2(sin(a),cos(a));
+const hash=n=>{const x=sin(n*91.7+12.9)*43758.5;return x-Math.floor(x)};
 const labels={spin:'CYCLONE SLAM',pile:'ULTRA PILEDRIVER',bomb:'HYPER POWERBOMB'};
 const linear=(a,b,t)=>a+(b-a)*t;
 function canvas(size=128){let c=document.createElement('canvas');c.width=c.height=size;return c}
@@ -164,8 +169,8 @@ function impactLens(stage,g,falling){
  stage.unit=stage.height/h;
  stage.fxScale=linear(stage.fxScale,min(stage.fxScale,.86*B+.095*A),t);
 }
-function pose(o,b,rival,time,menu,g,won,done,terrain){
- const s=b.size,d=b.dir,id=b.id,run=b.pace,phase=time*(3.55+(1-s)*4)+2.7*b.side,breath=sin(phase),air=clamp((b.y-b.ground)*2),walk=sin(b.walk);
+function pose(o,b,rival,time,menu,g,won,done,terrain,lens=1,winYaw=null){
+ const s=b.size,d=b.dir,id=b.sp??b.id,run=b.pace,phase=time*(3.55+(1-s)*4)+2.7*b.side,breath=sin(phase),air=clamp((b.y-b.ground)*2),walk=sin(b.walk);
  const q=b.move,atk=q?clamp(q.t/q.wind):0,back=q?clamp(1-(q.t-q.wind)/(q.total-q.wind)):0;
  const heavy=q&&(q.type!=='jab'||q.finisher),punch=q&&(q.type==='jab'||q.type==='smash'),rear=b.arm===1;
  const ease=x=>clamp(x)**2*(3-2*clamp(x)),after=1-back;
@@ -192,14 +197,14 @@ function pose(o,b,rival,time,menu,g,won,done,terrain){
  const recover=hit*sin(PI*clamp((.68-hurt)/.68));
  const idle=loose&&!q&&!block&&!hurt?1-air:0;
  const weave=idle*sin(phase*1.51)*(.068+.04*pocket);
- const step=menu?0:run*walk*(1-drive),stance=menu?.68-.15*tuck:won||daze?.24:.91-.05*small-.09*pocket;
+ const step=menu?0:run*walk*(1-drive),stance=menu?.68-.15*tuck:won||daze?.24:g?.91:1.24;
  const scurry=step*tuck*(1-air),sway=tuck*(menu?.62:idle);
  const peek=clamp((rival.y+3.2*rival.size-b.y-3.2*s)/(2.7*s));
  const dip=.135*tuck;
  const lift=(g&&grappler)?clamp(g.t/g.lift*(g.kind==='finish'?1.95:1)):0;
  const crush=b.squash*1.05+(leader?g.crouch*.64:0);
  const root=o.root;
- root.scale.setScalar(s);root.rotation.set(0,d*stance+spin,tilt*d,'ZXY');
+ root.scale.setScalar(s);root.rotation.set(0,(winYaw!==null&&won?winYaw:d*(lens<0&&!menu?PI-stance:stance))+(b.twist||0)+spin,tilt*d,'ZXY');
  const center=new V(0,2.5*s,0).applyQuaternion(root.quaternion);
  root.position.set(b.x-center.x,(tossed?g.cy:b.y+2.5*s)-center.y,tossed?g.z-center.z:-center.z);
  const crouch=wind*(q?.upper?.34:heavy?.21:.065)+drive*(q?.upper?-.105:q?.slam?.16:.07)+.08*reset;
@@ -349,7 +354,7 @@ function keepInShot(stage,dt,snap,mask,portrait){
   }
   for(const model of stage.bots)model.root.traverseVisible(measure);
   if(l>r||b>t)return;
-  const right=.96,top=portrait?.83:.795,bottom=-.955;
+  const right=.96,top=portrait?.83:.795,bottom=stage.holdLow?-.74:-.955;
   const fit=min(1,2*right/(r-l),(top-bottom)/(t-b));
   const relax=snap?1:1-exp(-dt*8);
   const k=stage.lensFit=min(fit,linear(stage.lensFit||1,1,relax));
@@ -400,14 +405,17 @@ class Stage {
      const m=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}));
      m.rotation.x=-PI/2;this.scene.add(m);return m
    });
-   this.crumbs=new T.InstancedMesh(brickGeometry(),new T.MeshPhongMaterial({shininess:35,specular:0x4b5163}),230);
+   this.crumbs=new T.InstancedMesh(brickGeometry(),new T.MeshPhongMaterial({shininess:35,specular:0x4b5163}),this.r?620:230);
+   this.crumbMax=this.r?600:220;this.crumbs.castShadow=!!this.r;
    this.crumbs.instanceMatrix.setUsage(T.DynamicDrawUsage);this.crumbs.frustumCulled=false;
    this.scene.add(this.crumbs);this.tmp=new T.Object3D();
+   this.duel=new T.Group();this.scene.add(this.duel);this.ring=this.r?new window.BrickRing(this):null;
+   this.camYaw=0;this.cine=1;this.lens=1;this.bodies=[];this.look=new V();this.eye=new V();this.span=10;
    this.ejected=[];this.fragments=[];this.time=0;this.camX=0;this.camH=8.48;this.camY=2.5;this.camSpin=0;this.clear()
  }
  software(){
    if(!this.r)return;
-   this.sky.remove();this.deck=null;this.r.dispose();this.r=null;
+   this.sky.remove();this.sky=null;if(this.ring)this.scene.remove(this.ring.root);this.ring=null;this.crumbMax=220;this.deck=null;this.r.dispose();this.r=null;
    const fresh=canvas();fresh.id='world';this.world.replaceWith(fresh);this.world=fresh;
    this.off=canvas();this.bg=fresh.getContext('2d',{alpha:false});this.resize(0)
  }
@@ -426,7 +434,7 @@ class Stage {
  }
  clear(){
    this.lensFit=1;this.shiftX=this.shiftY=this.favor=0;this.arrival=null;this.waves=[];this.dents=[];this.sockets=new Set();this.impactNo=0;
-   this.crumbs.count=0;this.finalCue=null;
+   this.crumbs.count=0;this.finalCue=null;this.storm=null;if(this.rebuild)this.settleBots();this.rebuild=null;this.dropLast();
    for(const m of this.bots){
      m.root.visible=true;
      for(const p of m.parts){p.battleRank=p.rank;p.mesh.visible=true}
@@ -437,7 +445,7 @@ class Stage {
    this.ejected=[];this.impact=0;this.breaks=[];this.parts=[];this.pops=[];this.combo=[];this.cross=null;this.call=null;this.camSpin=0;this.spring=0;this.vSpring=0;this.sweep=0;this.traces=[[],[]];this.blend=0;this.skyTime=-1;this.establish=0}
  resize(quality){
    let w=innerWidth,h=innerHeight;this.asp=w/h;
-   const long=quality===0?1280:quality===2?3840:1920;
+   const long=(quality===0?1280:quality===2?3840:1920)*(this.quality||1);
    const scale=long/Math.max(w,h);
    this.width=Math.round(w*scale);this.height=Math.round(h*scale);
    this.high=quality>0;this.blur=null;
@@ -472,26 +480,96 @@ class Stage {
  }
  setBots(ids){
    for(let i=0;i<2;i++){
-    if(this.bots[i])this.scene.remove(this.bots[i].root);
+    if(this.bots[i])this.duel.remove(this.bots[i].root);
     const k=ids[i],m=this.models[i][k]||(this.models[i][k]=buildBot(k));
     m.root.visible=true;
     for(const p of m.parts){p.battleRank=p.rank;p.mesh.visible=true}
     if(this.r)m.root.traverse(n=>{if(n.isMesh)n.receiveShadow=n.castShadow=true});
-    this.bots[i]=m;this.scene.add(m.root)
+    this.bots[i]=m;this.duel.add(m.root)
    }
  }
  project(x,y,z=0){
-  let v=new V(x,y,z).project(this.camera);
+  let v=this.out(x,y,z).project(this.camera);
   return [(v.x+1)*.5*this.width,(1-v.y)*.5*this.height]
+ }
+ projectWorld(x,y,z){const v=new V(x,y,z).project(this.camera);return [(v.x+1)*.5*this.width,(1-v.y)*.5*this.height]}
+ // Between the fight line's own frame and the world.
+ out(x,y,z=0){return new V(x,y,z).applyMatrix4(this.duel.matrix)}
+ into(v){return v.applyMatrix4(new T.Matrix4().copy(this.duel.matrix).invert())}
+ screenSide(x,z){return Math.sign((x-this.look.x)*cos(this.camYaw)-(z-this.look.z)*sin(this.camYaw))}
+ square(){this.duel.position.set(0,0,0);this.duel.rotation.y=0;this.duel.updateMatrixWorld(true)}
+ align(fight){const d=fight.duel;this.duel.position.set(d.x,0,d.z);this.duel.rotation.y=d.th;this.duel.updateMatrixWorld(true)}
+ // The very last armor brick leaves the blast and climbs to the lens.
+ dropLast(){if(this.last){this.scene.remove(this.last.mesh);this.last=null}}
+ burstLast(){
+   if(!this.last)return null;
+   const p=this.last.mesh.position.clone(),at=this.projectWorld(p.x,p.y,p.z);
+   this.dropLast();return {p,x:clamp(at[0],0,this.width),y:clamp(at[1],0,this.height)}
+ }
+ stepLast(dt,c){
+   const l=this.last;if(!l)return;
+   l.t+=dt;const t=l.t,m=l.mesh,rise=clamp((t-.55)/1.15),e=rise*rise*(3-2*rise),hot=clamp((t-1.5)/.75);
+   const dir=this.camera.getWorldDirection(new V()),H=2.5,dist=H/(2*Math.tan(this.camera.fov*PI/360));
+   const goal=this.camera.position.clone().addScaledVector(dir,dist);goal.y+=sin(t*3)*.05;
+   const start=l.from.clone();start.y+=.9*sin(min(1,t/.55)*PI*.5);
+   m.position.lerpVectors(start,goal,e);m.position.y+=sin(rise*PI)*.5;
+   if(hot)m.position.add(new V(rnd()-.5,rnd()-.5,rnd()-.5).multiplyScalar(.09*hot*hot));
+   m.scale.setScalar(linear(l.size,l.big,e)*(1+.14*hot*sin(t*40)));
+   m.rotation.set(t*(1.5+5*e),t*(2.3+11*hot),t*1.1);
+   l.mat.emissive.setRGB(.25+1.5*hot+.3*e,.16+1.05*hot+.18*e,.03+.55*hot);
+   m.updateMatrixWorld(true);
+   const [x,y]=this.projectWorld(...m.position.toArray()),r=this.height*(.05+.17*e+.3*hot*hot);
+   c.save();c.globalCompositeOperation='lighter';
+   const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,'#fff6c8');g.addColorStop(.25,'#ffc62eaa');g.addColorStop(1,'#ff6a0000');
+   c.globalAlpha=.35+.6*hot;c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r);
+   if(e>.2)for(let i=0;i<16;i++){
+     const a=i*PI/8+t*(i%2?.9:-.6),len=r*(1.1+1.5*hash(i)+hot*2.6),wd=.018+.03*hash(i+9);
+     c.globalAlpha=(.1+.34*hot)*e;c.fillStyle=i%3?'#ffe48a':'#7fe9ff';c.beginPath();c.moveTo(x,y);c.lineTo(x+cos(a-wd)*len,y+sin(a-wd)*len);c.lineTo(x+cos(a+wd)*len,y+sin(a+wd)*len);c.fill()
+   }
+   // Loose energy spirals back into the brick as it overloads.
+   for(let i=0;i<34&&e>.1;i++){
+     const f=1-((t*(.7+hash(i)*.8)+hash(i+50))%1),a=i*2.4+f*5,R=r*(.4+f*2.6);
+     c.globalAlpha=(1-f)*.9*e;c.fillStyle=i%2?'#fff':'#ffcf4a';c.beginPath();c.arc(x+cos(a)*R,y+sin(a)*R*.8,max(1,this.height*.004*(1+hash(i+4))),0,PI*2);c.fill()
+   }
+   c.restore();
+ }
+ // Old arena breaks up around the blast. New deck, towers and rival snap
+ // together out of the same bricks.
+ beginMorph(storm,at,heroArmor){
+   this.storm=storm;this.ring?.assemble(at);
+   this.rebuild={t:0,at:at.clone(),armor:[heroArmor,0]}
+ }
+ assembleBots(){
+   const q=this.rebuild;if(!q)return;
+   this.bots.forEach((m,i)=>{
+     const from=this.into(q.at.clone()).applyMatrix4(new T.Matrix4().copy(m.root.matrix).invert());
+     if(!q.armor[i])for(const b of m.batches)if(b.frame){const k=clamp((q.t-.32-hash(b.id+3)*.25)/.42);b.frame.scale.setScalar(max(.001,k*(1+.5*sin(k*PI))))}
+     for(const p of m.parts){
+       if(p.rank<=q.armor[i])continue;
+       const u=clamp((q.t-.5-(p.rank/Battle.maxArmor)*.62-hash(p.rank)*.12)/.6),e=1-(1-u)**3,f=1-e,o=p.mesh;
+       o.visible=u>0;
+       const axis=new V(hash(p.rank)-.5,hash(p.rank+7)-.5,hash(p.rank+13)-.5).normalize();
+       o.quaternion.setFromAxisAngle(axis,f*9);
+       const c=p.center,turned=c.clone().applyQuaternion(o.quaternion),k=.25+.75*min(1,u*2);
+       const spot=from.clone().multiplyScalar(.9*f).add(new V(sin(p.rank)*3*sin(u*PI),cos(p.rank*1.7)*2*sin(u*PI),2.6*sin(u*PI)));
+       o.scale.setScalar(k);o.position.copy(c).sub(turned.multiplyScalar(k)).add(spot)
+     }
+     m.root.updateMatrixWorld(true)
+   });
+   if(q.t>1.95){this.settleBots();this.rebuild=null}
+ }
+ settleBots(){
+   for(const m of this.bots){
+     for(const b of m.batches)if(b.frame)b.frame.scale.setScalar(1);
+     for(const p of m.parts){p.mesh.position.set(0,0,0);p.mesh.quaternion.identity();p.mesh.scale.setScalar(1)}
+   }
  }
  pop(b,info){
    const {move,dmg,ko,big,impact}=info,grab=move==='grab',s=b.size,dir=b.dir;
    let x=b.x+dir*(grab?0:1.18*s),y=grab?(info.ground??b.ground)+.26*s:b.y+s*(info.upper?2.1:3.14);
    if(!this.inMenu&&(move==='jab'||move==='smash')){
      // Use the leading knuckle and the struck armor surface to place the impact.
-     const arms=this.bots[1-b.side].arms;
-     const hands=arms.map(arm=>arm.fist.getWorldPosition(new V()));
-     let fist=hands.sort((a,c)=>abs(a.x-b.x)-abs(c.x-b.x))[0];
+     const fist=this.bots[1-b.side].arms.map(arm=>this.into(arm.fist.getWorldPosition(new V()))).sort((a,c)=>abs(a.x-b.x)-abs(c.x-b.x))[0];
      y=clamp(fist.y,b.y+1.44*s,b.y+4.37*s);
      x=clamp(fist.x,b.x-1.42*s,b.x+1.42*s)
    }
@@ -509,7 +587,9 @@ class Stage {
      if(hit){
        const body={...b,hp:prior,x:hit.x,y:max(hit.ground,hit.cy-2.5*s),ground:hit.ground,
          grounded:false,stun:0,flinch:0,roll:0};
-       pose(model,body,hit.a,this.time,false,{...hit,b:body,kind:'finish',k:1},false,false,null);
+       const pos=this.duel.position.clone(),turn=this.duel.rotation.y;this.square();
+       pose(model,body,hit.a,this.time,false,{...hit,b:body,kind:'finish',k:1},false,false,null,this.lens);
+       this.duel.position.copy(pos);this.duel.rotation.y=turn;this.duel.updateMatrixWorld(true);
      }
    }
    for(const p of model.parts)if((p.battleRank??p.rank)>prior)p.mesh.visible=false;
@@ -520,7 +600,8 @@ class Stage {
    const rank=p=>p.battleRank??p.rank;
    visible.sort((p,q)=>rank(q)-rank(p));
    const exposed=visible.slice(0,Math.min(visible.length-(b.hp>0?1:0),count+Math.max(26,count)));
-   const hit=new V(x,y,0);
+   const hit=this.out(x,y,final?info.contact?.z||0:0),core=this.out(b.x,b.y+2.6*s,0);
+   const along=this.out(1,0,0).sub(this.out(0,0,0));
    const band=exposed.map(p=>{
      const pos=p.center.clone().applyMatrix4(p.mesh.matrixWorld);
      const depth=(visible.length-rank(p))/Math.max(1,exposed.length);
@@ -551,32 +632,53 @@ class Stage {
      if(!geom.boundingBox)geom.computeBoundingBox();
      const half=geom.boundingBox.getSize(new V()).multiplyScalar(.5);
      const mass=clamp(.64/Math.max(.28,Math.cbrt(part.c.volume)),.79,1.21);
-     const radial=clamp((pos.x-b.x)/s,-1.86,1.86);
-     let vx,vy,vz,spin;
+     // The blow pushes along the fist. Pressure inside the shell drives pieces
+     // out along their own surface normal. Distance from the knuckles decides
+     // how much of the punch each brick receives.
+     const rel=pos.clone().sub(hit),near=exp(-rel.lengthSq()/(2.4*s*s));
+     const normal=pos.clone().sub(core);normal.y*=.6;normal.normalize();
+     const big0=Math.sqrt(max(s,.3)/1.34),vel=new V(),spin=new V();
      if(final){
-       // Redirect the slam into an outward cone. Preserve the side of origin,
-       // give high pieces more lift, and let the heaviest bricks travel less.
-       const h=clamp((pos.y-info.ground)/(4.9*s)),dz=pos.z/s;
-       const theta=Math.atan2(dz,radial)+(rnd()-.5)*1.27;
-       const launch=mass*Math.sqrt(s/.24)*clamp(.75+impact*.009,.9,1.23);
-       const speed=(2.65+rnd()*3.05+.63*Math.hypot(radial,dz))*launch;
-       const twist=info.style==='orbit'||info.style==='wheel'||info.style==='whip'?-dir*.56:0;
-       vx=cos(theta+twist)*speed-dir*.35*launch;
-       vz=sin(theta+twist)*speed*.77;
-       vy=(1.63+3.4*h+rnd()*3.08)*launch;
-       spin=(rnd()<.5?-1:1)*(7+rnd()*16)*mass;
+       const h=clamp((pos.y-info.ground)/(4.9*s)),a=Math.atan2(rel.z,rel.x)+(rnd()-.5)*1.5;
+       const speed=(4.2+rnd()*7.5)*mass*(.75+.45*big0);
+       vel.set(cos(a)*speed,(4.6+5.5*h+rnd()*6.5)*mass*(.75+.4*big0),sin(a)*speed);
+       spin.set(rnd()-.5,rnd()-.5,rnd()-.5).multiplyScalar(44*mass);
      }else{
-       const energy=pow*mass*Math.sqrt(s/1.34),twist=info.kind==='spin'?dir*1.32:0;
-       vx=(radial*3.58+(rnd()-.5)*2.12+(grab?twist:-dir*2.36))*energy;
-       vy=(3.3+rnd()*3.04)*energy;
-       vz=clamp((pos.z/s*1.16+(rnd()-.5)*2.76-radial*twist)*energy,-5.3,4.2);
-       spin=(4+rnd()*7)*mass;
+       const push=(move==='menu'?0:clamp((info.speed||7)*.42,2.2,8.5))*(.4+.8*near),gust=(2.4+rnd()*3.4)*pow;
+       const force=along.clone().multiplyScalar(-dir*push);
+       if(info.upper)force.multiplyScalar(.45).setY(push*1.5);
+       if(info.slam)force.multiplyScalar(.5).setY(-push*.25);
+       if(grab)force.multiplyScalar(.25).setY(push*.6);
+       if(rnd()<.2)force.multiplyScalar(-.42);
+       vel.copy(force).addScaledVector(normal,gust).add(new V((rnd()-.5)*2.4,1.8+rnd()*3.9*max(.7,pow),(rnd()-.5)*2.4)).multiplyScalar(mass*(.5+.55*big0));
+       // Off-center hits become torque: omega = r x v.
+       spin.copy(rel).divideScalar(max(.3,s)).cross(vel).multiplyScalar(1.1).add(new V(rnd()-.5,rnd()-.5,rnd()-.5).multiplyScalar(13*mass));
+     }
+     if(final&&!frame&&part.rank===1&&!this.last&&this.r){
+       // This is the last brick standing. It does not land with the others.
+       piece.castShadow=false;const glow=new T.MeshStandardMaterial({color:0xffc21f,roughness:.24,metalness:.1,emissive:0xff8a00});piece.material=glow;
+       this.last={mesh:group,mat:glow,t:0,from:pos.clone(),size:group.scale.x,big:.46/max(.05,half.length()*2)};
+       return
      }
      const debris=frame?this.fragments:this.ejected;
      debris.push({mesh:group,scale:group.scale.clone(),half,h:half.y*group.scale.y,
-       owner:b.side,brick:part.rank,frameIndex,vx,vy,vz,spin,life:this.inMenu?.63+rnd()*.18:3.5+rnd(),s});
+       owner:b.side,brick:part.rank,frameIndex,vx:vel.x,vy:vel.y,vz:vel.z,w:spin,life:this.inMenu?.63+rnd()*.18:final?5.5+rnd()*2:4.2+rnd()*1.8,s});
+     const cap=this.r?170:90;if(debris.length>cap)debris[debris.length-cap-1].life=min(debris[debris.length-cap-1].life,.4);
    };
    for(const {p,pos} of lost)eject(p,pos);
+   // Every plate that lets go shatters a handful of loose studs with it.
+   if(!this.inMenu){
+     const before=Battle.fraction(prior),after=Battle.fraction(b.hp),crack=[.75,.5,.25].some(k=>before>k&&after<=k)||!final&&b.hp===1;
+     const n=Math.round((final?150:info.dmg*(big?3.6:2.1)+(crack?34:0))*(this.lowFX?.4:1)*(this.r?1:.45)),pal=model.colors;
+     for(let i=0;i<n;i++){
+       const a=rnd()*PI*2,h=rnd()*2-1,l=Math.sqrt(1-h*h),n0=new V(cos(a)*l,h*.8+.25,sin(a)*l),q=.55+.45*Math.sqrt(max(s,.3)/1.34);
+       const at=(crack||final?core:hit).clone().addScaledVector(n0,s*(crack?1.2:.45));
+       const v=n0.multiplyScalar((final?5+rnd()*12:3+rnd()*6.5*max(.8,pow))*q).addScaledVector(along,-dir*(final?0:(info.speed||6)*.34)*q);
+       this.parts.push({x:at.x,y:max(at.y,(b.ground||0)+.1),z:at.z,rx:rnd()*6,ry:rnd()*6,rz:rnd()*6,vx:v.x,vy:v.y+2.6+(final?rnd()*5:0),vz:v.z,
+         spin:(rnd()-.5)*40,size:(.3+rnd()*.42)*clamp(s*1.05,.42,1.2),life:1.6+rnd()*1.9,color:pal[i%5]})
+     }
+     if(crack&&!final){this.announce(b.hp===1?'LAST BRICK!':'ARMOR BREAK','#ffdf3a',.85);this.shockAt={x:hit.x,y:hit.y,z:hit.z,t:0}}
+   }
    if(final){
      // At one remaining armor brick the entire internal frame still exists.
      // Release each of its keyed pieces once, excluding all previously lost armor.
@@ -591,14 +693,14 @@ class Stage {
      this.breaks.push({...r,t:0});
      for(let j=0;j<(r.kind==='tilt'?5:r.kind==='container'?18*r.layers:15);j++){
        const d=rnd()-.5,k=r.scale||1;
-       this.parts.push({x:(r.x+d*r.width)*k,y:(r.y+.11)*k,z:(1.21+rnd()*.42)*k,rx:.1,ry:rnd()*5,rz:0,
+       this.parts.push({x:(r.x+d*r.width)*k,y:(r.y+.11)*k,z:(r.z||0)+(rnd()-.5)*5*k,rx:.1,ry:rnd()*5,rz:0,
          vx:d*8,vy:3.5+rnd()*5.3,vz:.22+rnd()*3,spin:(rnd()-.5)*23,size:(.92+rnd()*.84)*k,life:1.7+rnd(),color:colors[j%3]})
      }
      if(!ko)this.announce(['BRIDGE DOWN','PISTON SHIFT','GRAVITY SHIFT','GATE BREACHED','CARGO LOST'][this.zone],['#56eeff','#ffca2c','#93fff8','#75ffce','#ffe8a6'][this.zone],.83)
    }
-   if(this.parts.length>226)this.parts.splice(0,this.parts.length-226);
+   if(this.parts.length>this.crumbMax)this.parts.splice(0,this.parts.length-this.crumbMax);
    this.impact=pow;this.vSpring=big?22*min(pow,1.44):9;this.sweep=dir*(big?.054:.014)*pow;
-   this.lamp.position.set(x,y,1.2);
+   this.lamp.position.copy(this.out(x,y,1.2));
    this.pops.push({x,y,t:0,pow,grab,dir,kind:info.kind,block:false});
    if(info.kind!=='finish')this.combo.push({text:'−'+dmg,t:0,x:b.x,y:b.y+4.6*s,big,dir,side:b.side});
    if(!info.reaction&&!grab&&move!=='burst'&&(info.slam||info.upper||info.combo>1||info.crack))
@@ -608,7 +710,7 @@ class Stage {
    const hit=info.beat==='hit',bounce=info.beat==='bounce';
    if(hit||bounce){
      this.impact=hit?.65:.91;this.vSpring=hit?8:14;
-     this.lamp.position.set(info.x,info.y,info.z+.57);
+     this.lamp.position.copy(this.out(info.x,info.y,info.z+.57));
      this.pops.push({x:info.x,y:info.y,t:0,pow:hit?.66:.87,grab:false,dir:info.x<0?-1:1,block:false})
    }
  }
@@ -619,7 +721,7 @@ class Stage {
  }
  partsStep(dt,terrain){
    const ring=terrain.scale||1;
-   const contact=(x,z)=>this.inMenu?-99:abs(x)>8.64*ring||abs(z)>1.59*ring?-99:terrain.height(x);
+   const contact=(x,z)=>this.inMenu||Math.hypot(x,z)>9.05*ring?-99:terrain.height(x);
    const mesh=this.crumbs,tmp=this.tmp;let j=0;
    // A wave travelling underneath settled pieces lifts them a second time.
    const kick=(p,x,z,y,base)=>{
@@ -632,30 +734,15 @@ class Stage {
      }
    };
    const stepBrick=p=>{
-     const o=p.mesh,v=o.position;
-     p.life-=dt;
-     if(p.life<0||v.y< -5||abs(v.z)>5.3||abs(v.x)>13){this.scene.remove(o);return false}
-     const ticks=Math.max(1,Math.ceil(dt*120)),step=dt/ticks;
+     const o=p.mesh,v=o.position;p.life-=dt;
+     if(p.life<0||v.y<-16){this.scene.remove(o);return false}
      o.scale.copy(p.scale).multiplyScalar(clamp(p.life*2));
-     for(let k=0;k<ticks;k++){
-       v.x+=p.vx*step;v.y+=(p.vy-=26*step)*step;v.z+=p.vz*step;
-       o.rotateX(step*p.spin);o.rotateZ(step*p.spin*.67);o.updateMatrix();
-       // Project each rotated brick's bounds onto the vertical axis. A wide
-       // plate lands differently on its edge than on its studded face.
-       const e=o.matrix.elements,a=p.half;
-       p.h=abs(e[1])*a.x+abs(e[5])*a.y+abs(e[9])*a.z;
-       const bottom=p.h+contact(v.x,v.z);
-       kick(p,v.x,v.z,v.y,bottom);
-       if(v.y<bottom){
-         v.y=bottom;p.vy=p.vy< -1.2?-p.vy*.33:max(p.vy,0);p.vx*=.61;p.vz*=.61;p.spin*=.5;
-       }
-     }
-     o.updateMatrixWorld(true);
-     return true
+     window.rigidStep(p,dt,contact,this.bodies);
+     p.h=p.half.y*p.scale.y;o.updateMatrixWorld(true);return true
    };
    this.ejected=this.ejected.filter(stepBrick);
    if(this.fragments.length)this.fragments=this.fragments.filter(stepBrick);
-   this.parts=this.parts.filter(p=>(p.life-=dt)>0&&abs(p.x)<16&&abs(p.z)<6&&p.y> -5);
+   this.parts=this.parts.filter(p=>(p.life-=dt)>0&&p.y> -16);if(this.parts.length>this.crumbMax)this.parts.splice(0,this.parts.length-this.crumbMax);
    for(let p of this.parts){
     const r=p.size;
     p.x+=p.vx*dt;p.z+=p.vz*dt;p.vy-=26*dt;p.y+=p.vy*dt;
@@ -689,11 +776,13 @@ class Stage {
    const spring=(this.spring||0),rate=12,velocity=(this.vSpring||0)+rate*spring,k=exp(-dt*rate);
    this.spring=(spring+dt*velocity)*k;this.vSpring=(velocity-rate*(spring+dt*velocity))*k;
    this.sweep=(this.sweep||0)*exp(-8*dt);
-   const camera=this.camera,side=this.asp,P=cameras[this.angle]||cameras[0],deg=PI/180;
+   const camera=this.camera,side=this.asp,P=cameras[0],Q=views[this.angle]||views[0],deg=PI/180;
    const mask=linear(portrait?-.16:0,portrait?(menu?-.16:touch?-.13:-.075):touch&&!menu?-.004:menu?0:.034,docked);
    // Average the two live body scales equally, including the in-between frames
    // of a hit. Camera distance is proportional to size, not remaining HP.
    const mean=.5*(a.size+b.size),scale=mean/Battle.sizeAt(Battle.maxArmor);
+   const land={height:(x,z=0)=>fight.groundAt(x,z)};this.square();this.duel.visible=true;this.tour=false;
+   const real=this.real??dt,canon=menu||!!entrance||fin||(done&&!!fight.contact);
    const dist=abs(a.x-b.x),baseY=menu?0:min(a.ground,b.ground);
    const zoomOut=clamp((dist/scale-6)/6.6);
    const lift=fin?1:g?clamp(g.t*5):0;
@@ -706,7 +795,7 @@ class Stage {
    const bias=clamp((P.height-8.78)*.8,-.1,3);
    const normalH=max(9.33+bias*1.12,12.89/side)*scale;
    const soles=p=>p.grounded&&!g&&!menu?
-     max(p.y-.65*p.size,min(p.y,fight.terrain.height(p.x-p.size*.88),fight.terrain.height(p.x+p.size*.88))):p.y;
+     max(p.y-.65*p.size,min(p.y,land.height(p.x-p.size*.88),land.height(p.x+p.size*.88))):p.y;
    const floorY=min(soles(a),soles(b)),topY=max(a.y+a.size*5.13,b.y+b.size*5.13);
    const extent=(dist+(4.36+.44*zoomOut)*mean+.45*scale)/side;
    const highStep=max(0,topY-floorY-5.13*max(a.size,b.size));
@@ -774,7 +863,8 @@ class Stage {
      // On narrow pick screens Rift folds the wing tips up. The intro
      // interpolates both hinge rotations back to their full fighting span.
      for(const {hinge,s} of bot.hinges)hinge.rotation.z=menu?s*.68*clamp((1.96-side)/.56):0;
-     pose(bot,p,fight.bots[1-i],tm,menu,g,phase==='result'&&i===fight.winner,done,fight.terrain);
+     const proud=done&&i===fight.winner&&(phase==='result'||!!this.last&&this.last.t>.5);
+     pose(bot,p,fight.bots[1-i],tm,menu,g,proud,done,land,this.lens,proud?wrap(this.camYaw-fight.duel.th)+(p.dir*.12):null);
      if(entrance&&raw<1){
        for(let [n,pos,q,scale] of entrance.start[i]){
          n.position.lerp(pos,1-docked);
@@ -783,15 +873,56 @@ class Stage {
        bot.root.position.y+=sin(PI*raw)*1.06;
        bot.root.updateMatrixWorld(true)
      }
-     if(this.r)trackOccluders(bot,p.size);
      sh.visible=false;
    }
-   if(!menu&&!entrance&&!this.director)keepInShot(this,dt,snap,mask,portrait);
-   if(!this.director&&!reduced){
+   // Scripted shots are solved in the fight line's own frame.
+   if(fin)keepInShot(this,dt,snap,mask,portrait);
+   if(!reduced){
      if(fin)detailShot(this,g,mask);
-     if((fin&&g.k>.79)||(done&&phase==='ko'&&fight.contact))
-       impactLens(this,fin?g:fight.contact,fin);
+     if((fin&&g.k>.79)||(done&&phase!=='result'&&fight.contact))impactLens(this,fin?g:fight.contact,fin);
    }
+   const e=camera.projectionMatrix.elements,cEye=camera.position.clone(),cDir=camera.getWorldDirection(new V());
+   const cFov=2*Math.atan(1/max(.05,e[5])),cDist=max(1,(this.camH||8)/(2*Math.tan(cFov/2))),c8=e[8],c9=e[9];
+   if(!canon)this.lens=cos(this.camYaw-fight.duel.th)>=0?1:-1;
+   const lens=menu||entrance?1:this.lens;
+   const cAim=cEye.clone().addScaledVector(cDir,cDist);cEye.z*=lens;cAim.z*=lens;
+   // Now turn the whole duel into the world and place the orbiting camera.
+   this.align(fight);
+   const D=fight.duel,PA=this.out(a.x,a.y),PB=this.out(b.x,b.y),off=(fight.local?90:portrait?min(Q.off,30):Q.off)*deg;
+   // A huge hero must not hide a tiny rival: swing wider as the sizes split.
+   const wide=max(off+(fight.local?0:clamp((a.size/b.size-1.25)*.3,0,.55)),fight.pending?1.22:0);
+   const behind=Math.atan2(-D.c,D.s),l=wrap(behind-wide-this.camYaw),rr=wrap(behind+wide-this.camYaw);
+   if(!canon||phase==='intro'){
+     const pick=abs(l)<abs(rr)?l:rr;
+     if(snap&&!entrance&&phase==='intro'&&!this.rebuild)this.camYaw=behind+(this.camSide||1)*wide;
+     else this.camYaw=wrap(this.camYaw+pick*(1-exp(-real*(phase==='intro'?3.4:abs(wrap(behind-this.camYaw))<wide*.8?(fight.pending?7:5.2):abs(pick)>1.1?3.1:1.9))));
+   }else if(menu)this.camYaw=0;
+   const fovW=Q.fov*deg,sep=PA.distanceTo(PB),half=abs(sin(wide));
+   const need=max((5.7*max(mean,.62*max(a.size,b.size))+.36*sep)*Q.near,(sep*half*1.04+4.5*mean+.6*max(a.size,b.size))/side*.96,2.1)*(1-.05*dolly)+recoil.pull*3*scale;
+   this.span=snap?need:linear(this.span,need,1-exp(-real*(need>this.span?8:3.2)));
+   const wAim=PA.clone().lerp(PB,.53);wAim.y=linear(min(PA.y,PB.y),max(PA.y,PB.y),.42)+2.35*mean;
+   // Lean in on the loser while they melt down to the last brick.
+   if(fight.pending){const q=clamp(fight.pending.t/.9),L=fight.pending.b.side?PB:PA;wAim.lerp(new V(L.x,L.y+fight.pending.b.size*1.2,L.z),.42*q)}
+   if(snap)this.look.copy(wAim);else this.look.lerp(wAim,1-exp(-real*9));
+   const el=(Q.tilt+(portrait?7:0))*deg,far=this.span/(2*Math.tan(fovW/2)),y0=this.camYaw+(reduced?0:sweep*.6);
+   const wEye=new V(sin(y0)*cos(el),sin(el),cos(y0)*cos(el)).multiplyScalar(far).add(this.look);
+   wEye.y=max(wEye.y,(Math.hypot(wEye.x,wEye.z)<9*(fight.terrain.scale||1)?fight.terrain.height(wEye.x):-99)+.8*scale+.5);
+   if(!reduced){wEye.x+=sin(tm*137)*shake*1.6;wEye.y+=cos(tm*129)*shake*1.6}
+   this.cine=canon&&!entrance?linear(this.cine,1,menu?1:1-exp(-real*7)):entrance?1-docked:linear(this.cine,0,snap?1:1-exp(-real*5));
+   const mixT=this.cine,sEye=cEye.applyMatrix4(this.duel.matrix),sAim=cAim.applyMatrix4(this.duel.matrix);
+   camera.position.copy(wEye).lerp(sEye,mixT);this.aim=this.look.clone().lerp(sAim,mixT);
+   camera.up.set(0,1,0);camera.lookAt(this.aim);camera.fov=linear(fovW,cFov,mixT)*180/PI;camera.updateProjectionMatrix();
+   camera.projectionMatrix.elements[8]=c8*mixT*lens;camera.projectionMatrix.elements[9]=linear(mask,c9,mixT);
+   camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();camera.updateMatrixWorld();
+   this.unit=this.height/(2*Math.tan(camera.fov*PI/360)*camera.position.distanceTo(this.aim));
+   this.holdLow=!!fight.pending;
+   if(!menu&&!canon)keepInShot(this,dt,snap,mask,portrait);
+   if(this.rebuild){this.rebuild.t+=real;this.assembleBots()}
+   if(this.r)for(const i of [0,1])trackOccluders(this.bots[i],fight.bots[i].size);
+   this.bodies=menu?[]:fight.bots.filter(p=>p.hp).map(p=>{
+     const q=p.side?PB:PA,vx=(p.v+p.kick)*D.c+(p.s+p.slide)*D.s,vz=-(p.v+p.kick)*D.s+(p.s+p.slide)*D.c;
+     return {x:q.x,y:q.y,z:q.z,r:1.12*p.size,h:4.7*p.size,vx,vz,speed:Math.hypot(vx,vz)}
+   });
    this.arrivalOffset=entrance?-6*(1-docked):0;
    this.partsStep(dt,fight.terrain);
    if(this.r){
@@ -800,31 +931,30 @@ class Stage {
      const key=this.lamp.userData.key,sc=key.shadow.camera;
      const radius=max(1.15,dist*.5+3.62*max(a.size,b.size),.54*(topY-floorY)+mean,g?g.rad*1.48:0);
      const texel=2*radius/key.shadow.mapSize.x;
-     const tx=Math.round((a.x+b.x)*.5/texel)*texel,ty=Math.round((topY+floorY)*.5/texel)*texel;
-     key.target.position.set(tx,ty,0);key.position.set(tx-6.6,ty+11.4,8.55);
+     const mid=this.out((a.x+b.x)*.5,0),tx=Math.round(mid.x/texel)*texel,tz=Math.round(mid.z/texel)*texel,ty=Math.round((topY+floorY)*.5/texel)*texel;
+     key.target.position.set(tx,ty,tz);key.position.set(tx-6.6,ty+11.4,tz+8.55);
      sc.left=sc.bottom=-radius;sc.right=sc.top=radius;sc.far=34;
      sc.updateProjectionMatrix();key.shadow.normalBias=.0115*mean;key.shadow.bias=-.00011*mean;
-     const c=this.skyCtx;drawSky(this,c,tm,fight);
-     c.save();c.scale(this.sky.width/this.width,this.sky.height/this.height);
-     if(!menu){
-       if(window.drawLandscape)drawTrack(this,c,fight,tm);
-       window.deckMirror?.(this,c,fight);
-       window.terrainFX?.(this,c,fight,dt,reduced);window.deckScars?.(this,c,fight,reduced);grounding(this,c,fight)
-     }
-     c.restore();
+     if(menu)drawSky(this,this.skyCtx,tm,fight);else window.drawPanorama(this,this.skyCtx,tm);
+     this.ring.root.visible=!menu;
+     if(!menu){this.ring.skin(this.zone);this.ring.update(this.ring.build?real:dt,fight.terrain,tm)}
+     if(this.rebuild){this.r.render(this.scene,camera)}else{
      for(const bot of this.bots)bot.packArmor(true);
      try{this.r.render(this.scene,camera)}
      finally{for(const bot of this.bots)bot.packArmor(false)}
+     }
    }else{
      const bg=this.bg,extras=this.shards.slice(0,this.parts.length);
      for(let e of this.ejected)extras.push(e.mesh);
      for(let e of this.fragments)extras.push(e.mesh);
      cpuStadium(this,bg,fight,tm);
-     if(!menu){window.terrainFX?.(this,bg,fight,dt,reduced);window.deckScars?.(this,bg,fight,reduced)}
      this.robotDepth=cpuDraw(this.off,this.bots,camera,this.zone,this.ultra||this.high||menu,extras);
-     grounding(this,bg,fight);bg.drawImage(this.off,0,0)
+     bg.drawImage(this.off,0,0)
    }
    this.fx(dt,fight,menu,phase,reduced);
+   if(!menu)window.spectacle?.(this,this.ctx,fight,phase,real,reduced);
+   this.stepLast(real,this.ctx);
+   if(this.storm&&!this.storm.draw(this.ctx,this.width,this.height,real))this.storm=null;
  }
  fx(dt,battle,menu,phase,reduced){
    const c=this.ctx,w=this.width,h=this.height,u=this.unit,tm=this.time,fxUnit=u*this.fxScale;
@@ -857,12 +987,12 @@ class Stage {
      }
      let [x,y]=this.project(b.x,b.y+2.75*b.size),r=u*b.size;
      if(b.blocking||b.shimmer>0){
-       c.save();c.globalAlpha=.39+b.shimmer*2;oval(x+b.dir*r*1.31,y,.73*r,2.1*r,'#45ecff42');
-       oval(x+b.dir*r*1.31,y,.73*r,2.1*r,'#adfaff',.061*fxUnit);c.restore()
+       c.save();c.globalAlpha=.39+b.shimmer*2;const [gx,gy]=this.project(b.x+b.dir*1.31*b.size,b.y+2.75*b.size),thin=.5+.7*abs(cos(this.camYaw-battle.duel.th+PI/2));
+       oval(gx,gy,1.3*r*thin,2.1*r,'#45ecff42');oval(gx,gy,1.3*r*thin,2.1*r,'#adfaff',.061*fxUnit);c.restore()
      }
      if(b.move?.type==='burst'){
        const target=battle.bots[1-b.side],coords=this.project(target.x,target.y+2.71*target.size);
-       window.superFX?.(c,b.id,b.move.t/b.move.total,x,y,...coords,fxUnit,b.dir,w,h,tm,this.project(b.x,b.ground)[1])
+       const face=Math.sign(coords[0]-x)||b.dir;window.superFX?.(c,b.id,b.move.t/b.move.total,x,y,...coords,fxUnit,face,w,h,tm,this.project(b.x,b.ground)[1])
      }
    }
    impactFX(this,c,battle,dt,reduced);

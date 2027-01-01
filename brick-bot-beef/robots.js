@@ -10,7 +10,12 @@
     ['Titan','#d9ff43','#dc7800','Quake','Bounce','#dcff69'],
     ['Tusk','#b8ff49','#387405','Stampede','Ram','#ff981a'],
     ['Rift','#ff79bd','#aa0b54','Split Sky','Lift','#ff3394'],
-    ['Kraken','#58fff2','#006474','Undertow','Pull','#39fbe1']
+    ['Kraken','#58fff2','#006474','Undertow','Pull','#39fbe1'],
+    ['Glacier','#a9ecff','#1f5f9c','Icebreaker','Freeze','#8fe6ff'],
+    ['Stinger','#ffe22e','#3a3208','Needle Rush','Sting','#ffe94a'],
+    ['Static','#c79bff','#47506b','Dead Channel','Shock','#9dffb0'],
+    ['Shogun','#ffcf5c','#14256b','Rising Sun','Cleave','#ffb52e'],
+    ['Kingpin','#ffd34d','#26222c','Final Notice','Crush','#ff3b30']
   ];
   // Main shell, shade, raised panels, trim, warning paint, optics, dark ABS, light ABS, steel.
   const palettes=[
@@ -20,7 +25,12 @@
     [0xf39304,0xad4900,0xffbe06,0x262e3b,0x0c1826,0xbcff20,0x161c27,0x3e4858,0x99a9b8],
     [0x76bf11,0x325607,0xb1ef23,0xffe8b0,0xffaf12,0xff5304,0x17211d,0x354135,0xabb7a9],
     [0xd0085a,0x52072d,0xff277e,0x171731,0xf2e2ef,0xff1686,0x0d1120,0x352d48,0xa69caf],
-    [0x067f86,0x063a4b,0x16b8b1,0xbe6329,0xffb541,0x20ffeb,0x102433,0x2b5262,0xa0c2c6]
+    [0x067f86,0x063a4b,0x16b8b1,0xbe6329,0xffb541,0x20ffeb,0x102433,0x2b5262,0xa0c2c6],
+    [0xdcecf7,0x3a78b8,0x8fd0f2,0x2f6fb4,0x9fe6ff,0x35c9ff,0x16283f,0x3b5672,0xb9cfe0],
+    [0xf7c60a,0x1d1b14,0xffdd33,0x17161a,0xffffff,0xff3a1f,0x141318,0x3a3630,0xa9a594],
+    [0x6b7488,0x3a4156,0x8e97ad,0xe8743b,0x49d17c,0x6dffa0,0x171a24,0x394054,0xb3bac9],
+    [0x16297a,0x0b1545,0x2a46b8,0xe0a92e,0xd3262f,0xffb52e,0x12141f,0x2f3650,0xbfae7a],
+    [0x26232d,0x120f17,0x3b3645,0xe5ae2c,0xffd76a,0xff2a1f,0x0c0a10,0x2c2833,0xb8a77c]
   ];
   const geometryCache=palettes.map(()=>[]), colors=new Map();
   function color(c){
@@ -236,11 +246,12 @@
       return b;
     }
     const pair=[-1,1],hero=index===0,brute=index===1,ninja=index===2,tank=index===3,
-      tusk=index===4,rift=index===5,kraken=index===6;
+      tusk=index===4,rift=index===5,kraken=index===6,
+      frost=index===7,wasp=index===8,tube=index===9,shogun=index===10,boss=index===11,fresh=index>6;
     const mirror=(pts,s)=>pts.map(([u,v])=>[s*u,v]);
     const steel=brute?A:S;
-    const core=hero?0x82faff:brute?0xffcc62:ninja?0x89ffdf:tusk?0xffd777:rift?0xffddf5:kraken?0xb4fffb:0xedff9b;
-    const shell=brute||tank||tusk||kraken;
+    const core=frost?0xe6fbff:wasp?0xfff3a0:tube?0xcfffdc:shogun?0xffe3a0:boss?0xffc0a8:hero?0x82faff:brute?0xffcc62:ninja?0x89ffdf:tusk?0xffd777:rift?0xffddf5:kraken?0xb4fffb:0xedff9b;
+    const shell=brute||tank||tusk||kraken||frost||boss;
     const trimColor=hero?TN:P;
     // Stud sizes use the same pitch throughout the suit. Leave clearance between
     // the molded panels so a dark backing tile shows through as a real seam.
@@ -357,6 +368,28 @@
           const a=k*PI/4;
           t.box(TN,.293*Math.sin(a),1.075+.293*Math.cos(a),1.282,.074,.183,.075,.009,0,0,.41-a);
         }
+      }else if(fresh){
+        if(frost){
+          t.disc(K,0,1.08,.9,.56,.2,0,0,6,.03);
+          for(let j=0;j<6;j++){const a=j*PI/3;t.box(j%2?B:P,.3*Math.sin(a),1.08+.3*Math.cos(a),1.03,.13,.5,.11,.02,0,0,-a)}
+          t.disc(E,0,1.08,1.1,.21,.09,0,0,6,.014,1.1);t.disc(core,0,1.08,1.16,.11,.05,0,0,6,.01,1.5);
+        }else if(wasp){
+          for(let j=0;j<4;j++)t.plate(j%2?TN:P,0,1.42-j*.25,.97+j*.02,[[-.62+j*.1,.12],[.62-j*.1,.12],[.5-j*.1,-.12],[-.5+j*.1,-.12]],.17,.02);
+          t.plate(E,0,.94,1.13,[[-.16,.2],[.16,.2],[0,-.27]],.06,.012,0,0,0,1.2);
+        }else if(tube){
+          t.box(K,0,1.1,.92,1.12,.86,.22,.05);t.box(N,0,1.1,1.03,.94,.68,.09,.03);
+          for(let j=0;j<6;j++)t.box(E,-.36+j*.145,.93+[.1,.28,.05,.34,.18,.08][j]*.5,1.09,.1,.12+[.1,.28,.05,.34,.18,.08][j],.03,.006,0,0,0,1.15);
+          for(const q of pair)t.disc(TN,q*.47,1.47,1.06,.07,.07,0,0,8);
+        }else if(shogun){
+          t.disc(K,0,1.08,.9,.53,.2,0,0,14,.03);t.disc(A,0,1.08,1.0,.44,.11,0,0,14,.02);
+          for(let j=0;j<12;j++){const a=j*PI/6;t.box(TN,.5*Math.sin(a),1.08+.5*Math.cos(a),1.02,.07,.24,.08,.01,0,0,-a)}
+          t.disc(E,0,1.08,1.08,.25,.06,0,0,14,.012,1.15);
+        }else{
+          t.plate(K,0,1.08,.92,[[0,.6],[.62,.2],[.42,-.5],[-.42,-.5],[-.62,.2]],.2,.03);
+          t.plate(TN,0,1.08,1.03,[[0,.5],[.52,.17],[.35,-.42],[-.35,-.42],[-.52,.17]],.11,.02);
+          t.plate(N,0,1.08,1.1,[[0,.36],[.37,.12],[.25,-.3],[-.25,-.3],[-.37,.12]],.06,.01);
+          t.box(E,0,1.1,1.15,.09,.46,.05,.01,0,0,0,1.4);t.box(E,0,1.21,1.15,.26,.07,.05,.01,0,0,0,1.4);t.box(E,0,.99,1.15,.26,.07,.05,.01,0,0,0,1.4);
+        }
       }else if(hero){
         for(const [z,c,r,l] of [[.895,TN,.667,0],[.972,TN,.638,0],[1.046,D,.507,0],[1.112,E,.395,1],[1.152,D,.301,0],[1.198,core,.22,1.35]]){
           t.plate(c,0,1.167,z,[[-r,.504*r],[r,.504*r],[.107*r,-.967*r],[-.107*r,-.967*r]],.086,.014,0,0,0,l);
@@ -418,6 +451,15 @@
           pack.box(K,s*.671,2.024,-.724,.348,.16,.355,.019);
           pack.disc(S,s*.671,2.1,-.724,.137,.078,-H);
           pack.disc(N,s*.671,2.14,-.724,.093,.039,-H);
+        }
+        if(wasp){
+          for(let j=0;j<2;j++){const y=j*-.62;pack.plate(j?0xbfe9ff:0xe4f6ff,0,y,-.95-.12*j,mirror([[.42,1.5],[.9,2.1],[2.5-.4*j,2.95-.35*j],[2.3-.4*j,2.0],[1.2,1.42]],s),.07,.012,0,0,0,.18);pack.plate(TN,0,y,-.9-.12*j,mirror([[.42,1.5],[.9,2.1],[2.5-.4*j,2.95-.35*j],[1.1,1.98]],s),.1,.012)}
+        }else if(shogun){
+          pack.box(TN,.62*s,2.35,-.95,.08,2.3,.08,.012,0,0,-.16*s);pack.box(A,.98*s,2.72,-.95,.56,1.1,.06,.014,0,0,-.16*s);pack.disc(TN,.98*s,2.76,-.9,.18,.05,0,0,12);
+        }else if(frost){
+          for(let j=0;j<3;j++)pack.plate(j%2?A:B,(.3+j*.24)*s,1.6,-.85,mirror([[-.13,0],[.13,0],[.26,.95-.2*j],[.02,.5]],s),.3,.02);
+        }else if(boss){
+          pack.disc(TN,.62*s,2.05,-.82,.2,1.1,-H,0,12,.03,0,true);pack.disc(N,.62*s,2.62,-.82,.15,.08,-H);pack.box(TN,.62*s,1.72,-.82,.5,.12,.5,.02);
         }
         if(rift){
           // Two separate delta fins, split at the bright trailing edge.
@@ -548,6 +590,64 @@
       crown.disc(TN,0,1.551,.022,.338,.107,-H,0,10,.026);
       crown.disc(A,0,1.621,.022,.113,.06,-H,0,8);
       crown.commit();
+    }else if(fresh){
+      const h=put(head),mask=put(head,.14),crown=put(head,.3);
+      if(frost){
+        h.box(K,0,.5,0,1.36,.92,1.08,.12);h.box(P,0,.42,.3,1.24,.62,.74,.09);h.box(N,0,.66,.55,1.16,.3,.34,.05);
+        for(const s of pair){h.box(E,.31*s,.66,.74,.31,.13,.07,.02,0,0,.22*s,1.4);h.box(core,.31*s,.66,.785,.16,.06,.02,.006,0,0,.22*s,1.4)}
+        h.box(D,0,.22,.62,.86,.3,.3,.05);for(let j=0;j<4;j++)h.box(TN===0?A:0xffffff,-.27+j*.18,.15,.79,.1,.15,.05,.012);
+        for(const s of pair){
+          mask.box(P,.62*s,.3,.36,.34,.62,.6,.05,0,0,-.1*s);port(mask,B,s,.74,.55,-.05,.16,.46,.66,2,.3,.1);
+          mask.plate(P,0,0,.62,mirror([[.3,.3],[.72,.42],[.6,-.32],[.34,-.2]],s),.24,.02);mask.studs(P,.5*s,.2,.75,1,1,'front',.2,.08);
+        }
+        top(mask,P,0,.86,.62,1.24,.16,.3,3,1,.32,.09);
+        top(crown,P,0,1.0,-.05,1.3,.24,1.1,4,3,.3,.095);
+        for(let j=-2;j<=2;j++){const t=1-Math.abs(j)*.2;crown.plate(j%2?A:B,j*.27,1.08,-.1+Math.abs(j)*.09,[[-.13,0],[.13,0],[.07+j*.05,.62*t],[j*.07,.95*t]],.3,.02)}
+        for(const s of pair)crown.plate(A,.76*s,.86,-.05,mirror([[-.05,-.1],[.14,0],[.42,.62],[.03,.24]],s),.26,.02);
+      }else if(wasp){
+        h.plate(K,0,.56,0,[[-.6,.3],[-.32,.52],[.32,.52],[.6,.3],[.42,-.3],[0,-.6],[-.42,-.3]],.92,.07);
+        h.plate(P,0,.6,.44,[[-.3,.42],[.3,.42],[.2,-.36],[0,-.56],[-.2,-.36]],.3,.03);
+        for(const s of pair){h.disc(N,.42*s,.66,.48,.34,.24,-.1,.5*s,12,.03);h.disc(E,.45*s,.66,.57,.27,.13,-.1,.5*s,12,.03,1.15);h.disc(core,.42*s,.74,.66,.09,.05,-.1,.5*s,8,.01,1.5);
+          h.plate(TN,0,0,.6,mirror([[.05,.18],[.3,.22],[.18,-.2],[.08,-.26]],s),.18,.014)}
+        for(const s of pair){
+          mask.plate(TN,0,.55,.22,mirror([[.5,.34],[.82,.1],[.6,-.42],[.38,-.3]],s),.6,.03);mask.disc(P,.72*s,.55,-.06,.28,.15,0,s*H,10,.02);mask.disc(A,.81*s,.55,-.06,.17,.07,0,s*H,10,.012);
+          mask.plate(A,0,.1,.64,mirror([[.06,.12],[.28,.06],[.1,-.34]],s),.12,.012);
+        }
+        top(crown,P,0,1.1,.02,.62,.2,.86,2,2,.27,.085);top(crown,TN,0,1.05,-.44,.66,.24,.24,2,1,.27,.08);
+        for(const s of pair){crown.box(TN,.28*s,1.46,.2,.09,.66,.09,.015,.5,0,-.32*s);crown.box(TN,.52*s,1.86,.5,.09,.5,.09,.015,1.15,0,-.5*s);crown.disc(E,.6*s,1.98,.76,.1,.16,0,0,8,.02,1);crown.box(P,.47*s,.98,.02,.2,.18,.74,.02,0,0,-.5*s)}
+      }else if(tube){
+        h.box(K,0,.62,.02,1.62,1.16,1.0,.12);h.box(P,0,.62,.06,1.68,1.0,.92,.09);h.box(D,0,.62,.5,1.5,1.06,.16,.06);
+        h.box(N,0,.66,.56,1.22,.78,.1,.05);h.box(0x16382a,0,.66,.6,1.12,.68,.05,.03,0,0,0,.6);
+        for(const s of pair){h.box(E,.27*s,.78,.64,.19,.25,.03,.01,0,0,0,1.5);h.box(E,.29*s,.43,.64,.14,.08,.03,.008,0,0,.4*s,1.3)}
+        h.box(E,0,.39,.64,.48,.08,.03,.008,0,0,0,1.3);
+        for(const s of pair){port(mask,TN,s,.83,.62,.1,.16,.7,.6,2,.28,.1);mask.disc(M,.9*s,.62,-.28,.2,.12,0,s*H,10)}
+        mask.box(TN,0,.06,.52,1.5,.12,.22,.02);for(let j=-2;j<=2;j++)mask.disc(A,j*.24,.07,.65,.07,.06,0,0,8);
+        mask.disc(TN,.64,.98,.62,.08,.08,0,0,8);
+        top(crown,P,0,1.24,.02,1.34,.16,.78,4,2,.31,.095);crown.box(K,0,1.38,-.1,.44,.18,.34,.03);
+        for(const s of pair){crown.box(S,.42*s,1.84,-.1,.06,1.06,.06,.008,0,0,-.52*s);crown.disc(TN,.69*s,2.3,-.1,.12,.16,0,0,10,.03)}
+      }else if(shogun){
+        h.box(K,0,.5,-.02,1.14,.9,1,.1);h.box(N,0,.6,.5,.98,.3,.2,.04);h.plate(A,0,.28,.62,[[-.42,.2],[.42,.2],[.34,-.24],[0,-.38],[-.34,-.24]],.24,.03);
+        for(const s of pair){h.plate(E,0,.6,.63,mirror([[.06,-.02],[.46,.12],[.4,-.05]],s),.05,.006,0,0,0,1.5);h.box(TN,.2*s,.3,.77,.2,.05,.05,.01,0,0,.3*s);h.box(0xffffff,.14*s,.14,.76,.07,.14,.05,.01)}
+        for(const s of pair){
+          for(let j=0;j<3;j++)mask.plate(j===1?A:P,0,.62-j*.22,-.1,mirror([[.5,.16],[.72+j*.1,.06],[.82+j*.12,-.14],[.52,-.06]],s),.95,.018);
+          mask.disc(TN,.7*s,.76,.24,.16,.12,0,s*H,10);mask.studs(P,.62*s,.5,.4,1,1,'front',.2,.07);
+        }
+        top(crown,P,0,1.02,-.02,1.1,.22,1.02,3,3,.3,.09);top(crown,B,0,1.2,-.06,.76,.18,.7,2,2,.3,.085);crown.box(TN,0,.94,.6,1.26,.12,.26,.02,-.25);
+        for(const s of pair){crown.plate(TN,0,1.02,.66,mirror([[.03,-.08],[.3,.12],[.58,.52],[.66,1.06],[.42,.66],[.02,.24]],s),.12,.018);}
+        crown.disc(E,0,1.12,.74,.14,.1,0,0,12,.014,1);crown.box(A,0,1.36,-.3,.14,.5,.3,.02,.4);
+      }else{
+        h.box(K,0,.5,0,1.3,.96,1.06,.1);h.box(N,0,.64,.5,1.14,.34,.24,.05);h.box(P,0,.24,.54,.92,.38,.36,.05);
+        for(const s of pair){h.box(E,.28*s,.65,.64,.36,.1,.06,.014,0,0,.3*s,1.6);h.box(TN,.3*s,.83,.62,.52,.11,.2,.02,0,0,.28*s)}
+        for(let j=0;j<5;j++)h.box(j===3?TN:S,-.28+j*.14,.24,.74,.1,.2,.05,.012);
+        for(const s of pair){port(mask,P,s,.7,.48,.06,.2,.66,.72,2,.3,.1);mask.plate(TN,0,.3,.56,mirror([[.44,.3],[.74,.2],[.56,-.34],[.4,-.24]],s),.26,.02);mask.disc(TN,.82*s,.62,0,.2,.1,0,s*H,10)}
+        mask.box(TN,0,.0,.62,.7,.12,.24,.02);
+        crown.box(TN,0,1.02,0,1.36,.2,1.14,.03);crown.studs(TN,0,1.02,.57,4,1,'front',.3,.075);
+        for(let j=0;j<5;j++){const x=-.54+j*.27,t=j===2?.78:j%2?.44:.6;crown.plate(TN,x,1.1,.47,[[-.13,0],[.13,0],[0,t]],.13,.016);crown.disc(j%2?A:E,x,1.1+t,.47,.07,.1,0,0,8,.014,j%2?0:1.2)}
+        for(const s of pair)for(let j=0;j<2;j++)crown.plate(TN,.62*s,1.1,.18-j*.4,[[-.13,0],[.13,0],[0,.5]],.13,.016,0,H);
+        for(let j=0;j<3;j++)crown.plate(TN,-.36+j*.36,1.1,-.47,[[-.13,0],[.13,0],[0,.5]],.13,.016);
+        top(crown,D,0,1.16,0,.9,.16,.72,3,2,.3,.09);
+      }
+      h.commit();mask.commit();crown.commit();
     }else{
       const h=put(head);
       h.box(K,0,.49,-.042,1.193,.918,1.02,.119);
@@ -703,6 +803,28 @@
         shoulder.disc(D,.192*s,.394,.778,.236,.066,0,0,12,.013);
         for(let j=-1;j<=1;j++)shoulder.box(E,(.192+.105*j)*s,.403,.817,.054,.207-.067*j,.053,.01,0,0,0,1.21);
         for(let j=-1;j<=1;j++)shoulder.disc(A,s*(.913-.09*Math.abs(j)),.411,.304*j,.085,.086,0,s*H,8,.011);
+      }else if(fresh){
+        if(frost){
+          shoulder.box(K,.15*s,.3,-.03,1.2,.66,1.28,.06);top(shoulder,P,.12*s,.66,.0,1.24,.26,1.2,4,4,.29,.095);
+          front(shoulder,P,.1*s,.3,.64,1.1,.5,.2,3,.32,.1);for(let j=-1;j<=1;j++)port(shoulder,B,s,.84,.28,j*.4,.16,.5,.36,1,.3,.1);
+          for(let j=0;j<3;j++)shoulder.plate(j===1?A:B,(.02+j*.3)*s,.78,-.1+j*.06,mirror([[-.14,0],[.15,0],[.24,.74-.14*j],[.05,.38]],s),.34,.02);
+        }else if(wasp){
+          for(let j=0;j<4;j++)shoulder.plate(j%2?TN:P,0,.1+j*.17,-.02,mirror([[-.46+j*.06,-.06],[.78-j*.1,-.02],[.62-j*.1,.16],[-.38+j*.06,.13]],s),1.16-j*.14,.022);
+          shoulder.plate(P,0,.3,.1,mirror([[.5,-.1],[.9,.02],[1.46,.66],[.66,.3]],s),.3,.02);shoulder.studs(P,.12*s,.44,.6,2,1,'front',.28,.085);
+          shoulder.disc(E,.56*s,.2,.6,.13,.09,0,0,8,.012,1);
+        }else if(tube){
+          shoulder.box(K,.14*s,.34,-.02,1.14,.74,1.18,.05);shoulder.box(P,.14*s,.36,.02,1.2,.62,1.1,.05);top(shoulder,P,.14*s,.72,.02,1.06,.15,.98,3,3,.31,.1);
+          shoulder.disc(N,.14*s,.36,.62,.34,.1,0,0,14,.02);shoulder.disc(TN,.14*s,.36,.67,.26,.07,0,0,14,.02);shoulder.disc(K,.14*s,.36,.72,.13,.06,0,0,12,.014);
+          for(let j=-1;j<=1;j++)port(shoulder,j?D:TN,s,.79,.36,j*.34,.14,.44,.28,1,.3,.09);
+        }else if(shogun){
+          for(let j=0;j<4;j++){shoulder.box(j%2?A:P,(.1+j*.09)*s,.6-j*.24,.0,1.12,.15,1.24,.022,0,0,-.2*s);shoulder.box(TN,(.11+j*.09)*s,.52-j*.24,.0,1.15,.045,1.27,.008,0,0,-.2*s)}
+          shoulder.studs(P,.1*s,.68,.0,3,3,'up',.31,.095);shoulder.plate(TN,0,.72,.1,mirror([[.4,-.04],[.74,-.1],[1.16,.5],[.84,.34]],s),.24,.02);
+          front(shoulder,P,.08*s,.24,.62,.74,.34,.13,2,.3,.09);
+        }else{
+          shoulder.box(K,.16*s,.34,-.02,1.28,.72,1.36,.06);top(shoulder,P,.14*s,.72,0,1.3,.2,1.3,4,4,.3,.1);shoulder.box(TN,.15*s,.58,0,1.38,.1,1.42,.02);
+          front(shoulder,P,.12*s,.26,.7,1.08,.44,.16,3,.32,.1);for(let j=-1;j<=1;j++){port(shoulder,P,s,.86,.24,j*.42,.18,.44,.38,1,.3,.1);shoulder.plate(TN,(.02+(j+1)*.28)*s,.84,.46-.2*(j+1),[[-.12,0],[.12,0],[0,.46]],.14,.016)}
+          shoulder.box(TN,.12*s,-.02,.7,1.1,.09,.2,.016);
+        }
       }else if(hero){
         // White wing: a rising row of wedges under short staggered white quads.
         shoulder.plate(K,0,.157,-.074,mirror([[-.471,.101],[.559,.565],[.839,.562],[.62,-.089],[-.455,-.159]],s),1.035,.031);

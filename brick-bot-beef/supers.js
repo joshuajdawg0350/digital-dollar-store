@@ -4,10 +4,12 @@ const PI=Math.PI, TAU=PI*2, {sin,cos}=Math;
 const sat=t=>Math.max(0,Math.min(1,t)), ease=t=>1-(1-sat(t))**3;
 const noise=i=>{let n=Math.sin(i*573.76+19.8)*39145;return n-Math.floor(n)};
 const tones=[['#077aff','#39e8ff'],['#ff3205','#ffcf23'],['#e52aff','#58ffcc'],['#ff8c00','#ffef44'],
-  ['#70c600','#e2ff6c'],['#ec0077','#ff65df'],['#008b9d','#59ffe5']];
+  ['#70c600','#e2ff6c'],['#ec0077','#ff65df'],['#008b9d','#59ffe5'],
+  ['#1a8dff','#c9f4ff'],['#ff9d00','#fff04a'],['#7a3cff','#8dffb4'],['#ff5a00','#ffd76a'],['#ff1f2d','#ffd34d']];
 window.superFX=function(c,index,t,x,y,targetX,targetY,s,dir,width,height,time,groundY){
  if(!(t>0&&t<1&&s>0)||!tones[index])return;
- const [deep,light]=tones[index],X=(targetX-x)*dir/s,Y=(targetY-y)/s;
+ const [deep,light]=tones[index];index=window.Battle?.specials?.[index]??index;
+ const X=(targetX-x)*dir/s,Y=(targetY-y)/s;
  const B=Number.isFinite(groundY)?(groundY-y)/s:Math.min((height*.83-y)/s,2.42+Math.min(0,Y));
  const travel=sat((t-.11)/.22),hit=sat((t-.33)/.67),rise=ease(t/.12),flash=sat(1-hit*3.25),fade=sat((1-t)*2.7);
  const origin=Math.min(.85,X*.33),cx=origin+(X-origin)*travel,cy=Y*travel;

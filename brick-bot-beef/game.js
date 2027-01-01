@@ -4,7 +4,8 @@ const by=id=>document.getElementById(id),icon=id=>'<svg aria-hidden="true"><use 
 const roster=window.BrickRoster;
 const arenas=['Skybreak','Magma Jacks','Gravity Wheel','Floodgates','Avalanche Express'];
 const fieldColors=[['#41deff','#0e2553','#fa3593'],['#ffbf23','#391716','#ff822a'],['#51ffe2','#102954','#56a2ff'],['#76ffdb','#062e2d','#efbf55'],['#9beeff','#162b51','#ff5754']];
-const tactics=['Smash the central span to drop both fighters. Watch for the bridge to rise again.','Hammer a piston down to drive the opposite lift up.','Strike one side of the ring to tip it and take the high ground.','Slam a terrace to drain its gate. The water pressure builds back up between hits.','Knock cargo off a train car to lower its roof for the rest of the fight.'];
+const ladder=[0,2,8,1,5,9,6,4,7,3,10,11],lastBoss=11;
+const tactics=['Smash the middle of the deck to drop it. Watch for it to rise again.','Hammer a piston down to drive the opposite lift up.','Strike one side of the ring to tip it, then circle to the high ground.','Slam a terrace to drain its gate. The water pressure builds back up between hits.','Knock cargo out from under a section to lower it for the rest of the fight.'];
 let armor=Battle.maxArmor;
 const modeNames=['1P Arcade','1P vs CPU','1P vs 2P'],ranks=['Rookie','Pro','Rival'];
 const hand='ontouchstart' in window||matchMedia('(pointer:coarse)').matches;
@@ -29,6 +30,8 @@ if(!arenas[cfg.stage])cfg.stage=1;
 // Each pilot keeps their own list of victories, also when changing
 // modes. Sanitize old or partial saves before using them for matchmaking.
 const totalRivals=roster.length-1;
+// Arcade order. Every win raises the difficulty, and Kingpin always waits at the top.
+const grade=()=>arcade()?cleared().length/(totalRivals-1):cfg.mode?0:[.1,.45,.9][cfg.rank]*.6;
 const arcade=()=>!cfg.mode&&!cfg.single;
 const format=()=>cfg.mode?2:cfg.single;
 cfg.runs=roster.map((_,i)=>{
@@ -39,14 +42,16 @@ cfg.runs=roster.map((_,i)=>{
 });
 cfg.titles=roster.map((_,i)=>cfg.titles?.[i]===true);
 const cleared=()=>cfg.runs[cfg.ids[0]];
-const eligibleRival=k=>k!==cfg.ids[0]&&!cleared().includes(k);
+const eligibleRival=k=>k!==cfg.ids[0]&&!cleared().includes(k)&&(k!==lastBoss||cleared().length===totalRivals-1);
 function rivalAfter(k,step=1){
-  for(let j=0;j<roster.length;j++){
-    k=(k+step+roster.length)%roster.length;
-    if(eligibleRival(k))return k
+  const at=ladder.indexOf(k);
+  for(let j=1;j<=ladder.length;j++){
+    const n=ladder[(at+step*j+ladder.length*2)%ladder.length];
+    if(eligibleRival(n))return n
   }
   return (cfg.ids[0]+1)%roster.length
 }
+const nextUp=()=>ladder.find(eligibleRival)??rivalAfter(cfg.ids[1]);
 let runResult=null;
 function recordWin(){
   if(!arcade()||runResult||fight.winner!==0)return;
@@ -54,7 +59,7 @@ function recordWin(){
   const list=cfg.runs[hero];
   if(!list.includes(rival))list.push(rival);
   const complete=list.length===totalRivals;
-  runResult={complete,beaten:list.slice(),next:complete?null:rivalAfter(rival)};
+  runResult={complete,beaten:list.slice(),next:complete?null:nextUp()};
   if(complete){cfg.titles[hero]=true;cfg.runs[hero]=[]}
   // The arena on screen still belongs to this KO. Advance only in the save
   // and at the next start, so the finisher and score stay on the correct deck.
@@ -175,8 +180,9 @@ function sync(){
     bar.querySelector('small').textContent=tag;bar.querySelector('.bot').textContent=name.toUpperCase()
   });
   view.clear();view.setBots(cfg.ids);view.setArena(cfg.stage);
-  fight=new Battle(cfg.rank,event,cfg.mode,cfg.ids,cfg.stage);
+  fight=new Battle(cfg.rank,event,cfg.mode,cfg.ids,cfg.stage,grade());
   for(const b of fight.bots){b.hp=armor;b.size=Battle.sizeAt(armor)}
+  view.duel.position.set(0,0,0)
 }
 function cycle(i,step){
   if(i===2)cfg.stage=(cfg.stage+step+arenas.length)%arenas.length;
@@ -192,19 +198,34 @@ function choose(side,id){
   cfg.ids[side]=id;
   fx.play('select');sync();save()
 }
-function start(){
-  if(state==='result'&&runResult){
+function start(morph=null){
+  if(!morph?.grab)morph=null;
+  if((state==='result'||state==='ko')&&runResult){
     nextRival();sync();save()
   }else if(state==='lobby'||state==='tour')save();
   window.stopRumble?.();
   // Only carry a full-sized lobby pose into the match, even while a preview is resizing.
   const entry=state==='lobby'&&!cfg.steady&&armor===Battle.maxArmor&&fight.bots.every(b=>b.size>=Battle.sizeAt(Battle.maxArmor)-.001);
   close();resetKeys();fx.unlock();fx.play('start');
-  state='intro';view.snapCamera=true;elapsed=0;acc=0;view.clear();if(entry)view.startArrival();hudMemo=['',''];cool=-1;
+  state='intro';introLength=morph?2.05:entry?1.35:1.1;finishShown=false;elapsed=0;acc=0;const spin=view.camYaw;view.snapCamera=!morph;view.clear();if(entry)view.startArrival();hudMemo=['',''];cool=-1;
   by('lobby').hidden=true;by('match').hidden=false;by('game').classList.add('live');
   by('callout').className='';by('callout').textContent=arcade()?'FIGHT '+(cleared().length+1)+'/'+totalRivals:'READY';by('score').hidden=true;by('pauseButton').hidden=false;by('controls').hidden=false;
-  fight=new Battle(cfg.rank,event,cfg.mode,cfg.ids,cfg.stage);
+  fight=new Battle(cfg.rank,event,cfg.mode,cfg.ids,cfg.stage,grade());
+  if(morph){
+    fight.bots[0].size=morph.size;view.camYaw=spin;view.camSide=morph.side;
+    view.beginMorph(morph.grab,morph.at,morph.armor)
+  }
   buildControls();hud();setFocus(null)
+}
+// The last brick overloads, blows the old arena apart and the next one
+// assembles itself from the wreckage without a cut.
+let introLength=1.1,finishShown=false;
+function morphOn(){
+  const hit=view.burstLast()||{p:view.look.clone(),x:view.width/2,y:view.height*.45};
+  const hero=fight.bots[0],grab=new window.BrickStorm(view,hit.x,hit.y);
+  fx.finale(fight.finalStyle||'comet','crash',0);fx.play('scatter');
+  if(cfg.rumble)window.impactRumble?.(1.4,'finish',1,device==='pad'?pads:[],touch(),false);
+  start({grab,at:hit.p,armor:hero.hp,size:hero.size,side:Math.sign(Math.sin(view.camYaw+Math.PI/2))||1})
 }
 function event(kind,b,info={}){
   let pan=b.side?.44:-.44;
@@ -225,17 +246,20 @@ function event(kind,b,info={}){
     const power=info.energy?Math.min(2,info.energy/161):info.big?1.33:.86;
     fx.play(sound,pan,power);
     const now=Battle.fraction(b.hp),before=Battle.fraction(b.hp+info.dmg);
-    if((now<=.66&&before>.66)||(now<=.35&&before>.35)||b.hp<=Battle.finishAt)fx.play('scatter',pan);
+    if((now<=.66&&before>.66)||(now<=.35&&before>.35)||b.hp<=Battle.finishAt||info.big)fx.play('scatter',pan);
     if(info.reaction)fx.play('land',info.reaction.dir*.4);
   }else if(kind==='grab'){
     if(info.kind==='finish'){
       resetKeys();by('controls').hidden=by('finishers').hidden=true;
       by('callout').textContent='';view.combo=[];
-      view.announce(info.name,'#ffe760',1.42);
+      view.call=null;view.title={text:info.name,t:0};
       fx.finale(info.style,'start',pan);return
     }
     view.announce({spin:'CYCLONE SLAM',pile:'ULTRA PILEDRIVER',bomb:'HYPER POWERBOMB'}[info.kind],'#ffda24',1.2);
     fx.play('heavySwing',pan)
+  }else if(kind==='finishready'){
+    fx.play('ready',0);finishShown=true;
+    if(!b.side||cfg.mode)view.announce('FINISH IT!','#ffe033',1.5)
   }else if(kind==='special'){
     view.announce(roster[b.id][3].toUpperCase()+'!',roster[b.id][1],.91);fx.play('ready',pan)
   }else if(kind==='block'){view.block(b,info.parry);fx.play('block',pan)}
@@ -273,7 +297,7 @@ function hud(){
     div.querySelector('.hp b').textContent=p.hp;
     for(let el of div.querySelectorAll('.life div'))el.style.transform='scaleX('+Battle.fraction(p.hp)+')';
     div.querySelector('.boost div').style.transform='scaleX('+p.energy/100+')';
-    div.querySelector('.charge').textContent=!p.hp?'K.O.':(p.energy>=100?((device==='pad'||touch()&&!cfg.layout)&&(!i||cfg.mode)?'BOTH ↓  BLITZ':roster[p.id][3].toUpperCase()+' READY'):'BLITZ '+Math.floor(p.energy)+'%');
+    div.querySelector('.charge').textContent=!p.hp?'K.O.':(p.energy>=100?((device==='pad'||touch()&&!cfg.layout)&&(!i||cfg.mode)?roster[p.id][3].toUpperCase()+' READY':roster[p.id][3].toUpperCase()+' READY'):'BLITZ '+Math.floor(p.energy)+'%');
     const k=by('special'+i);
     if(k){k.classList.toggle('charged',p.energy===100);k.lastElementChild.textContent=p.energy===100?'Blitz!':Math.floor(p.energy)+'%'}
     const g=by('grab'+i);if(g)g.textContent=p.grabLock>0?p.grabLock.toFixed(1)+'s':'Grab';
@@ -290,12 +314,13 @@ function finish(){
     recordWin();
     const hero=fight.bots[0].id,opp=fight.bots[1].id;
     const done=runResult?.beaten||cleared();
-    const next=won?runResult.next:opp;
+    const next=won?runResult?.next:opp;
     const order=done.slice();
     if(next!=null){
+      order.push(next);
       for(let j=0;j<roster.length;j++){
-        const k=(next+j)%roster.length;
-        if(k!==hero&&!done.includes(k))order.push(k)
+        const k=ladder[j];
+        if(k!==hero&&k!==next&&!done.includes(k))order.push(k)
       }
     }
     track.innerHTML=order.map(k=>portrait(k,done.includes(k)?'cleared':k===next?'upnext':'')).join('');
@@ -317,10 +342,10 @@ function picker(side){
   const versus=side&&arcade();
   return '<div class="pickgrid">'+roster.map(([name,col,base,move],k)=>{
     const current=cfg.ids[side]===k,locked=versus&&!eligibleRival(k);
-    const hint=locked?(k===cfg.ids[0]?'Your bot':'Defeated'):move;
+    const hint=locked?(k===cfg.ids[0]?'Your bot':cleared().includes(k)?'Defeated':'Final boss'):move;
     const badge=!side&&arcade()?(cfg.runs[k].length?cfg.runs[k].length+'/'+totalRivals:cfg.titles[k]?'Champ':''):'';
     return '<button type="button" class="robotcard'+(current?' on':'')+'" data-action="bot'+side+'-'+k+'" style="--col:'+col+';--base:'+base+'" aria-pressed="'+current+'"'+(locked?' disabled':'')+'>'+portrait(k)+'<b>'+name+'</b><small>'+hint+'</small>'+(badge?'<i>'+badge+'</i>':'')+'</button>'
-  }).join('')+'</div>'+(arcade()?'<p>'+(side?'Choose any rival you haven’t beaten yet.':'Beat the other six bots to win the title. Each bot keeps its own progress on this device.')+'</p>':'')
+  }).join('')+'</div>'+(arcade()?'<p>'+(side?'Choose any rival you haven’t beaten yet.':'Beat the other '+totalRivals+' bots to win the title. Each rival is tougher than the last. Each bot keeps its own progress on this device.')+'</p>':'')
 }
 function button(action,text,on=false){return '<button class="pill '+(on?'on':'')+'" data-action="'+action+'">'+text+'</button>'}
 function row(key,choices){return '<div class="row">'+choices.map((x,i)=>button(key+'-'+i,x,cfg[key]===i)).join('')+'</div>'}
@@ -339,13 +364,12 @@ function open(kind){
     body+='<h3>Fight camera</h3>'+row('angle',fightCameras.map(x=>x.name));
     if(document.fullscreenEnabled||document.webkitFullscreenEnabled)body+='<h3>Screen</h3><div class="row">'+button('full',full()?'Exit fullscreen':'Fullscreen')+'</div>';
     body+='<h3>Input</h3><div class="row">'+['keys','pad','touch'].map((k,i)=>button('input-'+k,['Keyboard','Gamepad','Touch'][i],device===k)).join('')+'</div>';
-    body+='<h3>Touch controls</h3>'+row('layout',['Twin sticks','Classic buttons'])
   }
   if(kind==='settings'&&state==='lobby')body+='<div class="row">'+button('arcade','Back to Arcade')+'</div>';
   if(kind==='mode'){
     title='Fight mode';
     body='<div class="row">'+modeNames.map((name,i)=>button('format-'+i,name,format()===i)).join('')+'</div>';
-    if(arcade())body+='<p>Pick a bot and take on all six rivals. Wins carry over when you retry a fight.</p><div class="row">'+button('picker0','Pick your bot')+button('picker1','Pick rival')+'</div>';
+    if(arcade())body+='<p>Pick a bot and take on all '+totalRivals+' rivals. They get tougher with every win, and Kingpin waits at the end.</p><div class="row">'+button('picker0','Pick your bot')+button('picker1','Pick rival')+'</div>';
     else if(!cfg.mode)body+='<p>Play a single fight. Tap either name to pick a bot.</p>';
     if(!cfg.mode)body+='<h3>CPU difficulty</h3>'+row('rank',ranks)+'<p>'+['A slower start and lighter CPU hits give you time to counter.','Fast fights with chances to counter.','Expect grabs, counters and perfectly timed blocks.'][cfg.rank]+'</p>';
     else body+='<p>Two players on one screen. Share a keyboard or touch controls, or use two controllers. With one controller, use player two’s keyboard keys for the other fighter.</p>';
@@ -358,23 +382,18 @@ function open(kind){
   }
   if(kind==='help'){
     title='How to play';
-    const sticks=cfg.layout===0||device==='pad';
-    body='<p>Knock all <em>'+Battle.maxArmor+' armor bricks</em> off your rival. Fighters get smaller and quicker as they lose bricks. The ring shrinks as both robots lose armor.</p>'+
-      (sticks?'<h3>Twin sticks</h3><p>On a phone, touch anywhere on each half. On a controller, use both sticks.</p>'+
-      '<table class="pairs"><tr><th>Direction</th><th>Left stick</th><th>Right stick</th></tr>'+
-      '<tr><td>↔ Sideways</td><td>Move</td><td>Punch</td></tr><tr><td>↑ Up</td><td>Jump</td><td>Smash</td></tr><tr><td>↓ Down</td><td>Guard</td><td>Throw</td></tr></table>'+
-      '<p>Push <em>both up</em> for a Sky Slam. Push <em>both down</em> with a full meter for Blitz. With less charge you’ll try a Powerbomb.</p>'+
-      '<p>On touch, tap the right side to punch or hold for a combo.</p>'+
-      (cfg.mode?'<p>In shared touch play, each player gets two sticks on their half of the screen.</p>':''):'<p>Use the move and attack buttons, or select Twin sticks in Settings.</p>')+
-      '<div class="row">'+button('moves','Special moves',true)+'</div>'+
-      '<h3>'+arenas[cfg.stage]+'</h3><p>'+tactics[cfg.stage]+' Longer falls hit harder. Heavy landings buckle the deck and can knock studs loose.</p>'+
-      '<p>When your rival has <em>'+Battle.finishAt+' bricks or fewer</em>, tap <em>Finish him</em> or press LT, T or U to start a finisher. A hit that leaves <em>'+Battle.autoAt+' bricks or fewer</em> starts one automatically for either fighter.</p><h3>Buttons and keyboard</h3><table><tr><th>Move</th><th>Xbox</th><th>P1</th><th>P2</th></tr>'+
-      [['Move','Stick','A / D','← / →'],['Jump','A','W','↑'],['Guard','B','S','↓'],['Punch','X','F','J'],['Smash','Y','G','K'],['Grab','RT','R','I'],['Blitz','RB','H','L'],['Finish him','LT','T','U'],['Pause','LB','Esc','Esc']].map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+
-      '</table><div class="row" style="margin-top:16px">'+button('close','Done')+'</div>'
+    body='<p>Move in <em>any direction</em>. Circle your rival, get behind their swing and hit back. Knock off all '+Battle.maxArmor+' armor bricks and they shrink down to one last brick.</p>'+
+      '<h3>Touch</h3><p>Left thumb anywhere on the left half moves you all the way around the ring. The right-hand buttons punch, smash, grab, guard, jump and Blitz. Hold Punch for a combo.</p>'+
+      '<h3>Fight smarter</h3><p>A swing goes where it was aimed, so <em>step sideways</em> and it misses. Jump while moving sideways for a quick dodge. Run straight at them and Smash for an uppercut. Smash in the air for a Sky Slam.</p>'+
+      '<h3>Hyper finish</h3><p>At one brick your rival shrinks to their smallest form. When <em>FINISH IT!</em> appears, hit any attack. The last brick blows open the next arena.</p>'+
+      '<h3>'+arenas[cfg.stage]+'</h3><p>'+tactics[cfg.stage]+'</p>'+
+      '<h3>Buttons and keyboard</h3><table><tr><th>Move</th><th>Xbox</th><th>P1</th><th>P2</th></tr>'+
+      [['Move','Left stick','W A S D','Arrows'],['Jump','A','Space','O'],['Guard','B','Q','M'],['Punch','X','F','J'],['Smash','Y','G','K'],['Grab','RT','R','I'],['Blitz','RB','H','L'],['Finish','Any attack','Any attack','Any attack'],['Pause','LB','Esc','Esc']].map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+
+      '</table><div class="row" style="margin-top:16px">'+button('moves','Special moves')+button('close','Done',true)+'</div>'
   }
   if(kind==='moves'){
     title='Special moves';
-    body='<p>Get close and push the <em>right stick down</em> to throw, or press Grab. The left stick picks the throw.</p><table class="pairs"><tr><th>Left stick</th><th>Throw</th></tr><tr><td>Centered</td><td>Hyper Powerbomb</td></tr><tr><td>Toward rival</td><td>Cyclone Slam</td></tr><tr><td>Away from rival</td><td>Ultra Piledriver</td></tr></table><p>Jump to escape a grab.</p><p>Move forward and flick the right stick up for an uppercut. Push both up for a Sky Slam. Guard just before contact to parry.</p><h3>Blitz supers</h3><p>Deal or take damage to fill the gold meter. At 100%, push <em>both sticks down</em> or hit <em>Blitz</em> to unleash your robot’s super.</p><table>'+roster.map(r=>'<tr><td>'+r[0]+'</td><td>'+r[3]+'</td><td>'+r[4]+'</td></tr>').join('')+'</table><div class="row" style="margin-top:16px">'+button('help','Controls')+button('close','Done',true)+'</div>'
+    body='<p>Get close and press Grab. Your move direction picks the throw.</p><table class="pairs"><tr><th>Moving</th><th>Throw</th></tr><tr><td>Standing still</td><td>Hyper Powerbomb</td></tr><tr><td>Toward rival</td><td>Cyclone Slam</td></tr><tr><td>Away from rival</td><td>Ultra Piledriver</td></tr></table><p>Jump to escape a grab. Guard just before contact to parry.</p><h3>Blitz supers</h3><p>Deal or take damage to fill the gold meter. At 100%, hit <em>Blitz</em> to unleash your robot’s super.</p><table>'+roster.map(r=>'<tr><td>'+r[0]+'</td><td>'+r[3]+'</td><td>'+r[4]+'</td></tr>').join('')+'</table><div class="row" style="margin-top:16px">'+button('help','Controls')+button('close','Done',true)+'</div>'
   }
   by('sheet').innerHTML='<button id="close" aria-label="Close" data-action="close">'+icon('cross')+'</button><h2 id="heading">'+title+'</h2>'+body;
   by('sheet').scrollTop=0;focusDefault()
@@ -483,23 +502,19 @@ document.addEventListener('click',e=>{
 function buildControls(){
  releaseTouches();
  let el=by('controls');el.className='';hudMemo=['',''];
- by('finishers').className=(cfg.mode?'split ':'')+(touch()?(cfg.layout?'classic':'sticks'):'shortcuts');
+ by('finishers').className=(cfg.mode?'split ':'')+(touch()?'sticks':'shortcuts');
  const kbd=(text)=>'<kbd>'+text+'</kbd>';
  if(touch()){
-   let pad=idx=>{
-     function key(k,label,name,cl=''){return '<button aria-label="'+name+'" data-move="'+k+'" data-idx="'+idx+'" class="'+cl+'" id="'+(cl||k)+idx+'">'+label+'</button>'}
-     return '<div class="touchbar"><div class="padside">'+key('jump',icon('jump'),'Jump')+key('guard',icon('shield'),'Guard')+key('left',icon('left'),'Move left')+key('right',icon('right'),'Move right')+'</div><div class="padside fightpad">'+key('grab','Grab','Grab')+key('burst',icon('bolt')+'<span>0%</span>','Blitz','special')+key('jab','Punch','Punch','jab')+key('smash','Smash','Smash','heavy')+'</div></div>'
-   };
+   const key=(i,k,label,name,cl='')=>'<button aria-label="'+name+'" data-move="'+k+'" data-idx="'+i+'" class="'+(cl||k)+'" id="'+(cl||k)+i+'">'+label+'</button>';
    if(cfg.mode)el.className='twin';
-   if(cfg.layout===1)el.innerHTML=pad(0)+(cfg.mode?pad(1):'');
-   else{
-     el.classList.add('floating');
-     el.innerHTML=(cfg.mode?[0,1]:[0]).map(i=>'<div class="stickpair">'+stickHTML(i,0)+stickHTML(i,1)+'</div>').join('');
-     cfg.ids.forEach((id,i)=>{if(by('stick'+i+'0'))paint(by('stick'+i+'0').parentNode,id)})
-   }
+   el.classList.add('floating');
+   el.innerHTML=(cfg.mode?[0,1]:[0]).map(i=>'<div class="stickpair">'+stickHTML(i,0)+'<div class="cluster">'+
+     key(i,'burst',icon('bolt')+'<span>0%</span>','Blitz','special')+key(i,'grab','Grab','Grab')+key(i,'smash','Smash','Smash','heavy')+
+     key(i,'guard',icon('shield'),'Guard')+key(i,'jab','Punch','Punch','jab')+key(i,'jump',icon('jump'),'Jump')+'</div></div>').join('');
+   cfg.ids.forEach((id,i)=>{if(by('stick'+i+'0'))paint(by('stick'+i+'0').parentNode,id)})
  }else{
-   const pkeys=[['A D','W','S','F','G','R','H'],['← →','↑','↓','J','K','I','L']],actions=['Move','Jump','Guard','Punch','Smash','Grab','Blitz'];
-   const gp=['LS  ↔','LS  ↑','LS  ↓','RS  ↔','RS  ↑','RS  ↓','↓  ↓'];
+   const pkeys=[['WASD','Space','Q','F','G','R','H'],['← ↑ ↓ →','O','M','J','K','I','L']],actions=['Move','Jump','Guard','Punch','Smash','Grab','Blitz'];
+   const gp=['LS','A','B','X','Y','RT','RB'];
    function line(keys,p){
      const pad=keys===gp;
      return '<div class="hints'+(pad?' paired':'')+'">'+(p?'<strong>'+p+'</strong>':'')+
@@ -511,8 +526,8 @@ function buildControls(){
  hud()
 }
 const maps=[
- {KeyA:'left',KeyD:'right',KeyW:'jump',KeyS:'guard',KeyF:'jab',KeyG:'smash',KeyH:'burst',KeyR:'grab'},
- {ArrowLeft:'left',ArrowRight:'right',ArrowUp:'jump',ArrowDown:'guard',KeyJ:'jab',KeyK:'smash',KeyL:'burst',KeyI:'grab'}
+ {KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down',Space:'jump',KeyQ:'guard',KeyF:'jab',KeyG:'smash',KeyH:'burst',KeyR:'grab'},
+ {ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',KeyO:'jump',KeyM:'guard',KeyJ:'jab',KeyK:'smash',KeyL:'burst',KeyI:'grab'}
 ];
 function keypress(e){
  if(state==='build')return;
@@ -561,11 +576,7 @@ window.addEventListener('keyup',e=>delete held[e.code]);
 // Each active pointer keeps its own player, role, origin and capture. The
 // origin follows the thumb beyond the radius, so reversing never needs a lift.
 function stickHTML(i,attack){
- const labels=attack?['Smash','Punch','Throw']:['Jump','Move','Guard'];
- return '<div id="stick'+i+attack+'" aria-hidden="true" class="stick '+(attack?'offense':'motion')+'">'+
-   '<div class="disc"></div><div class="nub"></div><div class="guide">'+
-   '<small>↑ '+labels[0]+'</small><b>'+labels[1]+'</b><em>← &nbsp; →</em>'+
-   '<small>↓ '+labels[2]+'</small></div><div class="readout"></div></div>'
+ return '<div id="stick'+i+attack+'" aria-hidden="true" class="stick motion"><div class="disc"></div><div class="nub"></div><div class="guide"><small>↑</small><b>Move</b><em>← &nbsp; →</em><small>↓</small></div><div class="readout"></div></div>'
 }
 function resetStick(p){
  p.stick.classList.remove('active');
@@ -583,6 +594,7 @@ function displayAction(p,key){
 function startStick(e){
  const slot=Math.min(cfg.mode?3:1,Math.max(0,Math.floor(e.clientX/innerWidth*(cfg.mode?4:2))));
  const idx=slot>>1,attack=slot&1;
+ if(attack)return;
  const stick=by('stick'+idx+attack);
  if(!stick||stick.classList.contains('active'))return;
  const r=stick.offsetWidth*.5;
@@ -603,13 +615,9 @@ function moveStick(p,e){
  p.stick.style.left=p.x+'px';p.stick.style.top=p.y+'px';
  p.nub.style.transform='translate('+dx+'px,'+dy+'px)';
  if(!p.attack){
-   const jump=dy<-bound*(p.jump?.31:.51),guard=dy>bound*(p.guard?.31:.50);
-   p.axis=Math.sign(dx)*Math.min(1,Math.max(0,(Math.abs(dx)/bound-.14)/.54));
-   if(jump&&!p.jump)pulses[p.idx].jump=performance.now()+105;
-   if(guard)delete pulses[p.idx].jump;
-   p.jump=jump;p.guard=guard;
-   rememberLeft(p.idx,p.axis,jump,guard);
-   displayAction(p,jump?'jump':guard?'guard':p.axis?'move':'');
+   // Full analog direction. Any angle is a real direction on the deck.
+   const m=Math.min(1,Math.max(0,(dist/bound-.16)/.6));
+   p.sx=dist?dx/dist*m:0;p.sy=dist?dy/dist*m:0;displayAction(p,m?'move':'');
    return
  }
  const next=strikeDirection(dx,dy,p.limit,p.move);
@@ -633,7 +641,7 @@ window.addEventListener('pointerdown',e=>{
    const {idx,move}=button.dataset;
    touchKeys.set(e.pointerId,{idx:+idx,move,button});pulses[+idx][move]=performance.now()+93;
    button.classList.add('held')
- }else if(!button&&touch()&&!cfg.layout&&by('match').contains(e.target)){
+ }else if(!button&&touch()&&by('match').contains(e.target)){
    e.preventDefault();startStick(e)
  }
 },{passive:false});
@@ -665,6 +673,7 @@ function poll(){
  pads=[];
  list.slice(0,2).forEach((g,i)=>{
    let p=g.buttons.map(b=>b.pressed||b.value>.48);
+   p.sx=Math.abs(g.axes[0])>.2?g.axes[0]:p[14]?-1:p[15]?1:0;p.sy=Math.abs(g.axes[1])>.2?g.axes[1]:p[12]?-1:p[13]?1:0;
    p[14]=p[14]||g.axes[0]<-.44;p[15]=p[15]||g.axes[0]>.44;
    p[12]=p[12]||g.axes[1]<-.62;p[13]=p[13]||g.axes[1]>.62;
    let prev=lastPads[i]||[],press=n=>p[n]&&!prev[n];pads[i]=p;
@@ -700,8 +709,6 @@ function poll(){
      if(press(9)||press(4))open('pause');
      else{
        if(press(6))queueFinish(i);
-       if(press(12))pulses[i].jump=performance.now()+105;
-       if(press(13))delete pulses[i].jump;
        if(strikeEdge)requestStrike(i,p.strike,null);
        ['jump','guard','jab','smash',null,'burst',null,'grab'].forEach((key,n)=>{if(key&&press(n))pulses[i][key]=performance.now()+106});
      }
@@ -752,7 +759,7 @@ function resolvePair(i,out,now){
    q.action=bothDown&&actor.energy>=100?'burst':q.move;
    q.axis=bothDown?0:axis;
    q.expires=now+58;
-   const facing=q.axis*actor.dir;
+   const facing=0;
    if(q.owner)displayAction(q.owner,q.action==='grab'?(facing>.25?'spin':facing<-.25?'pile':'bomb'):
       q.action==='smash'?(bothUp||!actor.grounded?'slam':facing>.25?'upper':'smash'):q.action);
  }
@@ -760,7 +767,7 @@ function resolvePair(i,out,now){
  // must not also fire while the meter is returning to zero.
  out[q.action]=true;
  if(q.action!=='jab'){
-   out.axis=q.axis;out.guard=false;
+   out.guard=false;
    if(q.action!=='smash')out.jump=false
  }
 }
@@ -771,11 +778,11 @@ function inputs(){
   for(let key in pulses[i])if(typeof pulses[i][key]==='number'&&pulses[i][key]>now)out[key]=true;
   for(let k in maps[i])if(held[k])out[maps[i][k]]=true;
   if(!i&&!cfg.mode)for(let k in maps[1])if(held[k])out[maps[1][k]]=true;
-  let axis=0,jump=false;
+  let sx=0,sy=0;
   for(const p of touchKeys.values()){
     if(p.idx!==i)continue;
     if(!p.stick){out[p.move]=true;continue}
-    if(!p.attack){axis=p.axis;jump=p.jump;if(p.guard)out.guard=true;continue}
+    if(!p.attack){sx=p.sx||0;sy=p.sy||0;continue}
     if(!p.swiped&&!p.move&&now-p.at>=(p.moved<6?115:190)){
       p.swiped=true;p.move='jab';displayAction(p,'jab')
     }
@@ -784,16 +791,18 @@ function inputs(){
   let g=pads[i];
   if(g){
    ['jump','guard','jab','smash',null,'burst','guard','grab'].forEach((key,k)=>{if(key&&g[k])out[key]=true});
-   if(g[14])out.left=true;if(g[15])out.right=true;
-   if(g[13])out.guard=true;
-   if(g.punch)out.jab=true;
-   if(g[12])jump=true
+   if(g.sx||g.sy){sx=g.sx;sy=g.sy}
+   if(g.punch)out.jab=true
   }
   // A held trigger may guard but must never dispatch a new finisher.
   if(out.finish&&eligible(i))return {finish:true,axis:0};
   delete out.finish;
-  out.axis=((out.right?1:0)-(out.left?1:0))||axis;
-  rememberLeft(i,out.axis,jump||out.jump,out.guard);
+  if(out.right||out.left||out.up||out.down){sx=(out.right?1:0)-(out.left?1:0);sy=(out.down?1:0)-(out.up?1:0)}
+  const m=Math.hypot(sx,sy);if(m>1){sx/=m;sy/=m}
+  // Stick space to deck space: up always runs away from the camera.
+  const c=Math.cos(view.camYaw),n=Math.sin(view.camYaw);
+  out.mx=c*sx+n*sy;out.mz=-n*sx+c*sy;
+  rememberLeft(i,0,false,out.guard);
   resolvePair(i,out,now);
   return out
  })
@@ -803,11 +812,12 @@ let renderAt=-1000,slowFrames=0;
 function tick(now){
  if(document.hidden){then=now;requestAnimationFrame(tick);return}
  if((state==='lobby'||state==='result')&&!dialog&&now-renderAt<(view.r?30:50)){requestAnimationFrame(tick);return}
- if(view.r&&!dialog&&cfg.res<2&&renderAt>0&&now-renderAt>250)slowFrames++;
- else slowFrames=0;
- if(slowFrames>=3){view.software();cfg.res=0;slowFrames=0}
+ // The 3D ring needs the GPU. On a slow phone lower the resolution instead.
+ if(view.r&&!dialog&&renderAt>0&&now-renderAt>42&&now-renderAt<400)slowFrames++;
+ else slowFrames=Math.max(0,slowFrames-.5);
+ if(slowFrames>=45&&(view.quality||1)>.5&&!window.__test){view.quality=(view.quality||1)*.8;view.resize(cfg.res);slowFrames=0}
  renderAt=now;
- let dt=Math.max(0,Math.min((now-then)*.001,.08));then=now;
+ let dt=Math.max(0,Math.min((now-then)*.001,.08));then=now;view.real=dialog?0:dt;
  poll();
  if(state==='tour'){
    view.time+=dt;tourTime+=dt;fight.terrain.tick(dt);
@@ -823,10 +833,11 @@ function tick(now){
  if(!dialog){
    elapsed+=dt;
    if(state==='lobby')for(let b of fight.bots)b.size+=(Battle.sizeAt(b.hp)-b.size)*(1-Math.exp(-dt*10));
-   if(state==='intro'&&elapsed>=.94){state='fight';elapsed=0;fx.play('fight');by('callout').textContent='FIGHT!'}
+   if(state==='intro'){if(!view.arrival)fight.settleSizes(dt);hud()}
+   if(state==='intro'&&elapsed>=introLength){state='fight';elapsed=0;fx.play('fight');by('callout').textContent='FIGHT!'}
    if(state==='fight'){
      if(elapsed>.4&&by('callout').textContent)by('callout').textContent='';
-     let control=fight.finisher||fight.pending?[{},{}]:inputs();
+     let control=fight.finisher?[{},{}]:inputs();
      dt=fight.filmDelta(dt);acc+=dt;
      while(acc>=1/120&&state==='fight'){fight.advance(1/120,control);acc-=1/120}
      // Consume the substep remainder during the scripted shot so a 0.19x
@@ -834,9 +845,12 @@ function tick(now){
      if(state==='fight'&&fight.finisher&&acc>1e-8){fight.advance(acc,control);acc=0}
      hud()
    }else if(state==='ko'){
-     if(elapsed>1.22)by('callout').textContent='K.O.!';
+     if(elapsed>1.05)by('callout').textContent='K.O.!';
      dt=fight.filmDelta(dt);
-     fight.finish(dt);if(elapsed>(fight.finisher?2.54:1.54))finish()
+     fight.finish(dt);
+     const on=arcade()&&fight.winner===0&&runResult&&!runResult.complete;
+     if(elapsed>2.45&&on){morphOn();requestAnimationFrame(tick);return}
+     if(elapsed>2.45){const hit=view.burstLast();if(hit)view.bigBang={x:hit.x/view.width,y:hit.y/view.height,t:0};finish()}
    }
  }
  if(!dialog||view.needsFrame)view.frame(dialog?0:dt,fight,state,cfg.steady,touch());view.needsFrame=false;

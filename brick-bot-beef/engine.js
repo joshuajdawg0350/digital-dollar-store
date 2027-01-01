@@ -2,7 +2,7 @@
 (function (host){
 'use strict';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), rnd=Math.random;
-const maxArmor=150,finishAt=30,lastStand=9;
+const maxArmor=150,finishAt=1,lastStand=1,arenaSize=1.24;
 const fraction=hp=>clamp(hp,0,maxArmor)/maxArmor;
 // The armor count changes, but the unit used for mass and shape stays fixed.
 // Keep one visible piece on the smallest playable rig.
@@ -21,7 +21,23 @@ function sizeAt(hp){
 // Retain room for the larger fighter. The ring closes in once both lose mass.
 function arenaAt(a,b){
  const x=clamp((.74*Math.max(a,b)+.26*Math.min(a,b)-.165)/.965,0,1);
- return .58+.42*x*x*(3-2*x)
+ return arenaSize*(.58+.42*x*x*(3-2*x))
+}
+const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+// Mass follows volume loosely, so a stripped fighter is light but never weightless.
+const massOf=b=>.22+.78*(b.size/1.34)**2;
+// Read a three-step tuning table at any fractional difficulty.
+const graded=(t,L)=>{const i=clamp(Math.floor(L),0,1),v=t[i]+(t[i+1]-t[i])*(L-i);return L>2?t[2]+(t[2]-t[1])*(L-2)*.6:v};
+// Speed, power and toughness by roster order. Newer fighters borrow the
+// physics of one of the seven original Blitz moves.
+const traits=[[1.06,.95,.96],[.98,1.05,1],[1.1,.92,.94],[.86,1.14,1.12],[.97,1.08,1.05],[1.08,1,.97],[.94,1.03,1.06],
+ [.84,1.12,1.16],[1.2,.9,.9],[1.02,1.02,1],[1.04,1.1,1.04],[1,1.16,1.14]];
+const specials=[0,1,2,3,4,5,6,3,4,0,5,1];
+// Critically damped: armor loss glides into the smaller body with no snap.
+function resizeBody(b,dt,rate=4.3){
+  const target=sizeAt(b.hp);
+  b.sizeV+=(rate*rate*(target-b.size)-2*rate*b.sizeV)*dt;
+  b.size+=b.sizeV*dt;
 }
 const moves={
  grab:{wind:.178,total:.55,reach:2.24},
@@ -34,7 +50,7 @@ const clearance=(a,b)=>Math.max(0,Math.abs(a.x-b.x)-1.41*(a.size+b.size)-.18);
 function fighter(side){
  return {side,dir:side?-1:1,x:side?3.3:-3.3,y:0,ground:0,grounded:true,deckSpeed:0,vy:0,kick:0,v:0,walk:0,pace:0,
    hp:maxArmor,carry:0,size:sizeAt(maxArmor),energy:0,combo:0,chain:0,hits:0,move:null,arm:0,guard:0,blocking:false,
-   grabLock:0,roll:0,stun:0,stagger:0,flash:0,shimmer:0,squash:0,air:0,queued:null,jumpLock:0,flinch:0};
+   grabLock:0,roll:0,sizeV:0,s:0,slide:0,twist:0,stun:0,stagger:0,flash:0,shimmer:0,squash:0,air:0,queued:null,jumpLock:0,flinch:0};
 }
 // Two home moves per arena start each ten-move rotation. Keep the bag
 // across rematches and avoid repeating the last finish on an arena change.
@@ -67,21 +83,60 @@ function drawFinal(stage){
   return previous=bag.shift()
 }
 class Battle{
- constructor(difficulty,emit,local,picks=[0,1],stage=0){
-   this.bots=[fighter(0),fighter(1)];this.bots.forEach((b,i)=>b.id=picks[i]);this.level=difficulty;this.local=local;this.emit=emit;
+ constructor(difficulty,emit,local,picks=[0,1],stage=0,grade=0){
+   this.bots=[fighter(0),fighter(1)];this.bots.forEach((b,i)=>{b.id=picks[i];b.sp=specials[b.id]??0;b.traits=traits[b.id]||[1,1,1]});
+   // The ladder raises one continuous difficulty. Each win makes the next
+   // rival quicker, smarter, harder hitting and better built.
+   this.grade=clamp(grade,0,1);this.level=clamp(difficulty+1.75*this.grade,0,3);
+   // The fight line joins both fighters and turns with them. x is measured
+   // along it from the point nearest the middle of the ring.
+   this.duel={x:0,z:0,th:0,c:1,s:0};this.orbit=rnd()<.5?-1:1;this.orbitFor=1;this.local=local;this.emit=emit;
    this.stage=stage;
    this.terrain=host.createTerrain?.(stage)||{tick(){},height(){return 0},smash(){return false}};
-   for(const bot of this.bots)bot.y=bot.ground=this.terrain.height(bot.x);
+   this.terrain.scale=arenaAt(this.bots[0].size,this.bots[1].size);
+   for(const bot of this.bots)bot.y=bot.ground=this.groundAt(bot.x);
    // Let a solo player move before the first attack. Keep Rival immediate.
-   this.wait=local?.2:[.64,.41,.2][difficulty];this.intent={};this.time=0;this.freeze=0;this.over=false;this.finisher=false;
+   this.wait=local?.2:graded([.9,.5,.24],this.level);this.intent={};this.time=0;this.freeze=0;this.over=false;this.finisher=false;
  }
+ worldAt(x,z=0){const d=this.duel;return [d.x+x*d.c+z*d.s,d.z-x*d.s+z*d.c]}
+ groundAt(x,z=0){return this.terrain.height(this.worldAt(x,z)[0])}
+ // Half the chord of the round deck along the current fight line.
+ edgeAt(r){const k=r*(this.terrain.scale||1),d=this.duel;return Math.sqrt(Math.max(2.2*k,k*k-d.x*d.x-d.z*d.z))}
+ // Move both fighters sideways in the world, hold them on the deck and turn
+ // the fight line to follow. Each body keeps its heading and has to turn.
+ turn(dt){
+   const d=this.duel,[a,b]=this.bots,R=7.9*(this.terrain.scale||1);
+   const spots=this.bots.map(p=>{
+     const q=this.worldAt(p.x,(p.s+p.slide)*dt);p.slide*=Math.exp(-4.6*dt);
+     const m=Math.hypot(...q);
+     if(m>R){q[0]*=R/m;q[1]*=R/m}
+     return q
+   });
+   const [A,B]=spots,dx=B[0]-A[0],dz=B[1]-A[1];
+   if(Math.hypot(dx,dz)<.02)return;
+   const th=Math.atan2(-dz,dx),by=wrap(th-d.th);
+   d.th=th;d.c=Math.cos(th);d.s=Math.sin(th);
+   a.x=A[0]*d.c-A[1]*d.s;b.x=B[0]*d.c-B[1]*d.s;
+   d.x=A[0]-a.x*d.c;d.z=A[1]+a.x*d.s;
+   for(const p of this.bots){
+     const swing=p.move&&!p.move.done,rate=p.stun?2.5:swing?(p.move.type==='jab'?7:3):11;
+     p.twist=wrap(p.twist-by)*Math.exp(-rate*dt);
+   }
+ }
+ // Translate a stick direction in the world into along and around the line.
+ steer(c){
+   if(c.mx===undefined)return c;
+   const d=this.duel;
+   c.axis=c.mx*d.c-c.mz*d.s;c.lat=c.mx*d.s+c.mz*d.c;return c
+ }
+ settleSizes(dt){for(const b of this.bots)resizeBody(b,dt,3.4)}
  // Keep each foot attached to the same moving tile during contraction.
  // A jump keeps its height above the deck and a throw holds its landing plane.
  resizeArena(dt){
    const [a,b]=this.bots,deck=this.terrain,old=deck.scale||1;
    const target=arenaAt(a.size,b.size),next=target+(old-target)*Math.exp(-dt*5.4);
    if(Math.abs(next-old)<1e-8)return;
-   const ratio=next/old;deck.scale=next;
+   const ratio=next/old;deck.scale=next;this.duel.x*=ratio;this.duel.z*=ratio;
    for(const bot of this.bots){
      bot.x*=ratio;
      bot.y+=bot.ground*(ratio-1);bot.ground*=ratio;
@@ -91,7 +146,7 @@ class Battle{
  // A planted foot follows a lift or a traversable slope, but loses support
  // when the deck vanishes beneath it or a blow sends it over a lip.
  support(a,dt=0){
-   const old=a.ground, ground=this.terrain.height(a.x),drop=old-ground;
+   const old=a.ground, ground=this.groundAt(a.x),drop=old-ground;
    const attached=a.vy===0&&a.y<=old+.0001;
    let follow=attached&&drop<=(Math.abs(a.kick)>2.5?.012:.175);
    if(dt){
@@ -128,8 +183,9 @@ class Battle{
  pulse(b,kind,force,x,direction=-b.dir,contact=true){
    const deck=this.terrain,scale=deck.scale||1;
    force=clamp(force,.045,1.4);
-   if(contact)deck.strike?.(x,force,direction,kind);
-   this.emit('impact',b,{kind,force,x,dir:direction,pan:clamp(.84*x/(7.65*scale),-.93,.93),contact})
+   const [wx,wz]=this.worldAt(x);
+   if(contact)deck.strike?.(wx,force,direction,kind);
+   this.emit('impact',b,{kind,force,x:wx,z:wz,dir:direction,pan:clamp(.84*x/(7.65*scale),-.93,.93),contact})
  }
  rail(a,edge){
    if(Math.abs(a.x)<edge-.00001||a.x*a.kick<=0||Math.abs(a.kick)<3.1)return;
@@ -142,14 +198,15 @@ class Battle{
    this.pulse(a,'wall',clamp((.16+speed*.04)*(.57+.33*a.size),.17,.9),a.x,dir);
  }
  shock(x,energy){
-   const result=this.terrain.smash(x,energy);
+   const [wx,wz]=this.worldAt(x),result=this.terrain.smash(wx,energy);
+   if(result)result.z=wz;
    // A collapsible surface can change synchronously. Respect gravity on
    // the next step instead of teleporting both fighters down with it.
    for(let bot of this.bots)this.support(bot);
    return result
  }
  canFinish(i){
-   return !!((i===0||i===1&&this.local)&&!this.over&&!this.throw&&!this.pending&&this.bots[i].hp>0&&this.bots[1-i].hp>0&&this.bots[1-i].hp<=finishAt);
+   return !!(this.pending?.ready&&this.pending.a.side===i&&(i===0||this.local)&&!this.over&&!this.throw);
  }
  // A big hit can strip the suit to its last playable form. A finisher bypasses this stop.
  loss(a,b,power){
@@ -166,30 +223,42 @@ class Battle{
    return Math.max(span,1.41*(a.size+b.size)+.33)
  }
  ai(){
+   const plan=this.tactic(),[b,a]=this.bots,L=this.level,d=a.x-b.x,r=this.reach(a,b,'jab');
+   // Circle, flank and cut corners. Good rivals step around a slow smash.
+   if((this.orbitFor-=this.wait)<=0){this.orbit=rnd()<.6?-this.orbit:this.orbit;this.orbitFor=.9+rnd()*1.9}
+   const heavy=b.move&&!b.move.done&&(b.move.type==='smash'||b.move.type==='grab');
+   if(heavy&&d<r+1.3&&!plan.guard&&rnd()<graded([.05,.26,.52],L))return {lat:this.orbit,axis:.3,jump:rnd()<.5};
+   if(plan.lat===undefined)plan.lat=plan.guard?0:this.orbit*(d>r+.68?.62:plan.axis?.9:graded([.34,.6,.8],L));
+   return plan
+ }
+ tactic(){
    let [b,a]=this.bots,L=this.level,d=a.x-b.x;
-   this.wait=[.26,.228,.125][L]+rnd()*[.3,.253,.15][L];
+   const at=t=>graded(t,L);
+   this.wait=Math.max(.07,at([.34,.235,.125])+rnd()*at([.36,.25,.14]));
    const r=this.reach(a,b,'jab'),threat=b.move&&!b.move.done;
-   if(L===2&&b.move?.type==='jab'&&b.move.done&&b.combo&&d<r+1.2&&b.move.total-b.move.t<.14&&rnd()<.6){
+   if(L>1.6&&b.move?.type==='jab'&&b.move.done&&b.combo&&d<r+1.2&&b.move.total-b.move.t<.14&&rnd()<.6){
      this.wait=b.move.total-b.move.t+.11;return {guard:true};
    }
-   if(threat&&d<r+1.45&&rnd()<[.05,.18,.51][L]) return {guard:true};
-   if(a.energy>=100&&d<r+3.9&&rnd()>.15)return {burst:true};
+   if(threat&&d<r+1.45&&rnd()<at([.05,.18,.48]))return {guard:true};
+   if(a.energy>=100&&d<r+3.9&&rnd()<at([.45,.75,.95]))return {burst:true};
    if(d>r+.68) return {axis:-1,jump:d>r+2&&rnd()<.08,smash:d<r+1.6&&rnd()<.18};
    if(a.ground>b.ground+b.size*3.8+.1&&a.y>b.y+b.size*3.8+.1){
      return a.grounded?{axis:-1,jump:true}:{axis:-1,smash:true}
    }
    if(b.ground>a.ground+a.size*3.95+.2&&b.y>a.y+a.size*3.95+.2)return {axis:-1,smash:true};
-   if(L>0&&d<r&&!a.grabLock&&rnd()<(L===1?(b.blocking?.45:.052):(b.blocking?.62:.083)))return {axis:[0,-1,1][Math.floor(rnd()*3)],grab:true};
+   if(L>.35&&d<r&&!a.grabLock&&rnd()<(b.blocking?at([.1,.45,.62]):at([.01,.052,.083])))return {axis:[0,-1,1][Math.floor(rnd()*3)],grab:true};
+   // Later rivals stay on top of you and string their punches together.
+   if(a.combo&&a.chain>0&&rnd()<at([.2,.5,.8]))return {jab:true,lat:0};
    let pick=rnd();
-   if(pick<[.32,.233,.08][L])return {axis:rnd()<.35?1:0};
-   if(pick<[.41,.345,.21][L])return {guard:true};
-   return (b.blocking||rnd() < [.27,.35,.46][L])?{smash:true}:{jab:true};
+   if(pick<at([.4,.233,.08]))return {axis:rnd()<.35?1:0};
+   if(pick<at([.5,.345,.19]))return {guard:true};
+   return (b.blocking||rnd()<at([.24,.35,.46]))?{smash:true}:{jab:true};
  }
  control(a,b,c,dt){
    if(!a.stun)a.roll=0;
    a.chain=Math.max(0,a.chain-dt);if(!a.chain)a.combo=0;
    for(let k of ['grabLock','stun','flash','shimmer','squash','jumpLock','flinch'])a[k]=Math.max(0,a[k]-dt);
-   a.size+=(sizeAt(a.hp)-a.size)*(1-Math.exp(-13*dt));
+   resizeBody(a,dt);
    if(a.move&&a.move.t>=a.move.total)a.move=null;
    if(a.queued&&(a.queued.until<this.time))a.queued=null;
    let m=c.burst&&a.energy>=100?'burst':c.grab&&!a.grabLock?'grab':c.smash?'smash':c.jab?'jab':null;
@@ -198,45 +267,49 @@ class Battle{
    a.blocking=!!(c.guard&&free&&a.grounded);a.guard=a.blocking?a.guard+dt:0;
    if(a.blocking)a.queued=null;
    if(free&&!a.blocking&&c.jump&&!a.jumpLock&&a.grounded){
-     a.vy=10.6+clamp(a.deckSpeed,-1.5,2.2);a.grounded=false;a.jumpLock=.73;this.emit('jump',a);
+     const leap=Math.abs(c.lat||0)>.35;
+     // Jump while moving sideways for a low, quick dodge around the rival.
+     a.vy=(leap?7.6:10.6)+clamp(a.deckSpeed,-1.5,2.2);if(leap)a.slide+=Math.sign(c.lat)*7.5;a.grounded=false;a.jumpLock=.73;this.emit('jump',a);
    }
    if(free&&!a.blocking&&a.queued){
      const toward=a.queued.axis*a.dir;m=a.queued.type;a.queued=null;
      if(m==='burst'&&a.energy<100)m=null;
      if(m==='grab'&&(a.grabLock||!a.grounded))m=null;
      if(m){
-       let stats=moves[m],speed=1+.16*(1-a.size);
-       if(a.side&&!this.local&&m!=="burst")speed*=[.80,.875,1.06][this.level];
+       let stats=moves[m],speed=(1+.16*(1-a.size))*(1+.5*(a.traits[0]-1));
+       if(a.side&&!this.local&&m!=="burst")speed*=graded([.74,.875,1.05],this.level);
        if(m==='burst'){a.energy=0;speed=1}
        if(!a.combo)a.arm=0;else a.arm=1-a.arm;
        a.move={type:m,t:0,total:stats.total/speed,wind:stats.wind/speed,done:false,
            kind:toward>.25?'spin':toward<-.25?'pile':'bomb',finisher:m==='jab'&&a.combo%3===2,air:!a.grounded,
-           upper:m==='smash'&&a.grounded&&c.axis*a.dir>.25,
+           upper:m==='smash'&&a.grounded&&c.axis*a.dir>.6,
            slam:m==='smash'&&!a.grounded};
        if(m==='burst'){this.emit('special',a);a.vy=0}
        if(a.move.slam)a.vy=-1.45;
        this.emit(m==='jab'?'swing':'heavySwing',a);
      }
    }
-   let ax=c.axis||0,speed=(6.8+(1-a.size)*3.1)*(a.side&&!this.local?[.67,.82,1][this.level]:1);
+   let ax=c.axis||0,speed=(6.8+(1-a.size)*3.1)*a.traits[0]*(a.side&&!this.local?graded([.62,.8,.98],this.level):1),lat=c.lat||0;
    let vel=a.stun?0:a.blocking?ax*1.5:ax*speed;
+   const around=a.stun?0:lat*(a.blocking?1.5:speed*(a.move?(a.move.type==='jab'?.38:.14):1));
    if(a.move){
      const move=a.move; move.t+=dt;
      if(move.slam&&move.t>.11&&!a.grounded)a.vy=-11;
      const gap=Math.abs(a.x-b.x)-this.reach(a,b,move.type);
      if(move.done)vel=.13*ax*speed;
      else if(move.type!=='burst')vel=gap>-.29?a.dir*(move.type==='smash'?7.3:9):.24*speed*a.dir;
-     else if(a.id===4||a.id===5){
+     else if(a.sp===4||a.sp===5){
        // Arrive at impact even from the far rail. Rift needs room for the upswing.
-       const room=Math.max(0,clearance(a,b)-(a.id===5?.40*a.size:0));
+       const room=Math.max(0,clearance(a,b)-(a.sp===5?.40*a.size:0));
        vel=a.dir*Math.min(66,1.16*room/Math.max(.048,move.wind-move.t));
-     }else vel=(a.id===1||a.id===2)?a.dir*Math.min(40,Math.max(0,gap+.65)*14):0;
+     }else vel=(a.sp===1||a.sp===2)?a.dir*Math.min(40,Math.max(0,gap+.65)*14):0;
    }
-   a.v+=(vel-a.v)*(1-Math.exp(-dt*(a.move?52:26)));
-   a.pace+=(clamp(Math.abs(a.v)/6,0,1)-a.pace)*(1-Math.exp(-dt*18));
-   a.walk+=dt*clamp(a.v, -10,10)*a.dir*2.9;
+   a.v+=(vel-a.v)*(1-Math.exp(-dt*(a.move?52:20)));
+   a.s+=(around-a.s)*(1-Math.exp(-dt*(a.grounded?18:7)));
+   a.pace+=(clamp(Math.hypot(a.v,a.s)/6,0,1)-a.pace)*(1-Math.exp(-dt*18));
+   a.walk+=dt*(Math.abs(a.v)>Math.abs(a.s)*.7?clamp(Math.hypot(a.v,a.s),0,10)*Math.sign(a.v)*a.dir:clamp(Math.abs(a.s),0,10))*2.9/Math.max(.55,a.size);
    // Undertow reels toward the moving shoulder line, easing off before contact.
-   if(a.stun&&b.id===6&&b.move?.type==='burst'&&b.move.done){
+   if(a.stun&&b.sp===6&&b.move?.type==='burst'&&b.move.done){
      a.kick=a.dir*Math.min(50,12*clearance(a,b));
    }
    a.x+=(a.v+a.kick)*dt;
@@ -249,6 +322,10 @@ class Battle{
  strike(a,b,m){
    if(this.pending||this.finisher||this.over)return;
    const move=m.type,stat=moves[move],d=Math.abs(b.x-a.x);
+   // A swing keeps the heading it was thrown with. Circle out of its path and
+   // it misses. Blitz moves sweep a wider area.
+   const off=Math.abs(Math.sin(a.twist))*d,wide=move==='burst'?1.9:move==='grab'?1.15:1.28;
+   if(Math.cos(a.twist)<.1||off>wide*b.size+.34*a.size){a.combo=0;return}
    // Planted fighters can aim uphill at feet and downhill at the torso.
    const planted=a.grounded&&b.grounded&&d<=1.41*(a.size+b.size)+.56;
    const low=!planted&&(a.y>b.y+b.size*3.8+.15||b.y>a.y+a.size*3.95+.23);
@@ -266,24 +343,31 @@ class Battle{
    let big=m.finisher||move!=='jab';
    let power=stat.dmg+(m.upper?1:0)+(m.finisher?4:0)+(m.air?2:0);
    if(edge)power=Math.round(power*.60);
-   if(a.side&&!this.local)power=Math.round(power*[.75,.91,1.05][this.level]);
+   if(a.side&&!this.local)power*=graded([.66,.9,1.06],this.level)+.1*this.grade;
+   power=Math.max(1,Math.round(power*a.traits[1]/(b.traits[2]*(b.side&&!this.local?1+.26*this.grade:1))));
    const dmg=this.loss(a,b,power);
    if(!dmg){this.checkFinish(a,b);return}
    // Charge supers from the blow, independent of armor density.
    const charge=Math.min(armorLoad(b.hp),power);
    b.roll=0;b.hp-=dmg;b.stun=stat.stun+(m.finisher?.104:0);b.stagger=b.stun;b.flinch=b.stun;
    b.flash=big?.14:.094;b.kick=a.dir*(stat.push+(m.finisher?4:0));
+   // Share momentum between the two real masses. A full suit bulldozes a
+   // stripped one, and the striker feels the same impulse coming back.
+   const mA=massOf(a),mB=massOf(b),share=clamp(2*mA/(mA+mB),.66,1.5);
+   const closing=clamp(1+(a.v*a.dir-b.v*a.dir)*.022,.9,1.35);
+   b.kick*=share*closing;a.kick-=a.dir*stat.push*.16*clamp(2*mB/(mA+mB),.5,1.5);
+   b.slide+=clamp(a.s*.5+Math.sin(a.twist)*stat.push*.6,-8,8);b.s=0;
    if(b.hp===0||big)b.vy=Math.max(b.vy,b.hp===0?7.4:move==='burst'?6.1:move==='smash'?4.3:2.6);
-   if(m.upper||move==='burst'&&a.id===2){b.vy=8.7;b.kick*=.57;b.stun=.40;a.vy=3.5}
-   if(m.slam||move==='burst'&&a.id===3){b.vy=6.4;b.kick*=.72}
-   if(move==='burst'&&a.id===0){b.stun=.57;b.kick*=.37}
-   if(move==='burst'&&a.id===4){ // Stampede: low, fast rail launch.
+   if(m.upper||move==='burst'&&a.sp===2){b.vy=8.7;b.kick*=.57;b.stun=.40;a.vy=3.5}
+   if(m.slam||move==='burst'&&a.sp===3){b.vy=6.4;b.kick*=.72}
+   if(move==='burst'&&a.sp===0){b.stun=.57;b.kick*=.37}
+   if(move==='burst'&&a.sp===4){ // Stampede: low, fast rail launch.
      a.v*=.15;b.kick=a.dir*(edge?20:29);b.vy=edge?2.8:4.25;b.stun=.44;
    }
-   if(move==='burst'&&a.id===5){ // Split Sky: chase the rising target.
+   if(move==='burst'&&a.sp===5){ // Split Sky: chase the rising target.
      a.v*=.1;a.vy=edge?5.2:8.2;b.vy=edge?8.15:12.3;b.kick*=.285;b.stun=.43;
    }
-   if(move==='burst'&&a.id===6){ // Undertow: ground and stagger to set up a throw.
+   if(move==='burst'&&a.sp===6){ // Undertow: ground and stagger to set up a throw.
      b.v=0;b.kick=-a.dir*Math.min(50,12*clearance(a,b));
      b.vy=Math.min(0,b.vy);b.stun=edge?.47:.61;
    }
@@ -295,7 +379,7 @@ class Battle{
    const ground=b.ground;
    const force=move==='burst'?215:m.slam?190:move==='smash'?113:0;
    const reaction=force?this.shock(b.x,force*(.7+.3*a.size)*(edge?.55:1)):false;
-   this.emit('hit',b,{move,dmg,combo:a.combo,slam:m.slam,upper:m.upper,crack:edge,big,ko:!b.hp,ground,reaction});
+   this.emit('hit',b,{move,dmg,speed:stat.push*share*closing,combo:a.combo,slam:m.slam,upper:m.upper,crack:edge,big,ko:!b.hp,ground,reaction});
    const kind=m.slam?'slam':move;
    const strength=(m.slam?.82:move==='burst'?.85:move==='smash'?.456:m.finisher?.305:.126)
         *(.55+.36*a.size)*(edge?.7:1);
@@ -308,8 +392,8 @@ class Battle{
  // The hit that makes the loser tiny owns the next sequence. This runs
  // before any queued input or AI intent can steal the finish.
  checkFinish(a,b){
-   if(b.hp<=lastStand&&!this.finisher){
-     this.pending={a,b,delay:.125};
+   if(b.hp<=lastStand&&!this.finisher&&!this.pending){
+     this.pending={a,b,t:0,ready:false,wait:0};
      this.freeze=Math.min(this.freeze,.075);
      for(const p of [a,b]){p.queued=null;p.move=null;p.blocking=false}
    }
@@ -331,7 +415,7 @@ class Battle{
      pivot:a.x,base:a.ground,lift:duration,vy:0,cy:b.y+2.5*b.size,
      landA,landB,rad:gap,roll:0,yaw:0,z:0,held:0,tilt:0,drive:0,crouch:0};
    for(const p of [a,b]){
-     p.move=p.queued=null;p.blocking=false;p.deckSampled=false;
+     p.s=p.slide=0;p.move=p.queued=null;p.blocking=false;p.deckSampled=false;
      p.roll=p.deckSpeed=p.kick=p.stun=p.vy=p.v=p.flinch=p.flash=p.pace=p.shimmer=p.squash=0;
    }
    this.emit('grab',a,{kind:'finish',style,name,auto:!!m.auto});
@@ -346,7 +430,9 @@ class Battle{
    const catchUp=ease(0,.17),up=ease(.21,.52),drop=span(.79,1)**2;
    const A=a.size=mix(g.sa,sizeAt(a.hp),catchUp),B=b.size=mix(g.sb,sizeAt(b.hp),catchUp);
    const S=g.s=(A+B)*.5,reach=2.48*A+1.33*B;
-   const floor=x=>this.terrain.height(x);
+   const floor=x=>this.groundAt(x);
+   // Glide the whole duel over the middle of the ring for the big finish.
+   const pull=Math.exp(-dt*3.2);this.duel.x*=pull;this.duel.z*=pull;a.twist*=pull;b.twist*=pull;
    const high=max(floor(landA),floor(landB));
    const scoop=(1-ease(.19,.32))*ease(.01,.155);
    let ax=landA,ay=floor(ax),X=ax+d*reach,Y=ay+3.16*A+.43*B,
@@ -497,9 +583,9 @@ class Battle{
    if(m.kind==='finish'){this.startFinal(a,b,m);return}
    if((b.y-b.ground>.56||b.move?.type==='burst'&&!b.move.done))return;
    const kind=m.kind,spin=kind==='spin',pile=kind==='pile',s=Math.max(.60,(a.size+b.size)/2);
-   const width=this.terrain.scale||1,edge=7.6*width;
-   const pivot=clamp(a.x*.68+b.x*.32,-5.5*width,5.5*width);
-   const base=Math.max(a.ground,b.ground,this.terrain.height(pivot));
+   const width=this.terrain.scale||1,edge=this.edgeAt(7.6),room=Math.max(0,edge-2.1*width);
+   const pivot=clamp(a.x*.68+b.x*.32,-room,room);
+   const base=Math.max(a.ground,b.ground,this.groundAt(pivot));
    const release=base+(spin?4.88*s:pile?6.65*s:6.92*s);
    const rad=spin?3.14*s:1.83*s;
    const bx=pivot+a.dir*(rad+(pile?0:.7*s)),ax=pivot-a.dir*.3*s;
@@ -509,7 +595,7 @@ class Battle{
      pivot,base,lift:spin?.95:pile?.69:.58,vy:0,roll:0,yaw:0,z:0,rad,
      landA:center-a.dir*gap*.5,landB:center+a.dir*gap*.5,release,cy:b.y+2.55*b.size};
    a.grabLock=2.65;
-   for(const p of [a,b]){p.move=null;p.deckSpeed=p.kick=p.stun=p.vy=p.v=p.flinch=p.flash=p.pace=p.shimmer=0;p.queued=null;p.blocking=false;p.deckSampled=false}
+   for(const p of [a,b]){p.s=p.slide=p.twist=0;p.move=null;p.deckSpeed=p.kick=p.stun=p.vy=p.v=p.flinch=p.flash=p.pace=p.shimmer=0;p.queued=null;p.blocking=false;p.deckSampled=false}
    this.emit('grab',a,{kind});
  }
  wrestle(dt){
@@ -530,7 +616,7 @@ class Battle{
        if(spin)g.cy+=Math.sin(k*4*Math.PI)*.38*s;
        if(Math.floor(k*turns*2)>Math.floor((k-dt/g.lift)*turns*2))this.emit('heavySwing',a);
      b.x=clamp(b.x,-g.edge,g.edge);
-     a.ground=this.terrain.height(a.x);b.ground=this.terrain.height(b.x);
+     a.ground=this.groundAt(a.x);b.ground=this.groundAt(b.x);
      a.y=Math.max(a.ground,a.y);a.grounded=a.y<=a.ground;
      g.cy=Math.max(g.cy,b.ground+offset);
      b.y=Math.max(b.ground,g.cy-2.55*b.size);b.grounded=false;
@@ -539,22 +625,22 @@ class Battle{
    if(!g.falling){
      g.falling=true;
      g.yaw=2*Math.PI*(spin?2:pile?1:0);g.roll=pile?Math.PI:Math.PI*.5;g.z=0;
-     g.release=Math.max(g.release,g.cy,this.terrain.height(g.landB)+offset+.06);
+     g.release=Math.max(g.release,g.cy,this.groundAt(g.landB)+offset+.06);
      g.cy=g.release;g.vy=-(spin?8:pile?10:13)*(.73+.27*a.size);
      g.fromB=clamp(pivot+a.dir*rad,-g.edge,g.edge);
-     g.floor=this.terrain.height(g.landB)+offset;
+     g.floor=this.groundAt(g.landB)+offset;
      this.emit('heavySwing',a)
    }
    const prev=g.cy,acc=34,speed0=g.vy;
    g.cy+=speed0*dt-.5*acc*dt*dt;g.vy-=acc*dt;
    // Recompute the actual landing plane every step. Throwing down a ledge
    // extends free fall, while an ascending piston catches the target sooner.
-   const surface=this.terrain.height(g.landB)+offset;
+   const surface=this.groundAt(g.landB)+offset;
    const fall=clamp((g.release-g.cy)/Math.max(.01,g.release-surface),0,1);
    // Drive the victim clear of the edge before the final free fall.
    const sweep=1-(1-Math.min(1,fall*2.5))**2;
    a.x=pivot+(g.landA-pivot)*fall;b.x=g.fromB+(g.landB-g.fromB)*sweep;
-   a.ground=this.terrain.height(a.x);b.ground=this.terrain.height(b.x);
+   a.ground=this.groundAt(a.x);b.ground=this.groundAt(b.x);
    a.y=a.ground+Math.max(0,base+liftA-a.ground)*(1-fall);a.grounded=fall===1;
    b.y=Math.max(b.ground,g.cy-2.55*b.size);b.grounded=false;
    if(g.cy>surface){g.floor=surface;return}
@@ -567,7 +653,7 @@ class Battle{
    const energy=.5*mass*impact*impact+rotEnergy;
    const transfer=(pile?1.19:spin?.90:1)*(.89+.11*a.size);
    const loss=Math.round(8+energy*.044*transfer);
-   const power=Math.round(loss*(a.side&&!this.local?[.78,.91,1][this.level]:1));
+   const power=Math.round(loss*a.traits[1]/b.traits[2]*(a.side&&!this.local?graded([.7,.9,1],this.level):1));
    const dmg=this.loss(a,b,power);
    const charge=Math.min(armorLoad(b.hp),power);
    b.hp-=dmg;b.stun=b.stagger=b.flinch=.49;b.vy=Math.max(0,impact*.325+deckVelocity);b.kick=impact*(spin?.72:pile?.29:.54)*a.dir;
@@ -585,18 +671,28 @@ class Battle{
    if(this.over)return;
    if(this.pending){
      if(this.freeze>0){this.freeze-=dt;return}
-     const q=this.pending;this.time+=dt;this.terrain.tick(dt);
+     // The loser first melts all the way down to its last brick. The finisher
+     // stays locked until that final form has landed and stopped shrinking.
+     const q=this.pending;this.time+=dt;this.terrain.tick(dt);q.t+=dt;
+     const {a,b}=q,edge=this.edgeAt(7.6);
      for(const p of this.bots){
-       p.size+=(sizeAt(p.hp)-p.size)*(1-Math.exp(-13*dt));
-       p.flash=Math.max(0,p.flash-dt);p.flinch=Math.max(0,p.flinch-dt);p.stun=Math.max(0,p.stun-dt);
-       p.x=clamp(p.x+p.kick*dt,-7.6*this.terrain.scale,7.6*this.terrain.scale);
-       p.kick*=Math.exp(-10*dt);this.gravity(p,dt,34,false)
+       resizeBody(p,dt,p===b?3.9:4.3);
+       p.flash=Math.max(0,p.flash-dt);p.stun=Math.max(0,p.stun-dt);
+       p.pace*=Math.exp(-9*dt);p.v*=Math.exp(-9*dt);p.s*=Math.exp(-9*dt);p.twist*=Math.exp(-7*dt);
+       p.x=clamp(p.x+(p.kick+p.v)*dt,-edge,edge);p.kick*=Math.exp(-6*dt);
+       this.gravity(p,dt,34,false)
      }
-     if((q.delay-=dt)<=0)this.startFinal(q.a,q.b,{auto:true});
+     b.flinch=b.stagger=Math.max(b.flinch-dt,.1+.05*Math.sin(this.time*9));
+     this.resizeArena(dt);this.turn(dt);
+     if(!q.ready){
+       if(q.t>.8&&b.grounded&&Math.abs(b.size-sizeAt(b.hp))<.012&&Math.abs(b.sizeV)<.05){q.ready=true;this.emit('finishready',a)}
+       return
+     }
+     q.wait+=dt;
+     const human=!a.side||this.local,c=input[a.side]||{};
+     if(human?(c.finish||c.jab||c.smash||c.grab||c.burst||q.wait>3.2):q.wait>.5)
+       this.startFinal(a,b,{auto:!human});
      return
-   }
-   for(let i of [0,1])if(input[i]?.finish&&this.canFinish(i)){
-      this.freeze=0;this.grab(this.bots[i],this.bots[1-i],{kind:'finish'});return
    }
    if(this.freeze>0){this.freeze-=dt;return}
    this.time+=dt;this.terrain.tick(dt);
@@ -604,9 +700,9 @@ class Battle{
    const [a,b]=this.bots;
    this.support(a,dt);this.support(b,dt);
    if(!this.local&&(this.wait-=dt)<=0)this.intent=this.ai();
-   this.control(a,b,input[0],dt);this.control(b,a,this.local?input[1]:this.intent,dt);
+   this.control(a,b,this.steer(input[0]),dt);this.control(b,a,this.local?this.steer(input[1]):this.intent,dt);
    this.resizeArena(dt);
-   const edge=7.65*(this.terrain.scale||1);
+   const edge=this.edgeAt(7.65);
    let gap=1.41*(a.size+b.size)+.13;
    if(b.x-a.x<gap){
      const mid=clamp((a.x+b.x)/2,-edge+gap/2,edge-gap/2);
@@ -614,6 +710,7 @@ class Battle{
    }
    this.rail(a,edge);this.rail(b,edge);
    a.x=Math.max(-edge,a.x);b.x=Math.min(edge,b.x);
+   this.turn(dt);
    this.gravity(a,dt);this.gravity(b,dt);
    // Resolve simultaneous swings by time to contact. Alternate ties across frames.
    const first=((this.time*100)|0)%2;
@@ -625,27 +722,28 @@ class Battle{
  // Convert wall time once for the entire shot, including the deck, sparks
  // and loose armor. The simulation still measures velocity in world seconds.
  filmDelta(dt){
-   if(!this.finisher)return dt;
    const smooth=(t,a,b)=>{const q=clamp((t-a)/(b-a),0,1);return q*q*(3-2*q)};
+   if(this.pending&&!this.pending.ready)return dt*(.3+.7*smooth(this.pending.t,.1,.75));
+   if(!this.finisher)return dt;
    if(this.over){
      const age=this.contact?.age??1;
-     return dt*(.16+.68*smooth(age,.095,.39))
+     return dt*(.075+.72*smooth(age,.1,.5))
    }
    const t=this.throw?.k||0;
    const grip=smooth(t,.09,.15)*(1-smooth(t,.23,.31));
-   const peak=smooth(t,.56,.69)*(1-smooth(t,.79,.848));
-   const fall=smooth(t,.824,.956);
-   return dt*(1-.39*grip-.61*peak-.81*fall)
+   const peak=smooth(t,.55,.67)*(1-smooth(t,.79,.85));
+   const fall=smooth(t,.83,.95);
+   return dt*(1-.52*grip-.79*peak-.87*fall)
  }
  finish(dt){
    if(this.contact)this.contact.age+=dt;
    this.terrain.tick(dt);
    const w=this.bots[this.winner],b=this.bots[1-this.winner];
-   const edge=7.75*(this.terrain.scale||1);
+   const edge=this.edgeAt(7.75);
    for(let a of this.bots){
      // Only loose bricks land after the breakup. No second, invisible body hit.
      if(!a.hp)continue;
-     a.size+=(sizeAt(a.hp)-a.size)*(1-Math.exp(-10*dt));
+     resizeBody(a,dt);a.twist*=Math.exp(-dt*5);
      a.stun=Math.max(0,a.stun-dt);a.flash=Math.max(0,a.flash-dt);a.shimmer=0;
      a.x=clamp(a.x+a.kick*dt,-edge,edge);a.kick*=Math.exp(-dt*6);
      this.rail(a,edge);this.gravity(a,dt,24,false);
@@ -657,6 +755,6 @@ class Battle{
  }
 }
 Battle.autoAt=lastStand;Battle.maxArmor=maxArmor;Battle.finishAt=finishAt;Battle.fraction=fraction;
-Battle.sizeAt=sizeAt;Battle.arenaAt=arenaAt;Battle.checkpoints=sizes.slice(0,-1).map(([load])=>load===1?1:Math.round(maxArmor*load/100));
+Battle.specials=specials;Battle.sizeAt=sizeAt;Battle.arenaAt=arenaAt;Battle.checkpoints=sizes.slice(0,-1).map(([load])=>load===1?1:Math.round(maxArmor*load/100));
 host.Battle=Battle
 })(globalThis);
