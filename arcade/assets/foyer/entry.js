@@ -6,6 +6,7 @@ const games = [
   ["g-hustle-city-alien-ops","Alien Ops","9dfc29","Free test","03","alienOps"],
   ["g-hustle-city-ops-2","Hustle City Ops 2","129cff","Day pass","02","hustleCityOps2"],
   ["g-brick-bot-beef","Brick Bot Beef","fb3a18","Free test","01","brickBotBeef"],
+  ["g-brick-bot-beef-2","Brick Bot Beef 2","ff9c0a","Free test","28"],
   ["g-gone-in-62-seconds","Hustle City Heist","ffc334","Free demo","04","goneIn62"],
   ["g-cosmic-bowling","Cosmic Bowling","f738ff","Day pass","05","cosmicBowling"],
   ["g-mini-golf","Mini Golf","85ed1b","Day pass","06","miniGolf"],
