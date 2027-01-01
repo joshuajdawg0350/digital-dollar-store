@@ -9391,6 +9391,8 @@ function highway19(p,y){
  let best=null;
  if(y.edge){
    const to=loopNear(a.x,a.z).q,d=ahead(to);
+   // Rolled just past the door: point back to it rather than round the whole highway.
+   if(d>900&&loop62.length-d<600)return null;
    best={d,total:d+Un(a,y.p),name:y.label,direct:true,at:a}
  }else{
    const target=snap(a);
