@@ -5390,8 +5390,8 @@ function prepRear7(){
  let car=r.driver?ie:null;
  if(!car&&!crashWorld.trial&&!ie&&showCar&&(mode==='select'||mode==='cover'||mode==='menu')&&Un(e.position,showCar.position)<6.6)car=showCar;
  if(!car&&started&&!ie&&!crashWorld.trial&&stage!=='finish'){
-   let limit=4.5;
-   for(const v of B)if(v.visible&&v.shell&&!v.burnt){const d=Un(e.position,v.position);if(d<limit){car=v;limit=d}}
+   // On foot the door mirrors of parked cars keep their plain glass. A live picture there
+   // drew the whole street a second time, several times a second, with every car you ran past.
  }
  if(r.failed||renderer?.cpu||!renderer?.setRenderTarget||!car?.wings7||car.burnt||car.realBody)car=null;
  if(car!==r.focus){
@@ -6483,6 +6483,17 @@ function carRange(car,compact){
  if(car.visible)car.updateMatrixWorld(true)
 }
 // Parked, pooled and swapped-out car bodies are not drawn, so do not pose them every frame.
+// Prepare the materials while the loading screen is up, so none has to be built in the middle of a run.
+async function warm22(){
+ if(renderer?.cpu||software||!renderer?.compileAsync)return;
+ const was=renderer.getRenderTarget();
+ try{
+   renderer.setRenderTarget(fx>0&&post?post.main:null);
+   const ready=renderer.compileAsync(s,e);renderer.setRenderTarget(was);
+   await Promise.race([ready,new Promise(done=>setTimeout(done,6000))])
+ }catch(err){console.warn('Materials will load as they appear',err)}
+ finally{renderer.setRenderTarget(was)}
+}
 function lazyCars22(){
  const map=renderer?.shadowMap,draw22=map?.render;
  if(draw22)map.render=function(...a){
@@ -8199,7 +8210,7 @@ const roundSpecs=[
  {speed:205,reach:57},{speed:215,reach:105}
 ];
 const flightHC={live:[],effects:[],paints:new Map()};
-function rayHC(a,b,scene,source=null,round=null,f0=0,f1=1){
+function rayHC(a,b,scene,source=null,round=null,f0=0,f1=1,walls22=false){
  const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z;
  let best=1.000001,result=null;
  function take(t,nx,ny,nz,kind,obj){
@@ -8250,6 +8261,7 @@ function rayHC(a,b,scene,source=null,round=null,f0=0,f1=1){
    const seen=new Set();
    function box(q){
      if(q.broken||seen.has(q))return;seen.add(q);
+     if(walls22&&(q.r||q.low||lt(q.w,q.h)<1.1||q.solid===false))return;
      const k=q.kind||'steel',w=q.r||q.w,h=q.r||q.h;
      const top=q.low?1:q.top??({tree:6,rim:.34,bin:1.16,meter:1.34,hydrant:.97,cone:.76,bollard:1.03,rail:.95,glass:2.59,brick:2.1,masonry:24,concrete:6,papers:1.3})[k]??(q.kind?4.3:q.r?5:.9);
      sweep(q.x,q.z,q.cs??1,q.sn??0,w,-h,h,q.pane?.04:0,top,k,q,!!q.r)
@@ -8277,6 +8289,7 @@ function rayHC(a,b,scene,source=null,round=null,f0=0,f1=1){
    carVolume(ie);for(const car of gs.traffic)carVolume(car);
    for(const r of gs.rivals)if(r.out<=0)carVolume(r.display)
  }else{
+   if(walls22)return result;
    for(const c of allCars())carVolume(c);
    if(ie&&source!==ie)carVolume(ie);
  }
@@ -9188,6 +9201,7 @@ function wipeFX(){
 }
 function stopKeys(){keyHeld15={};for(const k of Object.keys(padHeld))delete padHeld[k];resetAim7();motion7.go=false;kt={};Fe.backStick10=Fe.both10=false;fireHeld=false;resetTouch()}
 function clearRun(){
+ homeYards22();wrongCar22=0;
  pedWalkReset16();
  seat9(null);
  resetBay62();endStep7();avatar.position.set(0,0,0);
@@ -10357,7 +10371,7 @@ function startBay62(){
    const yardLabel9=pe('yard62');
    yardLabel9.textContent=shopBrand9;
    yardLabel9.style.fontSize='clamp(19px,min(7.3vw,5vh),48px)';
-   pe('job62').textContent=d.label+'  /  '+(practice?'PRACTICE':clock.toFixed(2)+' s');
+   pe('job62').textContent=d.label+'  /  '+(practice?'PRACTICE':ln?job.name:clock.toFixed(2)+' s');
    pe('cashAmount62').textContent=practice?'Practice complete':'+$'+award.toLocaleString('en-US');
    pe('cashNote62').textContent=practice?'No change to earnings':'Payment received';pe('payout62').hidden=true;
  }
@@ -10454,7 +10468,30 @@ function bayCamera62(portrait){
  return cut(-3.52-1.27*a,1.29+.46*a,portrait?6.35+1.77*a:4.49+.73*a,-2.47+.7*a,1.04,-.1,portrait?58+4*a:60,39)
 }
 
-let bayFrom,bayAngle;
+let bayFrom,bayAngle,wrongCar22=0;
+// Every list car can be dropped at every chop shop, in the story and in a free drive.
+for(const q of jobs)q.home22={yard:q.yard,drop:q.drop};
+let counted22=false;
+function homeYards22(){for(const q of jobs){q.yard=q.home22.yard;q.drop=q.home22.drop}}
+function deliver22(){
+ if(!ie||ie.cop||stage==='lock'||stage==='stun'||proof.on||proof.drive||course7||stun7.mode||crashWorld.trial)return false;
+ const p=ie.position;
+ for(let i=0;i<yards.length;i++){
+   const y=yards[i],front=(p.z-y.z)*-y.side;
+   // The apron and the bay itself, measured in the shop's own directions.
+   if(ot(p.x-y.x)>=7.6||front<=-8.9||front>=16)continue;
+   const q=ln?jobs.find(q=>q.car===ie):stolen===job.car&&ie===job.car?job:null;
+   if(!q){
+     if(!headless&&Ae>wrongCar22){wrongCar22=Ae+5;notify(ln?'The shop only takes cars on your list':'Bring '+job.name+' here to get paid',2.4)}
+     return false
+   }
+   // Past the door there is nowhere left to go, so any speed counts.
+   if(groundSpeedHC()*2.23694<30||front<7.5){job=q;job.yard=y;job.drop=i;finish();return true}
+   if(!headless&&alertTime<Ae)notify('Brake under 30 mph to deliver',1);
+   return false
+ }
+ return false
+}
 function finish(){
  if(stage==='finish')return;
  hot=false;stage='finish';bayFrom=ie.position.clone();bayAngle=ie.rotation.y;cashTime=0;award=0;stopKeys();nt=0;ie.brake(true);ie.roll(0,0);ie.driver.visible=false;
@@ -10462,6 +10499,13 @@ function finish(){
    runStats.bonus=metOrder(job)?375:0;
    award=runStats.bonus+500+job.id*75+Ii(xi(ie))*4+(clock<=62?620:0)+(runStats.style||0)+(job.id===24?5000000:0);
    record.cash+=award;record.elapsed.push(Math.round(clock*100)/100);record.done=job.id+1;save()
+ }
+ // A free drive in the next car on the list counts as its delivery.
+ counted22=!practice&&mode==='story';
+ if(ln){
+   award=500+job.id*75+Ii(xi(ie))*4;counted22=job.id===record.done;
+   if(counted22){if(job.id===24)award+=5000000;record.done=job.id+1}
+   record.cash+=award;save()
  }
  startBay62()
 }
@@ -10476,16 +10520,13 @@ function mission(h){
  if(stolen){
    clock+=h;
    if(ie===job.car){
-     const d=Un(ie.position,job.yard.p);driven+=groundSpeedHC()*h;
+     driven+=groundSpeedHC()*h;
      runStats.boost||=Hs;runStats.max=lt(runStats.max,groundSpeedHC()*2.23694);
      runStats.drift=ot(chassis(ie).slip)>1.9?runStats.drift+h:0;
      runStats.slide=lt(runStats.slide,runStats.drift);
-     if(d<16&&ot(ie.position.x-job.yard.x)<7.6&&(ie.position.z-job.yard.z)*job.yard.side<8.9){
-       if(groundSpeedHC()*2.23694<30){finish();return}
-       if(!headless&&alertTime<Ae)notify('Brake under 30 mph to deliver',1)
-     }
    }
  }
+ if(deliver22())return;
  routeDue-=h;if(routeDue<=0)refreshPath()
 }
 // Pinned between solid things with the pedal down: set the car back on its lane.
@@ -14778,6 +14819,7 @@ if(!headless)window.addEventListener('keydown',v=>{if(!proof.on||v.repeat)return
 // Cameras, title shots, crowd and sound. Nothing here changes the simulation.
 // How hard this machine is finding it, 0 to 3. People and far detail thin out first; light, shadow and surface stay.
 let load62=0;
+let footNear22=null,footAt22=-9;
 let camSlope=0,camNear=null,introT=0,camBase=0,camPull=0,camSide=0,camRoll=0,fovNow=58,lastSpeed=0,wreckT=0;
 const camNames=['Chase','Bumper','Roof','Cockpit','Suspension','Suspension · Cutaway'];
 function camera(h){
@@ -14879,7 +14921,13 @@ function camera(h){
     shotPos.y=b+1.805+.86*un+steady7*.11;
     e.position.lerp(shotPos,shoulder7)
    }
-   const q=rayHC(focus,e.position,s,null);if(q)e.position.lerpVectors(focus,q.point,.88);
+   // Walls pull the camera in and it eases back out. Posts, meters, trees and passing cars never do:
+   // snapping to each one made the picture jump while running.
+   const q=rayHC(focus,e.position,s,null,null,0,1,true);
+   const room=q?Dt(q.t*.88,.1,1):1;
+   footNear22=footNear22==null||Ae-footAt22>.5?room:room<footNear22?lt(room<.45?room:0,lerp(footNear22,room,1-Math.exp(-h*16))):lerp(footNear22,room,1-Math.exp(-h*3.2));
+   if(q)footNear22=jt(footNear22,jt(1,q.t*.97));footAt22=Ae;
+   if(footNear22<.999)e.position.lerpVectors(focus,e.position.clone(),footNear22);
    focus.addScaledVector(d,4.2).addScaledVector(side,.56);focus.y+=.65-un*3.5;fov=portrait?73:56
    if(shoulder7>0){
     const far7=e.position.clone().addScaledVector(d,10).addScaledVector(side,-.22);
@@ -16665,7 +16713,8 @@ function walk(h,x,y){
  if(motion7.go&&Hi(x,y)<.13)y=1;
  const raw=Hi(x,y),scale=lt(1,raw);x/=scale;y/=scale;
  const stick=touchID!=null||!!pad&&Hi(pad.axes[0],pad.axes[1])>.2;
- const wants=raw>.09&&(runButton||stick&&raw>.85);
+ // A thumb resting near the edge must not flick between walking and running.
+ const wants=raw>.09&&(runButton||stick&&raw>(motion7.wants22?.62:.85));motion7.wants22=wants;
  const sprint=motion7.sprint=lerp(motion7.sprint,wants?1:0,1-Math.exp(-h*(wants?12:17)));
  const v=lerp(5.77,9.32,sprint)*h,p=ee.position,oldX=p.x,oldZ=p.z;
  const dx=(wt(rt)*x-ze(rt)*y)*v,dz=(-ze(rt)*x-wt(rt)*y)*v;
@@ -17925,18 +17974,18 @@ function settings(back){
 }
 function pause(){
  if(crashWorld.trial||!started||stage==='finish'||stage==='fail')return;
- paused=true;stopKeys();panelUI('pause',heading('Hustle City  /  '+district(Mn()),'Paused',ln?'Free race  /  Story progress protected':job.name+' · '+shopBrand9+' · '+job.yard.label+'  /  '+(practice?'Practice':record.done+' deliveries saved')),
+ paused=true;stopKeys();panelUI('pause',heading('Hustle City  /  '+district(Mn()),'Paused',ln?'Free race  /  '+record.done+' deliveries saved':job.name+' · '+shopBrand9+' · '+job.yard.label+'  /  '+(practice?'Practice':record.done+' deliveries saved')),
  [['Resume',resume,'primary wide'],...(proof.drive?[['Back to check',()=>proof.chip?.querySelector('button:last-child')?.click()]]:[]),['City map',bigMap],...(ln?[['Route to chop shop',()=>{chooseShop18();resume()},'wide'],['Police stars',()=>heatMenu(pause)]]:[]),[ln?'Change car':'Car list',ln?()=>select(job.id):()=>book(pause)],['Controls',()=>help(pause)],['Options',()=>settings(pause)],['Restart run',restart],['Main menu',()=>main()]])
 }
 function resume(){paused=false;screen('play');updateHUD(true)}
 function restart(){if(course7)return rideStart7(course7);if(stun7.mode)return footMode7();launchRun(job.id,mode,job.id)}
 function showReceipt(){
  paused=true;
- let last=record.done===25&&!practice;
+ let last=record.done===25&&!practice&&(!ln||counted22);
  const title=last?'Eleanor is yours':job.name+' delivered';
  const detail=practice?'Practice complete. Your list is unchanged.':('$'+award.toLocaleString('en-US')+' paid &nbsp; · &nbsp; '+clock.toFixed(2)+' s &nbsp; · &nbsp; '+Ii(xi(ie))+'% body<br>'+(clock<=62?'$620 time bonus included. ':'')+(runStats.bonus?'$375 crew bonus included. ':'')+(runStats.style?'$'+runStats.style.toLocaleString('en-US')+' style. ':'')+(last?'$5,000,000 list bonus included. ':'')+(savedOK?'Progress saved.':'Browser storage unavailable. Keep this tab open.'));
- panelUI('receipt',heading(shopBrand9+' · '+job.yard.label+'  /  '+(practice?'Practice':record.done+' of 25'),title,detail),
- [[practice?'Try again':last?'Drive Eleanor':'Next job',()=>{if(practice)restart();else if(last)launchRun(24,'free',24);else {clearRun();started=false;brief()}},'primary wide'],['Car list',()=>book(showReceipt)],['Main menu',()=>main()]])
+ panelUI('receipt',heading(shopBrand9+' · '+job.yard.label+'  /  '+(practice?'Practice':record.done+' of 25'),title,ln?'$'+award.toLocaleString('en-US')+' paid &nbsp; · &nbsp; '+Ii(xi(ie))+'% body<br>'+(counted22?job.name+' is ticked off your list. ':record.done<25?'Next on your list: '+jobs[record.done].name+'. ':'')+(savedOK?'Progress saved.':'Browser storage unavailable. Keep this tab open.'):detail),
+ [[practice?'Try again':last?'Drive Eleanor':ln?'Next car':'Next job',()=>{if(practice)restart();else if(last)launchRun(24,'free',24);else if(ln){const n=(job.id+1)%25;clearRun();started=false;select(n)}else {clearRun();started=false;brief()}},'primary wide'],['Car list',()=>book(showReceipt)],['Main menu',()=>main()]])
 }
 function showFailure(){
  paused=true;panelUI('failed',heading('Run over',finishName,'Your completed deliveries and cash are safe.'),[['Retry',restart,'primary'],['Main menu',()=>main()]])
@@ -18434,7 +18483,7 @@ try{await loadActor()}catch(err){
  console.warn('Using the alternate J-Dawgs rig',err);
  if(driver)driver.removeFromParent();actorReady=false;barrel?.removeFromParent();barrel=null;
 }
-await finishing62;progress9(5,'Checking the motor pool');await step62();await startModels();progress9(6,'Opening JDAWGS Chop Shop');await step62();await wearWorldAll();fitBay62();lazyCars22();pe('message').hidden=true;lastFrame=performance.now();requestAnimationFrame(frame)
+await finishing62;progress9(5,'Checking the motor pool');await step62();await startModels();progress9(6,'Opening JDAWGS Chop Shop');await step62();await wearWorldAll();fitBay62();lazyCars22();await warm22();pe('message').hidden=true;lastFrame=performance.now();requestAnimationFrame(frame)
 
 }
 hustle().catch(f=>{console.error(f);pe('message').hidden=false;pe('message').textContent='HUSTLE CITY  /  '+f.message});})();
