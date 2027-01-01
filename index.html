@@ -29,29 +29,6 @@ img{max-width:100%}
 a{color:#0073cc}
 :focus-visible{outline:2px solid #0096FF;outline-offset:2px}
 
-/* Springfield Shift demo */
-.shift-demo{background:#000;padding:5px 0 18px}
-.shift-demo a{display:flex;align-items:center;position:relative;isolation:isolate;overflow:hidden;min-height:238px;background:#07131f;color:#fff;border-radius:16px;text-decoration:none}
-.shift-demo img,.shift-demo a::before{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:65% 62%;z-index:-2}
-.shift-demo img{left:auto;width:76%}
-.shift-demo a::before{content:"";z-index:-1;background:linear-gradient(90deg,#06111e 24%,rgba(6,17,30,.9) 34%,transparent 66%)}
-.shift-copy{display:grid;justify-items:start;gap:9px;padding:28px 4%}
-.shift-copy small{color:#8fd5ff;font-weight:800;font-size:.78rem;letter-spacing:.14em;text-transform:uppercase}
-.shift-copy strong{font-size:clamp(2rem,4.4vw,3.35rem);letter-spacing:-.04em;line-height:1.03}
-.shift-copy span{font-size:1rem;color:#e2eaf4}
-.shift-copy b{margin-top:6px;display:inline-flex;gap:10px;align-items:center;background:#70ceff;color:#021729;padding:11px 20px;border-radius:10px;font-weight:800}
-.shift-copy b::before{content:"";border:7px solid transparent;border-left:11px solid currentColor;border-right:0}
-.shift-demo a:is(:hover,:focus-visible) b{background:#fff}
-@media(max-width:700px){
- .shift-demo a{align-items:end;min-height:0}
- .shift-demo img{width:100%;height:55vw;object-position:center}
- .shift-demo a::before{background:linear-gradient(transparent 25vw,#06111e 53vw)}
- .shift-copy{width:100%;padding:42vw 16px 16px;gap:6px}
- .shift-copy small{text-shadow:0 1px 4px #000}
- .shift-copy strong{font-size:clamp(1.7rem,8vw,2.4rem)}
- .shift-copy span{font-size:.9rem}
- .shift-copy b{width:100%;justify-content:center}
-}
 /* ---------- header ---------- */
 .site-header{background:#000000;color:#fff;position:relative;z-index:40}
 .site-header .wrap{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:60px;padding-top:6px;padding-bottom:6px}
@@ -276,19 +253,6 @@ main section{scroll-margin-top:76px}
     </nav>
   </div>
 </header>
-<div class="shift-demo" id="springfield-shift">
-  <div class="wrap">
-    <a href="https://jdawgsindustries.com/springfield-shift/human-hands.html" aria-label="Play the free Springfield Shift demo by Human Hands">
-      <img src="assets/springfield-shift-demo.webp" width="1024" height="577" alt="" fetchpriority="high">
-      <span class="shift-copy">
-        <small>Human Hands</small>
-        <strong>Springfield Shift</strong>
-        <span>Take a local job or fly over Springfield.</span>
-        <b>Play free demo</b>
-      </span>
-    </a>
-  </div>
-</div>
 <div class="wrap">
 <section id="games" data-search-group data-shelf="games"><p class="eyebrow">The games</p><h2 class="sec">Games — biggest first</h2><p class="secsub">Most expensive to least, so picking is easy. Every one plays right in your browser, one-time buy, no ads. The $1 Arcade day pass up top plays the room for 24 hours.</p><div class="gamegrid">
 <article class="gcard" data-search-item><img class="gcover" width="1280" height="720" src="assets/arcade-cover-hustle-city-3.webp" alt="Hustle City 3 — Big Body Scotty and his Cadillac"><div class="gbody"><span class="gflag">Biggest game</span><h3>Hustle City 3</h3><p>Big Body Scotty runs this city now. The biggest Hustle City yet — the CHASE build, live in the Arcade.</p><div class="gprice"><span class="gp">$4.99<small>one-time</small></span><a class="gbuy" href="https://buy.stripe.com/8x200jbWx4A4d8p3GR3ku2M">Buy</a></div><div class="glinks"></div></div></article>
@@ -300,7 +264,7 @@ main section{scroll-margin-top:76px}
 <article class="gcard" data-search-item><img class="gcover" width="1280" height="720" src="arcade/assets/coaster-skyline-rush.jpg" alt="Skyline Rush — an actual frame from the ride" loading="lazy"><div class="gbody"><span class="gflag">New</span><h3>Skyline Rush</h3><p>A Hustle City roller coaster. Ride first-person through the city skyline, up, down and around the towers.</p><div class="gprice"><span class="gp">$1.99<small>one-time</small></span><a class="gbuy" href="https://jdawgs.gumroad.com/l/hwfmfj">Buy</a></div><div class="glinks"></div></div></article>
 <article class="gcard" data-search-item><img class="gcover" width="1280" height="720" src="arcade/assets/coaster-carlo-v2.jpg" alt="Hustle City Coaster — an actual frame from the ride" loading="lazy"><div class="gbody"><span class="gflag">New</span><h3>Hustle City Coaster</h3><p>The Carlo coaster. A full first-person ride through Hustle City, drops, turns and all.</p><div class="gprice"><span class="gp">$1.99<small>one-time</small></span><a class="gbuy" href="https://jdawgs.gumroad.com/l/sfaavs">Buy</a></div><div class="glinks"></div></div></article>
 <article class="gcard" data-search-item><img class="gcover" width="1280" height="720" src="arcade/assets/coaster-skyrail.jpg" alt="Skyrail Beyond the Moon — an actual frame from the ride" loading="lazy"><div class="gbody"><span class="gflag">New</span><h3>Skyrail Beyond the Moon</h3><p>A Hustle City roller coaster that leaves the city behind and rides out past the moon.</p><div class="gprice"><span class="gp">$1.99<small>one-time</small></span><a class="gbuy" href="https://jdawgs.gumroad.com/l/bcupav">Buy</a></div><div class="glinks"></div></div></article>
-<article class="gcard" data-search-item><img class="gcover" width="1280" height="720" src="arcade/assets/war-game-cover.jpg" alt="Politician Hunter: All-Out War — the game's own title screen" loading="lazy"><div class="gbody"><span class="gflag">New</span><h3>Politician Hunter: All-Out War</h3><p>Joshua's war game — all-out city combat in one browser file. Play it in the Hustle City Arcade with a day pass, or keep it forever here.</p><div class="gprice"><span class="gp">$1.99<small>one-time</small></span><a class="gbuy" href="https://jdawgs.gumroad.com/l/mzmgzn">Buy</a></div><div class="glinks"></div></div></article>
+<article class="gcard" data-search-item><img class="gcover" width="1280" height="720" src="arcade/assets/politician-hunter-cover.png" alt="Politician Hunter: All-Out War — cover art" loading="lazy"><div class="gbody"><span class="gflag">New</span><h3>Politician Hunter: All-Out War</h3><p>Joshua's war game — all-out city combat in one browser file. Play it in the Hustle City Arcade with a day pass, or keep it forever here.</p><div class="gprice"><span class="gp">$1.99<small>one-time</small></span><a class="gbuy" href="https://jdawgs.gumroad.com/l/mzmgzn">Buy</a></div><div class="glinks"></div></div></article>
 <article class="gcard" data-search-item><img class="gcover" width="1280" height="720" src="assets/games-grid/hc1-cover.webp" alt="Hustle City — cover art: a street-market hustler counting cash under the big HUSTLE CITY title" loading="lazy"><div class="gbody"><h3>Hustle City</h3><p>Street trading. Buy low, sell high, stay ahead of the law — 30 days to turn a little cash into a lot.</p><div class="gprice"><span class="gp">$1.00<small>one-time</small></span><a class="gbuy" href="https://buy.stripe.com/bJe7sL0dP4A44BTfpz3kt1g">Buy</a></div><div class="glinks"></div></div></article>
 <article class="gcard" data-search-item><img class="gcover" width="1280" height="720" src="assets/games-grid/hc2-cover.webp" alt="Hustle City 2 — cover art: King Balsey at the dice table under the big HUSTLE CITY 2 title" loading="lazy"><div class="gbody"><h3>Hustle City 2</h3><p>Seven cities, a street market, and a dice game against King Balsey. Work your way up to a million.</p><div class="gprice"><span class="gp">$1.00<small>one-time</small></span><a class="gbuy" href="https://buy.stripe.com/7sYfZh2lXfeIecta5f3kt1h">Buy</a></div><div class="glinks"></div></div></article>
 <article class="gcard" data-search-item><img class="gcover" width="1280" height="720" src="assets/arcade-cover-hustle-city-craps.webp" alt="Hustle City Craps" loading="lazy"><div class="gbody"><h3>Hustle City Craps</h3><p>Street craps with a full four-handed Spades table built in. Start with $2,000 and run it up.</p><div class="gprice"><span class="gp">$1.00<small>one-time</small></span><a class="gbuy" href="https://buy.stripe.com/6oU9AT1hTc2wgkB91b3kt1w">Buy</a></div><div class="glinks"><a href="https://jdawgsindustries.com/hustle-city-craps/">▶ Play it now</a></div></div></article>
@@ -388,10 +352,10 @@ main section{scroll-margin-top:76px}
 
 <!-- Human Hands Springfield Shift — free demo above the Arcade (Joshua, 2026-12-28) -->
 <article class="card" data-search-item style="margin:4px 0 20px">
-  <img class="cover" src="assets/springfield-shift-demo.webp" alt="Human Hands Springfield Shift — jobs and drone tours in Springfield, Missouri" width="1672" height="941">
+  <img class="cover" src="assets/arcade-cover-springfield-shift.webp" alt="Human Hands Springfield Shift — the black Charger in a 3D Springfield, Missouri" width="1672" height="941">
   <div class="body"><h3>Human Hands — Springfield Shift</h3>
-  <p>Choose a neighborhood job or fly over Springfield, Missouri. Pick a landmark on the globe and take a free drone tour.</p>
-  <div class="buyrow"><span class="p">FREE<small>demo</small></span><a class="buy" href="https://jdawgsindustries.com/springfield-shift/human-hands.html" aria-label="Play the Springfield Shift free demo">▶ Play free</a></div>
+  <p>The Human Hands game, free to play right now: work a shift in a 3D Springfield, Missouri. Pick jobs off the board and drive to them, tour the city in the Charger, or take the drone up over downtown. No pass, no pay — just play.</p>
+  <div class="buyrow"><span class="p">FREE<small>demo</small></span><a class="buy" href="https://springfield-shift.vercel.app/" aria-label="Play the Springfield Shift free demo">▶ Play free</a></div>
   <p class="plays">Free demo — plays right in your browser, nothing to download.</p></div>
 </article>
 
