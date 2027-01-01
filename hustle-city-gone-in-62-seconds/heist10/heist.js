@@ -9135,7 +9135,10 @@ const cops=[],traffic=[],park=[],particles=[],stolenSet=new Set();
 const hub=point(7,118);
 const menuPos=point(5,110);
 function readProgress(){
- try{const x=JSON.parse(localStorage.getItem(SAVE));if(x&&Number.isInteger(x.done)&&x.done>=0&&x.done<=25&&x.elapsed?.length===x.done&&Number.isFinite(x.cash)&&perks[x.pilot])record=x}catch{}
+ try{const x=JSON.parse(localStorage.getItem(SAVE));if(x&&Number.isInteger(x.done)&&x.done>=0&&x.done<=25&&Array.isArray(x.elapsed)&&Number.isFinite(x.cash)&&perks[x.pilot]){
+   // A missing time never costs a player the list. Free drive deliveries carry none.
+   x.elapsed=Array.from({length:x.done},(_,i)=>Number.isFinite(x.elapsed[i])?x.elapsed[i]:null);record=x
+ }}catch{}
 }
 let savedOK=true;
 function save(){try{localStorage.setItem(SAVE,JSON.stringify(record));savedOK=true}catch{savedOK=false}}
@@ -10504,7 +10507,7 @@ function finish(){
  counted22=!practice&&mode==='story';
  if(ln){
    award=500+job.id*75+Ii(xi(ie))*4;counted22=job.id===record.done;
-   if(counted22){if(job.id===24)award+=5000000;record.done=job.id+1}
+   if(counted22){if(job.id===24)award+=5000000;record.elapsed.push(null);record.done=job.id+1}
    record.cash+=award;save()
  }
  startBay62()
@@ -17896,8 +17899,8 @@ function openCar11(id){
 function book(back){
  const profile=q=>`<button type="button" class="photo11" data-car="${q.id}" aria-label="View ${q.name}, ${q.car.modelName}" aria-haspopup="dialog"><img alt="${q.name} · ${photos11[q.name][0]}" width="480" height="270" draggable="false" src="${photos11[q.name][1]}"></button>`;
  const done=record.done,rows=jobs.map(q=>{
-   const paid=q.id<done,next=q.id===done,t=record.elapsed[q.id],bonus=paid&&t<=62;
-   const status=paid?(bonus?'<i aria-label="Time bonus">★</i> ':'')+t.toFixed(1)+'s':next?'Next':'';
+   const paid=q.id<done,next=q.id===done,t=record.elapsed[q.id],bonus=paid&&t!=null&&t<=62;
+   const status=paid?(bonus?'<i aria-label="Time bonus">★</i> ':'')+(t!=null?t.toFixed(1)+'s':''):next?'Next':'';
    return `<li class="target10 ${next?'current':paid?'done':''}"${next?' aria-current="step"':''}>
    <b>${String(q.id+1).padStart(2,'0')}</b>${profile(q)}
    <div class="identity10"><strong>${q.name}</strong><span>${q.car.modelName}</span><small>${q.site}</small></div>
