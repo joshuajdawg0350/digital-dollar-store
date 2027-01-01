@@ -79,10 +79,10 @@ function teachMove(){
    if(s.active&&s.elapsed>5.8){
      s.list=s.list.filter(k=>k!==s.active);s.active='';s.rest=clock+.55
    }
-   if(!duel.combo&&end&&s.near)key='finish';
+   if(!duel.combo&&end)key='finish';
    else if(clock<s.until){good=true;hint=s.text}
    else if(!duel.combo&&clock>=s.rest){
-     if(!s.near&&(end||full||s.active&&s.active!=='dash'&&s.active!=='jump')){
+     if(!s.near&&(full||s.active&&s.active!=='dash'&&s.active!=='jump')){
        key=dx*cos(view.bearing)-dz*sin(view.bearing)>0?'approach':'back'
      }else if(full)key='burst';
      else if(s.active){
@@ -530,7 +530,7 @@ function hud(){
    sticks[i].charge(b,duel.bots[1-i]);
    if(pad)sticks[i].paint(pad,b);
    const fin=$('fin'+i);
-   if(fin)fin.hidden=!!duel.combo||duel.winner!==null||!Duel.isTiny(duel.bots[1-i]);
+   if(fin)fin.hidden=state!=='fight'||!!duel.combo||duel.winner!==null||!Duel.isTiny(duel.bots[1-i]);
  }
  $('touch').hidden=!!duel.combo?.finish||state==='ko';$('keys').hidden=$('touch').hidden;
  teachMove();
@@ -538,7 +538,7 @@ function hud(){
 }
 function controls(){
  if(reel>=0||transit)return;
- $('finish').hidden=hasTouch();
+ $('finish').hidden=false;
  const local=cfg.mode===1,users=local?[0,1]:[0];
  game.classList.toggle('dual',local);const isTouch=hasTouch();
  const keyList=device==='pad'&&connected?['LS Walk / run','RS Attacks','LS Flick ↑ jump','LS Flick ↓ sweep','RS ↑ Slam','RS → Punch','RS ↓ Sweep','RS ← Kick']:
@@ -546,7 +546,7 @@ function controls(){
  ['WASD Move','Double-tap Run','Space Jump','↑ Slam','→ Punch','↓ Sweep','← Kick',cam===2?'Q/E Orbit':'V Camera'];
  $('keys').innerHTML=isTouch?'':keyList.map(s=>{let [k,t]=s.split(' ');return '<span><kbd>'+k+'</kbd>'+s.slice(k.length+1)+'</span>'}).join('');
  $('touch').innerHTML=isTouch?users.map(TwinStick.markup).join(''):'';
- $('finish').innerHTML=isTouch?'':users.map(i=>'<button hidden id="fin'+i+'" data-side="'+i+'" data-cmd="finish">'+(local?'P'+(i+1)+' ':'')+'Finish him'+(isTouch?'':device==='pad'?' · LT':i?' · O':' · T')+'</button>').join('');
+ $('finish').innerHTML=users.map(i=>'<button hidden id="fin'+i+'" data-side="'+i+'" data-cmd="finish">'+(local?'P'+(i+1)+' ':'')+'Finish him'+(isTouch?'':device==='pad'?' · LT':i?' · O':' · T')+'</button>').join('');
 }
 const button=(a,s,cls='')=>'<button class="rowbtn '+cls+'" data-action="'+a+'">'+s+'</button>';
 function openDialog(id){

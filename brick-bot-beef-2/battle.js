@@ -264,6 +264,20 @@ class Duel{
    const dx=b.x-a.x,dz=b.z-a.z,d=hypot(dx,dz)||.001,theta=atan2(dx,dz);
    for(const k of ['dashCD','jumpCD','wallCD','stun','chain','queued'])a[k]=max(0,a[k]-dt);
    a.flash=max(0,a.flash-6.7*dt);a.shimmer=max(0,a.shimmer-5*dt);
+   // A player's finish press is a promise. Hold the last brick in place,
+   // sprint to it from anywhere on the deck and land the finisher.
+   if(c.finish&&!a.hunt&&!b.hunt&&(a.side===0||this.local)&&isTiny(b)){
+     a.hunt=3;if(a.move?.type!=='finish')a.move=null;
+   }
+   if(a.hunt){
+     a.hunt=max(0,a.hunt-dt);
+     if(!isTiny(b)||this.winner!==null)a.hunt=0;
+     else{
+       b.stun=max(b.stun,.15);b.move=null;b.blocking=false;b.dash=0;b.queued=0;
+       a.stun=0;a.blocking=false;a.queued=0;
+       c={x:dx/d,z:dz/d,locomotion:true,run:true,finish:d<range(a,b,moves.finish)*.92&&b.grounded&&a.grounded};
+     }
+   }
    resize(a,dt);
    if(a.move&&(a.move.t+=dt)>=a.move.total)a.move=null;
    a.dash=max(0,a.dash-dt/.16);
@@ -336,6 +350,7 @@ class Duel{
    let speed=(9.65+(1-a.size)*2.35)*(a.id===4?a.hp<105?.92:.75:pace[a.id])*(a.stun?0:a.blocking?.4:a.move?.54:1);
    if(c.locomotion)speed*=a.duck?.2:a.running?1.25:.68;
    if(a.move?.hyper)speed*=1.16;
+   if(a.hunt)speed*=1.55;
    if(a.side&&!this.local)speed*=this.cpu.speed;
    let smooth=1-exp(-dt*(!a.grounded?11:34));
    a.vx=lerp(a.vx,x*speed,smooth);a.vz=lerp(a.vz,z*speed,smooth);

@@ -121,7 +121,7 @@ kbd{font:inherit;display:inline-flex;padding:.38em .48em;border:1px solid #b4c1d
  --d:min(calc(var(--span)*.335),39.5cqh,214px);
 }
 .dual #match{--d:min(calc(var(--span)*.216),37cqh,192px)}
-#keys:empty,#touch:not(:empty)~#finish{display:none}
+#keys:empty{display:none}
 .pad{
  --tone:93 238 255;
  --shade:24 161 202;
@@ -327,3 +327,11 @@ main{--T:max(2cqh,env(safe-area-inset-top));--B:max(2cqh,env(safe-area-inset-bot
 }
 .rowbtn.bot b{display:block;width:100%;margin:0;text-align:center;white-space:nowrap}
 @container playfield (max-width:620px){.rowbtn.bot{font-size:clamp(9px,2.75cqw,14px)}.rowbtn.bot b{font-size:.74em;letter-spacing:-.01em}}
+
+/* Finish him, on phones too: a big target clear of both sticks */
+#finish{pointer-events:none;z-index:6}
+#finish button{pointer-events:auto;touch-action:manipulation;animation:finPulse .7s ease-in-out infinite alternate}
+#finish button:active{filter:brightness(1.35)}
+@keyframes finPulse{to{box-shadow:0 0 0 3px #080c1c,0 0 34px 6px #ffab10}}
+#touch:not(:empty)~#finish button{font-size:clamp(20px,5.6cqmin,34px);min-height:52px}
+.dual #touch:not(:empty)~#finish button{font-size:clamp(13px,3.3cqmin,20px)}
