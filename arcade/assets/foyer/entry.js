@@ -4,31 +4,31 @@
 // Link, name, trim, access, permanent art ID, optional shop-window render.
 const games = [
   ["g-hustle-city-alien-ops","Alien Ops","9dfc29","Free test","03","alienOps"],
-  ["g-hustle-city-ops-2","Hustle City Ops 2","129cff","Day pass","02","hustleCityOps2"],
+  ["g-hustle-city-ops-2","Hustle City Ops 2","129cff","Free","02","hustleCityOps2"],
   ["g-brick-bot-beef","Brick Bot Beef","fb3a18","Free test","01","brickBotBeef"],
   ["g-brick-bot-beef-2","Brick Bot Beef 2","ff9c0a","Free test","28"],
   ["g-gone-in-62-seconds","Hustle City Heist","ffc334","Free demo","04","goneIn62"],
-  ["g-cosmic-bowling","Cosmic Bowling","f738ff","Day pass","05","cosmicBowling"],
-  ["g-mini-golf","Mini Golf","85ed1b","Day pass","06","miniGolf"],
-  ["g-hc3","Hustle City 3","ff9d1a","Day pass","07"],
-  ["g-hustle-city-ops","Hustle City Ops","ea2942","Day pass","08"],
-  ["g-war-game","Politician Hunter: All-Out War","ff7209","Day pass","09"],
-  ["hoverboard","Hoverboard","05ddf9","Day pass","10"],
-  ["g-drag-racing","Drag Racing","ff3112","Day pass","11"],
-  ["g-skyline-rush","Skyline Rush","ff9f17","Day pass","12"],
-  ["g-hc-coaster","Hustle City Coaster","24a7fc","Day pass","13"],
-  ["g-skyrail","Skyrail Beyond the Moon","aa67ff","Day pass","14"],
+  ["g-cosmic-bowling","Cosmic Bowling","f738ff","Free","05","cosmicBowling"],
+  ["g-mini-golf","Mini Golf","85ed1b","Free","06","miniGolf"],
+  ["g-hc3","Hustle City 3","ff9d1a","Free","07"],
+  ["g-hustle-city-ops","Hustle City Ops","ea2942","Free","08"],
+  ["g-war-game","Politician Hunter: All-Out War","ff7209","Free","09"],
+  ["hoverboard","Hoverboard","05ddf9","Free","10"],
+  ["g-drag-racing","Drag Racing","ff3112","Free","11"],
+  ["g-skyline-rush","Skyline Rush","ff9f17","Free","12"],
+  ["g-hc-coaster","Hustle City Coaster","24a7fc","Free","13"],
+  ["g-skyrail","Skyrail Beyond the Moon","aa67ff","Free","14"],
   ["g-springfield-shift","Springfield Shift · Charger Tour","954dfd","Free demo","17"],
-  ["g-farms","Hustle City Farms","92ea29","Day pass","18"],
-  ["g-xray-mirror","Phone Bones","00e5ff","Day pass","19"],
-  ["g-craps","Craps","ef2d22","Day pass","20"],
-  ["g-solitaire","Solitaire","ffcc55","Day pass","21"],
-  ["g-slots-classics","Casino Classics","ff9c15","Day pass","22"],
-  ["g-slots-skyline","Midnight Skyline","ff57d4","Day pass","23"],
-  ["g-slots-luxe","Poker Luxe","f4375b","Day pass","24"],
-  ["g-play-midas","Play Midas","ffb92b","Day pass","25"],
-  ["g-holdem","Hold'em","e52850","Day pass","26"],
-  ["g-spades","Spades","5ed0ff","Day pass","27"]
+  ["g-farms","Hustle City Farms","92ea29","Free","18"],
+  ["g-xray-mirror","Phone Bones","00e5ff","Free","19"],
+  ["g-craps","Craps","ef2d22","Free","20"],
+  ["g-solitaire","Solitaire","ffcc55","Free","21"],
+  ["g-slots-classics","Casino Classics","ff9c15","Free","22"],
+  ["g-slots-skyline","Midnight Skyline","ff57d4","Free","23"],
+  ["g-slots-luxe","Poker Luxe","f4375b","Free","24"],
+  ["g-play-midas","Play Midas","ffb92b","Free","25"],
+  ["g-holdem","Hold'em","e52850","Free","26"],
+  ["g-spades","Spades","5ed0ff","Free","27"]
 ];
 const $ = selector => document.querySelector(selector);
 const main=$('main'), outside=$('#outside'), floor=$('#floor'), exit=$('#exit');
@@ -43,11 +43,7 @@ const smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
 const wrap=i=>(i%games.length+games.length)%games.length;
 let view={}, progress=0, running=0, inRoom=false, chosen=0;
 const cabs=new Map();
-const tokenArgs=new URLSearchParams();
-for (const [key,value] of new URLSearchParams(location.search)) {
-  if(key==='owner'||key==='pass') tokenArgs.set(key,value);
-}
-const destination='inside.html'+(tokenArgs.size?'?'+tokenArgs.toString():'');
+const destination='inside.html';
 $('#all').href=destination+'#gameGrid';
 enter.href=destination;
 

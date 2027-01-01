@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hustle City Arcade — Play Hustle City Games Online | Digital Dollar Store</title>
-<meta name="description" content="Every Hustle City game in one room. A $1 day pass plays them all, right in your browser — nothing to download.">
+<meta name="description" content="Every Hustle City game in one room — all free. Play them all right in your browser, or download any of them free.">
 <script>document.documentElement.className+=" js"</script>
 <link rel="stylesheet" href="../assets/site.css">
 <link rel="stylesheet" href="../assets/cart.css">
@@ -12,62 +12,6 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="../assets/j-icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
-<script>
-/* OWNER + GUEST TOKENS — ?owner=<token> is Joshua's permanent owner link;
-   ?pass=<token> is a sendable guest pass. Only SHA-256 hashes live here; the
-   raw tokens never do. Owner match sets dds_owner=1 (+ legacy hcArcadeOwner).
-   Guest match sets dds_guest_until = now + 24h (a true day pass from first
-   open). Either way the token is stripped from the address bar. A browser
-   already flagged gets the pay surfaces hidden at once via the html class. */
-(function(){
-  var HASH = "10b73f2f3b19c72a423e2c3f047267733a0c342a4f99edf76e2bac92e5929724", GHASH = "efe28edfaf8eac1f787946b32181f20307ccd0f24e77b8e37bd3a4f94ca65a6c";
-  function flag(){
-    try {
-      if (localStorage.getItem("dds_owner") === "1" || localStorage.getItem("hcArcadeOwner") === "1")
-        document.documentElement.classList.add("dds-owner");
-      else if ((parseInt(localStorage.getItem("dds_guest_until") || "0", 10) || 0) > Date.now())
-        document.documentElement.classList.add("dds-guest");
-    } catch (e) {}
-  }
-  flag();
-  function sha(t){
-    return crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)).then(function(buf){
-      return Array.prototype.map.call(new Uint8Array(buf), function(b){
-        return ("0" + b.toString(16)).slice(-2);
-      }).join("");
-    });
-  }
-  try {
-    var qs = new URLSearchParams(location.search);
-    var jobs = [];
-    var ot = qs.get("owner");
-    if (ot && window.crypto && crypto.subtle) jobs.push(sha(ot).then(function(hex){
-      if (hex === HASH) {
-        try {
-          localStorage.setItem("dds_owner", "1");
-          localStorage.setItem("hcArcadeOwner", "1");
-          localStorage.setItem("hcArcadePassUntil", String(Date.now() + 315360000000));
-        } catch (e) {}
-      }
-    }).catch(function(){}));
-    var pt = qs.get("pass");
-    if (pt && pt !== "1" && window.crypto && crypto.subtle) jobs.push(sha(pt).then(function(hex){
-      if (hex === GHASH) {
-        try {
-          var until = Date.now() + 24 * 3600 * 1000;
-          localStorage.setItem("dds_guest_until", String(until));
-          localStorage.setItem("hcArcadePassUntil", String(until));
-        } catch (e) {}
-      }
-    }).catch(function(){}));
-    if (jobs.length) Promise.all(jobs).then(function(){
-      flag();
-      history.replaceState(null, "", location.pathname);
-      if (typeof window.__ddsOwnerRender === "function") window.__ddsOwnerRender();
-    });
-  } catch (e) {}
-})();
-</script>
 <meta name="theme-color" content="#000000">
 <style>
   :root{
@@ -128,28 +72,6 @@
   .cab{scroll-margin-top:14px}
   .sec-head{scroll-margin-top:14px}
 
-  /* ---------- pass panel ---------- */
-  .pass{max-width:46rem;margin:1.4rem auto 0;background:linear-gradient(180deg,var(--panel-2),var(--panel));
-    border:1px solid var(--line-strong);border-radius:18px;padding:1.4rem 1.3rem 1.3rem;text-align:center;
-    box-shadow:0 12px 40px rgba(0,0,0,.5)}
-  .pass .price-line{font-family:var(--font-display);font-weight:900;font-size:clamp(1.7rem,6.5vw,2.4rem);color:#fff;line-height:1.1;margin:.1rem 0 .3rem}
-  .pass .price-line .red{color:var(--eb-bright)}
-  .pass p{color:var(--body);line-height:1.55;margin:.35rem auto;max-width:34rem}
-  .pass .fine{color:var(--muted);font-size:.9rem}
-  .passbuy{display:flex;align-items:center;justify-content:center;width:100%;max-width:26rem;min-height:58px;margin:1rem auto .4rem;
-    padding:.8rem 1.2rem;font-size:1.18rem;font-weight:800;border-radius:12px;text-decoration:none;cursor:pointer;
-    background:linear-gradient(180deg,var(--eb-bright),var(--eb-deep));color:#04101F;border:1px solid rgba(111,195,255,.65)}
-  .passbuy:active{transform:translateY(1px)}
-  .passbuy:hover{box-shadow:0 0 0 3px rgba(0,150,255,.55),0 0 22px rgba(0,150,255,.35)}
-  .guarantees{display:flex;flex-wrap:wrap;gap:.4rem .9rem;justify-content:center;margin-top:.9rem;color:var(--muted);font-size:.88rem}
-  .guarantees span::before{content:"✓ ";color:var(--eb-bright);font-weight:800}
-  .passstate-live{color:#fff;font-weight:800;font-size:1.15rem}
-  .passstate-live .clock{color:var(--eb-bright)}
-  .ownerline{margin-top:1rem;font-size:.92rem}
-  .ownerline a{color:var(--eb-bright);font-weight:700}
-  .pulse{animation:pulse 1s ease 2}
-  @keyframes pulse{0%,100%{box-shadow:0 12px 40px rgba(0,0,0,.5)}50%{box-shadow:0 0 0 4px var(--eb),0 12px 40px rgba(0,0,0,.5)}}
-
   /* ---------- sections + cabinets ---------- */
   .sec-head{max-width:76rem;margin:2.6rem auto 0;padding:0 1.1rem}
   .sec-head .eyebrow{color:var(--eb-bright);font-weight:800;letter-spacing:.22em;text-transform:uppercase;font-size:.75rem;margin:0}
@@ -179,7 +101,6 @@
     font-size:1.08rem;font-weight:800;text-decoration:none;text-align:center;
     background:linear-gradient(180deg,var(--eb-bright),var(--eb-deep));color:#04101F;border:1px solid rgba(111,195,255,.65)}
   .play:active{transform:translateY(1px)}
-  .play.locked{background:var(--panel-2);color:var(--muted);border:1px solid var(--line-strong)}
   .play.disabled{background:var(--panel-2);color:var(--muted);border:1px dashed var(--line-strong);pointer-events:none}
   .keep{display:flex;align-items:center;justify-content:center;min-height:48px;padding:.6rem 1rem;border-radius:12px;
     font-size:.98rem;font-weight:700;text-decoration:none;text-align:center;color:var(--eb-bright);
@@ -227,15 +148,11 @@
   .proofband a{color:var(--eb-bright);font-weight:700}
   footer{margin-top:3rem;border-top:1px solid var(--line);padding:1.6rem 1.1rem 2.4rem;text-align:center;color:var(--muted)}
 
-  /* ---------- owner / guest: no pay surfaces at all ---------- */
-  html.dds-owner #passPanel, html.dds-guest #passPanel,
-  html.dds-owner #dds-cart-bar, html.dds-guest #dds-cart-bar{display:none!important}
-
   /* ---------- cart-bar clearance (2026-12-21) ----------
      The shared cart bar (#dds-cart-bar, ../assets/cart.css) is position:fixed
      at the bottom of the screen. Give the page enough bottom room that every
      card and PLAY button can always be scrolled fully clear of it, and make
-     anchor jumps (#passPanel) land clear of it too. */
+     anchor jumps land clear of it too. */
   body{padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))}
   html{scroll-padding-bottom:132px}
   footer .visit{color:#fff;font-weight:800;font-size:1.05rem}
@@ -358,35 +275,12 @@
     </div>
   </div>
 
-  <!-- ================= DAY PASS ================= -->
-  <section class="pass" id="passPanel" aria-label="Arcade day pass">
-    <div id="passLocked">
-      <p class="price-line">$1 DAY PASS <span class="red">— 24 HOURS</span></p>
-      <p>One dollar opens the whole room for a full day: every game below, as much as you can play.
-        When the day runs out, the room locks again — grab another pass for $1 any time.</p>
-      <a class="passbuy" id="passBuyBtn" href="#">GET THE DAY PASS — $1.00</a>
-      <p class="fine" id="passWiringNote" hidden>Day-pass checkout opens today — the payment link is being wired right now. The room, the games and the samples below are all real and ready.</p>
-      <p class="fine">Your pass lives on the browser you pay on — pay here, then play here on this device. After you pay, Stripe brings you right back and the room unlocks.</p>
-    </div>
-    <div id="passActive" hidden>
-      <p class="passstate-live">🕹️ Your day pass is live — <span class="clock" id="passClock"></span> left. Every cabinet below is open.</p>
-    </div>
-    <div id="passExpired" hidden>
-      <p class="price-line">YOUR DAY PASS <span class="red">ENDED</span></p>
-      <p>Hope it was a good run. Another full day in the room is $1, same as before.</p>
-      <a class="passbuy" id="passBuyBtn2" href="#">GET ANOTHER DAY PASS — $1.00</a>
-    </div>
-    <div class="guarantees">
-      <span>No ads, ever</span><span>We never sell your information</span><span>If we can't fix it, we refund you</span><span>Games you buy are yours forever</span>
-    </div>
-  </section>
-
   <!-- ================= THE GAMES ================= -->
   <div class="sec-head">
     <p class="eyebrow">The room</p>
     <h2>Pick a cabinet</h2>
-    <p>PLAY opens the game right here in your browser — the day pass unlocks every PLAY button in the room.
-      Fall for one? KEEP IT buys your own copy at its regular store price — yours forever, no pass needed.</p>
+    <p>PLAY opens the game right here in your browser — every game in the room is free, no pass, no pay.
+      Fall for one? DOWNLOAD FREE saves your own copy of the game file — yours forever.</p>
   </div>
 
   <div class="grid" id="gameGrid">
@@ -396,18 +290,18 @@
       <span class="badge new">NEW</span>
       <p>The big one — heists, deals, high-speed chases and shoot-outs across the city. Big Body Scotty runs this town now, and Midas rides shotgun.</p>
       <div class="doors">
-        <a class="play locked" data-game="hc3" href="#passPanel">🔒 PLAY — DAY PASS</a>
-        <a class="keep" href="https://buy.stripe.com/8x200jbWx4A4d8p3GR3ku2M">KEEP IT — <span class="kp">&nbsp;$4.99</span></a>
+        <a class="play" data-game="hc3" href="https://digitaldollarstore.org/test-bench/hustle-city-3/">▶ PLAY FREE</a>
+        <a class="keep" href="https://digitaldollarstore.org/test-bench/hustle-city-3/index.html" download>⬇ DOWNLOAD FREE</a>
       </div></div>
 
     <article class="cab" id="g-war-game">
       <img class="cover full" src="assets/politician-hunter-cover.png" alt="Politician Hunter: All-Out War — cover art" width="1024" height="1024" loading="lazy">
       <div class="body"><h3>Politician Hunter: All-Out War</h3>
       <span class="badge new">CLAUDE BUILT THIS</span>
-      <p>Joshua's war game — all-out city combat in one browser file. No download, no install, plays right here in the arcade.</p>
+      <p>Joshua's war game — all-out city combat in one browser file. Plays right here in the arcade — or download the file, free.</p>
       <div class="doors">
-        <a class="play locked" data-game="warGame" href="#passPanel">🔒 PLAY — DAY PASS</a>
-        <a class="keep" href="https://jdawgs.gumroad.com/l/mzmgzn">KEEP IT — <span class="kp">&nbsp;$1.99</span></a>
+        <a class="play" data-game="warGame" href="https://digitaldollarstore.org/arcade/politician-hunter/">▶ PLAY FREE</a>
+        <a class="keep" href="https://digitaldollarstore.org/arcade/politician-hunter/index.html" download>⬇ DOWNLOAD FREE</a>
       </div></div>
     </article>
     
@@ -419,8 +313,8 @@
       <span class="badge new">NEW</span>
       <p>3D hoverboard over the city. Kickflips, 360s, flips and superman — chain tricks for combo points, but land one unfinished and you crash out. Three lives, rings to grab, gaps to fly.</p>
       <div class="doors">
-        <a class="play locked" data-game="hoverboard" href="#passPanel">🔒 PLAY — DAY PASS</a>
-        <a class="keep" href="https://buy.stripe.com/00wbJ10dP8Qk8S95OZ3ku2O">KEEP IT — <span class="kp">&nbsp;$2.99</span></a>
+        <a class="play" data-game="hoverboard" href="https://digitaldollarstore.org/test-bench/hustle-city-hoverboard-levels/">▶ PLAY FREE</a>
+        <a class="keep" href="https://digitaldollarstore.org/test-bench/hustle-city-hoverboard-levels/index.html" download>⬇ DOWNLOAD FREE</a>
       </div></div>
     
 
@@ -429,8 +323,8 @@
       <div class="body"><h3>Hustle City Drag Racing</h3>
       <p>Heads-up drag racing in Joshua's own black '08 Charger DUB — stage up, launch on green, build the car across 87 upgrade steps. 17 rivals, 6 gears, 1,320 feet.</p>
       <div class="doors">
-        <a class="play locked" data-game="dragRacing" href="#passPanel">🔒 PLAY — DAY PASS</a>
-        <a class="keep" href="https://buy.stripe.com/3cI6oH9Op3w0gkBcdn3kt1A">KEEP IT — <span class="kp">&nbsp;$1.99</span></a>
+        <a class="play" data-game="dragRacing" href="https://digitaldollarstore.org/test-bench/hustle-city-racing-charger-7884404/">▶ PLAY FREE</a>
+        <a class="keep" href="https://digitaldollarstore.org/test-bench/hustle-city-racing-charger-7884404/index.html" download>⬇ DOWNLOAD FREE</a>
       </div></div>
 
     <article class="cab" id="g-mini-golf">
@@ -439,8 +333,8 @@
       <span class="badge new">ASTRA 6.3 BUILT THIS</span>
       <p>Nine holes of street golf, par 28 — Bruno's Block, Three-Cup Monty, Granny's Got Switches and more. Big-head golfers, drag to aim, then walk to your lie.</p>
       <div class="doors">
-        <a class="play locked" data-game="miniGolf" href="#passPanel">🔒 PLAY — DAY PASS</a>
-        <a class="keep" href="https://buy.stripe.com/cNi00jd0B8Qkd8p91b3ku2Q">KEEP IT — <span class="kp">&nbsp;$1.99</span></a>
+        <a class="play" data-game="miniGolf" href="https://digitaldollarstore.org/arcade/hustle-city-mini-golf/">▶ PLAY FREE</a>
+        <a class="keep" href="https://digitaldollarstore.org/arcade/hustle-city-mini-golf/index.html" download>⬇ DOWNLOAD FREE</a>
       </div></div>
     
     
@@ -462,7 +356,8 @@
       <span class="badge new">ASTRA 6.3 BUILT THIS</span>
       <p>Up and over the skyscrapers of Hustle City — high hills, big loops, cool tunnels, winding back down the towers. 3:13 video ride with the Shadow beat.</p>
       <div class="doors">
-        <a class="play locked" data-game="coasterSkyline" href="#passPanel">🔒 PLAY — DAY PASS</a>
+        <a class="play" data-game="coasterSkyline" href="https://digitaldollarstore.org/arcade/coasters/skyline-rush.html">▶ PLAY FREE</a>
+        <a class="keep" href="https://digitaldollarstore.org/arcade/coasters/skyline-rush.html" download>⬇ DOWNLOAD FREE</a>
       </div></div>
     
 
@@ -472,8 +367,9 @@
       <span class="badge new">CLAUDE OPUS 5.5 BUILT THIS</span>
       <p>The playable one — 178 MPH, a 917-foot top hat, night ride over the city. Tap to ride, drag to look around. Real 3D, right in your browser.</p>
       <div class="doors">
-        <a class="play locked" data-game="coasterCarlo" href="#passPanel">🔒 PLAY — DAY PASS</a>
+        <a class="play" data-game="coasterCarlo" href="https://digitaldollarstore.org/test-bench/hustle-city-coaster-v2/">▶ PLAY FREE</a>
         <a class="keep" href="https://youtu.be/iqstN6NkhLI">WATCH THE VIDEO RIDE</a>
+        <a class="keep" href="https://digitaldollarstore.org/test-bench/hustle-city-coaster-v2/index.html" download>⬇ DOWNLOAD FREE</a>
       </div></div>
     
 
@@ -483,7 +379,8 @@
       <span class="badge new">ASTRA 6.3 BUILT THIS</span>
       <p>Leaves Earth, runs past the Moon, and climbs into Heaven. One Earth, one Moon, real 3D. 3:00 video ride with the Shadow beat.</p>
       <div class="doors">
-        <a class="play locked" data-game="coasterSkyrail" href="#passPanel">🔒 PLAY — DAY PASS</a>
+        <a class="play" data-game="coasterSkyrail" href="https://digitaldollarstore.org/arcade/coasters/skyrail-beyond-the-moon.html">▶ PLAY FREE</a>
+        <a class="keep" href="https://digitaldollarstore.org/arcade/coasters/skyrail-beyond-the-moon.html" download>⬇ DOWNLOAD FREE</a>
       </div></div>
     
   </div>
@@ -496,7 +393,8 @@
       <span class="badge new">NEW</span>
       <p>Cosmic 3D bowling for 1–2 players. Pick your alley, your ball and your character, then roll under the lights.</p>
       <div class="doors">
-        <a class="play locked" data-game="cosmicBowling" href="#passPanel">🔒 PLAY — DAY PASS</a>
+        <a class="play" data-game="cosmicBowling" href="https://digitaldollarstore.org/test-bench/hustle-city-cosmic-bowling-3d/joshua-fix.html?v=hook2">▶ PLAY FREE</a>
+        <a class="keep" href="https://digitaldollarstore.org/test-bench/hustle-city-cosmic-bowling-3d/joshua-fix.html" download>⬇ DOWNLOAD FREE</a>
       </div></div>
     
 
@@ -505,8 +403,7 @@
       <div class="body"><h3>Hustle City</h3>
       <p>The original street-trading game. Buy low, sell high, stay ahead of the law — 30 days to turn a little cash into a lot.</p>
       <div class="doors">
-        <a class="play locked" data-game="hc1" href="#passPanel">🔒 PLAY — DAY PASS</a>
-        <a class="keep" href="https://buy.stripe.com/bJe7sL0dP4A44BTfpz3kt1g">KEEP IT — <span class="kp">&nbsp;$1.00</span></a>
+        <a class="play" data-game="hc1" href="https://jdawgsindustries.com/games/hc1-demo/">▶ PLAY FREE</a>
       </div></div>
     
 
@@ -515,8 +412,7 @@
       <div class="body"><h3>Hustle City 2</h3>
       <p>The sequel. Seven cities, a street market, and a dice game against King Balsey — work your way up to a million dollars.</p>
       <div class="doors">
-        <a class="play locked" data-game="hc2" href="#passPanel">🔒 PLAY — DAY PASS</a>
-        <a class="keep" href="https://buy.stripe.com/7sYfZh2lXfeIecta5f3kt1h">KEEP IT — <span class="kp">&nbsp;$1.00</span></a>
+        <a class="play" data-game="hc2" href="https://jdawgsindustries.com/games/hc2-demo/">▶ PLAY FREE</a>
       </div></div>
     
 
@@ -525,8 +421,7 @@
       <div class="body"><h3>Hustle City Craps</h3>
       <p>Street craps, Hustle City style — the same dice hand and money rules as the street game in Hustle City 2, with a full four-handed Spades table built in.</p>
       <div class="doors">
-        <a class="play locked" data-game="craps" href="#passPanel">🔒 PLAY — DAY PASS</a>
-        <a class="keep" href="https://buy.stripe.com/6oU9AT1hTc2wgkB91b3kt1w">KEEP IT — <span class="kp">&nbsp;$1.00</span></a>
+        <a class="play" data-game="craps" href="https://jdawgsindustries.com/hustle-city-craps/">▶ PLAY FREE</a>
       </div></div>
     
 
@@ -535,8 +430,8 @@
       <div class="body"><h3>Hustle City Solitaire</h3>
       <p>Classic Klondike solitaire on a Hustle City penthouse table. Big easy-to-read cards, drag or tap, undo, hints, draw 1 or 3.</p>
       <div class="doors">
-        <a class="play locked" data-game="solitaire" href="#passPanel">🔒 PLAY — DAY PASS</a>
-        <a class="keep" href="https://buy.stripe.com/aFabJ17Gh3w0gkBb9j3kt1B">KEEP IT — <span class="kp">&nbsp;$1.00</span></a>
+        <a class="play" data-game="solitaire" href="https://digitaldollarstore.org/test-bench/hustle-city-solitaire-grownup/">▶ PLAY FREE</a>
+        <a class="keep" href="https://digitaldollarstore.org/test-bench/hustle-city-solitaire-grownup/index.html" download>⬇ DOWNLOAD FREE</a>
       </div></div>
     
 
@@ -545,8 +440,8 @@
       <div class="body"><h3>Phone Bones</h3>
       <p>See the labeled anatomy under your skin, live on your camera — bones, working eyes, and a faint blood-flow layer. Runs right on your device; your camera pictures never leave it.</p>
       <div class="doors">
-        <a class="play locked" data-game="xrayMirror" href="#passPanel">🔒 PLAY — DAY PASS</a>
-        <a class="keep" href="https://jdawgs.gumroad.com/l/phqbwq">KEEP IT — <span class="kp">&nbsp;$1.99</span></a>
+        <a class="play" data-game="xrayMirror" href="https://digitaldollarstore.org/test-bench/xray-mirror-pass4-claude/index.html">▶ PLAY FREE</a>
+        <a class="keep" href="https://digitaldollarstore.org/test-bench/xray-mirror-pass4-claude/index.html" download>⬇ DOWNLOAD FREE</a>
       </div></div>
     </article>
 
@@ -555,7 +450,8 @@
       <div class="body"><h3>Casino Classics — Slots</h3>
       <p>The classic Hustle City slot machine, grown up: electric cherries, a working pull arm, the Neon Nights free spins, and a bonus door with three games — Skull Vault, the $$$ Chase and the Heist.</p>
       <div class="doors">
-        <a class="play locked" data-game="slotsClassics" href="#passPanel">🔒 PLAY — DAY PASS</a>
+        <a class="play" data-game="slotsClassics" href="https://digitaldollarstore.org/test-bench/slots-classics-grownup/">▶ PLAY FREE</a>
+        <a class="keep" href="https://digitaldollarstore.org/test-bench/slots-classics-grownup/index.html" download>⬇ DOWNLOAD FREE</a>
       </div></div>
     
 
@@ -564,7 +460,8 @@
       <div class="body"><h3>Midnight Skyline — Slots</h3>
       <p>Neon-noir slots over the midnight city, grown up: the Midnight Round free spins where the Bosses stick, the Skull Vault's 12 doors, and an 8-rooftop Heist.</p>
       <div class="doors">
-        <a class="play locked" data-game="slotsSkyline" href="#passPanel">🔒 PLAY — DAY PASS</a>
+        <a class="play" data-game="slotsSkyline" href="https://digitaldollarstore.org/test-bench/slots-skyline-grownup/">▶ PLAY FREE</a>
+        <a class="keep" href="https://digitaldollarstore.org/test-bench/slots-skyline-grownup/index.html" download>⬇ DOWNLOAD FREE</a>
       </div></div>
     
 
@@ -573,24 +470,26 @@
       <div class="body"><h3>Poker Luxe — Slots</h3>
       <p>The poker-room machine, grown up: aces and kings, sticky-wild free spins, the Skull Vault, and Royal Draw — real poker from a shuffled deck, up to a royal flush.</p>
       <div class="doors">
-        <a class="play locked" data-game="slotsLuxe" href="#passPanel">🔒 PLAY — DAY PASS</a>
+        <a class="play" data-game="slotsLuxe" href="https://digitaldollarstore.org/test-bench/slots-luxe-grownup/">▶ PLAY FREE</a>
+        <a class="keep" href="https://digitaldollarstore.org/test-bench/slots-luxe-grownup/index.html" download>⬇ DOWNLOAD FREE</a>
       </div></div>
     
 
     <article class="cab" id="g-play-midas">
       <img class="cover" src="../assets/play-midas-cover.png" alt="Play Midas — two cards, an ace and a king of spades, chrome letters: 10 hands, heads-up, free" width="1920" height="1120" loading="lazy">
       <div class="body"><h3>Play Midas — 10 Hands</h3>
-      <span class="badge free">Free — no pass needed</span>
+      <span class="badge free">Free</span>
       <p>Heads-up poker against Midas himself. Ten hands, play chips — then Midas gives you his honest first read on how you play.</p>
       <div class="doors">
-        <a class="play locked" data-game="playMidas" href="#passPanel">🔒 PLAY — DAY PASS</a>
+        <a class="play" data-game="playMidas" href="https://digitaldollarstore.org/play-midas/">▶ PLAY FREE</a>
+        <a class="keep" href="https://digitaldollarstore.org/play-midas/index.html" download>⬇ DOWNLOAD FREE</a>
       </div></div>
     
 
     <article class="cab" id="g-springfield-shift">
       <img class="cover" src="../assets/arcade-cover-springfield-shift.webp" alt="Human Hands Springfield Shift — the Charger in Springfield, Missouri" width="1672" height="941" loading="lazy">
       <div class="body"><h3>Human Hands — Springfield Shift</h3>
-      <span class="badge free">Free demo — no pass needed</span>
+      <span class="badge free">Free demo</span>
       <p>The Human Hands game: work a shift in a 3D Springfield, Missouri. Pick jobs off the board and drive to them, tour the city in the Charger, or take the drone up over downtown.</p>
       <div class="doors">
         <a class="play" data-free data-game="springfieldShift" href="https://springfield-shift.vercel.app/">▶ PLAY — FREE DEMO</a>
@@ -602,7 +501,8 @@
       <div class="body"><h3>Hustle City Hold'em</h3>
       <p>The player poker game: knock out all five regulars, then face King Balsey heads-up for the crown.</p>
       <div class="doors">
-        <a class="play locked" data-game="holdem" href="#passPanel">🔒 PLAY — DAY PASS</a>
+        <a class="play" data-game="holdem" href="https://digitaldollarstore.org/test-bench/hustle-city-poker/">▶ PLAY FREE</a>
+        <a class="keep" href="https://digitaldollarstore.org/test-bench/hustle-city-poker/index.html" download>⬇ DOWNLOAD FREE</a>
       </div></div>
     
 
@@ -612,7 +512,8 @@
       <span class="badge new">NEW</span>
       <p>Stoner Steve's farm game. Plant and grow your crops, harvest them, and sell what you grow to build up the farm.</p>
       <div class="doors">
-        <a class="play locked" data-game="farms" href="#passPanel">🔒 PLAY — DAY PASS</a>
+        <a class="play" data-game="farms" href="https://digitaldollarstore.org/test-bench/hustle-city-farms/">▶ PLAY FREE</a>
+        <a class="keep" href="https://digitaldollarstore.org/test-bench/hustle-city-farms/index.html" download>⬇ DOWNLOAD FREE</a>
       </div></div>
     
 
@@ -622,7 +523,8 @@
       <span class="badge new">NEW</span>
       <p>Four-handed Spades at a Hustle City table. Bid your hand, play your partner, and take the books.</p>
       <div class="doors">
-        <a class="play locked" data-game="spades" href="#passPanel">🔒 PLAY — DAY PASS</a>
+        <a class="play" data-game="spades" href="https://digitaldollarstore.org/test-bench/hustle-city-spades/">▶ PLAY FREE</a>
+        <a class="keep" href="https://digitaldollarstore.org/test-bench/hustle-city-spades/index.html" download>⬇ DOWNLOAD FREE</a>
       </div></div>
     
   </div>
@@ -654,7 +556,7 @@
   <div class="sec-head">
     <p class="eyebrow">The showroom</p>
     <h2>Samples</h2>
-    <p>Not games — a look at the rest of the store. Samples are free to look at, no pass needed.
+    <p>Not games — a look at the rest of the store. Samples are free to look at.
       Like what you see? The buy door is right there — bought items are yours forever.</p>
   </div>
 
@@ -730,7 +632,7 @@
 <footer>
   <p class="visit">Visit us at digitaldollarstore.org</p>
   <p>Hustle City Arcade — a room inside the Digital Dollar Store, by J-Dawgs Industries LLC.<br>
-  Bought games are yours forever. The day pass rents the room for 24 hours.<br>
+  Every game in the room is free — play them all, download them all. Yours forever.<br>
   <a href="../index.html">Back to the store</a></p>
 </footer>
 
@@ -738,26 +640,20 @@
 /* ============================================================================
    HUSTLE CITY ARCADE — CONFIG · THE ONE PLACE EVERY DOOR LIVES
    ----------------------------------------------------------------------------
-   - STRIPE_DAY_PASS_LINK: the $1 day-pass Stripe payment link. Midas wires the
-     real link here (one line) when it lands; "#" = checkout not open yet.
-     The Stripe link's success URL must return buyers to /arcade/?pass=1 .
-   - DOORS: the playable build behind every PLAY button. When the free public
-     demos come down (the teardown pass), each game moves to its final path —
-     change the URL here and nowhere else.
+   - DOORS: the playable build behind every PLAY button. The room is free:
+     PLAY opens the game, and DOWNLOAD FREE on each cabinet points at the
+     same build's game file. When a game moves to a new path, change the
+     URL here and nowhere else.
    ============================================================================ */
 const ARCADE_CONFIG = {
-  STRIPE_DAY_PASS_LINK: "https://buy.stripe.com/cNi9AT4u58Qk4BT7X73kt1C",
-  PASS_HOURS: 24,
-  PASS_KEY: "hcArcadePassUntil",
-  OWNER_KEY: "hcArcadeOwner",
   DOORS: {
     hc1:           "https://jdawgsindustries.com/games/hc1-demo/",
     hc2:           "https://jdawgsindustries.com/games/hc2-demo/",
     craps:         "https://jdawgsindustries.com/hustle-city-craps/",
     dragRacing:    "https://digitaldollarstore.org/test-bench/hustle-city-racing-charger-7884404/",
-    miniGolf:     "https://digitaldollarstore.org/arcade/hustle-city-mini-golf/",
+    miniGolf:      "https://digitaldollarstore.org/arcade/hustle-city-mini-golf/",
     solitaire:     "https://digitaldollarstore.org/test-bench/hustle-city-solitaire-grownup/",
-    xrayMirror:   "https://digitaldollarstore.org/test-bench/xray-mirror-pass4-claude/index.html",
+    xrayMirror:    "https://digitaldollarstore.org/test-bench/xray-mirror-pass4-claude/index.html",
     slotsClassics: "https://digitaldollarstore.org/test-bench/slots-classics-grownup/",
     slotsSkyline:  "https://digitaldollarstore.org/test-bench/slots-skyline-grownup/",
     slotsLuxe:     "https://digitaldollarstore.org/test-bench/slots-luxe-grownup/",
@@ -789,118 +685,11 @@ const ARCADE_CONFIG = {
     toggle.setAttribute("aria-expanded", open ? "true" : "false");
   });
 
-  /* ---- pass state ---- */
-  var qs = new URLSearchParams(location.search);
-  try {
-    if (qs.get("pass") === "1") {
-      localStorage.setItem(cfg.PASS_KEY, String(Date.now() + cfg.PASS_HOURS * 3600 * 1000));
-    }
-    /* owner is granted only by the token check in <head> (SHA-256), which
-       sets both dds_owner and hcArcadeOwner — ?owner=1 alone does nothing. */
-    if (qs.has("pass") || qs.has("owner")) {
-      history.replaceState(null, "", location.pathname);
-    }
-  } catch (e) {}
-
-  function passState(){
-    var owner = false, until = 0;
-    try {
-      owner = localStorage.getItem("dds_owner") === "1" || localStorage.getItem(cfg.OWNER_KEY) === "1";
-      until = parseInt(localStorage.getItem(cfg.PASS_KEY) || "0", 10) || 0;
-    } catch (e) {}
-    if (owner) return { mode: "owner", until: 0 };
-    var guntil = 0;
-    try { guntil = parseInt(localStorage.getItem("dds_guest_until") || "0", 10) || 0; } catch (e) {}
-    if (guntil > Date.now()) return { mode: "guest", until: guntil };
-    if (until > Date.now()) return { mode: "active", until: until };
-    if (until > 0) return { mode: "expired", until: until };
-    return { mode: "locked", until: 0 };
-  }
-
-  var elLocked = document.getElementById("passLocked"),
-      elActive = document.getElementById("passActive"),
-      elExpired = document.getElementById("passExpired"),
-      elClock = document.getElementById("passClock"),
-      panel = document.getElementById("passPanel");
-
-  /* wire the buy buttons from the config constant */
-  ["passBuyBtn", "passBuyBtn2"].forEach(function(id){
-    var b = document.getElementById(id);
-    if (!b) return;
-    if (cfg.STRIPE_DAY_PASS_LINK && cfg.STRIPE_DAY_PASS_LINK !== "#") {
-      b.href = cfg.STRIPE_DAY_PASS_LINK;
-    } else {
-      b.addEventListener("click", function(ev){
-        ev.preventDefault();
-        var n = document.getElementById("passWiringNote");
-        if (n) n.hidden = false;
-        b.textContent = "CHECKOUT OPENS TODAY — LINK BEING WIRED";
-      });
-    }
+  /* every PLAY button goes straight to its game — the room is free */
+  document.querySelectorAll("a.play[data-game]").forEach(function(a){
+    var door = cfg.DOORS[a.getAttribute("data-game")];
+    if (door) a.href = door;
   });
-
-  function fmtLeft(ms){
-    var s = Math.max(0, Math.floor(ms / 1000));
-    var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
-    if (h >= 1) return h + "h " + m + "m";
-    var sec = s % 60;
-    return m + "m " + sec + "s";
-  }
-
-  function render(){
-    var st = passState();
-    var unlocked = (st.mode === "active" || st.mode === "owner" || st.mode === "guest");
-    elLocked.hidden = unlocked || st.mode === "expired";
-    elExpired.hidden = unlocked || st.mode !== "expired";
-    elActive.hidden = !unlocked;
-    if (st.mode === "owner") elClock.textContent = "owner — no clock on you";
-    else if (st.mode === "active") elClock.textContent = fmtLeft(st.until - Date.now());
-
-    if (st.mode === "owner" || st.mode === "guest") {
-      if (panel) panel.style.display = "none";
-    }
-    if (st.mode === "owner") {
-      /* KEEP normally goes to Stripe. For the owner it goes straight into
-         the same game its card's PLAY button opens — no pay prompt, ever. */
-      document.querySelectorAll("a.keep").forEach(function(k){
-        var card = k.closest("article");
-        var play = card ? card.querySelector("a.play[data-game]") : null;
-        var door = play ? cfg.DOORS[play.getAttribute("data-game")] : null;
-        if (door) {
-          k.href = door;
-          k.innerHTML = "\u25B6 PLAY \u2014 OWNER";
-        }
-      });
-    }
-    if (st.mode === "guest") elClock.textContent = "guest pass — " + fmtLeft(st.until - Date.now()) + " left";
-
-    document.querySelectorAll("a.play[data-game]").forEach(function(a){
-      var door = cfg.DOORS[a.getAttribute("data-game")];
-      if (!door) return;
-      if (a.hasAttribute("data-free") || unlocked) {
-        a.href = door;
-        a.classList.remove("locked");
-        if (!a.hasAttribute("data-free")) a.textContent = "▶ PLAY";
-      } else {
-        a.href = "#passPanel";
-        a.classList.add("locked");
-        a.textContent = "🔒 PLAY — DAY PASS";
-      }
-    });
-  }
-
-  /* locked PLAY buttons point at the pass panel — give it a pulse on arrival */
-  document.querySelectorAll("a.play").forEach(function(a){
-    a.addEventListener("click", function(){
-      if (a.classList.contains("locked")) {
-        panel.classList.remove("pulse"); void panel.offsetWidth; panel.classList.add("pulse");
-      }
-    });
-  });
-
-  render();
-  window.__ddsOwnerRender = render;
-  setInterval(render, 30000);
 })();
 </script>
 <script src="hs.js"></script>
@@ -915,6 +704,5 @@ if ("serviceWorker" in navigator) {
   });
 }
 </script>
-<script src="owner-gate.js"></script>
 </body>
 </html>
