@@ -30,7 +30,7 @@ const icons={
 const ico=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[k]+'"/></svg>';
 document.querySelectorAll('[data-icon]').forEach(e=>e.innerHTML=ico(e.dataset.icon));
 const {actors,arms}=Ops,M=City.MISSIONS;
-const config={order:[0,1,2,3,4],count:1,goal:3,diff:0,side:'free',mate:1,tough:1,level:0,open:0,best:[],online:'city',noinstall:false,gear:actors.map(a=>[a.weapon,7]),sens:100,alpha:82,size:100,sound:true,space:true,volume:90,assist:true,autoFire:false,fireAsk:1,mouseFire:false,lockOn:true,floating:true,adsSpeed:90,blur:!matchMedia('(prefers-reduced-motion:reduce)').matches,quality:'Auto',flip:false,vibe:true,slowKill:false,device:'Auto',soft:matchMedia('(prefers-reduced-motion:reduce)').matches,v:3};
+const config={music:36,order:[0,1,2,3,4],count:1,goal:3,diff:0,side:'free',mate:1,tough:1,level:0,open:0,best:[],online:'city',noinstall:false,gear:actors.map(a=>[a.weapon,7]),sens:100,alpha:82,size:100,sound:true,space:true,volume:90,assist:true,autoFire:false,fireAsk:1,mouseFire:false,lockOn:true,floating:true,adsSpeed:90,blur:!matchMedia('(prefers-reduced-motion:reduce)').matches,quality:'Auto',flip:false,vibe:true,slowKill:false,device:'Auto',soft:matchMedia('(prefers-reduced-motion:reduce)').matches,v:3};
 const bindings=['WASD','Arrows','IJKL','Numpad'],PLACES=['West Grid','Skyline','Foundry','East Link','Med Bay'],TOUGH=['Easy','Normal','Hard'],BOTS=['Rookie','Veteran','Elite'],SIDES={free:'Every man for himself',duo:'Two against two',crew:'All four together'};
 let menuPage='',menuOwner=0,menuSlot=0,wayBack=null,lastResult=null;
 // Split screen is a decision for this session, never a saved default.
@@ -43,7 +43,7 @@ try{ // progress and settings; from the first game only the settings and the gea
  if(!Array.isArray(config.order)||config.order.length!==5||new Set(config.order).size!==5||!config.order.every(i=>Number.isInteger(i)&&actors[i]))config.order=[0,1,2,3,4];
  if(!Array.isArray(config.gear))config.gear=[];
  config.gear=actors.map((a,i)=>{const g=config.gear[i];return Array.isArray(g)&&g.length===2&&g[0]!==g[1]&&g.every(k=>Number.isInteger(k)&&arms[k])?g:[a.weapon,7]});
- for(const [k,lo,hi,def] of [['tough',0,2,1],['diff',0,2,0],['adsSpeed',35,150,90],['sens',25,200,100],['size',78,118,100],['alpha',40,100,82]])config[k]=Number.isInteger(config[k])?Ops.clamp(config[k],lo,hi):def;
+ for(const [k,lo,hi,def] of [['tough',0,2,1],['diff',0,2,0],['adsSpeed',35,150,90],['sens',25,200,100],['size',78,118,100],['alpha',40,100,82],['music',0,100,36]])config[k]=Number.isInteger(config[k])?Ops.clamp(config[k],lo,hi):def;
  if(!['Auto','Phone','Xbox One','Computer'].includes(config.device))config.device='Auto';
  if(!['Auto','Battery','High','Ultra'].includes(config.quality))config.quality='Auto';
  if(!Array.isArray(config.best))config.best=[];config.open=Ops.clamp(config.open|0,0,M.length);config.level=Ops.clamp(config.level|0,0,M.length-1);if(!SIDES[config.side])config.side='free'
@@ -76,7 +76,7 @@ function drawCards(){
  $('mission').innerHTML=ico('pin')+'<span><small>Mission '+(config.level+1)+' of '+M.length+(config.count>1?', '+config.count+' players':'')+'</small><b>'+M[config.level].name+'</b></span>';
  $('gear').innerHTML=ico('gear')+'<span><small>Loadout</small><b>'+arms[config.gear[sel][0]].name+'</b></span>';
  const s=document.querySelector('[data-action=mute]');s.innerHTML=ico(config.sound?'sound':'silent');s.setAttribute('aria-label',config.sound?'Mute sound':'Turn sound on');
- drawInstall();Sound.mute(!config.sound);Sound.volume(config.volume/100);Sound.space(config.space!==false);FX.dim=config.soft?.35:1;storePrefs();
+ drawInstall();Sound.mute(!config.sound);Sound.volume(config.volume/100);Sound.music(config.music/100);Sound.space(config.space!==false);FX.dim=config.soft?.35:1;storePrefs();
 }
 function show(page,title,html,cls=''){
  const same=menuPage===page,keep=same?$('sheet').scrollTop:0;menuPage=page;document.body.classList.add('sheet');$('modal').hidden=false;const el=$('sheet');el.className=cls===true?'wide':cls;if(same)el.style.animation='none';else el.style.animation='';
@@ -150,7 +150,7 @@ function armory(){
 }
 function settings(){
  const slider=(k,t,min,max)=>`<div class="rows"><label for="range${k}">${t}</label><input type="range" min="${min}" max="${max}" id="range${k}" data-range="${k}" value="${config[k]}"><output>${config[k]}%</output></div>`;
- show('options','Settings',slider('volume','Volume',0,100)+slider('sens','Sensitivity',25,200)+slider('adsSpeed','Aim sensitivity',35,150)+slider('size','Button size',78,118)+slider('alpha','Button opacity',40,100)+
+ show('options','Settings',slider('volume','Volume',0,100)+slider('music','Music volume',0,100)+slider('sens','Sensitivity',25,200)+slider('adsSpeed','Aim sensitivity',35,150)+slider('size','Button size',78,118)+slider('alpha','Button opacity',40,100)+
  options('device','Device',['Auto','Phone','Xbox One','Computer'])+`<p>Running as: <b>${deviceName()}</b>. Auto finds this by itself. It sets how sharp and how heavy the picture is. The game, the maps and the weapons are the same on all of them.</p>`+options('vibe','Vibration',['On','Off'],[true,false])+options('slowKill','Slow motion on a knockout',['On','Off'],[true,false])+
  options('space','Directional sound',['3D','Stereo'],[true,false])+options('quality','Graphics',['Auto','Battery','High','Ultra'])+options('autoFire','Touch auto-fire',['On','Off'],[true,false])+options('mouseFire','Mouse auto-fire',['On','Off'],[true,false])+options('lockOn','Close-range auto-lock',['On','Off'],[true,false])+options('floating','Floating joystick',['On','Off'],[true,false])+options('blur','Motion blur',['On','Off'],[true,false])+options('assist','Aim assist',['On','Off'],[true,false])+options('flip','Invert look',['On','Off'],[true,false])+options('sound','Sound',['On','Off'],[true,false])+options('soft','Softer flashes',['On','Off'],[true,false])+
  '<p>Auto times your device when the game opens and keeps the picture smooth by changing its size. High and Ultra add planar puddle reflections and screen-space detail. Battery uses simpler lighting. Motion blur follows quick turns.</p>'+
@@ -258,12 +258,13 @@ function handleMenu(e){
 }
 document.addEventListener('click',handleMenu);
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset.index!==undefined){choose(+t.dataset.index,+t.value);page_()}});
-document.addEventListener('input',e=>{const t=e.target;if(t.dataset.range){config[t.dataset.range]=+t.value;t.nextElementSibling.textContent=t.value+'%';if(t.dataset.range==='volume')Sound.volume(config.volume/100);storePrefs();if(paused)touchLayout()}});
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset.range){config[t.dataset.range]=+t.value;t.nextElementSibling.textContent=t.value+'%';if(t.dataset.range==='volume')Sound.volume(config.volume/100);if(t.dataset.range==='music')Sound.music(config.music/100);storePrefs();if(paused)touchLayout()}});
 if(!document.fullscreenEnabled)document.querySelector('[data-action=fullscreen]').hidden=true;
 // swipe across the street to change operator
 {let sx=null;world.addEventListener('pointerdown',e=>{if(!live)sx=e.clientX});window.addEventListener('pointerup',e=>{if(live||sx==null||menuPage)return sx=null;const d=e.clientX-sx;sx=null;if(Math.abs(d)>50){const n=(config.order[0]+(d<0?1:4))%5;Sound.ui('tap');choose(0,n)}})}
 const CREDITS=[
- '<b>Hustle City Ops 2</b> and <b>RED OPS</b> are Joshua’s games. Astra built the flag game first. Every sound is cut from a recording. They were trimmed, filtered, levelled and layered, and nothing was synthesized.',
+ '<b>Original soundtrack.</b> Game-specific instrumental rock and trap composed for Hustle City Ops 2 with generated music; mixed separately from gameplay effects.',
+ '<b>Hustle City Ops 2</b> and <b>RED OPS</b> are Joshua’s games. Astra built the flag game first. Gameplay sound effects are cut from recordings, trimmed, filtered, levelled and layered.',
  '<b>Weapons.</b> Free Firearm Sound Library by Ben Jaszczak, Brian Nelson, Kevin Heras and Matthew Nanney (CC0). Ion Lance: “Tesla Coil Sparks” by Why_O (CC BY 4.0) over a real rifle. Comet X: RPG-7 by klangfabrik, firework rocket by qubodup, loading by serøutōnin--deprivəd (CC0).',
  '<b>Impacts and blasts.</b> Ricochets: “rifle_steel plate_multiple ricochettes” by gezortenplotz (CC BY 3.0). Glass by InspectorJ (CC BY 4.0), RHumphries (CC BY) and C_Rogers (CC0). Metal by craigsmith, martian (CC0) and jorickhoofd (CC BY). Stone and dirt by oscaraudiogeek, InMotionAudio, kevinklang, This_Is_A_Hoax and worthahep88 (CC0). Blasts by felix.blume and soundmary, falling rock by iwanPlays, brass by GrayJoy (CC0).',
  '<b>Movement and voices.</b> Steps by florianreichelt, SecureSubset and Fission9 (CC0), wet steps by duckduckpony (CC BY). GiocoSound, Danjocross, leonelmail, orangesheepdog, micahlg, MrFossy and qubodup (CC0).',

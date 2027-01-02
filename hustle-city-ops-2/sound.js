@@ -15,15 +15,18 @@ function load(){
  for(const n of Object.keys(SOUND_INDEX))files[n]=Load.file('snd/'+n+'.mp3').catch(e=>{console.warn('sound',n,e.message);return null});
  return loading=Promise.all(Object.values(files).map(p=>p.then(()=>{})))
 }
+let musicBus=null,musicSource=null,musicLoading=false,musicLevel=.36;
+function music(v){musicLevel=Math.max(0,Math.min(1,v));if(musicBus)musicBus.gain.setTargetAtTime(musicLevel*.65,ac.currentTime,.08)}
+async function startMusic(){if(!ac||!musicBus||musicSource||musicLoading)return;musicLoading=true;try{const r=await fetch('soundtrack.mp3');if(!r.ok)throw Error('Music HTTP '+r.status);const bytes=await r.arrayBuffer();const b=await ac.decodeAudioData(bytes);const src=ac.createBufferSource();src.buffer=b;src.loop=true;src.connect(musicBus);src.start();musicSource=src}catch(e){console.warn('Soundtrack unavailable',e)}finally{musicLoading=false}}
 function open(){ // called from a tap or key press; browsers keep sound off until then
- if(ac){if(ac.state!=='running')ac.resume().then(startAir).catch(()=>{});return}
+ if(ac){if(ac.state!=='running')ac.resume().then(startAir).catch(()=>{});startMusic();return}
  const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
  try{ac=new C({latencyHint:'interactive'})}catch{ac=new C()}
  out=ac.createGain();out.gain.value=muted?0:vol;const lim=ac.createDynamicsCompressor();lim.threshold.value=-9;lim.knee.value=8;lim.ratio.value=9;lim.attack.value=.002;lim.release.value=.16;
- low=ac.createBiquadFilter();low.type='lowpass';low.frequency.value=20000;low.Q.value=.4;low.connect(lim);lim.connect(out);out.connect(ac.destination);
+ low=ac.createBiquadFilter();low.type='lowpass';low.frequency.value=20000;low.Q.value=.4;low.connect(lim);lim.connect(out);out.connect(ac.destination);musicBus=ac.createGain();musicBus.gain.value=musicLevel*.65;musicBus.connect(lim);
  for(const[n,v]of[['fx',1],['air',.62],['ui',.7]]){const b=ac.createGain();b.gain.value=v;b.connect(n==='ui'?lim:low);buses[n]=b}
- ac.resume().then(startAir).catch(()=>{});decode()
+ ac.resume().then(startAir).catch(()=>{});decode();startMusic()
 }
 let decoding=null;
 function decode(){return decoding??=(async()=>{
@@ -138,5 +141,5 @@ function mute(m){muted=!!m;volume(vol)}
 if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{if(!ac)return;if(document.hidden)ac.suspend().catch(()=>{});else ac.resume().then(startAir).catch(()=>{})});
 Crew.onStep(step);FX.onPop((x,y,z)=>{const e=place(x,2,z,20,200);play('event',random()<.5?'works':'works1',{x,y:3,z,ref:26,far:90,g:.55,len:.5})});
 function space(on){spatial=!!on;for(const v of voices)if(v.p3)v.p3.panningModel=on?'HRTF':'equalpower'}
-return{space,place,load,open,decode,play,stop,frame,signal,ui,gun,volume,mute,get muted(){return muted},get vol(){return vol},get ready(){return ready},get ac(){return ac},voices,buf,off}
+return{space,place,load,open,decode,play,stop,frame,signal,ui,gun,volume,music,mute,get muted(){return muted},get vol(){return vol},get ready(){return ready},get ac(){return ac},voices,buf,off}
 })();

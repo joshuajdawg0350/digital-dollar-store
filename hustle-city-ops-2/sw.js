@@ -1,5 +1,6 @@
 // This generation is activated only after all resources have been checked.
-const V="hustle2-53188ddc2e5c",DIGEST={
+const V="hustle2-music-00020195ef4c",DIGEST={
+ "soundtrack.mp3": "00020195ef4c685e18459152de2d50675a8d37cee839631c21d4560e833b691c",
  "app.webmanifest": "58deb8ea68487610e93109cb68ac6a49d4d7a4028cf146e1289085261b726b37",
  "arena.js": "4921b12cf06ea8ac5ecc8e4cffbb7c5a59d5c1532f10ed65a89a1c16e7b665fe",
  "art/arena.bin": "911bccc86642ec3fa9adaaaa794659b02175beb34c543d304ad361d9ccd0700c",
@@ -65,11 +66,11 @@ const V="hustle2-53188ddc2e5c",DIGEST={
  "contact.js": "4ec8beddf3df02e422503ed2b786cf71eb5ad773c2e224ff4e1547ca8e748901",
  "crew.js": "10b3d17b36ae25f9bd3fc2c2c7e2bd7f6bd3dd1f10a878206b314a280f88a89d",
  "fx.js": "3bf623fd63436dbbac95ba2c925e0b7ee1363a2e67cda78572777a9f334e78f6",
- "index.html": "98f42aff08ec13cf2634526ce3c18b920e64d285b2d767f6d08a887b08106529",
+ "index.html": "34e7a8f325aeef63561e5364f69ce206d3f8747def46ee4f590ed52857e0f846",
  "load.js": "f95ffd3d0c49bb41273e47318b1b9a48df310ad027df11336b5426d2fc647742",
  "maps.js": "4b4ed62889241f602b629e58f220373dac44c6fe1120cf29daa16b6403b7c1c0",
  "meet.js": "fac22984066c8c0ef00dc14607d01d2534651f41fa1b2f1cb89e6d549b5bedf2",
- "menu.js": "ddd1753ddcf5f3121aa587c8ee9b4f8ac079db456227a4d3ad9f187c3dc2036d",
+ "menu.js": "a36f345cbb412a28e8e2f5f35236cce89054ada8c3ebd18e386bfc6fe9bcbd16",
  "net.js": "311459348692871fbf7d88f674d88e52fc2cc640c9e91488bc9615d26a2fb87a",
  "pad.js": "85de80819b1429598d8031aa34f3927a40f1f6218b18df672a03e9ed4eb0de28",
  "play.js": "55d9d2ab34b21b2da1da4043a0375bb82b26e3b1171d0a021ddbc18dd8f94228",
@@ -101,7 +102,7 @@ const V="hustle2-53188ddc2e5c",DIGEST={
  "snd/voice.mp3": "d9e21e96b6a326ac2f0e3eab1074918e509143e38e371ec9ad4a9f556e20a3c8",
  "snd/volt.mp3": "b2b80a314aa75c2658f5836056de4dfdb8acafe47290316992b2bd93a0423367",
  "snd/volt_w.mp3": "5f2612fa5021efa88da2b1e1eac1af3ff7b0972957925afa864d701aabe1e881",
- "sound.js": "b7413f0db5c9583fc430ad978b75a24e7595b27c58ea517227aebd67d81e0b30",
+ "sound.js": "e98f5007939ad240f2967b8d158f8d15a3816807b93c92ca5dbf19527b00b6a7",
  "view.js": "bece6a5621f5ce0181889d0ac058cbdcb5deb66c4448fcc512126c201dd7817b"
 };
 const FILES=Object.keys(DIGEST);
