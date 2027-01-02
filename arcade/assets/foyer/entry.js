@@ -4,24 +4,24 @@
 // Link, name, trim, access, permanent art ID, optional shop-window render.
 const games = [
   ["g-springfield-shift","Springfield Shift","954dfd","Free","17",null,14],
-  ["g-springfield-shift-drone","Springfield Shift · Drone Tour","38b6ff","Free","29",null,32],
-  ["g-hustle-city-alien-ops","Alien Ops","9dfc29","Free test","03","alienOps",0],
-  ["g-hustle-city-ops-2","Hustle City Ops 2","129cff","Free","02","hustleCityOps2",1],
-  ["g-brick-bot-beef","Brick Bot Beef","fb3a18","Free test","01","brickBotBeef",2],
-  ["g-brick-bot-beef-2","Brick Bot Beef 2","ff9c0a","Free test","28",null,3],
   ["g-brick-bot-beef-3","Brick Bot Beef 3.5","2a9dff","Free","30",null,33],
+  ["g-brick-bot-beef-2","Brick Bot Beef 2","ff9c0a","Free test","28",null,3],
+  ["g-brick-bot-beef","Brick Bot Beef","fb3a18","Free test","01","brickBotBeef",2],
   ["g-gone-in-62-seconds","Hustle City Heist","ffc334","Free demo","04","goneIn62",4],
-  ["g-cosmic-bowling","Cosmic Bowling","f738ff","Free","05","cosmicBowling",5],
-  ["g-mini-golf","Mini Golf","85ed1b","Free","06","miniGolf",6],
+  ["g-hustle-city-ops-2","Hustle City Ops 2","129cff","Free","02","hustleCityOps2",1],
+  ["g-hustle-city-alien-ops","Alien Ops","9dfc29","Free test","03","alienOps",0],
   ["g-hc3","Hustle City 3","ff9d1a","Free","07",null,7],
-  ["g-hustle-city-ops","Hustle City Ops","ea2942","Free","08",null,8],
+  ["g-mini-golf","Mini Golf","85ed1b","Free","06","miniGolf",6],
   ["g-war-game","Politician Hunter: All-Out War","ff7209","Free","09",null,9],
-  ["g-drag-racing","Drag Racing","ff3112","Free","11",null,10],
-  ["g-skyline-rush","Skyline Rush","ff9f17","Free","12",null,11],
-  ["g-hc-coaster","Hustle City Coaster","24a7fc","Free","13",null,12],
-  ["g-skyrail","Skyrail Beyond the Moon","aa67ff","Free","14",null,13],
-  ["g-farms","Hustle City Farms","92ea29","Free","18",null,15],
+  ["g-hustle-city-ops","Hustle City Ops","ea2942","Free","08",null,8],
   ["g-xray-mirror","Phone Bones","00e5ff","Free","19",null,16],
+  ["g-skyline-rush","Skyline Rush","ff9f17","Free","12",null,11],
+  ["g-skyrail","Skyrail Beyond the Moon","aa67ff","Free","14",null,13],
+  ["g-hc-coaster","Hustle City Coaster","24a7fc","Free","13",null,12],
+  ["g-drag-racing","Drag Racing","ff3112","Free","11",null,10],
+  ["g-cosmic-bowling","Cosmic Bowling","f738ff","Free","05","cosmicBowling",5],
+  ["g-farms","Hustle City Farms","92ea29","Free","18",null,15],
+  ["g-springfield-shift-drone","Springfield Shift · Drone Tour","38b6ff","Free","29",null,32],
   ["g-craps","Craps","ef2d22","Free","20",null,17],
   ["g-solitaire","Solitaire","ffcc55","Free","21",null,18],
   ["g-slots-classics","Casino Classics","ff9c15","Free","22",null,19],
@@ -31,6 +31,8 @@ const games = [
   ["g-holdem","Hold'em","e52850","Free","26",null,23],
   ["g-spades","Spades","5ed0ff","Free","27",null,24]
 ];
+// Built in the last week (since 2026-12-26): these cabinets carry a NEW tag.
+const fresh=new Set(["g-springfield-shift","g-brick-bot-beef-3","g-brick-bot-beef-2","g-brick-bot-beef","g-gone-in-62-seconds","g-hustle-city-ops-2","g-hustle-city-alien-ops","g-hc3","g-mini-golf","g-springfield-shift-drone"]);
 const play = {
   "g-hustle-city-alien-ops":"https://alien-ops-forge.glisteningshore1024.chatgpt.site/",
   "g-hustle-city-ops-2":"../hustle-city-ops-2/",
@@ -311,6 +313,7 @@ function cabinet(i){
   for(const cls of ['reflection','print']){
     const part=document.createElement('span');part.className=cls;part.setAttribute('aria-hidden','true');a.append(part);
   }
+  if(fresh.has(id)){const tag=document.createElement('span');tag.className='newtag';tag.textContent='NEW';tag.setAttribute('aria-hidden','true');a.append(tag)}
   a.onclick=e=>{
     if(dragged&&e.detail){e.preventDefault();return}
     if(i!==chosen){e.preventDefault();select(i);return}
