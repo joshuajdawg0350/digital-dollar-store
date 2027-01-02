@@ -1,6 +1,6 @@
 /* ============================================================================
    DDS OWNER / GUEST GATE — shared by the arcade door and every game page.
-   Owner: the owner link (arcade/inside.html?owner=<token>) sets localStorage
+   Owner: the owner link (old arcade page, now removed) sets localStorage
    dds_owner=1 on this origin. Guest: a guest-pass link sets dds_guest_until
    (epoch ms, 24h from first open). Any page loading this script skips every
    pay surface for either: cart bar and pass panel hidden, and the arcade

@@ -1,6 +1,6 @@
 (() => {
 'use strict';
-// The arcade's own pages handle game access, purchases and free tests.
+// Every cabinet opens its game directly. Change a game's address in `play` and nowhere else.
 // Link, name, trim, access, permanent art ID, optional shop-window render.
 const games = [
   ["g-hustle-city-alien-ops","Alien Ops","9dfc29","Free test","03","alienOps"],
@@ -31,6 +31,35 @@ const games = [
   ["g-spades","Spades","5ed0ff","Free","27"],
   ["g-springfield-shift-drone","Springfield Shift · Drone Tour","38b6ff","Free","29",null,32]
 ];
+const play = {
+  "g-hustle-city-alien-ops":"https://alien-ops-forge.glisteningshore1024.chatgpt.site/",
+  "g-hustle-city-ops-2":"../hustle-city-ops-2/",
+  "g-brick-bot-beef":"../brick-bot-beef/",
+  "g-brick-bot-beef-2":"../brick-bot-beef-2/",
+  "g-gone-in-62-seconds":"../hustle-city-gone-in-62-seconds/",
+  "g-cosmic-bowling":"../test-bench/hustle-city-cosmic-bowling-3d/joshua-fix.html?v=hook2",
+  "g-mini-golf":"hustle-city-mini-golf/",
+  "g-hc3":"../test-bench/hustle-city-3/",
+  "g-hustle-city-ops":"../hustle-city-ops/",
+  "g-war-game":"politician-hunter/",
+  "hoverboard":"../test-bench/hustle-city-hoverboard-levels/",
+  "g-drag-racing":"../test-bench/hustle-city-racing-charger-7884404/",
+  "g-skyline-rush":"coasters/skyline-rush.html",
+  "g-hc-coaster":"../test-bench/hustle-city-coaster-v2/",
+  "g-skyrail":"coasters/skyrail-beyond-the-moon.html",
+  "g-springfield-shift":"https://springfield-shift-review.vercel.app/?edition=full",
+  "g-springfield-shift-drone":"https://springfield-shift-review.vercel.app/?edition=drone",
+  "g-farms":"../test-bench/hustle-city-farms/",
+  "g-xray-mirror":"../test-bench/xray-mirror-pass4-claude/",
+  "g-craps":"https://jdawgsindustries.com/hustle-city-craps/",
+  "g-solitaire":"../test-bench/hustle-city-solitaire-grownup/",
+  "g-slots-classics":"../test-bench/slots-classics-grownup/",
+  "g-slots-skyline":"../test-bench/slots-skyline-grownup/",
+  "g-slots-luxe":"../test-bench/slots-luxe-grownup/",
+  "g-play-midas":"../play-midas/",
+  "g-holdem":"../test-bench/hustle-city-poker/",
+  "g-spades":"../test-bench/hustle-city-spades/",
+};
 const $ = selector => document.querySelector(selector);
 const main=$('main'), outside=$('#outside'), floor=$('#floor'), exit=$('#exit');
 const building=$('#building'), bank=$('#display'), front=$('#front');
@@ -44,9 +73,17 @@ const smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
 const wrap=i=>(i%games.length+games.length)%games.length;
 let view={}, progress=0, running=0, inRoom=false, chosen=0;
 const cabs=new Map();
-const destination='inside.html';
-$('#all').href=destination+'#gameGrid';
-enter.href=destination;
+const LAST='hcArcadeLast';
+function remember(){try{sessionStorage.setItem(LAST,games[chosen][0])}catch{}}
+const findGame=id=>games.findIndex(g=>g[0]===id);
+// arcade/#g-some-game walks straight up to that cabinet.
+function openLinkedGame(){
+  const id=location.hash.slice(1);
+  if(findGame(id)<0)return false;
+  history.replaceState({gameId:id},'','#floor');
+  return true;
+}
+enter.href='#floor';
 
 for(const door of [left,right]) door.append($('#leaf').content.cloneNode(true));
 const frontGames=games.map((g,i)=>g[5]?i:-1).filter(i=>i>=0);
@@ -189,7 +226,7 @@ function go(inside,animate=true){
       pendingRoom=false;button.innerHTML=previous;
       if(location.hash!=='#floor')return;
       if(ok)go(true,animate);
-      else location.href=destination+'#gameGrid';
+      else location.href='../index.html#games';
     });
     return;
   }
@@ -253,9 +290,12 @@ function leave(){
 }
 exit.onclick=leave;
 function restoredGame(){
-  return Math.max(0,games.findIndex(g=>g[0]===history.state?.gameId));
+  let id=history.state?.gameId;
+  if(!id)try{id=sessionStorage.getItem(LAST)}catch{}
+  return Math.max(0,findGame(id));
 }
 addEventListener('popstate',()=>{
+  openLinkedGame();
   if(location.hash==='#floor')chosen=restoredGame();
   go(location.hash==='#floor');
 });
@@ -263,7 +303,7 @@ addEventListener('popstate',()=>{
 // Reuse the same decoded artwork sheet for every physical cabinet, including reflections.
 function cabinet(i){
   const [id,title]=games[i],a=document.createElement('a');
-  a.className='machine';a.href=destination+'#'+id;
+  a.className='machine';a.href=play[id];
   a.setAttribute('aria-label',title);a.draggable=false;
   sheetCell(a,games[i][6]===undefined?i:games[i][6]);
   a.style.setProperty('--trim','#'+games[i][2]);
@@ -272,14 +312,15 @@ function cabinet(i){
   }
   a.onclick=e=>{
     if(dragged&&e.detail){e.preventDefault();return}
-    if(i!==chosen){e.preventDefault();select(i)}
+    if(i!==chosen){e.preventDefault();select(i);return}
+    remember();
   };
   rack.append(a);cabs.set(i,a);
   return a;
 }
 function arrange(){
   const [id,title,accent,access]=games[chosen];
-  choose.href=destination+'#'+id;
+  choose.href=play[id];
   $('.selection h2').textContent=title;
   $('.selection').classList.toggle('long',title.length>20);
   $('.position').textContent='Cabinet '+String(chosen+1).padStart(2,'0')+' / '+games.length+'  ·  '+access;
@@ -310,6 +351,7 @@ function select(i){
   chosen=next;arrange();
   if(location.hash==='#floor')try{history.replaceState({...history.state,gameId:games[chosen][0]},'')}catch{}
 }
+choose.addEventListener('click',remember);
 $('.prev').onclick=()=>select(chosen-1);
 $('.next').onclick=()=>select(chosen+1);
 let pointer=null,dragged=false;
@@ -341,6 +383,7 @@ main.addEventListener('pointermove',e=>{
   if(inRoom||running||reduce.matches||e.pointerType!=='mouse')return;
   front.style.setProperty('--glint',(e.clientX/view.w-.5)*view.aperture*.18+'px');
 });
+openLinkedGame();
 layout();
 new ResizeObserver(layout).observe(main);
 portrait.addEventListener('change',layout);

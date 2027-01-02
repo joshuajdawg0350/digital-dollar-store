@@ -1,9 +1,9 @@
 {
-  "name": "J-Dawgs Arcade",
+  "name": "Hustle City Arcade",
   "short_name": "Arcade",
-  "description": "Every Hustle City game in one room \u2014 the owner's door, unlocked.",
+  "description": "Every Hustle City game in one room.",
   "id": "/arcade/inside.html",
-  "start_url": "https://digitaldollarstore.org/arcade/inside.html?owner=5047cf683400d2c975df096adcac3717",
+  "start_url": "https://digitaldollarstore.org/arcade/",
   "scope": "/arcade/",
   "display": "standalone",
   "orientation": "portrait",

@@ -8,9 +8,10 @@
 <link rel="canonical" href="https://digitaldollarstore.org/arcade/">
 <meta name="theme-color" content="#03060b">
 <link rel="icon" href="../assets/favicon.ico">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" as="font" type="font/woff" crossorigin href="assets/foyer/barlow.woff">
 <link rel="stylesheet" href="assets/foyer/entry.css?v=20270102">
-<script src="assets/foyer/entry.js?v=20270101c" defer></script>
+<script src="assets/foyer/entry.js?v=20270102a" defer></script>
 </head>
 <body>
 <header>
@@ -31,7 +32,7 @@
   </a>
   <button id="exit" hidden><svg viewBox="0 0 24 24"><path d="M11 3H4v18h7M15 7l-5 5 5 5M10 12h12"/></svg>Entrance</button>
   <nav aria-label="Arcade">
-    <a id="all" href="inside.html#gameGrid"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>All games</a>
+    <a id="all" href="../index.html#games"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>All games</a>
     <button id="sound" aria-label="Door sound" title="Door sound" aria-pressed="true">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="on" d="M16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/><path class="off" d="m16 9 6 6m0-6-6 6"/></svg>
     </button>
@@ -56,7 +57,7 @@
     </div>
   </div>
   <div id="outside">
-    <a id="enter" href="inside.html" aria-label="Enter Hustle City Arcade">
+    <a id="enter" href="#floor" aria-label="Enter Hustle City Arcade">
       <span class="action"><span class="neon"><svg viewBox="0 0 20 22" aria-hidden="true"><path d="M2 2Q2 0 4 1L19 10Q20 11 19 12L4 21Q2 22 2 20Z"/></svg>Enter Arcade</span></span>
     </a>
     <footer>
@@ -70,7 +71,7 @@
     <button class="turn next" aria-label="Next game"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button>
     <div class="selection">
       <div aria-live="polite" aria-atomic="true"><div class="position"></div><h2></h2></div>
-      <a class="neon" id="choose" href="inside.html#gameGrid">View game</a>
+      <a class="neon" id="choose" href="../index.html#games">Play now</a>
     </div>
   </section>
   <audio id="latch" preload="none" src="assets/foyer/enter.mp3"></audio>

@@ -403,7 +403,7 @@ function close(){
 }
 function closePanel(){if(paused()&&dialog!=='pause')open('pause');else close()}
 function doAction(a,btn){
- if(a==='arcade'){location.assign('../arcade/inside.html#g-brick-bot-beef');return}
+ if(a==='arcade'){location.assign('../arcade/#g-brick-bot-beef');return}
  const [key,val]=a.split('-');
  if(key==='format'){
    cfg.mode=Number(val==='2');

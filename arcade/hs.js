@@ -5,7 +5,7 @@
    - HC_HS.offer(gameKey, score) is called by a game at its finish line.
      If the score makes the board, the classic arcade overlay opens:
      enter your name, hit REGISTER, and the score posts to the board in
-     the arcade (https://digitaldollarstore.org/arcade/#leaderboard).
+     the arcade (https://digitaldollarstore.org/arcade/high-scores.html).
    - HC_HS.renderBoard(el) draws the board (used by the arcade page).
 
    STORAGE — THE HONEST TRUTH
@@ -216,7 +216,7 @@
           '<p class="hchs-done"><b>' + name + '</b> · ' + fmtScore(gameKey, score) + '<br>' +
           g.name + ' · ' + g.unit + '</p>' +
           (boardConfirmed
-            ? '<a class="hchs-link" href="' + DDS_ORIGIN + '/arcade/#leaderboard">See the leaderboard →</a>'
+            ? '<a class="hchs-link" href="' + DDS_ORIGIN + '/arcade/high-scores.html">See the leaderboard →</a>'
             : '<p class="hchs-done" style="font-size:.9rem;color:#9FB2CC">Saved on this device — the board lives in the arcade.</p>') +
           '<button class="hchs-reg" id="hchs-close" type="button">KEEP PLAYING</button>';
         card.querySelector("#hchs-close").addEventListener("click", closeOverlay);

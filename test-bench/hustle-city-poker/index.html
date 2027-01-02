@@ -809,7 +809,7 @@ body .hchs-card .hchs-kicker,body .hchs-card .hchs-unit,body .hchs-card .hchs-la
 #hcNavStrip a{display:flex;align-items:center;min-height:40px;padding:8px 14px;background:#000;color:#fff;border:2px solid #2f7bff;border-radius:10px;font-weight:700;font-size:13px;line-height:1.1;letter-spacing:.04em;text-decoration:none;-webkit-tap-highlight-color:transparent;white-space:nowrap}
 #hcNavStrip a:active{background:#2f7bff;color:#fff}
 </style>
-<div id="hcNavStrip"><a id="hcBackBtn" href="https://digitaldollarstore.org/arcade/inside.html">&#8592; BACK TO ARCADE</a><a id="hcExitBtn" href="https://digitaldollarstore.org/">EXIT &#10005;</a></div>
+<div id="hcNavStrip"><a id="hcBackBtn" href="https://digitaldollarstore.org/arcade/#floor">&#8592; BACK TO ARCADE</a><a id="hcExitBtn" href="https://digitaldollarstore.org/">EXIT &#10005;</a></div>
 <script>(function(){
   /* owner family-arcade rewrite removed 2026-12-18: Back always returns inside the arcade */
   /* Some games swallow page taps/clicks for their own controls. The strip's
@@ -2439,7 +2439,7 @@ window.__HC_POKER = {
    - HC_HS.offer(gameKey, score) is called by a game at its finish line.
      If the score makes the board, the classic arcade overlay opens:
      enter your name, hit REGISTER, and the score posts to the board in
-     the arcade (https://digitaldollarstore.org/arcade/#leaderboard).
+     the arcade (https://digitaldollarstore.org/arcade/high-scores.html).
    - HC_HS.renderBoard(el) draws the board (used by the arcade page).
 
    STORAGE — THE HONEST TRUTH
@@ -2651,7 +2651,7 @@ window.__HC_POKER = {
           '<p class="hchs-done"><b>' + name + '</b> · ' + fmtScore(gameKey, score) + '<br>' +
           g.name + ' · ' + g.unit + '</p>' +
           (boardConfirmed
-            ? '<a class="hchs-link" href="' + DDS_ORIGIN + '/arcade/#leaderboard">See the leaderboard →</a>'
+            ? '<a class="hchs-link" href="' + DDS_ORIGIN + '/arcade/high-scores.html">See the leaderboard →</a>'
             : '<p class="hchs-done" style="font-size:.9rem;color:#9FB2CC">Saved on this device — the board lives in the arcade.</p>') +
           '<button class="hchs-reg" id="hchs-close" type="button">KEEP PLAYING</button>';
         card.querySelector("#hchs-close").addEventListener("click", closeOverlay);

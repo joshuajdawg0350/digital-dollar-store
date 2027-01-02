@@ -84,7 +84,7 @@ h1{font-size:13.5dvh}.eyebrow{font-size:10px}.showcase{min-height:70px}#pair{fon
 <div class="stats"><label>SPEED<span><i></i></span></label><label>CARVE<span><i></i></span></label><label>AIR<span><i></i></span></label></div>
 <button class="launch" id="start" disabled><span id="go">LOADING</span><svg viewBox="0 0 24 24"><path d="m3 4 8 8-8 8m10-16 8 8-8 8"/></svg></button>
 <div class="hint" id="hint"><b>Drag the rider</b> to carve<i></i> Tap to jump<i></i> Flick for tricks</div>
-<div style="text-align:center;margin-top:6px"><a href="https://digitaldollarstore.org/arcade/inside.html" style="color:#5bf5ff;font-size:13px;letter-spacing:.08em;text-decoration:none">&#8249; BACK TO ARCADE</a></div>
+<div style="text-align:center;margin-top:6px"><a href="https://digitaldollarstore.org/arcade/#floor" style="color:#5bf5ff;font-size:13px;letter-spacing:.08em;text-decoration:none">&#8249; BACK TO ARCADE</a></div>
 </section></div></main>
 <section id="play" hidden>
 <canvas id="view" aria-label="Ride by touching the rider"></canvas><canvas id="effects"></canvas>
@@ -160,7 +160,7 @@ function panel(back){
 function garage(){
  cancelAnimationFrame(frameId);mouse=null;tune.pause();mode='menu';panel(false);store();$('guide').hidden=true;menu.scrollTop=0;
 }
-$('back').onclick=$('garage').onclick=()=>{location.href='https://digitaldollarstore.org/arcade/inside.html'};
+$('back').onclick=$('garage').onclick=()=>{location.href='https://digitaldollarstore.org/arcade/#floor'};
 $('again').onclick=()=>beginRun();
 go.onclick=()=>beginRun();
 function beginRun(){

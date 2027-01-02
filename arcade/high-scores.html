@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>High Scores — Hustle City Arcade</title>
+<meta name="theme-color" content="#03060b">
+<link rel="icon" href="../assets/favicon.ico">
+<link rel="stylesheet" href="../assets/site.css">
+<style>
+  :root{--eb:#0096FF;--eb-bright:#6FC3FF;--chrome3:#7E8CA3}
+  body{background:#03060b;padding-bottom:3rem}
+  .top{max-width:76rem;margin:0 auto;padding:1.2rem 1.1rem 0}
+  .top a{display:inline-flex;align-items:center;min-height:44px;font-weight:700;color:var(--eb-bright);text-decoration:none}
+  .top h1{color:#fff;margin:.3rem 0}
+  .hs-note{max-width:76rem;margin:.4rem auto 0;padding:0 1.1rem;color:var(--muted);line-height:1.55}
+  .hs-note b{color:#fff}
+  .hs-grid{max-width:76rem;margin:1.1rem auto 0;padding:0 1.1rem;display:grid;gap:16px;grid-template-columns:1fr}
+  @media (min-width:640px){ .hs-grid{grid-template-columns:1fr 1fr} }
+  @media (min-width:1024px){ .hs-grid{grid-template-columns:1fr 1fr 1fr} }
+  .hs-card{background:linear-gradient(180deg,#0C1B30,var(--panel));border:1px solid var(--line-strong);border-top:3px solid var(--eb);
+    border-radius:16px;padding:1rem 1.1rem 1.1rem;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+  .hs-card h3{font-family:var(--font-display);color:#fff;font-size:1.12rem;margin:0;line-height:1.25}
+  .hs-unit{color:var(--eb-bright);font-size:.78rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;margin:.25rem 0 .6rem}
+  .hs-none{color:var(--muted);line-height:1.55;margin:.2rem 0 0}
+  .hs-list{list-style:none;margin:0;padding:0}
+  .hs-row{display:flex;align-items:baseline;gap:.55rem;padding:.34rem 0;border-top:1px solid var(--line);color:var(--body);font-size:.98rem}
+  .hs-row:first-child{border-top:none}
+  .hs-rank{flex:0 0 1.5rem;text-align:right;font-weight:900;color:var(--chrome3);font-family:var(--font-display)}
+  .hs-top1 .hs-rank,.hs-top2 .hs-rank,.hs-top3 .hs-rank{color:var(--eb-bright);text-shadow:0 0 10px rgba(0,150,255,.55)}
+  .hs-name{flex:1;font-weight:800;color:#fff;letter-spacing:.06em;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hs-score{font-weight:900;color:#fff;font-variant-numeric:tabular-nums}
+  .hs-top1 .hs-score{color:var(--eb-bright)}
+  .hs-date{color:var(--muted);font-size:.82rem;flex:0 0 auto}
+</style>
+</head>
+<body>
+<div class="top"><a href="./#floor">← Back to arcade</a><h1>High Scores</h1></div>
+<p class="hs-note">Scores are saved on this device, in this browser.</p>
+<div class="hs-grid" id="hsBoard"></div>
+<script src="hs.js"></script>
+<script>HC_HS.renderBoard(document.getElementById("hsBoard"));</script>
+</body>
+</html>
