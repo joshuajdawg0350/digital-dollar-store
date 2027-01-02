@@ -230,10 +230,10 @@ class ArenaMorph{
      const a=this.rail[lo][k],b=this.rail[lo+1][k];
      this.track[k]=this.special?curve(a,b,cameraTangents[lo][k],cameraTangents[lo+1][k],sample-lo):mix(a,b,sample-lo)
    }
-   this.mix=this.special?(view.r?smooth((this.phase-.44)/.3):smooth((t-.24)/1.99)):smooth((t-.61)/1.02);
-   this.radius=mix(-5.1,this.extent+5.1,this.special?(view.r?smooth((this.phase-.42)/.36):smooth((t-.18)/2.17)):smooth((t-.54)/1.16));
+   this.mix=this.special?(view.r?smooth((this.phase-.26)/.17):smooth((t-.24)/1.99)):smooth((t-.61)/1.02);
+   this.radius=mix(-5.1,this.extent+5.1,this.special?(view.r?smooth((this.phase-.24)/.19):smooth((t-.18)/2.17)):smooth((t-.54)/1.16));
    const a=this.start,b=this.proxy.bots[this.side],end=duel.bots[this.side];
-   const move=this.special?smooth((t-.18)/2.04):smooth((t-.56)/1.17);
+   const move=this.special?smooth((t-.18)/1.05):smooth((t-.56)/1.17);
    const heal=this.special?smooth((t-.80)/1.45):smooth((t-.65)/1.01);
    b.x=mix(a.x,end.x,move);b.z=mix(a.z,end.z,move);
    b.yaw=a.yaw+angle(end.yaw-a.yaw)*move;

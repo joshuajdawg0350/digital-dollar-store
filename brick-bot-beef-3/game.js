@@ -17,7 +17,7 @@ function save(){try{localStorage.setItem('brick-beef-3',JSON.stringify({...cfg,c
 // A fixed draw stays queued from preloading through the last frame of a KO.
 // The selected arena counts as the first draw. At a bag boundary exclude
 // the previous arena for the first draw only, then allow all the others.
-let lives=3,mercy=0,transit=null,bag=[],queued=-1,opponent=0,verdict=null;
+let lives=3,mercy=0,heat=0,transit=null,bag=[],queued=-1,opponent=0,verdict=null;
 let tourFlow=null;
 const reelHistory=[];
 function resetDeck(first){
@@ -302,8 +302,10 @@ function matchIds(n){
 function buildMatch(n,zone,enemy=n){
  round=n;opponent=enemy;const ids=matchIds(enemy);stage=zone;
  // opponent counts victories, not attempts, so a loss never bumps CPU skill.
- duel=new Duel(ids,stage,cfg.rank,cfg.mode===1,event,enemy);
- if(cfg.mode!==1)duel.soften(([.60,.70,.80,.90][enemy]??1)*.88**mercy);
+ // Heat is how hard the rival fights. It always climbs with the ladder, and climbs faster the better you play.
+ const warm=cfg.mode===1?enemy:heat+(isBossFight(enemy)?2.2:0);
+ duel=new Duel(ids,stage,cfg.rank,cfg.mode===1,event,warm);
+ if(cfg.mode!==1)duel.soften((warm<4?.58+.105*warm:min(1.22,1+.022*(warm-4)))*(isBossFight(enemy)?clamp(.46+.045*warm,0,1):1)*.84**mercy);
  if(transit)cfg.cam=CHASE;
  view.select(ids);view.arena(stage,false);camera(cfg.cam);view.steady=cfg.steady;
  for(const b of duel.bots){
@@ -312,9 +314,13 @@ function buildMatch(n,zone,enemy=n){
  }
  beginLessons();
 }
-const hearts=()=>cfg.mode===0?'  ·  '+'♥'.repeat(lives)+'♡'.repeat(Math.max(0,3-lives)):'';
+const isBossFight=n=>!!bossZone(n);
+// 0 = scraped by, 1 = walked through him: bricks kept, speed of the win, hits taken.
+function form(){const a=duel.bots[0],b=duel.bots[1],kept=a.hp/a.maxHP,u=x=>min(1,max(0,Number.isFinite(x)?x:.5));return u(.5*u(kept)+.25*u((58-duel.time)/40)+.25*u(a.hits/max(1,a.hits+b.hits)))}
+function keepUp(won){if(cfg.mode===1)return;if(won){const f=form();heat=min(19,heat+.42+1.05*f*f**.3);cfg.skill=(cfg.skill||0)*.75+.25*f}else{heat=max(0,heat-.35);cfg.skill=(cfg.skill||0)*.88}save()}
+const hearts=()=>cfg.mode===0?'  ·  '+'♥'.repeat(lives)+'♡'.repeat(Math.max(0,3-lives))+'  ·  HEAT '+(1+Math.floor(heat)):'';
 function start(n=0,tiny=false,zone=cfg.stage,enemy=n,keep=false){
- if(!keep){lives=3;mercy=0}
+ if(!keep){lives=3;mercy=0;heat=max(n,enemy)*.8+4.2*(cfg.skill||0)}
  if(cfg.mode!==1&&bossZone(enemy))zone=bossZone(enemy);else if(!arenaOrder.includes(zone))zone=6;
  show('ready');verdict=null;resetDeck(zone);buildMatch(n,zone,enemy);if(tiny)smallPair(4.25);prepareNext();fx.play('start');
  controls();hud();view.draw(duel,0,cam,false);last=performance.now();remaining=3.3;callRound();setTimeout(()=>window.warmMorph?.(view),900)
@@ -468,7 +474,7 @@ function startChange(a,b){
 window.morphBeat=(n,pan,v)=>fx.play(n,pan,v);
 function changeFrame(dt){
  const c=transit;
- const old=c.elapsed,t=c.elapsed+=dt*(c.elapsed>.18&&c.elapsed<2.6?.484:1);
+ const old=c.elapsed,t=c.elapsed+=dt*(c.elapsed>.18&&c.elapsed<2.6?.41*(window.morphPace||1):1);
  if(old<-.5&&t>=-.5)fx.play('surge',0,.8);
  if(old<0&&t>=0){
    // The last brick goes off and takes the arena with it.
@@ -484,7 +490,7 @@ function changeFrame(dt){
    if(reel===lastReel)nextPreview(c.next);
    else if(c.nextReel>=0){rememberReel();stageReel(c.nextReel,c.next)}
    else {
-     if(cfg.mode===0){if(c.winner===0){mercy=0;if((opponent+1)%5===0)lives=Math.min(3,lives+1)}else{lives--;mercy++}}
+     keepUp(c.winner===0);if(cfg.mode===0){if(c.winner===0){mercy=0;if((opponent+1)%5===0)lives=Math.min(3,lives+1)}else{lives--;mercy++}}
    buildMatch(round+(c.terminal?0:1),c.next,Math.min(LAST,opponent+(c.winner===0?1:0)));
      if(c.terminal){
        const won=duel.bots[c.winner],lost=duel.bots[1-c.winner];

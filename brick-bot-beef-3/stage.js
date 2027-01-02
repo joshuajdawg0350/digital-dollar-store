@@ -241,7 +241,7 @@ class Optics{
          actors.visible=false;
          // Each arena is photographed only while it is needed. Loose parts carry the picture after that.
          const L=flow.liquid;
-         if(L.needs(0)){r.setRenderTarget(this.outgoing);r.render(other.scene,camera);L.capture(r,other.scene,camera,0)}
+         if(L.needs(0)){const eye=L.pose?L.pose(0,camera):camera;r.setRenderTarget(this.outgoing);r.render(other.scene,eye);L.capture(r,other.scene,eye,0)}
          if(L.needs(1)){const eye=L.pose(1,camera);r.setRenderTarget(this.incoming);r.render(scene,eye);L.capture(r,scene,eye,1)}
          window.vortexFrame(pass.uniforms,flow,camera,w,h);
          draw(pass,this.source);

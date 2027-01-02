@@ -81,14 +81,14 @@ function previewArmor(id){
 // fourth and final fight reaches the old rank's full difficulty ceiling.
 function cpuProfile(rank,wins,ease=1){
  rank=clamp(rank|0,0,2);
- const progress=clamp(.2+.8*(max(0,wins)/LAST)**1.3);
+ const progress=min(1.18,.2+.8*(max(0,wins)/LAST)**1.3);
  const skill=lerp([.01,.16,.32][rank],[.4,.61,.95][rank],progress*(1.28-.28*progress));
  return {
    open:lerp(1.8,[.74,.45,.3][rank],progress),
-   approach:lerp([.81,.68,.55][rank],[.41,.27,.2][rank],progress),
-   speed:.58+.42*skill,delay:.52-.37*skill+.5*(1-ease),spread:.22-.1*skill+.3*(1-ease),
+   approach:max(.12,lerp([.81,.68,.55][rank],[.41,.27,.2][rank],progress)),
+   speed:.58+.42*skill,delay:max(.05,.52-.37*skill+.5*(1-ease)),spread:max(.05,.22-.1*skill+.3*(1-ease)),
    recover:.32-.26*skill,react:.135-.076*skill,
-   attack:(.43+.42*skill)*ease,defend:(.04+.43*skill)*ease,skill
+   attack:min(.95,(.43+.42*skill)*ease),defend:min(.72,(.04+.43*skill)*ease),skill
  }
 }
 class Duel{
@@ -96,7 +96,7 @@ class Duel{
    this.bots=ids.map(fighter);this.stage=stage;this.rank=rank;this.local=local;this.emit=emit;
    this.wins0=cpuWins;this.cpu=cpuProfile(rank,cpuWins);this.slow=0;
    // Later rivals also hit harder and are built tougher.
-   this.grade=local?0:clamp(cpuWins/LAST)**1.3;
+   this.grade=local?0:min(1.35,(max(0,cpuWins)/LAST)**1.3);
    this.time=0;this.aiDelay=this.cpu.approach;this.brain={};this.sidestep=1;this.turn=random()<.5?0:1;
    this.hazards=[];this.freeze=0;this.combo=null;this.winner=null;
    this.showdown=null;this.initiative=null;
