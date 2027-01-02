@@ -423,7 +423,7 @@
   const direct=name=>name==='jab'||name==='smash'||name==='burst'||throws.has(name);
   function voice(name,pan,vol,rate,delay=0,take=0) {
     // Reserve the last slots for direct contact and knockout sounds.
-    if(voices.size>=(direct(name)||name==='ko'||families.includes(name)||name==='rupture'?28:24))return;
+    if(voices.size>=(direct(name)||name==='ko'||families.includes(name)||name==='rupture'?44:30))return;
     const source=ctx.createBufferSource(), gain=ctx.createGain();
     source.buffer=sample(name,take);
     source.playbackRate.value=rate;
@@ -447,12 +447,18 @@
   // One dispatch per actual collision, never on wind-up. A sweep and its landing
   // can be a second apart. Take their timing from the two physics contacts.
   // A falling sine under each blow. You feel it more than you hear it.
+  // Real bricks landing on bricks, one small recorded clink per landing.
+  let lastTick=0;
+  window.brickTick=(pan,level)=>{
+    if(!liveTakes||!ctx||ctx.state!=='running'||muted||ctx.currentTime-lastTick<.055||voices.size>22)return;
+    lastTick=ctx.currentTime;try{take(rnd()<.65?'clank':'brick',clamp(pan,-1,1),.1+.26*level,1.15+.5*rnd())}catch{}
+  };
   window.brickBoom=w=>{
     if(!ctx||ctx.state!=='running'||muted||!bus)return;
     try{
       const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain(),d=.16+.24*Math.min(2,w);
       o.type='sine';o.frequency.setValueAtTime(132+30*w,t);o.frequency.exponentialRampToValueAtTime(31,t+d*.8);
-      g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(Math.min(.85,.3*w),t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+      g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(Math.min(.6,.2*w),t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+d);
       o.connect(g);g.connect(bus);o.onended=()=>{o.disconnect();g.disconnect()};o.start(t);o.stop(t+d+.02)
     }catch{}
   };
@@ -484,17 +490,19 @@
       const weight=clamp(loss/18,0,1);
       if(jab||low&&!landing){
         const accent=!jab||combo%3===2;
-        take('brick',p,accent?1.05:.92,variation*(accent?.89:1.06));
+        take('ball',p*.3,accent?.8:.55,variation*(accent?1.05:1.24));
+        take('brick',p,accent?1.15:1.02,variation*(accent?.89:1.04),.002);
         if(accent)take('masonry',p*.67,.56,variation*.98,.005);
         if(loss>0)take('crush',p*.8,.29+.25*weight,variation*1.09,.025);
         return
       }
       // Body of the blow stays near center. The fracture follows the opponent.
       const big=floor||power,rate=variation*(big?slow:move==='round'?.94:1.02);
-      take('ball',p*.34,power?1.12:big?1:.83,rate);
+      take('ball',p*.34,power?1.25:big?1.12:.95,rate*.96);
+      if(big||weight>.6)take('wreck',p*.2,.5+.35*weight,variation*(power?1:1.12),.01);
       take('masonry',p*.87,big?.78:.93,variation*(floor?.86:1.02),.004);
       if(loss>0){
-        take('crush',p,.51+.3*weight,variation*(big?.89:1),.016);
+        take('crush',p,.62+.35*weight,variation*(big?.86:.97),.016);take('clank',-p*.5,.2+.25*weight,variation*1.18,.11);
         if(big||move==='round'){
           const dir=p>=0?-1:1;
           take(big?'rubble':'clank',dir*(.26+.32*Math.abs(p)),power?.56:big?.44:.28,
@@ -525,7 +533,7 @@
         if(liveTakes){
           const power=clamp(force,.68,1.75);
           const rate=clamp(1.05-.16*(power-.62)+.14*(pitch-1),.78,1.11);
-          take(bounce?'ball':'masonry',p*(bounce?.36:.75),.93+.12*power,rate);
+          take('ball',p*.3,1+.14*power,rate*.95);take('masonry',p*.75,.9,rate,.003);if(power>1.3)take('wreck',-p*.2,.72,rate*1.04,.012);
           take(bounce?'masonry':'brick',p,.65,rate*1.02,.004);
           take('crush',p*.75,bounce?.76:.57,rate,.021);
           if(bounce)take('rubble',-p*.63,last?.53:.39,rate*1.14,.079);

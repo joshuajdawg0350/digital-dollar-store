@@ -192,6 +192,13 @@ function point(e){
  const r=game.getBoundingClientRect();
  return shell.classList.contains('sideways')?{x:e.clientY-r.top,y:r.right-e.clientX}:{x:e.clientX-r.left,y:e.clientY-r.top}
 }
+let upright=false;try{upright=localStorage.getItem('brick-beef-3-upright')==='1'}catch{}
+// On a phone held upright, FIGHT flips the game sideways unless turned off.
+document.addEventListener('click',e=>{
+ const tap=e.target.closest?.('#start,#tourStart,[data-action=fullscreen],#fullscreen');if(!tap)return;
+ if(tap.id==='start'||tap.id==='tourStart'){if(hasTouch()&&!upright&&!wideRequested&&innerHeight>innerWidth)toggleWide()}
+ else{upright=wideRequested;try{localStorage.setItem('brick-beef-3-upright',upright?'1':'0')}catch{}}
+},true);
 function toggleWide(){
  if(wideRequested||document.fullscreenElement){
    wideRequested=false;
@@ -425,12 +432,12 @@ function event(name,data){
  if(name==='finishready'&&reel<0){fx.play('ready',pan(b));if(a.side===0||cfg.mode===1)announce('FINISH IT!',.95,true)}
  if(name==='capture'){
    if(data.finish){
-     game.classList.add('cinematic');
+     game.classList.add('cinematic');view.grabCall('');
      $('sudden').hidden=true;game.classList.remove('showdown');
      announce(kind[1],1.03,true);
      const title=document.createElement('small');title.textContent=(data.timeout?'Time up':'Hyper Finish')+'  ·  '+roster[a.id][0]+'  ·  '+a.hp+' brick'+(a.hp===1?'':'s');
      $('banner').prepend(title);resetInputs()
-   }else announce(kind[1],data.duration*.85,true);
+   }else view.grabCall(kind[1]);
    fx.finale(kind[0],'start',pan(a))
  }
  if(name==='lift'||name==='fall')fx.finale(kind[0],name,pan(b));
@@ -938,7 +945,7 @@ function frame(now){
    state='fight';announce('Fight!',.35,true);$('banner').className='goWord';fx.play('fight');
  }
  if(state==='fight'&&!dialog){
-   acc+=dt;
+   acc+=dt*(duel.combo?1:1.13);
    if(kicksReel()&&clock>=resultAt){changeScene(1);return}
    let controls=[{},{}],consumed=false;
    if(reel<0&&acc+1e-10>=1/120){

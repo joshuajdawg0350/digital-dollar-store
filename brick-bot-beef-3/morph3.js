@@ -2,6 +2,7 @@
    drags every piece into one point and builds the next world from the blast. */
 (function(T){
 'use strict';
+const host3=window;
 const {sin,cos,min,max,PI,exp,hypot,random,sqrt}=Math,clamp=(v,a=0,b=1)=>max(a,min(b,v)),smooth=x=>{x=clamp(x);return x*x*(3-2*x)},mix=(a,b,t)=>a+(b-a)*t;
 const SPLIT=.47;
 window.vortexPass=`
@@ -18,9 +19,9 @@ window.vortexPass=`
   float len=14.+18.*m,sp=7.+12.*n;
   float y=floor(p.y),v=fract((y+run*sp)/len+n*7.);
   float flick=floor(clock*(1.5+5.*m)+h21(vec2(c,y))*9.);
-  float id=floor(h21(vec2(c*3.+seed,y+flick*17.))*31.99);
+  float id=floor(h21(vec2(c*3.+seed,y+flick*17.))*41.99);
   vec2 f=clamp(fract(p),.03,.97);
-  float ink=texture2D(glyphs,vec2(mod(id,8.)+f.x,floor(id/8.)+f.y)/vec2(8.,4.)).r;
+  float ink=texture2D(glyphs,vec2(mod(id,8.)+f.x,floor(id/8.)+f.y)/vec2(8.,6.)).r;
   return vec3(ink,exp(-v*3.6)*smoothstep(1.,.86,v),smoothstep(2.2/len,.0,v));
  }
  vec3 blue(vec3 k,float lum){
@@ -37,12 +38,12 @@ window.vortexPass=`
   float tw=pull*(1.1+1.4/(r+.22));
   vec2 w=rot(tw)*d*(1.+pull*(1.1+1.2/(r+.16)));
   vec3 near=code(w*17.,1.,clock),mid=code(w*29.+4.,2.,clock*1.1),far=code(w*46.+9.,3.,clock*.9);
-  vec3 rain=blue(near,1.15)+blue(mid,.62)+blue(far,.3);
+  vec3 rain=blue(near,.42)+blue(mid,.44)+blue(far,.3);
   // Letters stay square in the tunnel: same step around as inward.
   float lr=log(r+.012),run=first?clock*1.5+fall*fall*5.:-clock*1.6+born*4.;
   vec2 tun=vec2(ang+.75*lr+(first?1.:-1.)*clock*.35,lr)/6.28318;
   vec3 tA=code(vec2(tun.x*40.,tun.y*40.),4.,run),tB=code(vec2(tun.x*72.,tun.y*72.),6.,run*1.3);
-  vec3 tunnel=(blue(tA,1.5)+blue(tB,.7))*smoothstep(.02,.16,r);
+  vec3 tunnel=(blue(tA,.5)+blue(tB,.5))*smoothstep(.02,.16,r);
   float inTun=first?smoothstep(.42,.86,fall):1.-smoothstep(.04,.42,born);
   vec3 stream=mix(rain,tunnel,inTun)+vec3(.002,.006,.022);
   vec3 col;
@@ -86,16 +87,28 @@ window.vortexPass=`
   gl_FragColor=vec4(col,1.);
  }`;
 // Letters are drawn here stroke by stroke, so every phone shows the same code.
-const strokes=['1138 1864 6443','1888 8843 4311','5831 2777 5451','1777 7712 4941','2878 4821 1555 8552','2788 8831 3925','1676 3941 6711','4923 1747 8712','2878 7821 2585','3825 7872 1656',
+const strokes=['2878 7872 7222 2228 3367','3658 5852 3272','2878 7875 7525 2522 2272','2878 7872 7222 3575','2825 2575 7872','7828 2825 2575 7572 7222','7828 2822 2272 7275 7525','2878 7842','2878 7872 7222 2228 2575','7528 2878 7872 7222 2575'.replace('7528','2528'),
+ '1138 1864 6443','1888 8843 4311','5831 2777 5451','1777 7712 4941','2878 4821 1555 8552','2788 8831 3925','1676 3941 6711','4923 1747 8712','2878 7821 2585','3825 7872 1656',
  '1888 5921 5588','2676 7662 6222 2226','2838 1738 7862 6211','4942 1656 4522','2878 5842 1555','1949 3221 6978 8821','1888 1456 8841 4111','2729 2877 7731','1278 1858 5843 3281','2888 5815 1555 5511',
  '2322 2878 7873 7332','5941 1888 4522 4588','3929 2923 2331 3171 7183','1777 1222 7282 2717','4931 2877 1484','2877 7722 2282','1849 4941 4171','2888 8852 2455','3871 7131 3138','2878 7871 2574','2878 2822 2575 2171 7178','4949 2878 5851 2555'];
 let sheet;
 function letters(){
  if(sheet)return sheet;
- const S=64,c=document.createElement('canvas');c.width=S*8;c.height=S*4;const x=c.getContext('2d');
+ const S=64,c=document.createElement('canvas');c.width=S*8;c.height=S*6;const x=c.getContext('2d');
  x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);x.strokeStyle='#fff';x.lineWidth=7;x.lineCap='square';
- strokes.forEach((g,i)=>{const ox=i%8*S,oy=(3-(i>>3))*S;for(const q of g.split(' ')){const[a,b,e,f]=[...q].map(Number);x.beginPath();x.moveTo(ox+a*S/10+3,oy+S-b*S/10);x.lineTo(ox+e*S/10+3,oy+S-f*S/10);x.stroke()}});
+ strokes.forEach((g,i)=>{const ox=i%8*S,oy=(5-(i>>3))*S;for(const q of g.split(' ')){const[a,b,e,f]=[...q].map(Number);x.beginPath();x.moveTo(ox+a*S/10+3,oy+S-b*S/10);x.lineTo(ox+e*S/10+3,oy+S-f*S/10);x.stroke()}});
  sheet=new T.CanvasTexture(c);sheet.generateMipmaps=false;sheet.minFilter=sheet.magFilter=T.LinearFilter;return sheet
+}
+// Loose letters and digits that ride the same current as the bricks.
+function codeCloud(N){
+ const g=new T.PlaneGeometry(1,1),id=new Float32Array(N);for(let i=0;i<N;i++)id[i]=random()<.55?random()*10|0:random()*42|0;
+ g.setAttribute('glyph',new T.InstancedBufferAttribute(id,1));
+ const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,uniforms:{glyphs:{value:letters()},time:{value:0}},
+  vertexShader:`attribute float glyph;uniform float time;varying vec2 q;varying float hot;
+   void main(){float g=mod(glyph+floor(time*(2.+mod(glyph,3.))),42.);if(glyph<10.)g=mod(g,10.);q=(vec2(mod(g,8.),floor(g/8.+.001))+mix(vec2(.03),vec2(.97),uv))/vec2(8.,6.);hot=fract(glyph*.37+.2);gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
+  fragmentShader:`uniform sampler2D glyphs;varying vec2 q;varying float hot;
+   void main(){float k=texture2D(glyphs,q).r;if(k<.04)discard;gl_FragColor=vec4(mix(vec3(.03,.42,1.9),vec3(.9,1.5,2.1),step(.72,hot))*k*1.25,k);}`});
+ const o=new T.InstancedMesh(g,mat,N);o.frustumCulled=false;o.renderOrder=5;o.instanceMatrix.setUsage(T.DynamicDrawUsage);return o
 }
 window.vortexUniforms=()=>({glyphs:{value:letters()},hub:{value:new T.Vector2(.5,.5)},phase:{value:0},aspect:{value:1},clock:{value:0},tintA:{value:new T.Color()},tintB:{value:new T.Color()}});
 const at=new T.Vector3(),dummy=new T.Object3D(),col=new T.Color();
@@ -112,24 +125,36 @@ class Vortex{
   this.view=view;this.flow=flow;this.u=0;this.done=false;this.w=this.h=1;this.texels=new Uint8Array(8);
   if(!view.r)return;
   const N=this.N=view.quality<.9?420:760,P=window.venuePalettes,a=P[flow.from],b=P[flow.to];
-  const g=new T.BoxGeometry(.62,.4,.62),s=new T.CylinderGeometry(.17,.17,.12,8);s.translate(0,.25,0);
-  const merge=(x,y)=>{const o=new T.BufferGeometry(),X=x.toNonIndexed(),Y=y.toNonIndexed();for(const k of['position','normal']){const p=X.getAttribute(k).array,q=Y.getAttribute(k).array,z=new Float32Array(p.length+q.length);z.set(p);z.set(q,p.length);o.setAttribute(k,new T.BufferAttribute(z,3))}return o};
-  this.geo=merge(g,s);g.dispose();s.dispose();
-  this.mat=new T.MeshStandardMaterial({roughness:.3,metalness:.04});
+  this.geo=host3.realBrick(2,4,1.2,.2);
+  this.mat=new T.MeshStandardMaterial({roughness:.26,metalness:.04});
+  // The bricks themselves turn into code at the heart of the storm.
+  const U=this.melt={glyphs:{value:letters()},turn:{value:0},time:{value:0}};
+  this.mat.onBeforeCompile=s=>{Object.assign(s.uniforms,U);
+   s.vertexShader='attribute float shade;varying float vS;varying vec3 vP,vN;varying float vI;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvS=shade;vP=position;vN=normal;vI=float(gl_InstanceID);');
+   s.fragmentShader='varying float vS;varying vec3 vP,vN;varying float vI;uniform sampler2D glyphs;uniform float turn,time;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`outgoingLight*=.35+.65*vS;
+    {vec3 a=abs(vN);vec2 p=(a.y>a.x&&a.y>a.z?vP.xz:a.x>a.z?vP.zy:vP.xy)*4.6;vec2 c=floor(p);float h=fract(sin(dot(c,vec2(12.98,78.23))+vI*3.17)*437.58);
+     float id=floor(fract(h+floor(time*(2.+4.*h))*.317)*41.99);vec2 f=clamp(fract(p),.04,.96);
+     float ink=texture2D(glyphs,(vec2(mod(id,8.),floor(id/8.+.001))+f)/vec2(8.,6.)).r;
+     float mine=smoothstep(0.,.35,turn*1.5-fract(vI*.6180)*.5),beat=.55+.45*sin(time*6.+vI+c.y);
+     outgoingLight=mix(outgoingLight,outgoingLight*.10+vec3(.003,.02,.10),mine)+ink*mine*mix(vec3(.05,.5,2.1),vec3(.8,1.5,2.3),step(.82,h))*beat*1.3;}
+    #include <opaque_fragment>`)};
   const m=this.mesh=new T.InstancedMesh(this.geo,this.mat,N);m.frustumCulled=false;m.instanceMatrix.setUsage(T.DynamicDrawUsage);
   this.old=[a[2],a[5],a[0],a[1],'#dfe6f2'];this.fresh=[b[2],b[5],b[0],b[1],'#f4f6ff'];
   this.seed=Array.from({length:N},()=>{const r=sqrt(random())*13,t=random()*2*PI;return{r,t,y:random()*.8,d:random(),s:.5+random()*random()*1.5,w:random()*6-3,l:3+random()*6,c:random()*5|0,r2:3+sqrt(random())*10.5,t2:random()*2*PI,h:4+random()*9}});
-  this.half=-1;view.actors.add(m)
+  const G=this.G=view.quality<.9?260:560;this.code=codeCloud(G);
+  this.runes=Array.from({length:G},()=>{const r=1.5+sqrt(random())*13,t=random()*2*PI;return{r,t,y:random()*7,d:random(),s:.55+random()*random()*1.5,w:random()*2-1,l:3+random()*6,r2:3+sqrt(random())*11,t2:random()*2*PI,h:3+random()*9}});
+  this.half=-1;view.actors.add(m,this.code)
  }
  paint(list){for(let i=0;i<this.N;i++){col.set(list[this.seed[i].c]);this.mesh.setColorAt(i,col)}this.mesh.instanceColor.needsUpdate=true}
  step(){
   const f=this.flow,p=this.u=f.phase;this.done=p>=1;
   if(!this.mesh)return;
   if(p>=.995){this.dispose();return}
+  this.melt.time.value=f.lastTime||0;this.melt.turn.value=p<SPLIT?smooth((p/SPLIT-.18)/.5):1-smooth((p-SPLIT)/(1-SPLIT)/.62);
   const second=p>=SPLIT?1:0;if(this.half!==second){this.half=second;this.paint(second?this.fresh:this.old);if(second){this.view.strike(1.1,1,0,true);window.feel?.boom?.(1.5)}}
   const cx=f.hitX,cz=f.hitZ,eye=this.view.camera.position;
-  for(let i=0;i<this.N;i++){
-   const q=this.seed[i];let x,y,z,s=q.s,k;
+  const fly=(mesh,list,rune)=>{for(let i=0;i<list.length;i++){
+   const q=list[i];let x,y,z,s=q.s,k;
    if(!second){
     const u=clamp(p/SPLIT*1.35-q.d*.3-q.r*.006),v=u*u*u;
     const r=q.r*(1-v),a=q.t+v*9+u*1.2,mx=mix(cx,0,smooth(p/SPLIT))*v;
@@ -143,11 +168,11 @@ class Vortex{
    }
    // Nothing large may cross the lens.
    s*=smooth((hypot(x-eye.x,y-eye.y,z-eye.z)-5.5)/8);
-   dummy.position.set(x,y,z);dummy.rotation.set(k*q.w,k*1.7+q.t,k);dummy.scale.setScalar(max(.0001,s));dummy.updateMatrix();this.mesh.setMatrixAt(i,dummy.matrix)
-  }
-  this.mesh.instanceMatrix.needsUpdate=true
+   dummy.position.set(x,y,z);if(rune){dummy.quaternion.copy(this.view.camera.quaternion);dummy.rotateZ(.5*sin(q.t+k*.4)*q.w);dummy.rotateY(.9*sin(k*.5+q.t))}else dummy.rotation.set(k*q.w,k*1.7+q.t,k);dummy.scale.setScalar(max(.0001,s));dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix)
+  }mesh.instanceMatrix.needsUpdate=true};
+  fly(this.mesh,this.seed);fly(this.code,this.runes,true);this.code.material.uniforms.time.value=f.lastTime||0;
  }
- dispose(){if(this.mesh){this.mesh.parent?.remove(this.mesh);this.mesh.dispose();this.geo.dispose();this.mat.dispose();this.mesh=null}}
+ dispose(){if(this.mesh){this.mesh.parent?.remove(this.mesh);this.code.removeFromParent();this.code.geometry.dispose();this.code.material.dispose();this.code.dispose();this.mesh.dispose();this.geo.dispose();this.mat.dispose();this.mesh=null}}
 }
 window.Vortex=Vortex;
 })(THREE);

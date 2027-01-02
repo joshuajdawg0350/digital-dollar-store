@@ -15,7 +15,7 @@ const roster=[
 const arenas=['Skybreak','Magma Jacks','Gravity Wheel','Floodgates','Avalanche Express','Iron Citadel','Tilt City','Thunder Vault','Kraken Dock','Scrapyard Crusher','Temple of Gold','Crystal Cavern','Carnival Chaos','Moonbreaker','Black Sun Throne'];
 const hazards=['Launch vent','Magma piston','Gravity well','Pressure jet','Ice drift','Citadel arc','Tilt shock','Lightning','Tentacle slap','Scrap blast','Dart trap','Crystal burst','Firework','Meteor','Solar arc'];
 const finishers=Finals.list;
-const grabs=[['bomb','Hyper Powerbomb',0,.87,.53],['spin','Cyclone Slam',1.01,.49,.62],['pile','Ultra Piledriver',-.45,1,.58]];
+const grabs=[['bomb','Power Bomb',1.3],['spin','Giant Swing',1.45],['pile','Piledriver',1.35],['bomb','Chokeslam',1.25]];
 const legMoves={
  kick:{name:'Front kick',wind:.112,total:.345,reach:2.54,lunge:1.04,damage:12,push:13,split:.67,length:.94,lift:1.48,bounce:.34,carry:3.39,side:.06,force:1.04},
  round:{name:'Roundhouse',wind:.198,total:.49,reach:2.66,lunge:1.13,damage:18,push:17,split:.61,length:1.28,lift:2.13,bounce:.58,carry:2.19,side:2.6,force:1.46},
@@ -528,13 +528,14 @@ class Duel{
  startThrow(a,b,finish,manual=false,previewId=-1,timeout=false){
    if(finish&&previewId<0&&!isTiny(b))return;
    const id=previewId<0&&finish?endingFor(a):previewId;
-   const kind=finish?finishers[id]:grabs[a.grabCount++%3];
+   const pick=(a.grabCount++ +a.id)%4,kind=finish?finishers[id]:grabs[pick];
    if(finish)this.showdown=null;
    const theta=atan2(b.x-a.x,b.z-a.z);
-   this.combo={a,b,kind,finish,t:0,duration:finish?kind[2]:.61,theta,ax:a.x,az:a.z,ay:a.y,bx:b.x,bz:b.z,by:b.y,manual,
+   this.combo={a,b,kind,finish,t:0,duration:kind[2],track:finish?undefined:Finals.grabTrack+pick,theta,ax:a.x,az:a.z,ay:a.y,bx:b.x,bz:b.z,by:b.y,manual,
      terrain:this.terrain,id:finish?finishers.indexOf(kind):-1,timeout};
    a.airSmash=b.airSmash=false;
    for(const p of [a,b]){p.stun=p.kx=p.kz=p.vy=p.vx=p.vz=p.pace=p.dash=p.queued=0;p.move=null;p.blocking=false}
+   b.settle=a.settle=b.sink=0;
    b.held=true;a.move={type:finish?'finish':'grab',t:0,wind:this.combo.duration*.31,total:this.combo.duration};
    this.emit('capture',this.combo);
  }
@@ -560,27 +561,13 @@ class Duel{
      }
      return;
    }
-   const k=kind[0],rise=clamp(u/.54),fall=clamp((u-.56)/.44);
-   const spin=sin(min(1,u/.9)*PI*.5)**2;
-   const theta=q.theta+TAU*kind[2]*spin;
-   const reach=(2.26*a.size+1.18*b.size)*(.97+.37*fall);
-   const capture=clamp(u*6),ease=capture*capture*(3-2*capture);
-   a.move.t=q.t;a.yaw=theta;b.yaw=theta+PI;
-   let lift=(finish?6.45:4.23)*kind[3]*s*(sin(rise*PI/2)*(1-fall**2.6));
-   if(k==='rebound'||k==='rail')lift*=.27+.88*abs(sin(u*PI*2.1));
-   a.y=lerp(a.y,a.ground,.14)+(k==='pile'||k==='hammer'?sin(PI*u)*.12:0);
-   a.x=q.ax*(1-ease*.19);a.z=q.az*(1-ease*.19);
-   b.x=lerp(q.bx,a.x+sin(theta)*reach,ease);
-   b.z=lerp(q.bz,a.z+cos(theta)*reach,ease);
-   this.clampEdge(b);
-   a.ground=this.terrain.height(a.x,a.z);a.y=max(a.ground,a.y);b.ground=this.terrain.height(b.x,b.z);
-   b.y=max(b.ground,lerp(q.by,b.ground,ease)+lift);b.roll=(k==='pile'||k==='hammer'?3:2)*PI*spin;
-   b.flash=max(0,b.flash-dt*4);a.shimmer=.14*sin(PI*u);
-   if(!q.lifted&&u>=.18){q.lifted=true;this.emit('lift',q)}
-   if(!q.falling&&u>=.71){q.falling=true;this.emit('fall',q)}
+   // Hands on, lift, hold, slam. The same rig as the supers, with armor to spare.
+   Finals.pose(q,dt,label=>{if(label==='lift')this.emit('lift',q)});
+   for(const p of [a,b]){this.clampEdge(p);p.ground=this.terrain.height(p.x,p.z);p.y=max(p.ground,p.y)}
+   if(!q.falling&&u>=.72){q.falling=true;this.emit('fall',q)}
    if(u>=1){
-     this.combo=null;b.roll=0;b.held=false;a.move=null;a.y=a.ground;b.y=b.ground;a.grounded=b.grounded=true;this.clampEdge(b);
-     this.damage(a,b,'grab',false,kind);
+     b.settle=b.roll;b.lie=.2;this.combo=null;b.roll=0;b.held=false;a.move=null;a.y=a.ground;b.y=b.ground;a.grounded=b.grounded=true;this.clampEdge(b);
+     this.damage(a,b,'grab',false,kind);this.shock(b.x,b.z,1.1,a.yaw,true);
    }
  }
  damage(a,b,type,blocked,kind){
@@ -610,7 +597,7 @@ class Duel{
    if(type!=='burst')a.energy=min(100,a.energy+1.62*loss);
    b.energy=min(100,b.energy+1.83*loss);
    this.freeze=parry?.061:blocked?.012:heavy?.088:.03;
-   this.emit('hit',{a,b,loss,move:type,heavy,blocked,parry,kind,label:parry?'Parry':blocked?'Guard':m.hyper?(type==='jab'?'Hyper punch':'Hyper slam'):a.move?.bossMove==='quake'?'World Breaker':a.move?.bossMove==='ram'?'Iron Ram':type==='burst'?roster[a.id][3]:''});
+   this.emit('hit',{a,b,loss,move:type,heavy,blocked,parry,kind,label:parry?'Parry':blocked?'Guard':m.hyper?(type==='jab'?'Hyper punch':'Hyper slam'):a.move?.bossMove==='quake'?'World Breaker':a.move?.bossMove==='ram'?'Iron Ram':type==='burst'?roster[a.id][3]:type==='grab'?kind?.[1]||'':type==='smash'?'Hammer fists':''});
    if(!blocked)this.shock(b.x,b.z,m.hyper?2.02:type==='grab'?1.61:type==='burst'?1.47:type==='smash'?1.03:.23,a.yaw);
  }
  strike(a,b){
@@ -701,6 +688,8 @@ class Duel{
    if(this.showdown?.left===0)this.settleShowdown();
  }
 }
+// A slammed bot rolls back to its feet on the bounce.
+{const step=Duel.prototype.step;Duel.prototype.step=function(dt,c){for(const b of this.bots)if(b.settle){if((b.lie=(b.lie??.2)-dt)>0)continue;const v=Math.sign(b.settle)*Math.min(Math.abs(b.settle),dt*(4.2+Math.abs(b.settle)*2));b.settle-=v;b.sink=(b.sink||0)*Math.exp(-dt*9);if(!b.settle){b.sink=0;b.lie=undefined}}return step.call(this,dt,c)}}
 Object.assign(Duel,{isBoss,playable,climb,LAST,TINY,isTiny,endingFor,previewArmor,sizeOf,BOSS_ID,BOSS_ZONE,REGULAR});
 Object.assign(host,{Duel,roster,arenas,legMoves,hazardNames:hazards});
 })(globalThis);

@@ -31,7 +31,7 @@
   }
 
   // Keep impacts, lens targets and the rotating chassis on the same pivot.
-  window.botPivotY=b=>b.y+b.size*(2.46-1.36*(b.fall?.prone||0))+(b.fall?.correction||0);
+  window.botPivotY=b=>b.y+b.size*(2.46-1.36*(b.fall?.prone||0)-1.3*(b.sink||0))+(b.fall?.correction||0);
   function seatFall(m,b,u,gx,gz){
     // At impact find the bottom of the remaining shell in the direction
     // of gravity. A stripped bot has a different depth from an intact one.
@@ -89,7 +89,7 @@
     const drive=kicking?0:cine?cine.strike:ease((w-(jab?.09:.34))/(jab?.91:.66))*(1-ease((r-.10)/.81));
     const strike=kicking?0:cine?cine.strike:ease((w-(jab?.18:.51))/(jab?.82:.49))*(1-ease((r-.08)/.72));
     const chase=kicking?0:cine?cine.follow:sin(PI*clamp(r/.51)),settle=cine||kicking?0:sin(PI*clamp((r-.42)/.58));
-    const roll=b.roll||0,loose=!!(b.held||abs(roll)>.015);
+    const roll=(b.roll||0)+(b.settle||0),loose=!!(b.held||abs(roll)>.015);
     const flash=clamp(b.flash||0), shimmer=clamp(b.shimmer||0);
     const hurt=menu||loose?0:clamp((b.stun||0)*5.2+flash*.41);
     const guard=b.blocking&&!move&&!menu?1:0, dash=menu?0:clamp((b.dash||0)*1.55);
@@ -309,7 +309,7 @@
           const center=(rival.y-b.y)/s+(2.46+.29*cos(turnBack))*ledge;
           const radius=clamp((gap-.90*rival.size)/s,.62,3.07);
           const vUp=cine.lift??(cine.kind==='hoist'?.38:upper?.15:cine.kind==='press'?-.15:0);
-          aim.set(sign*(both?clamp(ledge*.76,.51,.95):.11),
+          aim.set(sign*(both?clamp(ledge*.76,.94,1.2):.11),
              clamp(center+vUp+chase*(upper?.81:-.34),1.03,5.23),radius);
         }
         aim.sub(body.position).applyQuaternion(bodyInv).sub(arm.upper.position);
@@ -342,7 +342,7 @@
       }
       joint(arm,target,sign,true,.36+.12*guard+.13*load+.25*hurt);
       arm.fist.rotation.set(.025,-sign*.116,sign*(.14+.64*extension));
-      arm.fist.scale.setScalar(1-.045*tuck+extension*(jab?.066:grab?.04:.158)+.05*(cine?.force||0));
+      arm.fist.scale.setScalar((menu?1:1.1)-.045*tuck+extension*(cine?.06:jab?.24:grab?.1:.34)+.05*(cine?.force||0));
     }
     material.userData.time=t;
     material.emissive.setRGB(.036*flash,.009*flash+.014*shimmer,.001*flash+.043*shimmer);

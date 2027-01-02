@@ -19,8 +19,20 @@ P.hit=function(e,ko){
  const b=e.b;slam(this,new V(b.x,b.y+2.3*b.size,b.z),power,roster[e.a?.id??0][1]);
  F.boom(.35+power);buzz(this,ko?[90,40,160]:Math.round(14+power*58))
 };
+// A caption for every beat of a super, so you always know what just happened.
+let card,big,small,cardT=9;
+function call(title,text,hot){
+ if(!card){card=document.createElement('div');card.id='moveCall';small=document.createElement('small');big=document.createElement('b');card.append(small,big);document.getElementById('game').append(card)}
+ small.textContent=title;big.textContent=text;cardT=0;card.className=hot?'hot':'';card.style.opacity=1;
+ card.style.animation='none';void card.offsetWidth;card.style.animation=''
+}
+P.grabCall=name=>{if(name)call('Grab',name,true);else if(card){card.style.opacity=0;cardT=9}};
+host.feelCaption=dt=>{if(card&&cardT<9){cardT+=dt;if(cardT>1.15){card.style.opacity=0;cardT=9}}};
 P.finalBeat=function(e){
  beat.call(this,e);
+ const q=e.q,fin=host.Finals,kind=q.a.move?.cine?.kind,own=fin.calls[q.id];q.beats=(q.beats||0)+1;
+ const fall=e.label==='fall',text=own?own[q.beats-1]:fall?'Driving him down':e.label==='bounce'?'Slam into the floor':e.label==='lift'?(kind==='rise'?'Uppercut launch':'Lifts him up'):fin.words[kind]||'Smash';
+ if(text)call(q.kind[1],text,fall||e.weight>1.45);
  if(e.label==='hit'||e.label==='bounce'){
   const b=e.q.b,w=e.weight;slam(this,new V(b.x,b.y+(e.label==='bounce'?.4:2.3)*b.size,b.z),min(1.25,w*.66),roster[e.q.a.id][1]);
   F.boom(.5+w*.6);buzz(this,w>1.6?[40,30,140]:Math.round(36*w));
@@ -41,6 +53,7 @@ host.feelCamera=function(view,c,dt){
  c.translateX(.16*k*sin(t));c.translateY(.13*k*sin(t*1.27+1))
 };
 host.feelDraw=function(view,dt){
+ host.feelCaption(dt);
  const c=view.ctx,w=view.width,h=view.height,u=min(w,h),eye=new V();
  c.save();c.globalCompositeOperation='lighter';
  for(const s of F.stars){

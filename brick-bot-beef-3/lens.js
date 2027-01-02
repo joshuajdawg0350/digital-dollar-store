@@ -52,7 +52,7 @@ function frameFight(view,duel,mode,dt){
    const worldLock=tilt>52||q.id===4&&index===1;
    const track=worldLock?view.enterYaw:base;
    desiredYaw=track+rad*(azimuth+((q.id+index)%2?1:-1)*(v-.5)*21);
-   pitch=(tilt+v*(index%2?6:-4))*rad;fov=lens;fill=amount+.025*v;detail=mode===0?0:close||0;
+   pitch=(tilt+v*(index%2?6:-4))*rad;fov=lens;fill=amount+.025*v;detail=ultimate&&mode!==0?close||0:0;
    if(q.id===2){
      // Follow the inverted captive from the open side of the gauntlets.
      desiredYaw=base+Math.sign(sin(axis-base))*rad*(azimuth+6*(v-.5));
@@ -82,11 +82,13 @@ function frameFight(view,duel,mode,dt){
      if(move.p!==undefined)pitch=rad*mix(tilt,move.p,e);
      view.roll=rad*(move.r||0)*(1-.35*v)*side;
    }
-   if(q.id>10&&tilt<60){
+   if(q.id>10){
      // Never let the winner's body hide the last brick from the lens.
      const face=atan2(b.x-a.x,b.z-a.z)+(q.a.side?PI:0),rel=turn(desiredYaw-face);
      if(snap)view.shotSide=rel<0?-1:1;
-     if(abs(rel)>1.72)desiredYaw=face+(view.shotSide||1)*1.72;
+     // Stand in front of the winner, off one shoulder: his hands, his grip and
+     // the little bot he is holding all stay in plain sight.
+     const side2=view.shotSide||1;desiredYaw=face+side2*clamp(.42+.36*abs(rel),.5,1.02);
    }
    view.landYaw=desiredYaw;view.landPitch=pitch;
  }else if(end){
@@ -114,8 +116,8 @@ function frameFight(view,duel,mode,dt){
    pitch=.145+.36*narrow+(low?.43:.28)*rise*travel+.24*easeOut;
    fov=39+3*rise;fill=.985;
  }else if(q){
-   desiredYaw=profile+view.comboSide+(sideOn?.14:.37)*cos(PI*u);
-   pitch=sideOn?rad*(13+8*sin(u*PI)):.28+.41*sin(u*PI);fov=41;
+   desiredYaw=profile+view.comboSide+(sideOn?.14:.30)*cos(PI*u);fill=1.05;
+   pitch=sideOn?rad*(13+6*sin(u*PI)):.2+.12*sin(u*PI);fov=41;
  }else if(mode===6){
    // Bring the smaller opponent a little closer to the lens.
    desiredYaw=profile+mix(.1+.64*smallBias,mix(.99+.09*smallBias,-.96,smooth(-smallBias/.72)),narrow);
@@ -123,10 +125,10 @@ function frameFight(view,duel,mode,dt){
  }else if(mode===7){
    // Ride behind player one and swing the whole way round with the fight.
    // Always take the nearer shoulder, and open up as the sizes split.
-   const behind=atan2(a.x-b.x,a.z-b.z),off=duel.local?1.36:mix(.98,.56,narrow)+clamp((a.size-b.size)*.95,0,.52)*(1-.35*narrow);
+   const behind=atan2(a.x-b.x,a.z-b.z),off=duel.local?1.36:mix(1.24,.86,narrow)+clamp((a.size-b.size)*.95,0,.52)*(1-.35*narrow);
    const l=turn(behind-off-view.bearing),r=turn(behind+off-view.bearing);
    desiredYaw=view.bearing+(abs(l)<abs(r)?l:r);
-   pitch=.33+.16*narrow;fov=42;fill=1.02;
+   pitch=.27+.16*narrow;fov=42;fill=1.1;
  }else if(mode===8){
    // Boots-level hero shot that looms up at both bots.
    desiredYaw=profile+.62*sin(view.t*.33)-.3;pitch=.02+.3*narrow;fov=54;fill=1.08;
