@@ -1079,7 +1079,7 @@ vec3 arenaGlow(vec3 n,vec3 v,vec3 base,vec3 viewPos,mat4 vm,vec3 eye){
     // Cut real seams in the largest panels in their local coordinates.
     // Split studded carriers only between columns, retaining the full stud pitch.
     const frameCut=c=>c.structural||c.studs||(!c.emission&&c.volume>.0018);
-    const capacity=boss?240:(window.Battle?.maxArmor||150);
+    const capacity=index===15?300:index===4?220:vet?170:150;
     function tilePanels(group,goal){
       const seams=[];
       for(const b of group)for(const c of b.cuts){

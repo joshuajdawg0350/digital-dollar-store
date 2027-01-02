@@ -225,8 +225,9 @@ function breakAt(view,c){
    const f=lost[i],p=f.p;
    if(p.mesh){
      if(rank(p)<=b.hp){
-       const other=kept.pop().p,old=rank(p);
-       p.battleRank=rank(other);other.battleRank=old;other.mesh.visible=true
+       const spare=kept.pop();
+       if(spare){const other=spare.p,old=rank(p);
+       p.battleRank=rank(other);other.battleRank=old;other.mesh.visible=true}
      }
      p.mesh.visible=false
    }
