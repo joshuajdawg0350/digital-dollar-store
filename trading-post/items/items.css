@@ -35,3 +35,12 @@ h1{font-size:clamp(1.7rem,4.3vw,2.6rem);font-weight:780;letter-spacing:-.035em}h
 footer{background:#1e293b;color:#e2e8f0;border-top:3px solid var(--blue);padding:24px;margin:44px -24px 0}footer a{color:#fff}
 @media(min-width:760px){.t{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(min-width:1060px){.t{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:550px){.w{padding-inline:16px}footer{margin-inline:-16px;padding-inline:16px}.g{gap:20px}}@media(max-width:360px){.t{grid-template-columns:1fr}}
+/* The same glass display treatment on the shareable product pages. */
+.ph img,.t img{
+  background:radial-gradient(ellipse at 50% 8%,#fff 0%,#f8fafc 36%,#e7edf3 100%);
+  padding:14px;object-fit:contain;border:1px solid #dce4ec;
+  box-shadow:inset 0 0 0 4px rgba(255,255,255,.65),inset 0 -9px 18px rgba(51,65,85,.06);
+}
+.ph img{border-radius:10px;padding:18px}
+.t img{border-left:0;border-right:0;border-top:0;border-radius:0}
+@media(max-width:650px){.ph img{padding:10px}.t img{padding:9px}}
