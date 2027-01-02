@@ -108,7 +108,7 @@ function init(q){
  const S=.56+.44*max(a.size,b.size);
  const grip=2.17*a.size+1.02*b.size;
  const A=[0,'',0,'',0,0,0,(hypot(bx-ax,bz-az)-grip)/S,heightA/S,heightB/S,0,0,0];
- const keys=[A,...tracks[q.track??q.id]];
+ A[14]=0;const keys=[A,...tracks[q.track??q.id]];
  const yawDelta=y=>Math.atan2(sin(y),cos(y));
  return q.stunt={keys,S,grip,floor,level:(floor(ax,az)+floor(bx,bz))*.5,idx:1,beat:1,active:a.arm||0,
    front:yawDelta(a.yaw-theta),rear:yawDelta(b.yaw-theta-PI),entryA:a.flash||0,entryB:b.flash||0};
@@ -235,8 +235,8 @@ function pose(q,dt,beat){
  b.roll=tau*spline(10);b.tumble=q.motion*q.duration*3.95;
  // Lying flat, the body rests on the deck instead of floating at its center.
  if(q.finish&&q.id!==0&&q.id!==10)b.size=mix(st.size0??=b.size,max(st.size0,.56*max(1,a.size)),smooth(u/.14));
- b.sink=(q.track||q.id>10)?abs(sin(b.roll))*(1-smooth((b.y-b.ground)/(1.5*b.size))):0;
- b.bank=(q.track||q.id>10)?0:sin(PI*u)*(.14+.27*sin(q.motion*tau*2.7))*(q.id%2?1:-1);
+ b.sink=(q.track||q.id>10)?max(abs(sin(b.roll)),q.id>10?abs(sin(tau*spline(14))):0)*(1-smooth((b.y-b.ground)/(1.5*b.size))):0;
+ b.bank=q.id>10?tau*spline(14):q.track?0:sin(PI*u)*(.14+.27*sin(q.motion*tau*2.7))*(q.id%2?1:-1);
  // Only one hand change occurs in a recovery, when the first arm has
  // returned to rest. Both hands stay engaged in a continuous grapple.
  let j=t<.48?i-1:i;

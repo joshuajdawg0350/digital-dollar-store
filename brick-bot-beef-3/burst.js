@@ -5,7 +5,7 @@
 const V=T.Vector3,{sin,cos,PI,min,max,hypot,exp,random:rnd}=Math,tau=PI*2;
 const clamp=(x,a=0,b=1)=>min(b,max(a,x)),ease=(t,a=0,b=1)=>{const q=clamp((t-a)/(b-a));return q*q*(3-2*q)};
 const hash=n=>{const x=sin(n*53.7+7.3)*43758.5;return x-Math.floor(x)};
-const P=Stage.prototype,MAX=host.devicePixelRatio&&host.innerWidth<500?760:980;
+const P=Stage.prototype,MAX=host.devicePixelRatio&&host.innerWidth<500?380:480;
 // True brick proportions: pitch P, stud 0.6P wide and 0.2P tall, plate 0.4P,
 // brick 1.2P, hollow underneath with tubes. Shade holds the built-in creases.
 host.realBrick=function(nx,nz,h,P){
@@ -112,7 +112,7 @@ P.stepLoose=function(dt,deck){
  const o=this.looseObj,N=[0,0,0];
  for(const m of this.looseMesh)if(m.parent!==this.actors)this.actors.add(m);
  for(let i=0;i<live;i++){
-   const p=list[i],m=this.looseMesh[p.k||0],k=max(.001,p.s*clamp((p.life-p.t)*4)*(1-.9*melt)),n=N[p.k||0]++;
+   const p=list[i],m=this.looseMesh[p.k||0],k=max(.001,p.s*clamp((p.life-p.t)*4)*(1-.9*melt)*clamp((hypot(p.x-this.camera.position.x,p.y-this.camera.position.y,p.z-this.camera.position.z)-3.5)/5)),n=N[p.k||0]++;
    o.position.set(p.x,p.y-melt*.1,p.z);o.rotation.set(p.rx,p.ry,p.rz);o.scale.setScalar(k);o.updateMatrix();
    m.setMatrixAt(n,o.matrix);m.setColorAt(n,this.looseColor.set(p.c))
  }
@@ -132,7 +132,7 @@ P.blowFuse=function(loser){
  const f=this.fuse;if(!f)return;
  this.flare={t:0,p:this.project(f.at.x,f.at.y,f.at.z)};
  const col=roster[loser.id];
- this.scatter(f.at.clone().lerp(f.from,.35),{x:0,z:0},340,1.75,['#ffc21c','#ffdf6b','#ff7a14',col[1],col[2],'#fff6d8'],1.15);
+ this.scatter(f.at.clone().lerp(f.from,.35),{x:0,z:0},130,1.9,['#ffc21c','#ffdf6b','#ff7a14',col[1],col[2],'#fff6d8'],1.15);
  for(let i=0;i<70;i++){const a=i*2.39996,s=6+rnd()*17;this.spark(f.from.x,f.from.y+1.2,f.from.z,cos(a)*s,3+rnd()*13,sin(a)*s,.4+rnd()*.5,i%3?'#ffb52c':'#fffbe0')}
  for(let j=0;j<3;j++)this.impacts.push({x:f.from.x,z:f.from.z,t:-j*.07,force:1.7-.25*j,color:j===1?col[1]:'#ffc64d'});
  this.strike(1.12,f.from.x,f.from.z,true);this.dropFuse()

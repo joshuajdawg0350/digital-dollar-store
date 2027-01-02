@@ -17,7 +17,7 @@ function save(){try{localStorage.setItem('brick-beef-3',JSON.stringify({...cfg,c
 // A fixed draw stays queued from preloading through the last frame of a KO.
 // The selected arena counts as the first draw. At a bag boundary exclude
 // the previous arena for the first draw only, then allow all the others.
-let transit=null,bag=[],queued=-1,opponent=0,verdict=null;
+let lives=3,mercy=0,transit=null,bag=[],queued=-1,opponent=0,verdict=null;
 let tourFlow=null;
 const reelHistory=[];
 function resetDeck(first){
@@ -115,11 +115,11 @@ function teachMove(){
  label.classList.toggle('tip',!!hint);label.classList.toggle('landed',good)
 }
 
-function fightLabel(){return (stage===14?'FINAL BOSS':stage===5?'MID BOSS':cfg.mode!==1?'Ladder '+(opponent+1)+'/'+FIGHTS:'Fight '+(round+1))+'  ·  '+arenas[stage]}
+function fightLabel(){return (stage===14?'FINAL BOSS':stage===5?'MID BOSS':cfg.mode!==1?'Ladder '+(opponent+1)+'/'+FIGHTS+hearts():'Fight '+(round+1))+'  ·  '+arenas[stage]}
 function callRound(){
  announce(arenas[stage],.82);
  const sub=document.createElement('small');
- sub.textContent=(stage===5?'FINAL BOSS · OMEGA':stage===5?'MID BOSS · DREADMAUL':cfg.mode!==1?'Ladder '+(opponent+1)+'/'+FIGHTS:'One KO wins');
+ sub.textContent=(stage===5?'FINAL BOSS · OMEGA':stage===5?'MID BOSS · DREADMAUL':cfg.mode!==1?'Ladder '+(opponent+1)+'/'+FIGHTS+hearts():'One KO wins');
  $('banner').prepend(sub)
 }
 const FX=[...Finals.list.keys()].slice(Finals.newFrom).concat(10),lastReel=104; // 0–9 are arena finishes, 10–13 are kick demonstrations.
@@ -303,6 +303,7 @@ function buildMatch(n,zone,enemy=n){
  round=n;opponent=enemy;const ids=matchIds(enemy);stage=zone;
  // opponent counts victories, not attempts, so a loss never bumps CPU skill.
  duel=new Duel(ids,stage,cfg.rank,cfg.mode===1,event,enemy);
+ if(cfg.mode!==1)duel.soften(([.60,.70,.80,.90][enemy]??1)*.88**mercy);
  if(transit)cfg.cam=CHASE;
  view.select(ids);view.arena(stage,false);camera(cfg.cam);view.steady=cfg.steady;
  for(const b of duel.bots){
@@ -311,10 +312,12 @@ function buildMatch(n,zone,enemy=n){
  }
  beginLessons();
 }
-function start(n=0,tiny=false,zone=cfg.stage,enemy=n){
+const hearts=()=>cfg.mode===0?'  ·  '+'♥'.repeat(lives)+'♡'.repeat(Math.max(0,3-lives)):'';
+function start(n=0,tiny=false,zone=cfg.stage,enemy=n,keep=false){
+ if(!keep){lives=3;mercy=0}
  if(cfg.mode!==1&&bossZone(enemy))zone=bossZone(enemy);else if(!arenaOrder.includes(zone))zone=6;
  show('ready');verdict=null;resetDeck(zone);buildMatch(n,zone,enemy);if(tiny)smallPair(4.25);prepareNext();fx.play('start');
- controls();hud();view.draw(duel,0,cam,false);last=performance.now();remaining=.92;callRound()
+ controls();hud();view.draw(duel,0,cam,false);last=performance.now();remaining=3.3;callRound()
 }
 const kicks=Object.keys(legMoves);
 function changeScene(delta){
@@ -452,8 +455,8 @@ function prepareNext(){
 function startChange(a,b){
  const preview=reel>=0,next=!preview&&cfg.mode!==1&&bossZone(a.side===0?opponent+1:opponent)||drawArena();
  const nextReel=preview&&reel!==lastReel?reelOrder[(reelOrder.indexOf(reel)+1)%FX.length]:-1;
- const terminal=!preview&&cfg.mode!==1&&(opponent===LAST||cfg.mode===2&&a.side===1);
- if(terminal)verdict={id:a.id,side:a.side,bricks:a.hp,hits:a.hits,best:a.best,arena:stage,wins:opponent+(a.side===0?1:0),boss:opponent===LAST};
+ const terminal=!preview&&cfg.mode!==1&&(opponent===LAST&&a.side===0||cfg.mode===2&&a.side===1||cfg.mode===0&&a.side===1&&lives<=1);
+ if(terminal)verdict={id:a.id,side:a.side,bricks:a.hp,hits:a.hits,best:a.best,arena:stage,wins:opponent+(a.side===0?1:0),boss:opponent===LAST,rival:opponent};
  // Even the last circuit victory and a CPU win go through the same molten
  // breakup before the next stage settles. Never drop the winner mid-shot.
  view.lightFuse(b);fx.play('ready',0,.9);
@@ -481,7 +484,8 @@ function changeFrame(dt){
    if(reel===lastReel)nextPreview(c.next);
    else if(c.nextReel>=0){rememberReel();stageReel(c.nextReel,c.next)}
    else {
-     buildMatch(round+(c.terminal?0:1),c.next,Math.min(LAST,opponent+(c.winner===0?1:0)));
+     if(cfg.mode===0){if(c.winner===0){mercy=0;if((opponent+1)%5===0)lives=Math.min(3,lives+1)}else{lives--;mercy++}}
+   buildMatch(round+(c.terminal?0:1),c.next,Math.min(LAST,opponent+(c.winner===0?1:0)));
      if(c.terminal){
        const won=duel.bots[c.winner],lost=duel.bots[1-c.winner];
        won.hp=c.remaining;won.size=Duel.sizeOf(won);lost.hp=0;duel.winner=c.winner;
@@ -494,7 +498,7 @@ function changeFrame(dt){
  if(!c.terminal&&old<2.41&&t>=2.41){
    announce(arenas[stage],1.08,true);
    const title=document.createElement('small');
-   title.textContent=reel===lastReel?c.scored+' wins':(c.nextReel>=0?'Next finisher':cfg.mode===1?'Next fight':stage===14?'FINAL BOSS':stage===5?'MID BOSS':cfg.mode===2?'Circuit '+(opponent+1)+' / '+FIGHTS:c.winner===0?'Next opponent':'Next fight')+'  ·  '+roster[duel.bots[1].id][0];
+   title.textContent=reel===lastReel?c.scored+' wins':(c.nextReel>=0?'Next finisher':cfg.mode===1?'Next fight':stage===14?'FINAL BOSS':stage===5?'MID BOSS':cfg.mode===2?'Circuit '+(opponent+1)+' / '+FIGHTS:c.winner===0?'Next opponent':cfg.mode===0?(lives===1?'Last life':lives+' lives left')+' · Rematch':'Next fight')+'  ·  '+roster[duel.bots[1].id][0];
    $('banner').prepend(title)
  }
  if(t<2.73)return;
@@ -509,7 +513,7 @@ function changeFrame(dt){
  if(reel===lastReel){state='review';return}
  prepareNext();
  if(c.nextReel>=0){state='fight';cueReel();return}
- state='ready';remaining=.84;
+ state='ready';remaining=2.05;
  game.classList.remove('cinematic');controls();hud();fx.play('start')
 }
 function hud(){
@@ -534,7 +538,7 @@ function hud(){
      el.dataset.hp=value;el.querySelector('strong').textContent=b.hp;
      el.querySelectorAll('.life>*').forEach(n=>n.style.transform='scaleX('+b.hp/b.maxHP+')');
      el.querySelector('.charge i').style.transform='scaleX('+e/100+')';el.querySelector('.charge').classList.toggle('charged',e===100);
-     el.querySelector('.energy').textContent=e===100?roster[b.id][3]+' ready':'Blitz '+e+'%';
+     el.querySelector('.energy').textContent=e===100?roster[b.id][3]+' ready'+(i&&cfg.mode!==1||Remote.seat(i)?'':hasTouch()?' · tap Punch':device==='pad'?' · RT':i?' · L or O':' · H or T'):'Blitz '+e+'%';
    }
    const pad=$('pad'+i);
    sticks[i].charge(b,duel.bots[1-i]);
@@ -615,8 +619,8 @@ function openDialog(id){
  }else if(id==='result'){
    closable=false;
    const champ=verdict,won=champ.side===0;
-   title=won?(champ.boss?'OMEGA DESTROYED':'Circuit champion'):roster[champ.id][0]+' wins!';
-   body='<div><h3>'+arenas[champ.arena]+' · '+champ.wins+' / '+FIGHTS+' ladder wins</h3><div class="stats"><div><strong>'+champ.bricks+'</strong>Bricks left</div><div><strong>'+champ.hits+'</strong>Hits</div><div><strong>'+champ.best+'</strong>Best combo</div></div></div>'+ (champ.boss&&!won?button('retryBoss','Retry Omega','main'):'')+button('circuit','New ladder · '+arenas[stage],'main')+button('home','Main menu');
+   title=won?(champ.boss?'OMEGA DESTROYED':'Circuit champion'):(cfg.mode===0?'Out of lives':roster[champ.id][0]+' wins!');
+   body='<div><h3>'+arenas[champ.arena]+' · '+champ.wins+' / '+FIGHTS+' ladder wins</h3><div class="stats"><div><strong>'+champ.bricks+'</strong>Bricks left</div><div><strong>'+champ.hits+'</strong>Hits</div><div><strong>'+champ.best+'</strong>Best combo</div></div></div>'+ (champ.boss&&!won?button('retryBoss','Retry Omega','main'):'')+(!won&&cfg.mode===0&&champ.rival>=5?button('checkpoint','Continue from fight '+(Math.floor(champ.rival/5)*5+1),'main'):'')+button('circuit','New ladder · '+arenas[stage],'main')+button('home','Main menu');
  }
  $('modal').innerHTML=(closable?'<button class="cross" data-action="close" aria-label="Close">'+icon('close')+'</button>':'')+'<h2 id="dialogTitle">'+title+'</h2><div class="stack">'+body+'</div>';
  $('modal').scrollTop=0;$('overlay').hidden=false
@@ -679,7 +683,8 @@ function activate(a){
  if(key==='start'||key==='tourStart')start();
  if(key==='circuit')start(0,false,stage);
  if(key==='retryBoss'){start(LAST,false,14,LAST);return}
- if(key==='restart')start(round,false,stage,opponent);
+ if(key==='restart')start(round,false,stage,opponent,true);
+ if(key==='checkpoint'){const n=Math.floor(verdict.rival/5)*5;closeDialog();start(n,false,drawArena(),n)}
  if(key==='helpBtn'||key==='help')openDialog('help');
  if(key==='optionBtn'||key==='options')openDialog('options');
  if(key==='arenaName'||key==='arena'||key==='arenas')openDialog('arenas');
@@ -943,6 +948,7 @@ function frame(now){
  if(dialog&&!view.dirty)return;
  if(!dialog)clock+=dt;
  if(state==='lobby'&&!view.dirty&&(!view.r||now-lastPaint<42||clock>12))return;
+ if(state==='ready'&&!dialog)for(const k of[3,2,1])if(remaining>k*.68&&remaining-dt<=k*.68){announce(String(k),.6);$('banner').className='goWord';fx.play('snap',0,.8)}
  if(state==='ready'&&!dialog&&(remaining-=dt)<=0){
    state='fight';announce('Fight!',.35,true);$('banner').className='goWord';fx.play('fight');
  }

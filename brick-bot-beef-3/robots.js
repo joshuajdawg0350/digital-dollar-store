@@ -144,9 +144,10 @@ vec3 arenaGlow(vec3 n,vec3 v,vec3 base,vec3 viewPos,mat4 vm,vec3 eye){
         outgoingLight+=vSurface.x*(diffuseColor.rgb+.022);
         float peak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
         outgoingLight/=1.+.34*max(0.,peak-.68)*bbProtection;
+        outgoingLight+=vSurface.x*diffuseColor.rgb*1.15;
         #include <opaque_fragment>`);
     };
-    m.customProgramCacheKey=()=>'bb_mold_15';
+    m.customProgramCacheKey=()=>'bb_mold_16';
     window.finishPlastic?.(m,T);
     return m;
   }

@@ -35,6 +35,11 @@ function combustionNoise(){
 function flamelight(t,shock=0){
   return 1+.085*sin(t*8.1)+.052*sin(t*13.7+.5)+.038*sin(t*21.4+2)+.36*shock
 }
+const hash1=n=>{const x=Math.sin(n*127.1+3.7)*43758.5453;return x-Math.floor(x)};
+// Torches gutter, neon tubes stutter, storms light the whole sky now and then.
+const torch=t=>1+.13*sin(t*7.3)+.09*sin(t*11.9+1)+.07*sin(t*19.7+2)+.05*sin(t*31.3+.4)-.22*Math.max(0,sin(t*.83)*sin(t*5.1+1)-.55);
+const neon=(t,k=0)=>hash1(Math.floor(t*.62)+k)>.74?(hash1(Math.floor(t*13)+k*9)>.42?1.08:.34):1+.05*sin(t*9+k);
+const storm=t=>{const c=Math.floor(t/5.2),s=t-c*5.2-hash1(c)*2.4;return s>0&&s<.7?Math.exp(-s*9)+(s>.17?.75*Math.exp(-(s-.17)*8):0):0};
 window.combustionNoise=combustionNoise;
 window.flamelight=flamelight;
 const names=['SKYBREAK','MAGMA JACKS','GRAVITY WHEEL','FLOODGATES','AVALANCHE EXPRESS','IRON CITADEL',...window.worldNames];
@@ -713,8 +718,13 @@ window.createVenue=function(scene,index=1,renderer=null){
   shade.camera.updateProjectionMatrix();shade.bias=-.00019;shade.normalBias=.013;keep(shade);
   lamp(0xc6ddff,1.34,9,9,-6);
   const amber=lamp(light,1.26,-10,3,-11),ember=lamp(rim,1.1,10,4,9);
+  const sky0=anchor.children.find(o=>o.isHemisphereLight),stormy=id===0||id===7||id===8||id===13,tubes=id===2||id===6||id===11||id===12,skyFx={bt:{value:0},bolt:{value:0},beamA:{value:new T.Color(light)},beamB:{value:new T.Color(rim)},air:{value:new T.Color(haze)}};
+  clocks.push(t=>{
+    skyFx.bt.value=t;const s=stormy?storm(t):0;skyFx.bolt.value=s;
+    if(!hot){const f=tubes?neon(t):stormy?1:torch(t),g=tubes?neon(t+3.1,5):stormy?1:torch(t*1.1+4);amber.intensity=1.5*f+1.2*s;ember.intensity=1.35*g;sky0.intensity=1.46*(1+.9*s);keyLight.intensity=2.35*(1+.35*s)}
+  });
   if(hot)clocks.push(t=>{
-    const level=flamelight(t,surge);
+    const level=flamelight(t,surge)*(.55+.45*torch(t));
     amber.intensity=1.26*level;ember.intensity=1.1*level;
     floorLight.furnace.value=level;
   });
@@ -725,6 +735,24 @@ window.createVenue=function(scene,index=1,renderer=null){
   farMap.wrapS=T.MirroredRepeatWrapping;farMap.repeat.x=4;farMap.offset.x=.5;
   const drum=add(geom('CylinderGeometry',84,84,149,112,1,true),
     basic({map:farMap,color:dam?0xbecfcd:snow?0xadc7ed:0xaeafc4,side:T.BackSide,fog:false}));
+  // The far background breathes: clouds roll, windows twinkle, searchlights
+  // sweep and lightning blooms behind the skyline.
+  drum.material.onBeforeCompile=s=>{Object.assign(s.uniforms,skyFx);
+    s.fragmentShader=`uniform float bt,bolt;uniform vec3 beamA,beamB,air;
+     float bh(vec2 p){p=fract(p*vec2(.1031,.1030)+.17);p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+     float bn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(bh(i),bh(i+vec2(1,0)),f.x),mix(bh(i+vec2(0,1)),bh(i+vec2(1,1)),f.x),f.y);}
+     float cloud(vec2 p){return .5*bn(p)+.27*bn(p*2.1+3.)+.15*bn(p*4.3+7.)+.08*bn(p*8.9);}
+    `+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+     {vec2 q=vMapUv;float lum=dot(diffuseColor.rgb,vec3(.3,.55,.15)),h=bh(floor(q*vec2(190.,90.)));
+      diffuseColor.rgb*=1.+smoothstep(.16,.5,lum)*(.55*sin(bt*(1.3+5.*h)+h*44.)*step(.35,h)+.12);
+      float c=cloud(vec2(q.x*7.+bt*.05,q.y*5.-bt*.012)),d=cloud(vec2(q.x*12.-bt*.085,q.y*9.+4.));
+      float high=smoothstep(.38,.72,q.y);
+      diffuseColor.rgb=mix(diffuseColor.rgb,air*.55,smoothstep(.48,.82,c)*.42*high);
+      diffuseColor.rgb+=air*smoothstep(.55,.85,d)*.16*(1.-high*.5);
+      ${tubes||id===0||id===5?`for(int k=0;k<4;k++){float f=float(k),x=q.x*4.-(.5+f*1.05),a=.42*sin(bt*(.27+.06*f)+f*2.2),y=q.y-.33;
+       float w=abs(x-y*a*4.);if(y>0.)diffuseColor.rgb+=mix(beamA,beamB,mod(f,2.))*exp(-w*(16./(.25+y*2.)))*.34*(1.-smoothstep(.1,.55,y))*(.75+.25*d);}`:''}
+      diffuseColor.rgb+=bolt*vec3(.34,.44,.72)*(.25+1.1*smoothstep(.35,.8,c));}`)};
+  drum.material.customProgramCacheKey=()=>'far'+id;
   drum.geometry.scale(-1,1,1);drum.material.side=T.FrontSide;
   drum.position.y=hot?-3:-7;
   // 42 triangular rings grow by six samples per band. All adjacent faces
@@ -1562,12 +1590,35 @@ window.createVenue=function(scene,index=1,renderer=null){
               vec3 result=mix(vec3(.055,.011,.014),vec3(1.,.088,.003),seam);
               result=mix(result,vec3(1.,.64,.044),smoothstep(.52,.73,f));
               result+=vec3(.15,.08,.018)*(1.-smoothstep(.005,.055,abs(f-.47)));
-              ${fall?'result+=vec3(.34,.063,.005);':''}
+              float crust=smoothstep(.30,.62,n(p*3.1+drift*1.1+.11*a));
+              result*=.55+.75*crust;result*=.86+.24*sin(t*1.4+f*11.)+.10*sin(t*3.7+a*17.);
+              result+=vec3(1.5,.62,.09)*pow(n(p*6.3-drift*3.+.2*b),7.)*1.7;
+              ${fall?'result+=vec3(.34,.063,.005)+vec3(1.1,.42,.05)*pow(n(vec2(uv0.x*2.6,uv0.y*.06+t*.07)),3.);':''}
             `:`
+              vec3 wp=cameraPosition-waterView,V=normalize(waterView);
               vec3 result=mix(${snow?'vec3(.018,.061,.174)':'vec3(.009,.158,.18)'},vec3(.07,.54,.67),f*f);
               vec3 surface=normalize(vec3((a-.5)*.61,1.,(b-.5)*.58));
               float waterF=.02+.98*pow(1.-min(1.,abs(dot(surface,normalize(waterView)))),5.);
-              ${fall?'':'result=mix(result,vec3(.35,.63,.78),waterF*.56);'}
+              ${fall?'':`
+              vec2 w=wp.xz;vec2 g=vec2(0.);
+              // Crossing swells, chop and ripple, each faster than the last.
+              g+=vec2(.8,.6)*cos(dot(w,vec2(.8,.6))*.55+t*1.5)*.10;
+              g+=vec2(-.5,.87)*cos(dot(w,vec2(-.5,.87))*.9-t*2.0)*.09;
+              g+=vec2(.95,-.3)*cos(dot(w,vec2(.95,-.3))*1.7+t*2.9+a*6.)*.075;
+              g+=vec2(-.2,-.98)*cos(dot(w,vec2(-.2,-.98))*3.3+t*4.3+b*8.)*.05;
+              g+=(vec2(c,d)-.55)*.42;
+              float far=clamp(length(waterView)/70.,0.,1.);
+              vec3 N=normalize(vec3(-g.x*(1.-.6*far),1.,-g.y*(1.-.6*far))),R=reflect(-V,N);R.y=abs(R.y);
+              float F=.03+.97*pow(1.-clamp(dot(N,V),0.,1.),4.);
+              vec2 st=vec2(atan(-R.x,R.z)*.636619772+.5,(wp.y+R.y*84.-skyY)/149.+.5);
+              vec3 mirrorSky=texture2D(skyPlate,st,2.2).rgb*skyGain*1.25;
+              result=mix(result*(.75+.9*a),mirrorSky,clamp(F*.9,0.,.82));
+              result+=sodium*pow(max(0.,dot(R,normalize(vec3(-.62,.34,-.7)))),90.)*1.9;
+              result+=vec3(1.,.97,.9)*pow(max(0.,dot(R,normalize(vec3(-.5,.62,.6)))),240.)*3.2;
+              // Foam collects on crests, against the ring and under the falls.
+              float shore=smoothstep(17.,13.4,length(w))+.9*smoothstep(39.,45.,length(w));
+              float crest=smoothstep(.10,.30,g.x*.6+g.y*.4)*smoothstep(.5,.72,c);
+              result+=vec3(.62,.82,.86)*clamp(shore*smoothstep(.45,.70,b*.5+d*.5+.08*sin(t*1.7+length(w)*2.))+crest*.55,0.,1.)*.75;`}
               result+=vec3(.095,.43,.39)*caustic(uv0*${fall?'vec2(9.,3.)':'vec2(130.)'},t)*${fall?'.42':snow?'.32':'.9'};
               // Shorter paths through spray or ice scatter light back toward the lens.
               float backlit=pow(max(0.,dot(normalize(waterView),vec3(.568,-.684,-.458))),3.);
@@ -1575,7 +1626,10 @@ window.createVenue=function(scene,index=1,renderer=null){
               vec3 spray=exp(-depth*vec3(2.56,1.08,.81));
               result+=spray*(.058+.31*backlit)*smoothstep(.36,.69,f);
               result+=vec3(.67,.84,.9)*(.53*smoothstep(.56,.87,f)+.35*pow(d,8.));
-              ${fall?'result+=vec3(.37,.41,.49)*(1.-uv0.y*.56)+vec3(.52,.55,.62)*smoothstep(.6,.71,f);':''}
+              ${fall?`result+=vec3(.37,.41,.49)*(1.-uv0.y*.56)+vec3(.52,.55,.62)*smoothstep(.6,.71,f);
+                float s1=n(vec2(uv0.x*1.9,uv0.y*.045+t*.11)),s2=n(vec2(uv0.x*4.7+.3,uv0.y*.09+t*.19)),s3=n(vec2(uv0.x*11.,uv0.y*.2+t*.33));
+                result*=.62+.75*s1;result+=vec3(.55,.78,.86)*(pow(s2,3.)*1.5+pow(s3,5.)*1.3);
+                result=mix(result,vec3(.86,.97,1.),smoothstep(.26,.0,uv0.y+.16*(s2-.5))*.85);`:''}
             `}
             vec3 endpoint=cameraPosition-waterView;
             result=distanceFog(result,endpoint);
@@ -1601,7 +1655,7 @@ window.createVenue=function(scene,index=1,renderer=null){
         dummy.scale.set(w,h,1);
         dummy.position.set((r-.3)*sin(a),y-h/2-.2,-(r-.3)*cos(a));
         dummy.updateMatrix();falls.setMatrixAt(i,dummy.matrix);
-        b(0,y,.31,hot?7.8:13.8,1,.72,hot?paint:'#c5af76');
+        b(0,y,.31,hot?7.8:13.8,1,.72,hot?paint:'#c5af76');(anchor.userData.late??=[]).push([a,r-2.4,hot?-3.6:-2,hot?'#ff7a1e':'#9fdcec'],[a+.05,r-2.8,hot?-2:0,hot?'#ff4a10':'#6fb8cc']);
         b(0,y+.67,.31,hot?8.3:14.3,.37,.97,hot?black:ivory);
         for(let s of [-1,1]){
           const x=(hot?2.92:5.38)*s;
@@ -1617,6 +1671,7 @@ window.createVenue=function(scene,index=1,renderer=null){
     halos.push(r*sin(a),y,-r*cos(a));
     col.set(hex);shades.push(col.r,col.g,col.b)
   }
+  for(const q of anchor.userData.late||[])bloom(...q);
   function wheel(y,r,count,size,drift){
     // One instanced assembly per rotor. Spokes and inset strips turn together.
 
@@ -2004,6 +2059,11 @@ window.createVenue=function(scene,index=1,renderer=null){
           float fuel=.93-y*1.09-max(0.,y-.74)*.88-axis*(1.25-.31*y)
                     +(.54*a.y+.46*b.x+.17*twist+.31*wisp.y)*(.71+.82*y)
                     -cleft*(.26+.40*wisp.x);
+          // Fine, fast tongues that tear off at the tips.
+          vec2 fine=texture2D(burner,vec2(2.9*x+.55*b.x+i*.71,2.5*y-2.15*t+.3*a.x)).rg-.5;
+          vec2 hair=texture2D(burner,vec2(6.3*x+.8*fine.x+i*.37,4.9*y-3.6*t)).ba-.5;
+          fuel+=(fine.x*.42+fine.y*.24+hair.x*.20)*(.22+1.05*y);
+          fuel-=smoothstep(.42,1.,y)*max(0.,fine.y+hair.y*.6+.10)*1.05;
           float border=clamp(min((1.-abs(x))*6.,(1.-y)*8.),0.,1.);
           float flame=clamp((fuel+.05)*6.,0.,1.);
           float soot=clamp(.72-axis+.47*a.y+.54*b.y+.32*twist,0.,1.)*y*(1.-y)*.84;
@@ -2015,7 +2075,16 @@ window.createVenue=function(scene,index=1,renderer=null){
           vec3 hot=vec3(1.19+heat*4.7,.033+heat*heat*3.22+.082*fold,.003+.92*pow(max(0.,heat-.34),1.5));
           vec3 cold=mix(vec3(.054,.028,.021),vec3(.99,.091,.004),halo/max(.001,opacity));
           vec3 color=mix(cold,hot*(1.+.31*power),flame/max(.001,opacity));
-          gl_FragColor=vec4(color,opacity*border*mask.y);
+          // Gas-blue at the burner, white heat up the middle, sparks riding out.
+          color+=vec3(.04,.20,1.15)*smoothstep(.20,.0,y)*flame*clamp(1.15-axis*1.5,0.,1.);
+          color+=vec3(1.5,1.05,.46)*smoothstep(.50,.86,fuel)*(.75+.5*hair.x);
+          color+=vec3(.55,.13,.01)*flame*max(0.,hair.y)*1.6;
+          vec2 sp=vec2(x*6.5+drift*7.+1.3*sin(y*6.+t*2.+i),y*8.-t*4.6);vec2 si=floor(sp);
+          float sh=fract(sin(dot(si,vec2(41.3,289.1))+i*7.7)*4375.5);vec2 so=fract(sp)-.5-.28*vec2(sin(sh*40.),cos(sh*57.));
+          float spark=step(.86,sh)*smoothstep(.17,.02,length(so*vec2(1.,.62)))*smoothstep(.02,.25,y)*(1.-y);
+          color+=vec3(4.2,1.7,.25)*spark;opacity=max(opacity,spark*1.3);
+          color*=.90+.13*sin(clock*(8.+mod(i,5.))+i*3.1)+.08*sin(clock*23.+i*7.);
+          gl_FragColor=vec4(color,min(1.,opacity)*border*mask.y);
           #include <colorspace_fragment>
         }
       `:`

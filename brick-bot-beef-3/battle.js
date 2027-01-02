@@ -79,22 +79,22 @@ function previewArmor(id){
 // The former third rival (two wins, 2/5 progress) is the floor.
 // Each victory raises speed, reactions, aggression and defense. The
 // fourth and final fight reaches the old rank's full difficulty ceiling.
-function cpuProfile(rank,wins){
+function cpuProfile(rank,wins,ease=1){
  rank=clamp(rank|0,0,2);
  const progress=clamp(.2+.8*(max(0,wins)/LAST)**1.3);
  const skill=lerp([.01,.16,.32][rank],[.4,.61,.95][rank],progress*(1.28-.28*progress));
  return {
    open:lerp(1.8,[.74,.45,.3][rank],progress),
    approach:lerp([.81,.68,.55][rank],[.41,.27,.2][rank],progress),
-   speed:.58+.42*skill,delay:.52-.37*skill,spread:.22-.1*skill,
+   speed:.58+.42*skill,delay:.52-.37*skill+.5*(1-ease),spread:.22-.1*skill+.3*(1-ease),
    recover:.32-.26*skill,react:.135-.076*skill,
-   attack:.43+.42*skill,defend:.04+.43*skill,skill
+   attack:(.43+.42*skill)*ease,defend:(.04+.43*skill)*ease,skill
  }
 }
 class Duel{
  constructor(ids,stage,rank,local,emit=()=>{},cpuWins=0){
    this.bots=ids.map(fighter);this.stage=stage;this.rank=rank;this.local=local;this.emit=emit;
-   this.cpu=cpuProfile(rank,cpuWins);this.slow=0;
+   this.wins0=cpuWins;this.cpu=cpuProfile(rank,cpuWins);this.slow=0;
    // Later rivals also hit harder and are built tougher.
    this.grade=local?0:clamp(cpuWins/LAST)**1.3;
    this.time=0;this.aiDelay=this.cpu.approach;this.brain={};this.sidestep=1;this.turn=random()<.5?0:1;
@@ -109,7 +109,7 @@ class Duel{
  }
  weigh(a,b,loss){
    if(this.local||!loss)return loss;
-   return Math.max(1,Math.round(loss*(a.side?[.74,.9,.98][this.rank]+.16*this.grade:1/(1+.24*this.grade))))
+   return Math.max(1,Math.round(loss*(a.side?(this.ease??1)*([.74,.9,.98][this.rank]+.16*this.grade):1/(1+.24*this.grade))))
  }
  // Called once as each bot drops to its last brick, and again when the body
  // has finished shrinking. The second call opens the finisher.
@@ -299,7 +299,7 @@ class Duel{
    a.runCharge=a.running&&forward>.45?min(.30,(a.runCharge||0)+dt):max(0,(a.runCharge||0)-dt*2);
    a.hyperCD=max(0,(a.hyperCD||0)-dt);
    a.duck=!!(c.duck&&ready&&a.grounded);
-   const requested=c.bossMove?(c.bossMove==='quake'?'burst':'smash'):c.finish&&isTiny(b)?'finish':c.burst&&a.energy>=100?'burst':c.trip?'trip':c.sweep?'sweep':c.round?'round':c.kick?'kick':c.grab?'grab':c.smash?'smash':c.jab?'jab':null;
+   const requested=c.bossMove?(c.bossMove==='quake'?'burst':'smash'):c.finish&&isTiny(b)?'finish':(c.burst||c.finish)&&a.energy>=100?'burst':c.trip?'trip':c.sweep?'sweep':c.round?'round':c.kick?'kick':c.grab?'grab':c.smash?'smash':c.jab?'jab':null;
    if(requested){
      a.buffer=requested;a.bufferSlam=!!c.slam;a.bufferHyper=!!(a.running&&forward>.45&&!a.hyperCD&&['jab','smash','kick'].includes(requested));a.bossBuffer=c.bossMove||null;
      // A small fighter can be recovering from a previous hit when the
@@ -690,6 +690,8 @@ class Duel{
 }
 // A slammed bot rolls back to its feet on the bounce.
 {const step=Duel.prototype.step;Duel.prototype.step=function(dt,c){for(const b of this.bots)if(b.settle){if((b.lie=(b.lie??.2)-dt)>0)continue;const v=Math.sign(b.settle)*Math.min(Math.abs(b.settle),dt*(4.2+Math.abs(b.settle)*2));b.settle-=v;b.sink=(b.sink||0)*Math.exp(-dt*9);if(!b.settle){b.sink=0;b.lie=undefined}}return step.call(this,dt,c)}}
+// Early rivals go easy, and a rival who already beat you eases off a little more.
+Duel.prototype.soften=function(k){this.ease=k;const open=this.cpu.open;this.cpu=cpuProfile(this.rank,this.wins0||0,k);this.cpu.open=open+1.1*(1-k)};
 Object.assign(Duel,{isBoss,playable,climb,LAST,TINY,isTiny,endingFor,previewArmor,sizeOf,BOSS_ID,BOSS_ZONE,REGULAR});
 Object.assign(host,{Duel,roster,arenas,legMoves,hazardNames:hazards});
 })(globalThis);

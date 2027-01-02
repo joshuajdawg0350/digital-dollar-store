@@ -127,7 +127,7 @@ function frameFight(view,duel,mode,dt){
    // Always take the nearer shoulder, and open up as the sizes split.
    const behind=atan2(a.x-b.x,a.z-b.z),off=duel.local?1.36:mix(1.24,.86,narrow)+clamp((a.size-b.size)*.95,0,.52)*(1-.35*narrow);
    const l=turn(behind-off-view.bearing),r=turn(behind+off-view.bearing);
-   desiredYaw=view.bearing+(abs(l)<abs(r)?l:r);
+   desiredYaw=view.bearing+r;
    pitch=.27+.16*narrow;fov=42;fill=1.1;
  }else if(mode===8){
    // Boots-level hero shot that looms up at both bots.
@@ -148,7 +148,7 @@ function frameFight(view,duel,mode,dt){
  // two small bots, and keep the camera on its side of a pass-through.
  const trackSide=sideOn;
  if(trackSide&&!snap&&cos(desiredYaw-view.bearing)<0)desiredYaw+=PI;
- const rate=trackSide?6.4:q?10:mode===4?3.1:mode===7||mode===9?3.9:2.75;
+ const rate=trackSide?6.4:q?10:mode===4?3.1:mode===7?5.2:mode===9?3.9:2.75;
  view.bearing+=snap?turn(desiredYaw-view.bearing):clamp(turn(desiredYaw-view.bearing)*(1-exp(-dt*(trackSide?17:q?21:9))),-rate*dt,rate*dt);
  if(trackSide){
    const lag=turn(desiredYaw-view.bearing);
