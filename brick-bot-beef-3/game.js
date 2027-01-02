@@ -465,9 +465,10 @@ function startChange(a,b){
  game.classList.add('transfer');state='ko';koWord=clock+.09;
  resetInputs();acc=0;
 }
+window.morphBeat=(n,pan,v)=>fx.play(n,pan,v);
 function changeFrame(dt){
  const c=transit;
- const old=c.elapsed,t=c.elapsed+=dt*(c.elapsed>.18&&c.elapsed<2.6?.66:1);
+ const old=c.elapsed,t=c.elapsed+=dt*(c.elapsed>.18&&c.elapsed<2.6?.60:1);
  if(old<-.5&&t>=-.5)fx.play('surge',0,.8);
  if(old<0&&t>=0){
    // The last brick goes off and takes the arena with it.
@@ -477,7 +478,6 @@ function changeFrame(dt){
  if(koWord&&clock>=koWord){
    koWord=0;announce('K.O.!',.51);$('banner').className='koWord'
  }
- if(old<.44&&t>=.44){fx.play('scatter',-.25,.74);fx.play('heavySwing',.32,.32)}
  if(t>=.18&&!c.switched){
    c.switched=true;
    c.effect.begin(view);resetInputs();queued=-1;
@@ -612,7 +612,7 @@ function openDialog(id){
    body=[['sound','Sound',cfg.mute?'Off':'On'],['camera','Camera',cams[cam]],['tips','Move tips',cfg.tips?'On':'Off'],['input','Controls',['Auto','Touch','Keys'][cfg.controls]],['steady','Camera shake',cfg.steady?'Off':'On'],['res','Graphics',['Auto','Sharp','Fast'][cfg.quality]]].map(([a,b,v])=>button(a,b+'<b>'+v+'</b>','detail')).join('')+button('close','Done','main');
  }else if(id==='arenas'){
    title='Select arena';body=arenaOrder.map(i=>[arenas[i],i]).map(([s,i])=>'<button class="rowbtn art '+(i===cfg.stage?'chosen':'')+'" data-action="arena:'+i+'" style="background-image:linear-gradient(90deg,#080c1d 15%,#08112164),url(scene'+i+'.webp)">'+s+'</button>').join('')+
-     button('melt','Watch KO & brick vortex','main')
+     button('melt','Watch KO & brick vault','main')
  }else if(id.startsWith('pick')){
    const slot=+id.slice(-1);title=(slot?modeName():'P1')+' · Select bot';
    body='<div class="bots">'+Duel.playable.map(i=>{const f=roster[i];return '<button class="rowbtn bot'+(i===cfg.ids[slot]?' chosen':'')+'" data-action="bot:'+i+'" style="--paint:'+f[2]+';--edge:'+f[1]+';--at:'+Duel.playable.indexOf(i)*100/(Duel.playable.length-1)+'%"><i></i>'+f[0]+'<b>'+f[3]+'</b></button>'}).join('')+'</div>'
