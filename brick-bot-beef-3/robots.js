@@ -70,10 +70,11 @@ vec3 arenaGlow(vec3 n,vec3 v,vec3 base,vec3 viewPos,mat4 vm,vec3 eye){
   return glow;
 }
 `;
+  window.realDefs=()=>({REAL:window.realLevel??14,'RL(n)':'step(float(n)-.5,float(REAL))'});
   window.brickLightCode=poolCode;
   window.brickLightUniforms=s=>{s.uniforms.arenaRim=arenaLight.rim;s.uniforms.poolLight=arenaLight.pool;s.uniforms.poolTime=arenaLight.time};
   function moldedPlastic(){
-    const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.27,metalness:0});
+    const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.27,metalness:0});Object.assign(m.defines,window.realDefs());
     m.onBeforeCompile=s=>{
       // Stadium panels stay stationary in world space as the camera and the fists rotate.
       s.vertexShader='attribute float lamp, resinDepth, ironEdge; attribute vec4 mill; varying vec4 vMill; varying float vIron; varying vec3 vSurface;\n'+s.vertexShader.replace(
@@ -100,13 +101,15 @@ vec3 arenaGlow(vec3 n,vec3 v,vec3 base,vec3 viewPos,mat4 vm,vec3 eye){
         diffuseColor.rgb*=1.+.145*lip+.084*bbRoll-.185*seam;
         roughnessFactor-=.012*lip;
         // Molded ABS: fine grain, drag scratches, worn corners, dust in the joints.
-        vec3 codeGlow=vec3(0.);
+        vec3 codeGlow=vec3(0.);float hiC=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)),loC=min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b)),satC=(hiC-loC)/max(hiC,.01);
+        float steelM=(1.-smoothstep(.16,.30,satC))*smoothstep(.07,.14,hiC)*(1.-smoothstep(.52,.68,hiC)),goldM=smoothstep(.72,.86,satC)*smoothstep(.45,.6,diffuseColor.r)*smoothstep(.55,.45,abs(diffuseColor.g/max(diffuseColor.r,.01)-.55)*2.2);
+        float metalM=clamp(.85*steelM+.75*goldM,0.,.9)*bbProtection*RL(1);
         {
           vec2 g=vStockUV*31.;float gp=fwidth(g.x)+fwidth(g.y),near=1.-smoothstep(.5,1.6,gp);
           float grain=cellNoise(g*3.1)-.5,blotch=cellNoise(g*.55)+.5*cellNoise(g*1.3)-.75;
           float scratch=smoothstep(.80,.93,cellNoise(vec2(g.x*.35+g.y*.16,g.y*7.-g.x*1.9)))*smoothstep(.35,.7,cellNoise(g*.4+7.));
-          diffuseColor.rgb*=1.+bbProtection*(.13*grain*near+.20*blotch);
-          diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.85+vec3(.045),bbProtection*scratch*.5*near);
+          diffuseColor.rgb*=1.+bbProtection*RL(2)*(.13*grain*near+.20*blotch);
+          diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.85+vec3(.045),RL(2)*bbProtection*scratch*.5*near);
           roughnessFactor=clamp(roughnessFactor+bbProtection*(.10*blotch+.16*scratch+.05*grain*near),.13,.8);
           vec2 hs=abs(vMill.zw);float flatFace=step(.001,vMill.z)*step(.001,vMill.w)*bbProtection;
           if(flatFace>.5){
@@ -119,7 +122,7 @@ vec3 arenaGlow(vec3 n,vec3 v,vec3 base,vec3 viewPos,mat4 vm,vec3 eye){
               float pw=max(fwidth(q.x),fwidth(q.y)),on=step(0.,outer-.03);
               float lane=c.x+floor(hs.x*90.),speed=.55+.5*cellHash(vec2(lane,3.)),run=fract(vSurface.y*.30+poolTime*speed+cellHash(vec2(lane,9.)));
               float tick=floor(poolTime*(1.5+2.*cellHash(c+4.)));float gid=floor(42.*cellHash(c+vec2(lane,tick)+hs*31.));
-              vec2 gf=mix(vec2(.02),vec2(.98),f);float ink=texture2D(codeSheet,(vec2(mod(gid,8.),floor(gid/8.))+gf)/vec2(8.,6.)).r;
+              vec2 gf=mix(vec2(.02),vec2(.98),f);float ink=texture2DLodEXT(codeSheet,(vec2(mod(gid,8.),floor(gid/8.))+gf)/vec2(8.,6.),clamp(log2(64.*pw),0.,4.)).r;
               ink=mix(smoothstep(.16,.5,ink),.3,smoothstep(.4,.9,pw));
               float tail=pow(run,2.2),head=smoothstep(.93,.99,run);
               diffuseColor.rgb*=mix(1.,.13,on*.95);roughnessFactor=mix(roughnessFactor,.16,on);
@@ -132,7 +135,7 @@ vec3 arenaGlow(vec3 n,vec3 v,vec3 base,vec3 viewPos,mat4 vm,vec3 eye){
         vec3 bbV=normalize(vViewPosition);
         vec3 bbR=inverseTransformDirection(reflect(-bbV,normal),viewMatrix);
         float glancing=1.-saturate(dot(normal,bbV));
-        float fres=.04+.96*pow(glancing,5.);
+        float fres=.04+.96*pow(glancing,5.);roughnessFactor=mix(.30,roughnessFactor,RL(4));bbAO=mix(1.,bbAO,RL(5));
         float bbContact=.68+.32*smoothstep(-.025,.49,(vSurface.y-uFloorY)/max(.06,uBodyScale));
         vec2 envCoord=vec2(.5+atan(bbR.z,bbR.x)*.15915494,.5+asin(clamp(bbR.y,-1.,1.))*.31830989);
         // Blur the same stadium probe as the surface grows rougher. Retain
@@ -167,17 +170,23 @@ vec3 arenaGlow(vec3 n,vec3 v,vec3 base,vec3 viewPos,mat4 vm,vec3 eye){
         // diffuse share in the same way as the hemisphere light.
         vec3 fillPart=.36*reflectedLight.directDiffuse;
         outgoingLight-=fillPart*(1.-bbAO);
+        outgoingLight*=1.-.72*metalM;thin*=RL(7);env.rgb*=RL(9);wash.rgb*=RL(9);
+        vec3 coatN=normalize(vNormal),coatR=inverseTransformDirection(reflect(-bbV,coatN),viewMatrix);float coatF=.05+.95*pow(1.-saturate(dot(coatN,bbV)),5.);
+        vec4 coatE=texture2D(stadiumRadiance,vec2(.5+atan(coatR.z,coatR.x)*.15915494,.5+asin(clamp(coatR.y,-1.,1.))*.31830989),0.);
+        float coatS=pow(max(0.,dot(coatR,normalize(vec3(-13.5,21.,9.)))),320.);
+        shine+=RL(10)*bbProtection*(1.-metalM)*(1.-.7*jointR)*(coatE.rgb*(coatE.a*12.)*coatF*.55+vec3(1.,.96,.88)*coatS*1.6);
+        shine+=metalM*diffuseColor.rgb*1.55*env.rgb*(env.a*12.);
         outgoingLight=outgoingLight*(1.-.14*bbProtection)+bbAO*(
           .10*diffuseColor.rgb+.23*diffuseColor.rgb*wash.rgb*(wash.a*12.)+thin+shine*(1.-.65*seam));
         outgoingLight*=mix(1.,bbContact,bbProtection);
-        outgoingLight+=bbAO*arenaGlow(normal,bbV,diffuseColor.rgb,vViewPosition,viewMatrix,cameraPosition);
+        outgoingLight+=RL(8)*bbAO*arenaGlow(normal,bbV,diffuseColor.rgb,vViewPosition,viewMatrix,cameraPosition);
         outgoingLight+=vSurface.x*(diffuseColor.rgb+.022);
         float peak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
         outgoingLight/=1.+.34*max(0.,peak-.68)*bbProtection;
         outgoingLight+=vSurface.x*diffuseColor.rgb*1.15+codeGlow;
         #include <opaque_fragment>`);
     };
-    m.customProgramCacheKey=()=>'bb_mold_17';
+    m.customProgramCacheKey=()=>'bb_mold_18'+(window.realLevel??14);
     window.finishPlastic?.(m,T);
     return m;
   }

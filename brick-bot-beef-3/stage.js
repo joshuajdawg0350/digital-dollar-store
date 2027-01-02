@@ -64,14 +64,15 @@ class Optics{
      depthBuffer:depth,stencilBuffer:false,type:hdr?T.HalfFloatType:T.UnsignedByteType,
      minFilter:T.LinearFilter,magFilter:T.LinearFilter,generateMipmaps:false
    });
-   const source=this.source=rt(true),bright=this.bright=rt(),soft=this.soft=rt(),glow=this.glow=rt(),wideA=this.wideA=rt(),wideB=this.wideB=rt();
+   const source=this.source=rt(true);if(hdr){source.depthTexture=new T.DepthTexture(1,1);source.depthTexture.type=T.UnsignedIntType}this.view0=new T.Matrix4();this.view1=new T.Matrix4();
+   const bright=this.bright=rt(),soft=this.soft=rt(),glow=this.glow=rt(),wideA=this.wideA=rt(),wideB=this.wideB=rt();
    // The extra linear targets only grow during the overlap of two live worlds.
    this.incoming=rt(true);
    const px=this.px=new T.Vector2(),axis=this.axis=new T.Vector2();
    const vertexShader='varying vec2 st; void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}';
    const pass=(uniforms,body,toneMapped=false)=>new T.ShaderMaterial({
       uniforms,vertexShader,fragmentShader:'varying vec2 st;\n'+body,
-      depthWrite:false,depthTest:false,blending:T.NoBlending,toneMapped
+      depthWrite:false,depthTest:false,blending:T.NoBlending,toneMapped,defines:window.realDefs()
    });
    this.passes={
      threshold:pass({source:{value:source.texture},px:{value:px},level:{value:hdr?1.02:.76}},`
@@ -100,8 +101,11 @@ class Optics{
          k+=.070270*(texture2D(source,st+axis*3.230769).rgb+texture2D(source,st-axis*3.230769).rgb);
          gl_FragColor=vec4(k,1.);
        }`),
-     composite:pass({base:{value:source.texture},halo:{value:glow.texture},veil:{value:wideB.texture},px:{value:px},gain:{value:hdr?.235:.27}},`
-       uniform sampler2D base,halo,veil;
+     composite:pass({focus:{value:18},wet:{value:0},rain:{value:0},wt:{value:0},nf:{value:new T.Vector2(.12,270)},now:{value:new T.Matrix4()},eyeAt:{value:new T.Vector3()},asp:{value:1},depth:{value:null},inv:{value:new T.Matrix4()},was:{value:new T.Matrix4()},shutter:{value:0},base:{value:source.texture},halo:{value:glow.texture},veil:{value:wideB.texture},px:{value:px},gain:{value:hdr?.235:.27}},`
+       uniform sampler2D base,halo,veil,depth;uniform mat4 inv,was,now;uniform float shutter,wet,rain,wt,asp,focus;uniform vec2 nf;uniform vec3 eyeAt;
+       float dh(vec2 p){p=fract(p*vec2(.1031,.1030)+.17);p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+       float dnn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(dh(i),dh(i+vec2(1.,0.)),f.x),mix(dh(i+vec2(0.,1.)),dh(i+vec2(1.,1.)),f.x),f.y);}
+       float lin(float d){return nf.x*nf.y/(nf.y-d*(nf.y-nf.x));}
        uniform vec2 px;
        uniform float gain;
        void main(){
@@ -114,7 +118,20 @@ class Optics{
          vec3 delta=max(max(p.rgb,q.rgb),max(s.rgb,t.rgb))-min(min(p.rgb,q.rgb),min(s.rgb,t.rgb));
          float edge=smoothstep(.055,.57,max(max(delta.x,delta.y),delta.z));
          vec4 image=mix(center,(p+q+s+t)*.25,.55*edge);
-         vec3 aura=texture2D(halo,st).rgb*gain+texture2D(veil,st).rgb*gain*.42;
+         // 4 screen-space reflections: wet ground and water mirror what is really on screen
+         if(wet>0.){float z0=texture2D(depth,st).r;if(z0<.9999){vec4 w4=inv*vec4(vec3(st,z0)*2.-1.,1.);vec3 P=w4.xyz/w4.w;vec4 wx=inv*vec4(vec3(st+vec2(px.x*1.5,0.),texture2D(depth,st+vec2(px.x*1.5,0.)).r)*2.-1.,1.),wy=inv*vec4(vec3(st+vec2(0.,px.y*1.5),texture2D(depth,st+vec2(0.,px.y*1.5)).r)*2.-1.,1.);
+          vec3 Nn=normalize(cross(wx.xyz/wx.w-P,wy.xyz/wy.w-P));if(Nn.y<0.)Nn=-Nn;float flatW=smoothstep(.90,.985,Nn.y)*(1.-smoothstep(1.2,2.2,P.y));
+          float sea=smoothstep(13.2,14.2,length(P.xz)),pool=mix(smoothstep(.46,.66,dnn(P.xz*.42)*.65+dnn(P.xz*1.3)*.35),1.,sea);
+          if(flatW*pool>.02){vec3 V=normalize(P-eyeAt),Nw=normalize(vec3((dnn(P.xz*2.6+wt*.9)-.5)*mix(.05,.16,sea),1.,(dnn(P.xz*2.6-wt*.8+9.)-.5)*mix(.05,.16,sea))),R=reflect(V,Nw);float F=.10+.80*pow(1.-clamp(dot(-V,Nw),0.,1.),3.);
+           float t=.25,step_=.34;vec3 hit=vec3(0.);float got=0.;
+           for(int k=0;k<14;k++){vec3 q=P+R*t;vec4 c4=now*vec4(q,1.);if(c4.w<=0.)break;vec3 s=c4.xyz/c4.w*.5+.5;if(s.x<0.||s.x>1.||s.y<0.||s.y>1.)break;float gap=lin(s.z)-lin(texture2D(depth,s.xy).r);if(gap>.02&&gap<step_*1.6+.25){vec2 e=smoothstep(vec2(0.),vec2(.10),s.xy)*(1.-smoothstep(vec2(.90),vec2(1.),s.xy));got=e.x*e.y;hit=min(texture2D(base,s.xy).rgb,vec3(3.));break;}step_*=1.24;t+=step_;}
+           float amt=wet*flatW*pool*F;image.rgb*=1.-.28*wet*flatW*pool*(1.-sea);image.rgb=mix(image.rgb,hit,clamp(amt*got,0.,.85));}}}
+         // rain itself: thin streaks, two depths
+         if(rain>0.){for(int k=0;k<2;k++){float f=float(k);vec2 g=(st+vec2(st.y*.10,0.))*vec2(asp*(46.+34.*f),2.1+f);g.y+=wt*(5.2+f*1.7)+dh(vec2(floor(g.x),f))*9.;float h=dh(floor(g)+f*5.);image.rgb+=vec3(.42,.52,.60)*step(.72,h)*smoothstep(.10,.0,abs(fract(g.x)-.5))*smoothstep(0.,.25,fract(g.y))*smoothstep(.55,.25,fract(g.y))*.16*rain;}}
+         // 13 a real shutter: every pixel smears along the path it took since the last frame
+         if(shutter>0.){vec4 wp=inv*vec4(vec3(st,texture2D(depth,st).r)*2.-1.,1.);vec4 pv=was*vec4(wp.xyz/wp.w,1.);vec2 v=(st-(pv.xy/pv.w*.5+.5))*shutter;float l=length(v);
+          if(pv.w>0.&&l<.35){v*=min(1.,.015/max(l,1e-5));float go=smoothstep(1.2,3.5,length(v/px))*mix(.10,1.,smoothstep(2.6,6.5,abs(lin(texture2D(depth,st).r)-focus)));if(go>0.){vec3 m=image.rgb;for(int k=1;k<6;k++){float f=(float(k)-3.)/5.;m+=max(vec3(0.),texture2D(base,clamp(st+v*f,px,1.-px)).rgb);}image.rgb=mix(image.rgb,m/6.,go);}}}
+         vec3 aura=RL(12)*.8*(texture2D(halo,st).rgb*gain+texture2D(veil,st).rgb*gain*.42);
          // This is the sole display transform. Materials, reflections and
          // glow are blended in linear light before the filmic highlight rolloff.
          float cover=clamp(image.a+max(max(aura.r,aura.g),aura.b),0.,1.);
@@ -122,7 +139,7 @@ class Optics{
          // ACES, holding hue: plain per-channel ACES bleaches neon toward white.
          {vec3 c=gl_FragColor.rgb;float pk=max(c.r,max(c.g,c.b));
           vec3 film=toneMapping(c),held=c/max(pk,.0001)*max(0.,toneMapping(vec3(pk)).g);
-          gl_FragColor.rgb=mix(film,held,.42);}
+          gl_FragColor.rgb=RL(14)>.5?mix(film,held,.42):clamp(c,0.,1.);}
          #include <colorspace_fragment>
          // The lobby is transparent. Premultiply only after the nonlinear fit.
          gl_FragColor.rgb*=cover;
@@ -169,7 +186,7 @@ class Optics{
    const w=r.domElement.width,h=r.domElement.height,x=max(1,Math.ceil(w/4)),y=max(1,Math.ceil(h/4));
    this.source.setSize(w,h);this.px.set(1/w,1/h);
    this.bright.setSize(x,y);this.soft.setSize(x,y);this.glow.setSize(x,y);
-   const {threshold,soften,composite}=this.passes,prior=r.getRenderTarget();
+   const {threshold,soften,composite}=this.passes,prior=r.getRenderTarget(),source0=this.source,w0=w,h0=h;
    const draw=(mat,target)=>{
      this.quad.material=mat;r.setRenderTarget(target);r.render(this.scene,this.camera)
    };
@@ -222,8 +239,11 @@ class Optics{
        };
        try{
          actors.visible=false;
-         r.setRenderTarget(this.outgoing);r.render(other.scene,camera);
-         r.setRenderTarget(this.incoming);r.render(scene,camera);
+         // Each arena is photographed only while it is needed. Loose parts carry the picture after that.
+         const L=flow.liquid;
+         if(L.needs(0)){r.setRenderTarget(this.outgoing);r.render(other.scene,camera);L.capture(r,other.scene,camera,0)}
+         if(L.needs(1)){const eye=L.pose(1,camera);r.setRenderTarget(this.incoming);r.render(scene,eye);L.capture(r,scene,eye,1)}
+         window.vortexFrame(pass.uniforms,flow,camera,w,h);
          draw(pass,this.source);
          r.shadowMap.render=shadowPass;r.shadowMap.autoUpdate=false;
          actors.visible=true;
@@ -251,6 +271,8 @@ class Optics{
      this.axis.set(0,reach/v2);soften.uniforms.source.value=this.wideA.texture;draw(soften,this.wideB);
      this.axis.set(2.1*reach/u2,0);soften.uniforms.source.value=this.wideB.texture;draw(soften,this.wideA);
      this.axis.set(0,2.1*reach/v2);soften.uniforms.source.value=this.wideA.texture;draw(soften,this.wideB);
+     {const C=composite.uniforms,M=this.view1.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),ok=source0.depthTexture&&this.had&&!this.still&&(window.realLevel??14)>=13;
+      C.depth.value=source0.depthTexture||null;{const Z=this.zone,hid=flow&&flow.liquid?.A&&flow.phase<.94,on=source0.depthTexture&&!this.calm&&!hid&&(window.realLevel??14)>=14;C.wet.value=on?({3:.95,8:1,10:.6,11:.55,7:.45}[Z]||0)*(this.rich?1:0):0;const w=on?({8:1,3:.5}[Z]||0):0;C.rain.value+=(w-C.rain.value)*(hid?1:.05);if(C.rain.value<.01)C.rain.value=0;C.wt.value=(C.wt.value+(this.dt||.016))%600;C.nf.value.set(camera.near,camera.far);C.focus.value=this.subject||18;C.now.value.copy(M);C.eyeAt.value.setFromMatrixPosition(camera.matrixWorld);C.asp.value=w0/h0}C.was.value.copy(this.view0);C.inv.value.copy(M).invert();C.shutter.value=ok?min(.9,.0092/max(.004,this.dt||.016)):0;this.view0.copy(M);this.had=true}
      draw(composite,prior);
    }finally{r.setRenderTarget(prior)}
  }
@@ -471,6 +493,7 @@ class Stage{
    }
    c.updateProjectionMatrix();c.projectionMatrix.elements[9]=hShift;
    c.projectionMatrixInverse.copy(c.projectionMatrix).invert();c.updateMatrixWorld();
+   if(!tour)window.morphLens(this,c);
  }
  strike(power,dx,dz,down=false){
    // Ignore weaker secondary contacts on the same beat.
@@ -653,6 +676,7 @@ class Stage{
    }
    this.particles(dt*rate,duel.terrain,brickRate);this.stepLoose(dt*rate*brickRate,duel.terrain);
    if(this.menu||tour)this.cameraStep(duel,mode,dt,tour);
+   window.soundFrame++;window.earPose=this.camera.matrixWorldInverse.elements;if(!this.menu)window.roomEcho?.(this.flow&&this.flow.phase<.5?this.flow.from:this.zone);
    const {camera,scene,bots,zone,menu}=this;
    for(let i=0;i<2;i++){
      const b=duel.bots[i],m=bots[i];
@@ -682,12 +706,15 @@ class Stage{
      if(this.flow&&(this.flow.liquid?this.flow.liquid.done:this.flow.lastTime>=1.70))this.endOverlap();
      if(this.flow)this.flow.venue=this.venue;
      const shock=min(1,this.impact);
-     this.venue?.update(this.t,dt,deck,shock);
-     this.previous?.venue.update(this.t,dt,duel.terrain,shock);
+     // While the teardown carries the picture, both arenas are fully hidden: don't run them.
+     const L=this.flow?.liquid,busy=!!(L&&L.A),runA=!busy||!L.needs,runB=!busy||!L.needs||L.needs(1);
+     if(runB)this.venue?.update(this.t,dt,deck,shock);
+     if(runA)this.previous?.venue.update(this.t,dt,duel.terrain,shock);
      for(const m of bots)m.packArmor(true);
      try{
-       this.venue?.reflect(this.r,camera,bots,duel.bots,duel.terrain,this.quality);
+       if(runB)this.venue?.reflect(this.r,camera,bots,duel.bots,duel.terrain,this.quality);
        // The outgoing venue retains its last reflection probe through the melt.
+       if(this.lastCut!==this.cut||this.wasMenu!==menu){this.post.had=false;this.lastCut=this.cut;this.wasMenu=menu}this.post.still=menu||tour||this.steady;this.post.dt=dt;this.post.zone=this.zone;this.post.calm=menu||tour;this.post.rich=this.quality>=.8;{const A=duel.bots[0],B=duel.bots[1],e=camera.position;this.post.subject=Math.hypot((A.x+B.x)/2-e.x,2.2-e.y,(A.z+B.z)/2-e.z)}
        this.post.render(this.r,scene,camera,this.previous,this.flow,this.actors);
      }finally{for(const m of bots)m.packArmor(false)}
    }else if(menu){
@@ -711,6 +738,7 @@ class Stage{
    this.drawFuse(dt);
    {const q=duel?.combo;for(const m of this.bots)m.superGlow=null;if(q?.finish)this.bots[q.a.side].superGlow={id:q.a.id,other:q.b.id}}
    if(!menu)feelDraw(this,dt);
+   this.flow?.liquid?.hud?.(this.ctx,this.width,this.height);
  }
  embers(){
    const c=this.ctx,w=this.width,h=this.height,t=this.t;

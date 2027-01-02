@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id),icon=(s,k='')=>'<svg class="'+k+'" aria-hidden="true"><use href="#'+s+'"/></svg>';
 const {min,max,sin,cos,hypot}=Math,clamp=(v,a,b)=>min(b,max(a,v));
 const names=['1P vs CPU','2 Players','Circuit'],ranks=['Rookie','Pro','Rival'],cams=cameraNames;
-const cfg={ids:[1,0],stage:6,mode:0,rank:1,mute:false,cam:7,steady:false,controls:0,quality:0,tips:true};
+const cfg={ids:[1,0],stage:6,mode:0,rank:1,mute:false,cam:7,steady:false,controls:0,quality:0,tips:true,music:2};
 try{const o=JSON.parse(localStorage.getItem('brick-beef-3'));if(Array.isArray(o?.ids)&&o.ids.length===2&&o.ids.every(id=>Number.isInteger(id)&&Duel.playable.includes(id))){
   Object.assign(cfg,o);
   // Old saves may have a null stage after the arena button was tapped.
@@ -162,10 +162,10 @@ const hasTouch=()=>cfg.controls===1||cfg.controls===0&&device==='touch';
 const modeName=()=>cfg.mode===1?'P2':'CPU';
 const screen=()=>state==='lobby'||state==='tour';
 function setAudio(){
- fx.setMuted(cfg.mute);$('audioBtn').innerHTML=icon(cfg.mute?'mute':'sound');
+ fx.setMuted(cfg.mute);window.songSet?.([0,.22,.42,.65][cfg.music??2],!cfg.mute);$('audioBtn').innerHTML=icon(cfg.mute?'mute':'sound');
  $('audioBtn').setAttribute('aria-label',cfg.mute?'Enable sound':'Mute sound')
 }
-function musicStart(){if(!cfg.mute)fx.unlock()}
+function musicStart(){if(!cfg.mute){fx.unlock();window.songSet?.([0,.22,.42,.65][cfg.music??2],true)}}
 const game=$('game'),shell=$('gameShell');
 let wideRequested=false,layoutKey='',layoutRAF=0,hadFullscreen=false;
 function syncLayout(){
@@ -221,7 +221,7 @@ function color(el,id){
 }
 function renderPick(){
  $('modeName').textContent=names[cfg.mode];$('arenaName').textContent=arenas[cfg.stage];
- $('backdrop').style.backgroundImage='url(scene'+cfg.stage+'.webp?v=51)';
+ $('backdrop').style.backgroundImage='url(scene'+cfg.stage+'.webp?v=63)';
  for(let i of [0,1]){
   const id=cfg.ids[i],f=roster[id],pick=$('pick'+i);color(pick,id);
   game.style.setProperty('--p'+(i+1),f[2]);
@@ -317,7 +317,7 @@ function start(n=0,tiny=false,zone=cfg.stage,enemy=n,keep=false){
  if(!keep){lives=3;mercy=0}
  if(cfg.mode!==1&&bossZone(enemy))zone=bossZone(enemy);else if(!arenaOrder.includes(zone))zone=6;
  show('ready');verdict=null;resetDeck(zone);buildMatch(n,zone,enemy);if(tiny)smallPair(4.25);prepareNext();fx.play('start');
- controls();hud();view.draw(duel,0,cam,false);last=performance.now();remaining=3.3;callRound()
+ controls();hud();view.draw(duel,0,cam,false);last=performance.now();remaining=3.3;callRound();setTimeout(()=>window.warmMorph?.(view),900)
 }
 const kicks=Object.keys(legMoves);
 function changeScene(delta){
@@ -396,7 +396,7 @@ function quitReel(){
 }
 function event(name,data){
  const {a,b,h,move,kind}=data;
- const pan=p=>clamp((p.x*cos(view.bearing)-p.z*sin(view.bearing))/12,-1,1);
+ const pan=p=>{const k=clamp((p.x*cos(view.bearing)-p.z*sin(view.bearing))/12,-1,1);if(window.earPose)window.hearAt(p.x,(p.y||0)+1.6,p.z);return k};
  if(a?.side===0){
    if(name==='dash')credit('dash');
    if(name==='jump'&&a.jumpCD>.66)credit('jump');
@@ -468,7 +468,7 @@ function startChange(a,b){
 window.morphBeat=(n,pan,v)=>fx.play(n,pan,v);
 function changeFrame(dt){
  const c=transit;
- const old=c.elapsed,t=c.elapsed+=dt*(c.elapsed>.18&&c.elapsed<2.6?.60:1);
+ const old=c.elapsed,t=c.elapsed+=dt*(c.elapsed>.18&&c.elapsed<2.6?.484:1);
  if(old<-.5&&t>=-.5)fx.play('surge',0,.8);
  if(old<0&&t>=0){
    // The last brick goes off and takes the arena with it.
@@ -609,7 +609,7 @@ function openDialog(id){
      '<p>Choose Free to orbit by dragging. The next arena returns to Chase.</p>';
  }else if(id==='options'){
    title='Game settings';
-   body=[['sound','Sound',cfg.mute?'Off':'On'],['camera','Camera',cams[cam]],['tips','Move tips',cfg.tips?'On':'Off'],['input','Controls',['Auto','Touch','Keys'][cfg.controls]],['steady','Camera shake',cfg.steady?'Off':'On'],['res','Graphics',['Auto','Sharp','Fast'][cfg.quality]]].map(([a,b,v])=>button(a,b+'<b>'+v+'</b>','detail')).join('')+button('close','Done','main');
+   body=[['sound','Sound',cfg.mute?'Off':'On'],...(window.SOUNDTRACK?[['music','Music',['Off','Low','Medium','High'][cfg.music??2]]]:[]),['camera','Camera',cams[cam]],['tips','Move tips',cfg.tips?'On':'Off'],['input','Controls',['Auto','Touch','Keys'][cfg.controls]],['steady','Camera shake',cfg.steady?'Off':'On'],['res','Graphics',['Auto','Sharp','Fast'][cfg.quality]]].map(([a,b,v])=>button(a,b+'<b>'+v+'</b>','detail')).join('')+button('close','Done','main');
  }else if(id==='arenas'){
    title='Select arena';body=arenaOrder.map(i=>[arenas[i],i]).map(([s,i])=>'<button class="rowbtn art '+(i===cfg.stage?'chosen':'')+'" data-action="arena:'+i+'" style="background-image:linear-gradient(90deg,#080c1d 15%,#08112164),url(scene'+i+'.webp)">'+s+'</button>').join('')+
      button('melt','Watch KO & brick vault','main')
@@ -666,6 +666,7 @@ function activate(a){
    if(key==='bot')cfg.ids[+dialog.slice(-1)]=val;else cfg.stage=val;
    closeDialog();refresh();return
  }
+ if(key==='music'){cfg.music=((cfg.music??2)+1)%4;setAudio();save();openDialog('settings');return}
  if(key==='sound'||key==='audioBtn'){cfg.mute=!cfg.mute;setAudio();if(!cfg.mute){musicStart();fx.play('select')}}
  if(key==='tips'){cfg.tips=!cfg.tips;if(!screen())teachMove()}
  if(key==='input'){cfg.controls=(cfg.controls+1)%3;if(!screen()){controls();hud()}}
@@ -869,7 +870,7 @@ function input(i){
 }
 function pauseOnLeave(){
  resetInputs();if(reel<0&&!dialog&&(state==='ready'||state==='fight'))openDialog('pause');
- last=0;pacer.reset();fx.stop()
+ last=0;pacer.reset();fx.stop();window.songSet?.(0,false)
 }
 window.addEventListener('blur',pauseOnLeave);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseOnLeave()});
@@ -977,7 +978,7 @@ function frame(now){
      tourFlow.effect.finish(view);tourFlow=null
    }
  }
- if(state==='ko'&&!dialog)changeFrame(blast?dt:min(.34,max(dt,elapsed)));
+ if(state==='ko'&&!dialog)changeFrame(blast||elapsed<.09?dt:min(.2,elapsed));
  if(showUntil<=clock){$('banner').style.opacity=0;if($('banner').className==='goWord')$('banner').className=''}
  const paintDt=dialog?0:state==='lobby'?clamp((now-lastPaint)/1000,0,.12):dt;
  const picture=tourFlow?tourFlow.effect.frame(view,duel,tourFlow.t):

@@ -429,15 +429,21 @@
     source.playbackRate.value=rate;
     gain.gain.value=vol;
     source.connect(gain);
-    let end=gain;
-    if(ctx.createStereoPanner) {
+    let end=gain;const S=spot&&spot.f===window.soundFrame?spot:null;
+    if(ctx.createPanner&&near3d<16&&(pan||S)){
+      // Heard with two ears: which side, how high, in front or behind, and how far.
+      end=ctx.createPanner();near3d++;end.panningModel='HRTF';end.distanceModel='inverse';end.refDistance=9;end.maxDistance=120;end.rolloffFactor=.75;
+      const d=S?clamp(S.d,3,90):12,az=S?S.az+(pan-S.pan)*.9:clamp(pan,-1,1)*1.35,el=S?S.el:.05,x=Math.sin(az)*Math.cos(el)*d,y=Math.sin(el)*d,z=-Math.cos(az)*Math.cos(el)*d;
+      if(end.positionX){end.positionX.value=x;end.positionY.value=y;end.positionZ.value=z}else end.setPosition(x,y,z);
+      let head=gain;if(d>18){head=ctx.createBiquadFilter();head.type='lowpass';head.frequency.value=Math.max(1400,17000-d*190);gain.connect(head)}head.connect(end);
+    }else if(ctx.createStereoPanner) {
       end=ctx.createStereoPanner(); end.pan.value=clamp(pan,-1,1);
       gain.connect(end);
     }
-    end.connect(bus);
+    end.connect(bus);if(echo&&vol>.16)end.connect(echo);const is3d=!!end.panningModel;
     const item={source,gain};
     source.onended=()=>{
-      voices.delete(item);
+      voices.delete(item);if(is3d)near3d--;
       source.disconnect(); gain.disconnect(); if(end!==gain) end.disconnect();
     };
     source.start(ctx.currentTime+delay);
@@ -449,11 +455,25 @@
   // A falling sine under each blow. You feel it more than you hear it.
   // Real bricks landing on bricks, one small recorded clink per landing.
   let lastTick=0;
+  // Put any sound at a real place in the arena. The camera is the listener.
+  let spot=null,near3d=0,echo=null,echoZone=-1,songEl=null,songGain=null,songLevel=.5;
+  window.soundFrame=0;
+  window.hearAt=(x,y,z)=>{const m=window.earPose;if(!m)return 0;const a=m[0]*x+m[4]*y+m[8]*z+m[12],b=m[1]*x+m[5]*y+m[9]*z+m[13],c=m[2]*x+m[6]*y+m[10]*z+m[14],d=Math.hypot(a,b,c)||1,az=Math.atan2(a,-c);spot={f:window.soundFrame,d,az,el:Math.asin(clamp(b/d,-1,1)),pan:clamp(a/Math.max(6,Math.hypot(a,c)),-1,1)};return spot.pan};
+  window.crashAt=(name,x,y,z,level,rate=1,delay=0)=>{if(!liveTakes||!ctx||ctx.state!=='running'||muted||voices.size>34)return;try{const p=window.hearAt(x,y,z);take(name,p,level,rate,delay)}catch{}};
+  // Each arena answers back: short and hard in the vaults, long in the cavern, thin outdoors.
+  window.roomEcho=zone=>{if(!ctx||zone===echoZone||!ctx.createConvolver)return;echoZone=zone;const [len,tone,wet]=({7:[1.5,.35,.30],10:[1.3,.30,.24],11:[2.4,.28,.36],14:[2.1,.18,.32],1:[1.4,.2,.24],2:[1.6,.4,.26],9:[.9,.25,.18],13:[.35,.1,.08]})[zone]||[.8,.3,.16];
+    try{const n=ctx.sampleRate*len|0,ir=ctx.createBuffer(2,n,ctx.sampleRate);for(let c=0;c<2;c++){const q=ir.getChannelData(c);let l=0;for(let i=0;i<n;i++){const k=i/n;l+=(tone+.1)*(Math.random()*2-1-l);q[i]=l*Math.pow(1-k,3.2)*(i<400?i/400:1);}for(let t=0;t<7;t++){const j=(.011+.019*t+.008*Math.random()*t)*ctx.sampleRate|0;if(j<n)q[j]+=(.55-.06*t)*(Math.random()<.5?-1:1)}}
+      const old=echo,cv=ctx.createConvolver(),inp=ctx.createGain(),out=ctx.createGain();cv.buffer=ir;out.gain.value=wet;inp.connect(cv);cv.connect(out);out.connect(bus);echo=inp;if(old)setTimeout(()=>{try{old.disconnect()}catch{}},2600)}catch{}};
+  // Soundtrack: streams, loops, and ducks under the big hits.
+  window.songDuck=(k=.5,hold=.25)=>{if(!songGain||!ctx)return;const t=ctx.currentTime,g=songGain.gain;g.cancelScheduledValues(t);g.setTargetAtTime(songLevel*(1-k),t,.02);g.setTargetAtTime(songLevel,t+hold,.35)};
+  window.songSet=(level,on)=>{songLevel=level;if(!window.SOUNDTRACK||!ctx)return;try{if(!songEl){songEl=new window.Audio(window.SOUNDTRACK);songEl.loop=true;songEl.preload='auto';const s=ctx.createMediaElementSource(songEl);songGain=ctx.createGain();songGain.gain.value=0;s.connect(songGain);songGain.connect(ctx.destination)}
+    if(on&&level>0){songEl.play().catch(()=>{});songGain.gain.setTargetAtTime(level,ctx.currentTime,.25)}else{songGain.gain.setTargetAtTime(0,ctx.currentTime,.08);setTimeout(()=>{if(songLevel===0||muted||document.hidden)songEl.pause()},400)}}catch{}};
   window.brickTick=(pan,level)=>{
     if(!liveTakes||!ctx||ctx.state!=='running'||muted||ctx.currentTime-lastTick<.055||voices.size>22)return;
     lastTick=ctx.currentTime;try{take(rnd()<.65?'clank':'brick',clamp(pan,-1,1),.1+.26*level,1.15+.5*rnd())}catch{}
   };
   window.brickBoom=w=>{
+    window.songDuck(Math.min(.65,.3*w),.12+.2*w);
     if(!ctx||ctx.state!=='running'||muted||!bus)return;
     try{
       const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain(),d=.16+.24*Math.min(2,w);

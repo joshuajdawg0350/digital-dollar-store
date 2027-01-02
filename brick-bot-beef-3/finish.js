@@ -329,7 +329,7 @@ host.finishPlastic=function(m,T) {
        // Fade the perturbed normal when the decal is nearly edge-on.
        float bbArea=abs(duv1.x*duv2.y-duv1.y*duv2.x);
        float bbQuality=smoothstep(.003,.085,bbArea/max(1e-12,dot(duv1,duv1)+dot(duv2,duv2)));
-       vec2 bbSlope=(bbD.rg*255.0-128.0)*(.0032+.0006*bbWear)*bbProtection;
+       vec2 bbSlope=RL(3)*(bbD.rg*255.0-128.0)*(.0032+.0006*bbWear)*bbProtection;
        // Analytic normal profiles across the molded stud caps and shoulder
        // of every plate. The same face coordinates survive detachment.
        vec2 bbSpan=max(vec2(.0001),abs(vMill.zw));

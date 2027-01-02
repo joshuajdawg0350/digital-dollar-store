@@ -9,7 +9,7 @@ const games = [
   ["g-hustle-city-ops-2","Hustle City Ops 2","129cff","Free","02","hustleCityOps2",1],
   ["g-brick-bot-beef","Brick Bot Beef","fb3a18","Free test","01","brickBotBeef",2],
   ["g-brick-bot-beef-2","Brick Bot Beef 2","ff9c0a","Free test","28",null,3],
-  ["g-brick-bot-beef-3","Brick Bot Beef 3","2a9dff","Free","30",null,33],
+  ["g-brick-bot-beef-3","Brick Bot Beef 3.5","2a9dff","Free","30",null,33],
   ["g-gone-in-62-seconds","Hustle City Heist","ffc334","Free demo","04","goneIn62",4],
   ["g-cosmic-bowling","Cosmic Bowling","f738ff","Free","05","cosmicBowling",5],
   ["g-mini-golf","Mini Golf","85ed1b","Free","06","miniGolf",6],

@@ -36,9 +36,10 @@ function studs(){
 function brickSkin(opt,grain=1){
  const m=new T.MeshStandardMaterial(opt);
  m.onBeforeCompile=s=>{
-   host.brickLightUniforms(s);
+   host.brickLightUniforms(s);s.uniforms.hdri={value:host.brickProbe||null};
    s.vertexShader='attribute float shade;varying float vShade;varying vec3 vCast;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvCast=position;vShade=shade;');
-   s.fragmentShader='varying float vShade;varying vec3 vCast;\n'+host.brickLightCode+`
+   s.fragmentShader='varying float vShade;varying vec3 vCast;uniform sampler2D hdri;\n'+host.brickLightCode+`
+vec3 sky(vec3 d,float l){vec4 e=texture2D(hdri,vec2(.5+atan(d.z,d.x)*.15915494,.5+asin(clamp(d.y,-1.,1.))*.31830989),l);return e.rgb*(e.a*12.);}
 float cell(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
 float grainAt(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(mix(cell(i),cell(i+vec3(1,0,0)),f.x),mix(cell(i+vec3(0,1,0)),cell(i+vec3(1,1,0)),f.x),f.y),
@@ -59,10 +60,13 @@ float grainAt(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
      #if NUM_DIR_LIGHTS > 0
       outgoingLight+=diffuseColor.rgb*diffuseColor.rgb*.24*directionalLights[0].color*max(0.,-dot(normal,directionalLights[0].direction))*(.4+.6*pow(1.-saturate(dot(normal,eyeV)),2.));
      #endif
+     {vec3 wn=inverseTransformDirection(normal,viewMatrix),cn=normalize(vNormal),wr=inverseTransformDirection(reflect(-eyeV,normal),viewMatrix),cr=inverseTransformDirection(reflect(-eyeV,cn),viewMatrix);float fr=pow(1.-saturate(dot(cn,eyeV)),5.);
+      // lit by the arena, scuffed gloss below, lacquer on top
+      outgoingLight+=ao*(.24*diffuseColor.rgb*sky(wn,5.)+sky(wr,1.+5.*roughnessFactor)*(.02+.28*fr)+sky(cr,0.)*(.012+.45*fr)+vec3(1.,.96,.9)*pow(max(0.,dot(cr,normalize(vec3(-13.5,21.,9.)))),260.)*1.2);}
      outgoingLight+=ao*arenaGlow(normal,eyeV,diffuseColor.rgb,vViewPosition,viewMatrix,cameraPosition);
      #include <opaque_fragment>`)
  };
- m.customProgramCacheKey=()=>'bb_loose_2';
+ m.customProgramCacheKey=()=>'bb_loose_3';
  return m
 }
 // Each deck tints the edge light; Floodgates throws moving water light too.
