@@ -1,0 +1,57 @@
+.transfer #touch,.transfer #keys,.transfer #finish,.transfer #camera,.transfer #hud{display:none}
+.transfer #banner.koWord{top:8%;transform:translateX(-50%) skew(-6deg)}
+.transfer #banner.minor{top:calc(var(--T) + 3cqh)}
+.transfer.reel #banner.minor{top:calc(var(--T) + 54px)}
+.moves{border-collapse:collapse;width:100%;font:700 15px Body,sans-serif;text-align:left;text-transform:none}
+.moves tr{border-bottom:1px solid #97d4ff30}
+.moves td,.moves th{padding:.32em .35em}
+.moves th{color:#91eaff}
+.moves td:nth-child(-n+2){font:700 21px Arial,sans-serif;color:#ffdd39;text-align:center}
+.moves th:nth-child(-n+2){width:23%;text-align:center}
+.moves tr:nth-child(even){background:#66a7fb0b}
+
+#sudden{position:absolute;top:calc(var(--T) + clamp(49px,5.9cqw,89px));left:50%;
+  display:flex;align-items:center;gap:.7em;transform:translateX(-50%) skew(-7deg);
+  background:linear-gradient(105deg,#0c1526f5,#080a1be6);color:white;white-space:nowrap;
+  pointer-events:none;font:900 clamp(14px,1.55cqw,22px)/1 Beef,Body,sans-serif;
+  padding:.28em .8em .28em .35em;border:1px solid #ffcd5b;box-shadow:0 4px 12px #03061b82}
+#sudden b{min-width:1.6em;text-align:center;background:var(--gold);color:#090d19;font:inherit;font-size:1.36em;padding:.18em}
+#sudden em{display:block;font:700 .64em/1.4 Body,sans-serif;letter-spacing:.055em;color:#ffe266}
+#sudden.urgent{border-color:#ff5f37}
+#sudden.urgent b{background:#ff5328;color:white}
+#sudden.urgent em{color:#ffaf7a}
+.showdown #round,.showdown #camera,.transfer #sudden,.cinematic #sudden{display:none}
+@container playfield (max-height:490px){#sudden{top:calc(var(--T) + 41px);font-size:12px}}
+
+#round{pointer-events:none;font-family:Body,sans-serif;font-weight:700;letter-spacing:.055em;color:#fff2b2;text-shadow:0 2px 2px #000,0 0 7px black}
+@container playfield (orientation:landscape){.dual #touch:not(:empty)~#round{bottom:var(--B);font-size:10px}}
+.transfer #reelControls,.transfer #switchReel,.transfer #round{display:none}
+
+/* Keep the first attack readable as soon as the controls unlock. */
+#banner.goWord{top:calc(var(--T) + clamp(48px,5.3cqw,81px));width:auto;font-size:clamp(18px,2.7cqw,38px);pointer-events:none;transform:translateX(-50%) skew(-6deg)}
+.showdown #banner.goWord{display:none}
+#match:has(#banner.goWord) #camera{visibility:hidden}
+@container playfield (max-height:490px){#banner.goWord{top:calc(var(--T) + 41px)}}
+/* Use the existing caption line, never the middle of the fight. */
+#round.tip{
+ color:white;line-height:1.35;letter-spacing:.035em;text-wrap:balance;
+ padding:.28em .5em;background:linear-gradient(90deg,transparent,#021020eb 17%,#021020eb 83%,transparent);
+ text-shadow:0 1px 2px black;pointer-events:none
+}
+#round.landed{color:#7bffcb}
+@container playfield (orientation:landscape){
+ #touch:not(:empty)~#round.tip{bottom:var(--B);font-size:clamp(10px,min(1.62cqw,3.55cqh),19px)}
+}
+.stick[data-guide="↑"]{--guide:0deg}
+.stick[data-guide="→"]{--guide:90deg}
+.stick[data-guide="↓"]{--guide:180deg}
+.stick[data-guide="←"]{--guide:270deg}
+.stick[data-guide]:not([data-guide=""]):not([data-guide="tap"]):before{
+ background:conic-gradient(from calc(var(--guide) - 30deg),white 0 60deg,rgb(var(--tone)/.4) 60deg 360deg);
+ -webkit-mask:radial-gradient(closest-side,transparent 84%,#000 86%);
+ mask:radial-gradient(closest-side,transparent 84%,#000 86%);
+ filter:drop-shadow(0 0 3px rgb(var(--tone)));animation:guidePulse .84s ease-in-out infinite alternate
+}
+.stick[data-guide="tap"] i{outline:3px solid white;box-shadow:0 0 15px rgb(var(--tone));animation:guidePulse .84s ease-in-out infinite alternate}
+@keyframes guidePulse{from{opacity:.66}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.stick[data-guide]:before,.stick[data-guide] i{animation:none!important}}

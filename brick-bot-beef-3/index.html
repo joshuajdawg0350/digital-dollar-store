@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Hustle City presents Brick Bot Beef 3</title>
+<link rel="canonical" href="https://digitaldollarstore.org/brick-bot-beef-3/">
+<meta property="og:title" content="Hustle City presents Brick Bot Beef 3">
+<meta property="og:image" content="https://digitaldollarstore.org/assets/arcade-cover-brick-bot-beef-3.webp">
+<meta property="og:url" content="https://digitaldollarstore.org/brick-bot-beef-3/">
+<meta name="theme-color" content="#080c1a">
+<meta name="description" content="Fight through five full 360° arenas and the final boss in Iron Citadel with eight brick-built fighters. Break armor brick by brick and land a cinematic finisher.">
+<link rel="icon" href="bolt.svg"><link rel="preload" as="image" href="scene1.webp">
+<link rel="preload" href="tomorrow-latin-900-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="fight.css?v=1">
+<link rel="stylesheet" href="flow.css?v=1"></head><body>
+<svg aria-hidden="true" style="display:none" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z" fill="currentColor"/><path d="M16 8q3 4 0 8m3-11q6 7 0 14"/></symbol>
+<symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3ZM16 9l6 6m0-6-6 6"/></symbol>
+<symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.8"/><path d="M9 9a3.15 3.15 0 1 1 4.3 2.9c-1 .5-1.3.9-1.3 2m0 3v.1"/></symbol>
+<symbol id="pad" viewBox="0 0 24 24"><path d="M7 5h10c3 0 4 3 5 9 1 6-1.8 7-5 3l-1.5-1.5h-7L7 17c-3.2 4-6 3-5-3C3 8 4 5 7 5Z"/><path d="M5 10.5h5M7.5 8v5M15 11h.1M18.3 9h.1"/></symbol>
+<symbol id="screen" viewBox="0 0 24 24"><path d="M3 9V3H9 M15 3H21V9 M21 15V21H15 M9 21H3V15"/></symbol>
+<symbol id="cam" viewBox="0 0 24 24"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="m15 10 7-4v12l-7-4zM6 9h2"/></symbol>
+<symbol id="stadium" viewBox="0 0 24 24"><path d="M2 6c0 4.5 20 4.5 20 0s-20-4.5-20 0Zm0 0 2 12q8 4 16 0l2-12M7 9l1 10m9-10-1 10M3 13q9 4 18 0"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14m8-14v14"/></symbol>
+<symbol id="brick" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M1 7h22v13H1zm3-4h6v3H4zm10 0h6v3h-6z"/></symbol>
+<symbol id="action" viewBox="0 0 24 24"><path d="M4 12V6q1.7-2 3.6 0V4q2-2 4 0v1q2.1-2.1 4 0v1q2.1-2 4 0v8l-3 6H7l-4-5q-2-4 1-4h7l.3 2H8l-1 2M7.6 6v3m4-4v4m4-3v3"/></symbol>
+<symbol id="kick" viewBox="0 0 24 24"><path d="m3 14 10-5 1-5 4-2 4 10-14 8m4-10 2.5 5M3 5h6M2 9h3"/></symbol>
+<symbol id="roundKick" viewBox="0 0 24 24"><path d="M3 11A9 9 0 0 1 19 6m-5 0h5V1.3M21 13a9 9 0 0 1-16 5m5 0H5v4.7"/><path fill="currentColor" stroke="none" d="m6 12 7-2 1-2h3l1 5-11 2Z"/></symbol>
+<symbol id="sweep" viewBox="0 0 24 24"><path d="M3 4h9l2 4 5 1 1 3H6ZM2 15q1 6 18 3m-3-3 4 3-3 4"/></symbol>
+<symbol id="trip" viewBox="0 0 24 24"><circle cx="18.5" cy="5" r="2.5"/><path d="m7 5 6 2 6 8m-4-9-6 7-6-1m6 1 5 6M2 20h7l-3-3M6 22.5 9 20" stroke-width="2.6"/></symbol>
+<symbol id="dash" viewBox="0 0 24 24"><path stroke-width="3.2" d="m4 5 7 7-7 7m9-14 7 7-7 7"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24"><path d="M12 2 3 6l1 8q2 5 8 8 6-3 8-8l1-8Z M12 6v11q5-3 5-9Z"/></symbol>
+<symbol id="jump" viewBox="0 0 24 24"><path d="M4 12 12 4l8 8M4 20l8-8 8 8" stroke-width="3"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5" stroke-width="3"/></symbol>
+<symbol id="zap" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M10 1h10l-6 8h6L5 23l4-10H3Z"/></symbol>
+<symbol id="chev" viewBox="0 0 24 24"><path stroke-width="3.6" d="m9 5 7 7-7 7"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><path d="M10 2h4l.7 2.4 2.3 1.3 2.4-.6 2.1 3.6-1.7 1.8v3l1.7 1.8-2.1 3.6-2.4-.6-2.3 1.3L14 22h-4l-.7-2.4L7 18.3l-2.4.6-2.1-3.6 1.7-1.8v-3L2.5 8.7l2.1-3.6 2.4.6 2.3-1.3Z"/><circle cx="12" cy="12" r="3.4"/></symbol>
+</defs></svg>
+<div id="gameShell"><main id="game" class="lobby">
+<div id="backdrop"></div><div id="lighting"></div>
+<canvas id="world"></canvas><div id="vignette"></div><canvas id="effects"></canvas>
+<section id="lobby" aria-label="Choose fighters and arena">
+<div class="topbar">
+<button id="mode" class="tile" aria-label="Match settings"><svg><use href="#pad"/></svg><span id="modeName">1P vs CPU</span><svg class="down"><use href="#chev"/></svg></button>
+<div class="icons"><button id="helpBtn" aria-label="How to play" class="tile"><svg><use href="#help"/></svg></button>
+<button id="audioBtn" aria-label="Mute sound" class="tile"><svg><use href="#sound"/></svg></button>
+<button id="optionBtn" aria-label="Game settings" class="tile"><svg><use href="#gear"/></svg></button></div>
+</div>
+<h1><span>Hustle City presents</span><img alt="Brick Bot Beef 3" src="title.svg"></h1>
+<div class="versus"><img src="vs.svg" alt="VS"></div>
+<div class="selection">
+<div class="plate" id="pick0"></div>
+<button class="play" id="start"><span>Fight!</span></button>
+<div class="plate" id="pick1"></div>
+</div>
+<footer>
+<button class="tile" id="tour"><svg><use href="#cam"/></svg><span>Arena cam</span></button>
+<div id="choose"><button aria-label="Previous arena" data-pick="2" data-way="-1"><svg class="prev"><use href="#chev"/></svg></button>
+<button id="arena" data-action="arenas" aria-haspopup="dialog"><svg><use href="#stadium"/></svg><span id="arenaName">Magma Jacks</span></button>
+<button aria-label="Next arena" data-pick="2" data-way="1"><svg><use href="#chev"/></svg></button></div>
+<div class="icons"><button class="tile" id="reel" aria-label="Finishers and arena melts">Finishers</button><button id="fullscreen" class="tile" aria-label="Landscape or fullscreen"><svg><use href="#screen"/></svg><span>Landscape</span></button></div>
+</footer>
+</section>
+<section id="match" hidden>
+<div id="hud"><div class="bar" id="bar0"></div><button id="pauseBtn" aria-label="Pause" class="tile"><svg><use href="#pause"/></svg></button><div class="bar" id="bar1"></div></div>
+<button id="camera" class="tile" aria-label="Change camera"><svg><use href="#cam"/></svg><span>Side</span></button>
+<div id="keys"></div><div id="touch"></div>
+<div id="finish"></div>
+<div id="round"></div>
+<div hidden id="sudden"><b></b><span>Last brick<em>Next clean hit wins</em></span></div>
+<div id="banner"></div>
+<div id="reelPanel" hidden>
+<button class="tile" id="exitReel" aria-label="Exit finishers"><svg><use href="#close"/></svg></button>
+<button class="tile" id="switchReel">Kicks</button>
+<div id="reelControls">
+<button class="tile" id="prevScene" aria-label="Previous finisher"><svg class="prev"><use href="#chev"/></svg></button>
+<button class="tile" id="replayScene">Replay</button>
+<button class="tile" id="nextScene" aria-label="Next finisher"><svg><use href="#chev"/></svg></button>
+</div></div>
+</section>
+<section id="tours" hidden>
+<button id="exitTour" class="tile" aria-label="Exit arena cam"><svg><use href="#close"/></svg></button>
+<div id="tools"><button class="tile" id="testDeck"><svg><use href="#zap"/></svg>Test impact</button><button class="tile" data-action="reel">Finishers</button></div>
+<div id="tourHelp"></div>
+<div class="tourBottom"><div class="strip"><button aria-label="Previous arena" data-pick="2" data-way="-1"><svg class="prev"><use href="#chev"/></svg></button>
+<div><small id="arenaNo"></small><strong id="tourName"></strong></div>
+<button aria-label="Next arena" data-pick="2" data-way="1"><svg><use href="#chev"/></svg></button></div>
+<button class="play" id="tourStart"><span>Fight!</span></button></div></section>
+<div id="overlay" hidden><section id="modal" role="dialog" aria-modal="true" aria-labelledby="dialogTitle"></section></div>
+<div id="load"><span class="assembler"></span><strong>Building bots</strong></div>
+</main></div>
+<script src="three.min.js?v=8"></script><script src="demolition.js?v=9"></script><script src="audio.js?v=1"></script>
+<script src="finish.js?v=1"></script><script src="robots.js?v=1"></script><script src="poses.js?v=1"></script>
+<script src="arena.js?v=1"></script>
+<script src="arenas3.js?v=1"></script><script src="finales.js?v=30"></script>
+<script src="fin3.js?v=1"></script><script src="worlds.js?v=1"></script>
+<script src="battle.js?v=1"></script><script src="cpudraw.js?v=1"></script><script src="software.js?v=1"></script>
+<script src="venues.js?v=1"></script><script src="lens.js?v=1"></script><script src="fracture.js?v=16"></script><script src="impacts.js?v=30"></script><script src="morph3.js?v=1"></script>
+<script src="stage.js?v=1"></script><script src="burst.js?v=1"></script>
+<script src="feel.js?v=1"></script><script src="twin.js?v=1"></script><script src="morph.js?v=1"></script><script src="game.js?v=1"></script>
+</body></html>
