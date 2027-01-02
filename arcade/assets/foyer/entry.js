@@ -3,6 +3,8 @@
 // Every cabinet opens its game directly. Change a game's address in `play` and nowhere else.
 // Link, name, trim, access, permanent art ID, optional shop-window render.
 const games = [
+  ["g-springfield-shift","Springfield Shift","954dfd","Free","17",null,14],
+  ["g-springfield-shift-drone","Springfield Shift · Drone Tour","38b6ff","Free","29",null,32],
   ["g-hustle-city-alien-ops","Alien Ops","9dfc29","Free test","03","alienOps",0],
   ["g-hustle-city-ops-2","Hustle City Ops 2","129cff","Free","02","hustleCityOps2",1],
   ["g-brick-bot-beef","Brick Bot Beef","fb3a18","Free test","01","brickBotBeef",2],
@@ -18,7 +20,6 @@ const games = [
   ["g-skyline-rush","Skyline Rush","ff9f17","Free","12",null,11],
   ["g-hc-coaster","Hustle City Coaster","24a7fc","Free","13",null,12],
   ["g-skyrail","Skyrail Beyond the Moon","aa67ff","Free","14",null,13],
-  ["g-springfield-shift","Springfield Shift","954dfd","Free","17",null,14],
   ["g-farms","Hustle City Farms","92ea29","Free","18",null,15],
   ["g-xray-mirror","Phone Bones","00e5ff","Free","19",null,16],
   ["g-craps","Craps","ef2d22","Free","20",null,17],
@@ -28,8 +29,7 @@ const games = [
   ["g-slots-luxe","Poker Luxe","f4375b","Free","24",null,21],
   ["g-play-midas","Play Midas","ffb92b","Free","25",null,22],
   ["g-holdem","Hold'em","e52850","Free","26",null,23],
-  ["g-spades","Spades","5ed0ff","Free","27",null,24],
-  ["g-springfield-shift-drone","Springfield Shift · Drone Tour","38b6ff","Free","29",null,32]
+  ["g-spades","Spades","5ed0ff","Free","27",null,24]
 ];
 const play = {
   "g-hustle-city-alien-ops":"https://alien-ops-forge.glisteningshore1024.chatgpt.site/",
