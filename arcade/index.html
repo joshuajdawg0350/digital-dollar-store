@@ -12,6 +12,7 @@
 <link rel="preload" as="font" type="font/woff" crossorigin href="assets/foyer/barlow.woff">
 <link rel="stylesheet" href="assets/foyer/entry.css?v=20270102">
 <script src="assets/foyer/entry.js?v=20270102d" defer></script>
+<script src="assets/foyer/lobby-music.js?v=20270102" defer></script>
 </head>
 <body>
 <header>
@@ -33,7 +34,7 @@
   <button id="exit" hidden><svg viewBox="0 0 24 24"><path d="M11 3H4v18h7M15 7l-5 5 5 5M10 12h12"/></svg>Entrance</button>
   <nav aria-label="Arcade">
     <a id="all" href="../index.html#games"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>All games</a>
-    <button id="sound" aria-label="Door sound" title="Door sound" aria-pressed="true">
+    <button id="sound" aria-label="Arcade sound" title="Arcade sound" aria-pressed="true">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="on" d="M16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/><path class="off" d="m16 9 6 6m0-6-6 6"/></svg>
     </button>
   </nav>
@@ -74,6 +75,7 @@
       <a class="neon" id="choose" href="../index.html#games">Play now</a>
     </div>
   </section>
+  <audio id="lobby-music" preload="auto" loop src="assets/foyer/lobby-music.mp3?v=20270102"></audio>
   <audio id="latch" preload="none" src="assets/foyer/enter.mp3"></audio>
 </main>
 <template id="leaf">
