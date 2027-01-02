@@ -122,7 +122,7 @@ function callRound(){
  sub.textContent=(stage===5?'FINAL BOSS · OMEGA':stage===5?'MID BOSS · DREADMAUL':cfg.mode!==1?'Ladder '+(opponent+1)+'/'+FIGHTS:'One KO wins');
  $('banner').prepend(sub)
 }
-const FX=[...Finals.list.keys()].slice(Finals.newFrom).concat([...Finals.list.keys()].slice(0,Finals.newFrom)),lastReel=104; // 0–9 are arena finishes, 10–13 are kick demonstrations.
+const FX=[...Finals.list.keys()].slice(Finals.newFrom).concat(10),lastReel=104; // 0–9 are arena finishes, 10–13 are kick demonstrations.
 let lastArena=0,previewAt=0,previewMute=null,previewSweep=false;
 const kicksReel=()=>reel>=100&&reel<lastReel;
 function smallPair(distance){

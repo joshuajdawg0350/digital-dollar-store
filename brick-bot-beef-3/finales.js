@@ -10,7 +10,7 @@ const list=[
  ['orbit','Event Horizon',4.27],['wheel','Axis Reversal',3.95],
  ['geyser','Riptide Rocket',4.02],['whip','Maelstrom',3.89],
  ['rail','Switchback',3.72],['freight','Terminal Velocity',4.25],
- ['lastbrick','Last Brick Standing',5.28]
+ ['lastbrick','Last Brick Standing',4.3]
 ];
 // Each stunt has its own travel path and launch velocities. Columns are
 // time, sound, force, fist action, lateral / forward run, turns, extra reach,
@@ -196,6 +196,8 @@ function pose(q,dt,beat){
  function spline(c){
    return mix(l[c],r[c],t*t*(3-2*t))+dur*t*(1-t)*((1-t)*tangent(i-1,c)-t*tangent(i,c));
  }
+ // One curve through the whole move. The last stretch falls and only gets faster.
+ const flow=q.id>10,rise=c=>r[0]===1?mix(l[c],r[c],t**2.1):spline(c);
  const dir=q.heading=theta+tau*spline(6);
  const lead=S*spline(5),lat=S*spline(4),d=grip+spline(7)*S;
  // A timeout can begin on opposite sides of the arena. Close the gap
@@ -225,8 +227,8 @@ function pose(q,dt,beat){
  // Keep the high parts of the ballistic arcs independent of passing
  // pistons, tilted surfaces or terraces. Blend into the deck on landing.
  const altitude=(ground,h)=>ground+h+clamp(st.level-ground,-1.05,1.05)*smooth(h/2.65)*smooth(u/.15);
- a.y=altitude(a.ground,max(0,S*(mix(l[8],r[8],t)+arch*r[11])));
- b.y=altitude(b.ground,max(0,S*(mix(l[9],r[9],t)+arch*r[12])));
+ a.y=altitude(a.ground,max(0,S*(flow?rise(8):mix(l[8],r[8],t)+arch*r[11])));
+ b.y=altitude(b.ground,max(0,S*(flow?rise(9):mix(l[9],r[9],t)+arch*r[12])));
  if(i===1&&rush>0)a.y+=min(.96,.17*rush)*arch;
  const align=1-smooth(u/(q.id===10?.073:.13));
  a.yaw=dir+st.front*align;b.yaw=dir+PI+st.rear*align;

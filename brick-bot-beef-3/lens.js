@@ -84,7 +84,7 @@ function frameFight(view,duel,mode,dt){
    }
    if(q.id>10){
      // Never let the winner's body hide the last brick from the lens.
-     const face=atan2(b.x-a.x,b.z-a.z)+(q.a.side?PI:0),rel=turn(desiredYaw-face);
+     const face=q.theta,rel=turn(desiredYaw-face);
      if(snap)view.shotSide=rel<0?-1:1;
      // Stand in front of the winner, off one shoulder: his hands, his grip and
      // the little bot he is holding all stay in plain sight.
