@@ -1961,7 +1961,7 @@ $("#soundBtn").onclick=()=>{ S.sound=!S.sound;
   if(!S.sound){ stopRoll(); stopAmbience(); killCeleb(); if(G&&AC)G.master.gain.setTargetAtTime(.0001,AC.currentTime,.03); }
   else { ac(); if(G&&AC)G.master.gain.setTargetAtTime(.92,AC.currentTime,.05); }
   updateMeters(); if(S.sound)coinPing(3); };
-$("#backBtn").onclick=()=>{ location.href="https://digitaldollarstore.org/arcade/#floor"; };
+$("#backBtn").onclick=()=>{ location.href="https://digitaldollarstore.org/arcade/"; };
 document.addEventListener("keydown",e=>{
   if(e.code==="Space"&&!$("#bonusOv").classList.contains("on")&&!$("#payOv").classList.contains("on")){
     e.preventDefault(); if(spinning)stopReels(); else doSpin(); }});
