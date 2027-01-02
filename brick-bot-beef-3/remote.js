@@ -4,7 +4,7 @@
 (function(host){
 'use strict';
 const $=id=>document.getElementById(id),seats=[null,null],LETTERS='ABCDEFGHJKLMNPQRTUVWXY346789';
-let peer=null,code='',hooks=null,box=null,tick=0,frameAt=0,cv=null,cx=null,stream=null,status='';
+let beat=0,peer=null,code='',hooks=null,box=null,tick=0,frameAt=0,cv=null,cx=null,stream=null,status='',relay=null;
 const here=/(^|\.)digitaldollarstore\.org$|^localhost$|^127\.0\.0\.1$/.test(location.hostname);
 const home=()=>here?new URL('phone.html',location.href).href.split('#')[0]:'https://digitaldollarstore.org/brick-bot-beef-3/phone.html';
 const opts=()=>{const m=/[?&]peer=(127\.0\.0\.1|localhost):(\d+)/.exec(location.search);return m?{host:m[1],port:+m[2],path:'/'}:{}};
@@ -12,7 +12,7 @@ const load=src=>new Promise((ok,no)=>{const s=document.createElement('script');s
 const coarse=()=>matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<700;
 const send=(i,m)=>{const s=seats[i];if(s?.conn.open)try{s.conn.send(m)}catch{}};
 function pad(s){
- const old=performance.now()-s.at>700;
+ const old=performance.now()-s.at>(s.conn.relay?1600:700);
  return{remote:true,axes:old?[0,0,0,0]:s.axes,buttons:Array.from({length:17},(_,n)=>({pressed:!old&&!!(s.mask>>n&1)})),vibrationActuator:null}
 }
 function draw(){
@@ -38,13 +38,13 @@ function build(){
 async function open(){
  if(!box)build();box.hidden=false;draw();if(peer&&!peer.destroyed)return;
  status='Opening the room…';draw();
- try{if(!host.Peer)await load('peer.js?v=1');if(!host.qrcode)await load('qr.js?v=1')}catch{status='Could not load. Check the connection and try again.';draw();return}
+ try{if(!host.Peer)await load('peer.js?v=1');if(!host.qrcode)await load('qr.js?v=1');if(!host.Relay)await load('relay.js?v=1')}catch{status='Could not load. Check the connection and try again.';draw();return}
  room(0)
 }
 function room(tries){
  const c=Array.from({length:4},()=>LETTERS[Math.random()*LETTERS.length|0]).join('');
  const p=peer=new host.Peer('hustlecity-bbb3-'+c.toLowerCase(),{debug:0,...opts()});
- p.on('open',()=>{code=c;status='';draw()});
+ p.on('open',()=>{if(code===c)return;code=c;status='';relay?.close();relay=host.Relay.host(c,join);draw()});
  p.on('connection',join);
  p.on('disconnected',()=>{if(!p.destroyed)setTimeout(()=>{try{p.reconnect()}catch{}},1500)});
  p.on('error',e=>{
@@ -59,7 +59,7 @@ function join(conn){
   const order=coarse()?[1,0]:[0,1],i=order.find(n=>!seats[n]);
   if(i===undefined){conn.send({t:'full'});setTimeout(()=>conn.close(),400);return}
   const s=seats[i]={conn,axes:[0,0,0,0],mask:0,at:performance.now(),seen:performance.now(),video:null};
-  conn.send({t:'hi',side:i,tv:!coarse()});hooks.mode();changed();
+  conn.send({t:'hi',side:i,tv:!coarse(),relay:!!conn.relay});hooks.mode();changed();
   conn.on('data',m=>{
    const n=seats.indexOf(s);if(n<0)return;s.seen=performance.now();
    if(Array.isArray(m)&&m.length===5&&m.every(Number.isFinite)){s.axes=m.slice(0,4).map(v=>Math.max(-1,Math.min(1,v)));s.mask=m[4]|0;s.at=performance.now();return}
@@ -83,7 +83,7 @@ function drop(conn){
 }
 function video(s,on){
  if(!on){try{s.video?.close()}catch{}s.video=null;return}
- if(s.video||!HTMLCanvasElement.prototype.captureStream)return;
+ if(s.conn.relay||s.video||!HTMLCanvasElement.prototype.captureStream)return;
  if(!cv){cv=document.createElement('canvas');cx=cv.getContext('2d',{alpha:false});cv.width=854;cv.height=480;stream=cv.captureStream(30)}
  frameAt=0;paint();s.video=peer.call(s.conn.peer,stream);s.video?.on('close',()=>{s.video=null})
 }
@@ -109,7 +109,7 @@ host.Remote={
  tick(state,duel,names){
   const now=performance.now();if(now-tick<125||!seats[0]&&!seats[1])return;tick=now;
   const row=b=>({n:names(b.id)[0],c:names(b.id)[2],s:names(b.id)[3],hp:b.hp,m:b.maxHP||150,e:Math.round(b.energy||0),tiny:!!host.Duel.isTiny(b)});
-  seats.forEach((s,i)=>{if(!s)return;
+  beat++;seats.forEach((s,i)=>{if(!s||s.conn.relay&&beat%2)return;
    if(now-s.seen>12000){drop(s.conn);return}
    send(i,{t:'s',st:state,you:row(duel.bots[i]),foe:row(duel.bots[1-i]),busy:!!duel.combo,won:duel.winner})})
  }

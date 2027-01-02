@@ -38,34 +38,36 @@ video{position:absolute;left:0;right:0;top:0;width:100%;height:100%;object-fit:c
 <button id="special" class="big" hidden>Blitz</button>
 <div id="lobby"><small id="who">Player 1</small><div class="pick"><button data-d="-1" aria-label="Previous fighter">‹</button><div><h1 id="name">…</h1><small id="sp"></small></div><button data-d="1" aria-label="Next fighter">›</button></div><button class="big" id="start">Fight!</button><div class="row"><button class="minor" id="arena">Change arena</button><button class="minor" id="swap">Swap P1 / P2</button></div><p id="hint" style="color:#b9c6ea;max-width:24em">Left thumb moves. Right thumb hits. Flick twice and hold to run.</p></div>
 </section></div>
-<script src="peer.js?v=1"></script><script>
+<script src="peer.js?v=1"></script><script src="relay.js?v=1"></script><script>
 (()=>{'use strict';
 const $=id=>document.getElementById(id),say=t=>{$('say').textContent=t};
 const q=/[?&]peer=(127\.0\.0\.1|localhost):(\d+)/.exec(location.search),opts=q?{host:q[1],port:+q[2],path:'/'}:{};
-let peer,conn,side=0,mask=0,axes=[0,0,0,0],lastSent='',lastAt=0,state='',live=false,want=false,tries=0,special=11,code='';
+let spare=null,peer,conn,slow,late,side=0,mask=0,axes=[0,0,0,0],lastSent='',lastAt=0,state='',live=false,want=false,tries=0,special=11,code='';
 const held=new Map();
 $('code').value=(location.hash.slice(1).match(/^[A-Za-z0-9]{4}$/)||[''])[0].toUpperCase();
 function connect(){
  code=$('code').value.trim().toUpperCase();if(!/^[A-Z0-9]{4}$/.test(code)){say('The code is 4 letters or numbers.');return}
  say('Connecting…');$('go').disabled=true;history.replaceState(null,'','#'+code);
- try{peer?.destroy()}catch{}
+ drop();let missing=false;
+ late=setTimeout(()=>fail(missing?'No room with that code. Check the big screen.':'No answer. Check the code and your internet, then try again.'),20000);
+ const ready=c=>{if(live)return;conn=c;live=true;tries=0;say('');clearTimeout(late);clearTimeout(slow);if(!c.relay){try{spare?.close()}catch{}spare=null}else{try{peer?.destroy()}catch{}}};
+ const wire=c=>{c.on('open',()=>ready(c));c.on('data',m=>{if(conn===c)get(m)});c.on('close',()=>{if(conn===c)lost()})};
+ // Straight to the screen when the network allows it, through the relay when not.
+ const backup=()=>{if(live||spare)return;say('Connecting another way…');wire(spare=Relay.join(code))};
+ slow=setTimeout(backup,4200);
  peer=new Peer(undefined,{debug:0,...opts});
- const late=setTimeout(()=>fail('No answer. Check the code, and try the same Wi-Fi as the big screen.'),14000);
- peer.on('open',()=>{
-  conn=peer.connect('hustlecity-bbb3-'+code.toLowerCase(),{reliable:false,serialization:'json'});
-  conn.on('open',()=>{clearTimeout(late);live=true;tries=0;say('')});
-  conn.on('data',get);conn.on('close',lost)
- });
+ peer.on('open',()=>{if(!live)wire(peer.connect('hustlecity-bbb3-'+code.toLowerCase(),{reliable:false,serialization:'json'}))});
  peer.on('call',c=>{c.answer();c.on('stream',s=>{const v=$('tv');v.srcObject=s;v.hidden=false;v.play().catch(()=>{})});c.on('close',()=>{$('tv').hidden=true})});
- peer.on('error',e=>{clearTimeout(late);if(live)return;fail(e.type==='peer-unavailable'?'No room with that code. Check the big screen.':'Could not connect. Check your internet and try again.')})
+ peer.on('error',e=>{if(live)return;missing=e.type==='peer-unavailable';backup()})
 }
-function fail(t){live=false;$('go').disabled=false;$('join').hidden=false;$('pad').hidden=true;say(t);try{peer?.destroy()}catch{}}
+const drop=()=>{clearTimeout(late);clearTimeout(slow);try{spare?.close()}catch{}spare=null;try{peer?.destroy()}catch{}};
+function fail(t){live=false;$('go').disabled=false;$('join').hidden=false;$('pad').hidden=true;say(t);drop()}
 function lost(){if(!live)return;live=false;if(tries++<3){$('join').hidden=false;$('pad').hidden=true;say('Lost the screen. Reconnecting…');setTimeout(connect,1200)}else fail('The room closed.')}
 function seat(n){side=n;$('who').textContent='You are player '+(n+1)}
 function bar(el,b,tag){el.querySelector('b span').textContent=(tag?tag+' ':'')+b.n;el.querySelector('b span:last-child').textContent=b.hp;el.querySelector('i u').style.width=100*b.hp/b.m+'%';el.querySelector('em u').style.width=b.e+'%';el.style.setProperty('--c',b.c)}
 function get(m){
  if(m.t==='full'){fail('Both spots are taken.');return}
- if(m.t==='hi'){seat(m.side);$('join').hidden=true;$('pad').hidden=false;want=!m.tv;if(want)conn.send({t:'video',on:true});label();navigator.wakeLock?.request('screen').catch(()=>{})}
+ if(m.t==='hi'){seat(m.side);$('join').hidden=true;$('pad').hidden=false;want=!m.tv&&!m.relay;$('show').hidden=!!m.relay;if(want)conn.send({t:'video',on:true});label();navigator.wakeLock?.request('screen').catch(()=>{})}
  else if(m.t==='seat')seat(m.side);
  else if(m.t==='buzz'){try{navigator.vibrate?.(m.p)}catch{}}
  else if(m.t==='s'){
@@ -77,7 +79,7 @@ function get(m){
 function label(){$('show').textContent=want?'Hide game':'Show game'}
 function flush(force){
  if(!conn?.open)return;const t=performance.now(),m=[...axes.map(v=>Math.round(v*100)/100),mask],k=m.join();
- if(!force&&k===lastSent&&t-lastAt<110)return;lastSent=k;lastAt=t;conn.send(m)
+ if(!force&&(conn.relay?t-lastAt<(k===lastSent?300:40):k===lastSent&&t-lastAt<110))return;lastSent=k;lastAt=t;conn.send(m)
 }
 (function loop(){flush();requestAnimationFrame(loop)})();
 // A tap has to live long enough for the big screen to see it.
@@ -106,7 +108,7 @@ $('show').onclick=()=>{want=!want;tell({t:'video',on:want});if(!want)$('tv').hid
 $('go').onclick=connect;$('code').addEventListener('keydown',e=>{if(e.key==='Enter')connect()});
 document.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('visibilitychange',()=>{if(document.hidden){mask=0;axes=[0,0,0,0];flush(true)}else if($('pad').hidden===false)navigator.wakeLock?.request('screen').catch(()=>{})});
-addEventListener('pagehide',()=>{try{peer?.destroy()}catch{}});
+addEventListener('pagehide',()=>{live=false;drop()});
 if($('code').value)connect();
 })();
 </script></body></html>
