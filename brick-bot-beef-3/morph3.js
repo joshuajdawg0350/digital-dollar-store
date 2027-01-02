@@ -5,89 +5,99 @@
 const {sin,cos,min,max,PI,exp,hypot,random,sqrt}=Math,clamp=(v,a=0,b=1)=>max(a,min(b,v)),smooth=x=>{x=clamp(x);return x*x*(3-2*x)},mix=(a,b,t)=>a+(b-a)*t;
 const SPLIT=.47;
 window.vortexPass=`
- uniform sampler2D prevWorld,nextWorld;
+ uniform sampler2D prevWorld,nextWorld,glyphs;
  uniform vec2 hub;
  uniform float phase,aspect,clock;
  uniform vec3 tintA,tintB;
- float h21(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
+ float h21(vec2 p){p=mod(p,289.);p=fract(p*vec2(.12334,.34545));p+=dot(p,p.yx+34.345);return fract((p.x+p.y)*p.x*7.13);}
  mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
- vec2 mir(vec2 v){return 1.-abs(1.-mod(abs(v),2.));}
- // A raised brick face with a round stud, lit from the upper left.
- vec3 brick(vec3 c,vec2 q,float k){
-  float e=max(abs(q.x),abs(q.y)),bev=smoothstep(.36,.5,e);
-  float lit=(q.y-q.x)*.9*bev;
-  float d=length(q),stud=smoothstep(.27,.235,d);
-  float cap=stud*(.10+.5*smoothstep(.16,.25,d)*dot(normalize(q+.0001),vec2(-.6,.8)));
-  return c*(1.+k*(lit+cap-.22*bev))+k*.04*stud;
+ // One falling sheet of code. p is in letters: x picks the column, y runs up it.
+ // Returns letter ink, trail light and how close this letter is to the head.
+ vec3 code(vec2 p,float seed,float run){
+  float c=floor(p.x),n=h21(vec2(c,seed)),m=h21(vec2(c+31.,seed+5.));
+  float len=14.+18.*m,sp=7.+12.*n;
+  float y=floor(p.y),v=fract((y+run*sp)/len+n*7.);
+  float flick=floor(clock*(1.5+5.*m)+h21(vec2(c,y))*9.);
+  float id=floor(h21(vec2(c*3.+seed,y+flick*17.))*31.99);
+  vec2 f=clamp(fract(p),.03,.97);
+  float ink=texture2D(glyphs,vec2(mod(id,8.)+f.x,floor(id/8.)+f.y)/vec2(8.,4.)).r;
+  return vec3(ink,exp(-v*3.6)*smoothstep(1.,.86,v),smoothstep(2.2/len,.0,v));
+ }
+ vec3 blue(vec3 k,float lum){
+  return k.x*(vec3(.015,.24,1.15)*k.y*1.9+vec3(.5,.95,1.35)*k.z*1.5)*lum+vec3(.004,.05,.24)*k.y*.55*lum;
  }
  void main(){
   vec2 asp=vec2(aspect,1.)/min(aspect,1.);
-  vec2 d=(st-hub)*asp;float r=length(d);vec2 dir=d/max(r,.0001);
-  vec3 col=vec3(0.);
+  vec2 d=(st-hub)*asp;float r=length(d);
   float ang=atan(d.y,d.x);
-  // Deep space behind the torn world: streaks falling into the point.
   float fall=clamp(phase/${SPLIT},0.,1.),born=clamp((phase-${SPLIT})/(1.-${SPLIT}),0.,1.);
-  float spiral=ang*3.+5.*log(r+.06)+clock*9.;
-  float streak=pow(.5+.5*sin(spiral),7.)*smoothstep(1.3,.1,r);
-  vec3 voidCol=vec3(.008,.006,.02)+mix(tintA,tintB,born)*streak*.22+vec3(1.,.5,.14)*exp(-r*(13.-6.*fall))*(.15+1.1*fall)*(1.-born);
-  if(phase<${SPLIT}){
-   // Tear: cells let go from the blast outward, then spiral down the drain.
-   float pull=fall*fall*fall;
-   float tw=pull*(1.1+1.4/(r+.22))+.16*sin(fall*3.14159)*exp(-r*2.);
-   vec2 q=rot(tw)*d*(1.+pull*(1.1+1.7/(r+.16)));
-   vec2 uv=hub+q/asp;
-   float wave=fall*2.1-.18;
-   vec2 g=(uv-hub)*asp*17.;vec2 id=floor(g),f=fract(g)-.5;
-   float rr=length((id+.5)/17.),n=h21(id);
-   float go=smoothstep(rr*.95+.25*n,rr*.95+.25*n+.75,wave);
-   vec2 fl=rot((n-.5)*5.*go)*f/max(.001,1.-.9*go);
-   float inside=step(max(abs(fl.x),abs(fl.y)),.5);
-   vec2 suv=hub+((id+.5+fl)/17.)/asp;
-   vec3 a=texture2D(prevWorld,mir(suv)).rgb;
-   a=brick(a,fl,smoothstep(0.,.25,go)*1.15);
-   float hot=smoothstep(.0,.12,go)*(1.-smoothstep(.12,.5,go));
-   a+=vec3(1.9,.74,.14)*hot*(.25+.9*smoothstep(.34,.5,max(abs(fl.x),abs(fl.y))));
-   float keep=mix(1.,inside,step(.002,go));
-   // Past the edge of the picture there is only open space.
-   vec2 rim=min(suv,1.-suv);keep*=smoothstep(-.05,.03,min(rim.x,rim.y)+.05*(1.-smoothstep(0.,.35,fall)));
-   keep*=smoothstep(0.,.02,r-.10*pull);
-   col=mix(voidCol,a,keep);
-   // The blast front itself: one clean ring that bends the light.
+  bool first=phase<${SPLIT};
+  // Straight rain bends into the drain, then the whole sheet becomes a tunnel.
+  float pull=first?fall*fall*fall:pow(1.-min(born*1.9,1.),2.)*.8;
+  float tw=pull*(1.1+1.4/(r+.22));
+  vec2 w=rot(tw)*d*(1.+pull*(1.1+1.2/(r+.16)));
+  vec3 near=code(w*17.,1.,clock),mid=code(w*29.+4.,2.,clock*1.1),far=code(w*46.+9.,3.,clock*.9);
+  vec3 rain=blue(near,1.15)+blue(mid,.62)+blue(far,.3);
+  // Letters stay square in the tunnel: same step around as inward.
+  float lr=log(r+.012),run=first?clock*1.5+fall*fall*5.:-clock*1.6+born*4.;
+  vec2 tun=vec2(ang+.75*lr+(first?1.:-1.)*clock*.35,lr)/6.28318;
+  vec3 tA=code(vec2(tun.x*40.,tun.y*40.),4.,run),tB=code(vec2(tun.x*72.,tun.y*72.),6.,run*1.3);
+  vec3 tunnel=(blue(tA,1.5)+blue(tB,.7))*smoothstep(.02,.16,r);
+  float inTun=first?smoothstep(.42,.86,fall):1.-smoothstep(.04,.42,born);
+  vec3 stream=mix(rain,tunnel,inTun)+vec3(.002,.006,.022);
+  vec3 col;
+  // Each letter cell decides on its own when it turns to code, or back to world.
+  vec2 cell=floor(w*29.+4.),sc=floor(st*asp*29.);
+  if(first){
+   vec2 uv=hub+w/asp;
+   float wave=fall*2.5-.2,n=h21(cell),run0=h21(vec2(cell.x,11.));
+   float go=clamp((wave-r*.85-.25*n-.35*run0)/.34,0.,1.);
+   vec2 rim=min(uv,1.-uv);
+   float keep=smoothstep(-.03,.02,min(rim.x,rim.y)+.05*(1.-smoothstep(0.,.3,fall)));
+   vec3 a=texture2D(prevWorld,clamp(uv,0.,1.)).rgb;
+   float lum=dot(a,vec3(.3,.5,.2));
+   // The picture survives for a moment as letters made of its own light.
+   vec3 ghost=mid.x*(a*1.5+vec3(.1,.55,1.5)*(.25+lum))+a*.12;
+   col=mix(a,ghost,smoothstep(0.,.45,go)*keep);
+   col=mix(col,stream,max(smoothstep(.4,1.,go),1.-keep));
+   col+=vec3(.25,.8,1.7)*mid.x*go*(1.-go)*3.2;
    float ring=exp(-pow((r-wave*.95)*13.,2.))*(1.-fall);
-   col+=vec3(1.5,1.02,.5)*ring;
-   col*=1.-.75*smoothstep(.7,1.,fall)*smoothstep(.12,.7,r);
+   col+=mix(vec3(1.5,1.02,.5),vec3(.3,.9,1.8),smoothstep(.1,.5,fall))*ring;
    float acc=exp(-pow((r-.11*pull-.015)*mix(20.,34.,fall),2.))*pull;
-   col+=mix(vec3(2.6,1.2,.3),tintB*2.,.3)*acc*(.7+.5*sin(ang*3.-clock*16.));
+   col+=vec3(.35,1.1,2.6)*acc*(.8+.4*sin(ang*3.-clock*16.));
+   col+=vec3(.06,.3,.9)*exp(-r*9.)*pull*1.2;
   }else{
-   // Bang. Bricks fly out of the point and lock together ring by ring.
-   float wave=pow(born,1.25)*2.5;
-   float spread=1.-exp(-born*7.);
-   vec2 uv=hub+rot((1.-spread)*1.5)*d/max(.02,mix(.35,1.,spread))/asp;
-   vec2 g=(uv-hub)*asp*15.;vec2 id=floor(g),f=fract(g)-.5;
-   float rr=length((id+.5)/15.),n=h21(id+7.);
-   float lock=clamp((wave-rr*.92-.22*n)/.42,0.,1.);
-   float pop=lock<1.?1.-pow(1.-lock,3.)+.22*sin(lock*3.14159):1.;
-   vec2 fl=rot((1.-lock)*(1.-lock)*(n-.5)*7.)*f/max(.001,pop);
-   float inside=step(max(abs(fl.x),abs(fl.y)),.5);
-   float settle=smoothstep(.0,.55,(wave-rr*.92-.22*n)/.42-1.);
-   vec2 suv=mix(hub+((id+.5+fl)/15.)/asp,st,step(.999,lock)*step(.96,spread));
-   vec3 b=texture2D(nextWorld,mir(suv)).rgb;
-   b=brick(b,fl,(1.-settle)*1.1);
-   b+=mix(tintB*1.6,vec3(1.7,1.1,.5),.4)*(1.-smoothstep(0.,.9,lock))*.9;
-   b+=tintB*.5*(1.-settle)*smoothstep(.36,.5,max(abs(fl.x),abs(fl.y)))*step(.01,lock);
-   float on=mix(inside*step(.004,lock),1.,step(1.,lock));
-   float star=step(.9965,h21(floor(st*asp*210.)))*h21(floor(st*asp*210.)+3.);
-   col=mix(vec3(.012,.008,.03)+voidCol*.5*(1.-born)+star*(1.-born),b,on);
+   // The code writes the next world: letters take on its light, then set solid.
+   float wave=pow(born,1.15)*2.75-.22;
+   float n=h21(sc+7.),c0=h21(vec2(sc.x,23.));
+   float lock=clamp((wave-r*.8-.2*n-.4*c0)/.62,0.,1.);
+   vec3 b=texture2D(nextWorld,st).rgb;
+   float lum=dot(b,vec3(.3,.5,.2));
+   vec3 s=code(st*asp*29.,2.,clock*1.1);
+   vec3 draft=s.x*(b*.8+vec3(.03,.42,1.7)*(.42+.8*lum))+b*.16+vec3(0.,.012,.05);
+   col=mix(stream,draft,smoothstep(0.,.3,lock));
+   col=mix(col,b,smoothstep(.42,1.,lock));
+   col+=vec3(.2,.75,1.6)*s.x*smoothstep(.15,.45,lock)*(1.-smoothstep(.45,1.,lock))*.9;
    float ring=exp(-pow((r-wave*.92)*17.,2.))*(1.-born);
-   col+=mix(vec3(1.7,1.05,.45),tintB*1.7,.6)*ring*.8;
-   // A warm flash, eased rather than strobed.
-   col+=mix(vec3(1.9,1.3,.7),tintB*1.5,.35)*exp(-born*19.)*(.03+1.9*exp(-r*4.));
-   // Light shafts thrown by the blast.
-   col+=mix(vec3(1.4,1.,.55),tintB,.5)*pow(.5+.5*sin(ang*11.+2.*sin(ang*4.)+clock*.6),6.)*exp(-born*9.)*exp(-r*1.5)*.9;
+   col+=vec3(.3,.95,1.9)*ring*.8;
+   col+=mix(vec3(1.7,1.5,1.3),vec3(.3,.9,2.),.55)*exp(-born*19.)*(.03+1.9*exp(-r*4.));
+   col+=vec3(.25,.8,1.6)*pow(.5+.5*sin(ang*11.+2.*sin(ang*4.)+clock*.6),6.)*exp(-born*9.)*exp(-r*1.5)*.7;
   }
   gl_FragColor=vec4(col,1.);
  }`;
-window.vortexUniforms=()=>({hub:{value:new T.Vector2(.5,.5)},phase:{value:0},aspect:{value:1},clock:{value:0},tintA:{value:new T.Color()},tintB:{value:new T.Color()}});
+// Letters are drawn here stroke by stroke, so every phone shows the same code.
+const strokes=['1138 1864 6443','1888 8843 4311','5831 2777 5451','1777 7712 4941','2878 4821 1555 8552','2788 8831 3925','1676 3941 6711','4923 1747 8712','2878 7821 2585','3825 7872 1656',
+ '1888 5921 5588','2676 7662 6222 2226','2838 1738 7862 6211','4942 1656 4522','2878 5842 1555','1949 3221 6978 8821','1888 1456 8841 4111','2729 2877 7731','1278 1858 5843 3281','2888 5815 1555 5511',
+ '2322 2878 7873 7332','5941 1888 4522 4588','3929 2923 2331 3171 7183','1777 1222 7282 2717','4931 2877 1484','2877 7722 2282','1849 4941 4171','2888 8852 2455','3871 7131 3138','2878 7871 2574','2878 2822 2575 2171 7178','4949 2878 5851 2555'];
+let sheet;
+function letters(){
+ if(sheet)return sheet;
+ const S=64,c=document.createElement('canvas');c.width=S*8;c.height=S*4;const x=c.getContext('2d');
+ x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);x.strokeStyle='#fff';x.lineWidth=7;x.lineCap='square';
+ strokes.forEach((g,i)=>{const ox=i%8*S,oy=(3-(i>>3))*S;for(const q of g.split(' ')){const[a,b,e,f]=[...q].map(Number);x.beginPath();x.moveTo(ox+a*S/10+3,oy+S-b*S/10);x.lineTo(ox+e*S/10+3,oy+S-f*S/10);x.stroke()}});
+ sheet=new T.CanvasTexture(c);sheet.generateMipmaps=false;sheet.minFilter=sheet.magFilter=T.LinearFilter;return sheet
+}
+window.vortexUniforms=()=>({glyphs:{value:letters()},hub:{value:new T.Vector2(.5,.5)},phase:{value:0},aspect:{value:1},clock:{value:0},tintA:{value:new T.Color()},tintB:{value:new T.Color()}});
 const at=new T.Vector3(),dummy=new T.Object3D(),col=new T.Color();
 window.vortexFrame=(u,flow,camera,w,h)=>{
  const f=smooth(flow.phase/SPLIT);
