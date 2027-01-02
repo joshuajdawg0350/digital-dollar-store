@@ -504,7 +504,7 @@ class Stage{
      // whole section off at once.
      const was=(b.hp+(loss||0))/(b.maxHP||150),now=b.hp/(b.maxHP||150),crack=!ko&&[.75,.5,.25].some(k=>was>k&&now<=k)||!ko&&b.hp===1&&loss>0;
      const pal=[roster[b.id][2],roster[b.id][1],'#20263a',roster[b.id][2],'#e9edf6'],hyper=a.move?.hyper?1.5:1;
-     this.scatter(hit,v,Math.round(ko?300:(loss*(heavy?5:3.4)+(crack?90:0))*hyper),(ko?1.55:crack?1.15:heavy?.9:.62)*hyper,pal,clamp(.45+.75*b.size,.5,1.5));
+     this.scatter(hit,v,Math.round(ko?300:(loss*(heavy?5:3.4)+(crack?90:0))*hyper),(ko?2.25:crack?1.3:heavy?.9:.62)*hyper,pal,clamp(.45+.75*b.size,.5,1.5));
      if(crack){this.impacts.push({x:b.x,z:b.z,color:'#ffd24a',t:0,force:1.1});this.strike(.98,v.x,v.z);if(b.hp>1)this.pops.push({p:hit.clone().add(new V(0,1.1*b.size,0)),t:-.05,color:'#ffe14a',force:1.15,loss:0,label:'Armor break'})}
    }
    this.pops.push({p:hit.clone(),t:0,color:tint,force,ko,leg:!!leg,loss:ko?0:loss,parry,label:ko||landing?"":label||(!blocked&&a.combo>=3?a.combo+' HIT':'')});

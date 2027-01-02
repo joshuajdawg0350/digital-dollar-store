@@ -336,8 +336,10 @@ main{--T:max(2cqh,env(safe-area-inset-top));--B:max(2cqh,env(safe-area-inset-bot
 #touch:not(:empty)~#finish button{font-size:clamp(20px,5.6cqmin,34px);min-height:52px}
 .dual #touch:not(:empty)~#finish button{font-size:clamp(13px,3.3cqmin,20px)}
 
+#game.impact canvas{filter:invert(1) hue-rotate(190deg) contrast(1.55) saturate(1.5)}
 #moveCall{position:absolute;left:50%;bottom:9%;transform:translateX(-50%);z-index:6;pointer-events:none;text-align:center;opacity:0;transition:opacity .2s;white-space:nowrap;animation:callIn .18s cubic-bezier(.2,1.6,.4,1)}
 #moveCall small{display:block;color:#8fd6ff;font:700 clamp(11px,1.35cqw,20px)/1.5 Body,sans-serif;letter-spacing:.2em;text-transform:uppercase;text-shadow:0 2px 3px #000,0 0 9px #000}
-#moveCall b{display:block;color:#fff;font:900 clamp(24px,5cqw,74px)/1 Beef,sans-serif;text-transform:uppercase;-webkit-text-stroke:.16em #060a19;paint-order:stroke fill;text-shadow:0 .07em 0 #1464ff}
+#moveCall p{margin:0;font-size:clamp(24px,5cqw,74px);line-height:1}
+#moveCall b{display:block;color:#fff;font:900 1em/1 Beef,sans-serif;text-transform:uppercase;-webkit-text-stroke:.16em #060a19;paint-order:stroke fill;text-shadow:0 .07em 0 #1464ff}
 #moveCall.hot b{color:#ffdb14;text-shadow:0 .07em 0 #f5480a}
 @keyframes callIn{from{transform:translateX(-50%) scale(1.5)}}

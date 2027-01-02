@@ -560,6 +560,9 @@
           take('crush',p*.88,last?.98:.84,rate*1.06,.016);
           take('rubble',side*.52,.89,rate,.077);
           take('clank',-side*.71,.57,rate*1.12,.19);
+          // A building coming down: a second ball, the wall, then bricks for two seconds.
+          take('ball',0,1.35,.7,.02);take('wreck',-p*.3,1.05,rate*.78,.16);take('wreck',side*.6,.7,rate*1.15,.42);
+          take('rubble',-side*.4,.85,rate*.82,.34);take('rubble',side*.7,.6,rate*1.1,.95);take('clank',side*.3,.5,rate*.9,.62);
           if(last)take('rubble',-side*.56,.57,.92,.36)
         }else{
           voice('rupture',p*.3,1.08,.94+.18*(pitch-1));

@@ -935,7 +935,9 @@ function frame(now){
  if(document.hidden){last=0;pacer.reset();return}
  const elapsed=last?max(0,(now-last)/1000):0;last=now;
  const active=!dialog&&state!=='lobby';
- const dt=active?pacer.delta(elapsed):min(.115,elapsed);
+ let dt=active?pacer.delta(elapsed):min(.115,elapsed);
+ // Hold the last explosion so you can watch every brick leave.
+ const blast=state==='ko'&&transit&&transit.elapsed<-.78&&!cfg.steady;if(blast)dt*=.3;
  if(active&&(state==='fight'||state==='tour'))pacer.tune(elapsed);
  poll(dt);
  if(dialog&&!view.dirty)return;
@@ -969,7 +971,7 @@ function frame(now){
      tourFlow.effect.finish(view);tourFlow=null
    }
  }
- if(state==='ko'&&!dialog)changeFrame(min(.34,max(dt,elapsed)));
+ if(state==='ko'&&!dialog)changeFrame(blast?dt:min(.34,max(dt,elapsed)));
  if(showUntil<=clock){$('banner').style.opacity=0;if($('banner').className==='goWord')$('banner').className=''}
  const paintDt=dialog?0:state==='lobby'?clamp((now-lastPaint)/1000,0,.12):dt;
  const picture=tourFlow?tourFlow.effect.frame(view,duel,tourFlow.t):

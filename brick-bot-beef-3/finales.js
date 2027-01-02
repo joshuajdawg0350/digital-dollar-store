@@ -233,13 +233,13 @@ function pose(q,dt,beat){
  b.roll=tau*spline(10);b.tumble=q.motion*q.duration*3.95;
  // Lying flat, the body rests on the deck instead of floating at its center.
  if(q.finish&&q.id!==0&&q.id!==10)b.size=mix(st.size0??=b.size,max(st.size0,.56*max(1,a.size)),smooth(u/.14));
- b.sink=(q.track||q.id>22)?abs(sin(b.roll))*(1-smooth((b.y-b.ground)/(1.5*b.size))):0;
- b.bank=(q.track||q.id>22)?0:sin(PI*u)*(.14+.27*sin(q.motion*tau*2.7))*(q.id%2?1:-1);
+ b.sink=(q.track||q.id>10)?abs(sin(b.roll))*(1-smooth((b.y-b.ground)/(1.5*b.size))):0;
+ b.bank=(q.track||q.id>10)?0:sin(PI*u)*(.14+.27*sin(q.motion*tau*2.7))*(q.id%2?1:-1);
  // Only one hand change occurs in a recovery, when the first arm has
  // returned to rest. Both hands stay engaged in a continuous grapple.
  let j=t<.48?i-1:i;
  const action=keys[j][3],f=j===i?clamp((t-.48)/.52):clamp(1-t/.48);
- const pinned=l[3]&&r[3]&&(l[3]==='hold'||r[3]==='hold'||q.id===7&&i<=3||q.id===8&&i===2||q.id>9&&l[3]==='axe'||q.id===17&&i<7||q.track||q.id>22);
+ const pinned=l[3]&&r[3]&&(l[3]==='hold'||r[3]==='hold'||q.id===7&&i<=3||q.id===8&&i===2||q.id>9&&l[3]==='axe'||q.track||q.id>10);
  const strength=pinned?1:smooth(f);
  const load=!pinned&&j===i?sin(PI*f):0;
  const drive=action?strength:0;

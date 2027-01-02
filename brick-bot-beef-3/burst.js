@@ -5,7 +5,7 @@
 const V=T.Vector3,{sin,cos,PI,min,max,hypot,exp,random:rnd}=Math,tau=PI*2;
 const clamp=(x,a=0,b=1)=>min(b,max(a,x)),ease=(t,a=0,b=1)=>{const q=clamp((t-a)/(b-a));return q*q*(3-2*q)};
 const hash=n=>{const x=sin(n*53.7+7.3)*43758.5;return x-Math.floor(x)};
-const P=Stage.prototype,MAX=640;
+const P=Stage.prototype,MAX=host.devicePixelRatio&&host.innerWidth<500?760:980;
 // True brick proportions: pitch P, stud 0.6P wide and 0.2P tall, plate 0.4P,
 // brick 1.2P, hollow underneath with tubes. Shade holds the built-in creases.
 host.realBrick=function(nx,nz,h,P){
