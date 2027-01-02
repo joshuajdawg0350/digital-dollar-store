@@ -1,0 +1,112 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Brick Bot Beef 3 controller</title><meta name="theme-color" content="#070b1d"><meta name="robots" content="noindex"><link rel="icon" href="bolt.svg">
+<style>
+@font-face{font-family:T;src:url(tomorrow-latin-900-italic.woff2);font-weight:900}@font-face{font-family:B;src:url(tomorrow-latin-700-normal.woff2);font-weight:700}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}html,body{height:100%;overflow:hidden;background:#070b1d;color:#fff;font:700 15px/1.4 B,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+button{font:inherit;color:inherit;border:0;background:none}[hidden]{display:none!important}
+#app{position:fixed;inset:0;background:radial-gradient(90% 70% at 50% 0,#1b2c66,#070b1d 70%)}
+#join{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;touch-action:auto}
+#join img{width:min(78vw,430px)}#join p{max-width:22em;color:#b9c6ea}
+#join input{width:7.2em;padding:.28em 0;border:3px solid #37c6ff;border-radius:14px;background:#0b1230;color:#ffdb14;font:900 34px T,sans-serif;text-align:center;text-transform:uppercase;letter-spacing:.16em;user-select:text;-webkit-user-select:text}
+.big{padding:.5em 1.5em;border-radius:12px;background:linear-gradient(#ffe84a,#ffae00);box-shadow:0 5px 0 #a85600;color:#0b0f20;font:900 24px T,sans-serif;text-transform:uppercase}.big:active{transform:translateY(3px);box-shadow:0 2px 0 #a85600}
+#say{min-height:1.4em;color:#ffd24a}
+#pad{position:absolute;inset:0}
+video{position:absolute;left:0;right:0;top:0;width:100%;height:100%;object-fit:contain;object-position:50% 0;background:#04060f}
+#top{position:absolute;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));display:flex;gap:10px;align-items:center;z-index:7;pointer-events:none}
+.bar{flex:1;min-width:0}.bar b{display:flex;justify-content:space-between;font:900 15px/1.2 T,sans-serif;text-transform:uppercase;text-shadow:0 1px 3px #000}.bar i{display:block;height:10px;margin-top:3px;border-radius:3px;background:#0009;overflow:hidden;border:1px solid #fff3}.bar i u{display:block;height:100%;background:var(--c,#37c6ff);transition:width .12s}.bar em{display:block;height:4px;margin-top:3px;border-radius:2px;background:#0008;overflow:hidden}.bar em u{display:block;height:100%;background:#ffdb14}
+.foe b{flex-direction:row-reverse}.foe i u{margin-left:auto}
+#top button{pointer-events:auto;min-width:42px;height:38px;border-radius:9px;background:#0c1434d9;border:1px solid #ffffff38;font-size:12px;padding:0 9px}
+.zone{position:absolute;bottom:0;width:50%;height:62%;z-index:2}#L{left:0}#R{right:0}
+.ring{position:absolute;width:var(--d);height:var(--d);margin:calc(var(--d)/-2) 0 0 calc(var(--d)/-2);left:50%;top:56%;border-radius:50%;border:3px solid #37c6ffaa;background:#0a1440a6;--d:min(46vw,58vh,190px)}
+#R .ring{border-color:#ffb52cbb}.ring s{position:absolute;text-decoration:none;font:900 11px T,sans-serif;text-transform:uppercase;text-shadow:0 1px 3px #000;opacity:.92}.ring s:nth-of-type(1){left:0;right:0;top:7px;text-align:center}.ring s:nth-of-type(2){right:11px;top:50%;margin-top:-.7em}.ring s:nth-of-type(3){left:0;right:0;bottom:7px;text-align:center}.ring s:nth-of-type(4){left:11px;top:50%;margin-top:-.7em}.ring s.on{color:#ffdb14}
+.knob{position:absolute;left:50%;top:50%;width:36%;height:36%;margin:-18% 0 0 -18%;border-radius:50%;background:radial-gradient(circle at 35% 28%,#a8ecff,#21a9e8 60%,#0a5fa8);display:grid;place-items:center;font:900 13px T,sans-serif;text-transform:uppercase;box-shadow:0 5px 12px #0009}#R .knob{background:radial-gradient(circle at 35% 28%,#fff3b0,#ffb911 60%,#c76a00);color:#151020}
+#keys{position:absolute;left:50%;transform:translateX(-50%);bottom:max(12px,env(safe-area-inset-bottom));z-index:4;display:flex;gap:8px}
+#keys button{width:64px;height:50px;border-radius:12px;background:#0e1a46e6;border:2px solid #ffffff3d;font:900 12px T,sans-serif;text-transform:uppercase}#keys button.on{background:#37c6ff;color:#06102c}
+#special{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(74px + env(safe-area-inset-bottom));z-index:5;white-space:nowrap}#special.fin{background:linear-gradient(#ff8a5a,#e81a1a);color:#fff;box-shadow:0 5px 0 #7a0808;animation:p .5s infinite alternate}@keyframes p{to{transform:translateX(-50%) scale(1.08)}}
+#lobby{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#070b1dd9;padding:60px 16px 20px;text-align:center}
+#lobby h1{font:900 30px/1 T,sans-serif;text-transform:uppercase;color:var(--c,#fff)}.pick{display:flex;align-items:center;gap:14px}.pick button,.minor{min-width:54px;height:52px;border-radius:12px;background:#12205a;border:2px solid #37c6ff88;font:900 22px T,sans-serif}.minor{height:42px;padding:0 14px;font-size:13px;text-transform:uppercase}.pick div{min-width:200px}.pick small{display:block;color:#b9c6ea;text-transform:uppercase;letter-spacing:.08em;font-size:12px}.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+@media (orientation:portrait){video{height:44%}.zone{height:50%}#keys{bottom:auto;top:46%}#special{bottom:auto;top:54%}.ring{top:60%}}
+@media (orientation:landscape){.zone{width:38%;height:78%}#top{font-size:13px}}
+</style></head><body><div id="app">
+<section id="join"><img src="title.svg" alt="Brick Bot Beef 3"><p>Type the 4-letter code from the big screen.</p><input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code"><button class="big" id="go">Join</button><div id="say"></div></section>
+<section id="pad" hidden><video id="tv" autoplay muted playsinline hidden></video>
+<div id="top"><div class="bar you"><b><span>P1</span><span></span></b><i><u></u></i><em><u></u></em></div><button id="show">Show game</button><button id="pause" aria-label="Pause">II</button><div class="bar foe"><b><span></span><span></span></b><i><u></u></i><em><u></u></em></div></div>
+<div class="zone" id="L"><div class="ring"><s>Jump</s><s></s><s>Sweep</s><s></s><div class="knob">Move</div></div></div>
+<div class="zone" id="R"><div class="ring"><s>Slam</s><s>Punch</s><s>Sweep</s><s>Kick</s><div class="knob">Hit</div></div></div>
+<div id="keys"><button data-b="1">Grab</button><button data-b="4">Guard</button><button data-b="0">Jump</button></div>
+<button id="special" class="big" hidden>Blitz</button>
+<div id="lobby"><small id="who">Player 1</small><div class="pick"><button data-d="-1" aria-label="Previous fighter">‹</button><div><h1 id="name">…</h1><small id="sp"></small></div><button data-d="1" aria-label="Next fighter">›</button></div><button class="big" id="start">Fight!</button><div class="row"><button class="minor" id="arena">Change arena</button><button class="minor" id="swap">Swap P1 / P2</button></div><p id="hint" style="color:#b9c6ea;max-width:24em">Left thumb moves. Right thumb hits. Flick twice and hold to run.</p></div>
+</section></div>
+<script src="peer.js?v=1"></script><script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id),say=t=>{$('say').textContent=t};
+const q=/[?&]peer=(127\.0\.0\.1|localhost):(\d+)/.exec(location.search),opts=q?{host:q[1],port:+q[2],path:'/'}:{};
+let peer,conn,side=0,mask=0,axes=[0,0,0,0],lastSent='',lastAt=0,state='',live=false,want=false,tries=0,special=11,code='';
+const held=new Map();
+$('code').value=(location.hash.slice(1).match(/^[A-Za-z0-9]{4}$/)||[''])[0].toUpperCase();
+function connect(){
+ code=$('code').value.trim().toUpperCase();if(!/^[A-Z0-9]{4}$/.test(code)){say('The code is 4 letters or numbers.');return}
+ say('Connecting…');$('go').disabled=true;history.replaceState(null,'','#'+code);
+ try{peer?.destroy()}catch{}
+ peer=new Peer(undefined,{debug:0,...opts});
+ const late=setTimeout(()=>fail('No answer. Check the code, and try the same Wi-Fi as the big screen.'),14000);
+ peer.on('open',()=>{
+  conn=peer.connect('hustlecity-bbb3-'+code.toLowerCase(),{reliable:false,serialization:'json'});
+  conn.on('open',()=>{clearTimeout(late);live=true;tries=0;say('')});
+  conn.on('data',get);conn.on('close',lost)
+ });
+ peer.on('call',c=>{c.answer();c.on('stream',s=>{const v=$('tv');v.srcObject=s;v.hidden=false;v.play().catch(()=>{})});c.on('close',()=>{$('tv').hidden=true})});
+ peer.on('error',e=>{clearTimeout(late);if(live)return;fail(e.type==='peer-unavailable'?'No room with that code. Check the big screen.':'Could not connect. Check your internet and try again.')})
+}
+function fail(t){live=false;$('go').disabled=false;$('join').hidden=false;$('pad').hidden=true;say(t);try{peer?.destroy()}catch{}}
+function lost(){if(!live)return;live=false;if(tries++<3){$('join').hidden=false;$('pad').hidden=true;say('Lost the screen. Reconnecting…');setTimeout(connect,1200)}else fail('The room closed.')}
+function seat(n){side=n;$('who').textContent='You are player '+(n+1)}
+function bar(el,b,tag){el.querySelector('b span').textContent=(tag?tag+' ':'')+b.n;el.querySelector('b span:last-child').textContent=b.hp;el.querySelector('i u').style.width=100*b.hp/b.m+'%';el.querySelector('em u').style.width=b.e+'%';el.style.setProperty('--c',b.c)}
+function get(m){
+ if(m.t==='full'){fail('Both spots are taken.');return}
+ if(m.t==='hi'){seat(m.side);$('join').hidden=true;$('pad').hidden=false;want=!m.tv;if(want)conn.send({t:'video',on:true});label();navigator.wakeLock?.request('screen').catch(()=>{})}
+ else if(m.t==='seat')seat(m.side);
+ else if(m.t==='buzz'){try{navigator.vibrate?.(m.p)}catch{}}
+ else if(m.t==='s'){
+  state=m.st;bar(document.querySelector('.you'),m.you,'P'+(side+1));bar(document.querySelector('.foe'),m.foe);
+  const menu=m.st==='lobby'||m.st==='result';$('lobby').hidden=!menu;$('name').textContent=m.you.n;$('name').style.setProperty('--c',m.you.c);$('sp').textContent=m.you.s;$('start').textContent=m.st==='result'?'Again!':'Fight!';
+  const fin=m.foe.tiny&&m.st==='fight'&&!m.busy,bl=m.you.e>=100&&m.st==='fight'&&!m.busy,s=$('special');s.hidden=!fin&&!bl;s.classList.toggle('fin',fin);s.textContent=fin?'Finish him!':m.you.s;special=fin?6:7
+ }
+}
+function label(){$('show').textContent=want?'Hide game':'Show game'}
+function flush(force){
+ if(!conn?.open)return;const t=performance.now(),m=[...axes.map(v=>Math.round(v*100)/100),mask],k=m.join();
+ if(!force&&k===lastSent&&t-lastAt<110)return;lastSent=k;lastAt=t;conn.send(m)
+}
+(function loop(){flush();requestAnimationFrame(loop)})();
+// A tap has to live long enough for the big screen to see it.
+const pulse=n=>{mask|=1<<n;flush(true);setTimeout(()=>{mask&=~(1<<n);flush(true)},95)};
+function stick(zone,o){
+ const ring=zone.querySelector('.ring'),knob=zone.querySelector('.knob'),s=zone.querySelectorAll('s');let id=null,x0,y0,t0,far,r;
+ const set=(x,y)=>{axes[o]=x;axes[o+1]=y;knob.style.transform='translate('+x*62+'%,'+y*62+'%)';const n=Math.hypot(x,y),d=n<.45?-1:Math.abs(x)>Math.abs(y)?(x>0?1:3):(y<0?0:2);s.forEach((e,i)=>e.classList.toggle('on',i===d));flush()};
+ zone.addEventListener('pointerdown',e=>{if(id!==null)return;id=e.pointerId;try{zone.setPointerCapture(id)}catch{}const b=ring.getBoundingClientRect();r=b.width*.40;x0=b.left+b.width/2;y0=b.top+b.height/2;t0=performance.now();far=0;
+  // Start from where the thumb lands, unless it lands on the ring itself.
+  if(Math.hypot(e.clientX-x0,e.clientY-y0)>b.width*.5){x0=e.clientX;y0=e.clientY}move(e)});
+ const move=e=>{if(e.pointerId!==id)return;let x=(e.clientX-x0)/r,y=(e.clientY-y0)/r;const n=Math.hypot(x,y);far=Math.max(far,n);if(n>1){x/=n;y/=n}set(x,y)};
+ zone.addEventListener('pointermove',move);
+ const up=e=>{if(e.pointerId!==id)return;id=null;set(0,0);if(far<.45&&performance.now()-t0<260)pulse(o?11:10)};
+ zone.addEventListener('pointerup',up);zone.addEventListener('pointercancel',up)
+}
+stick($('L'),0);stick($('R'),2);
+for(const b of document.querySelectorAll('#keys button')){const n=+b.dataset.b;
+ b.addEventListener('pointerdown',e=>{e.preventDefault();b.classList.add('on');held.set(n,performance.now());mask|=1<<n;flush(true)});
+ const up=()=>{if(!held.has(n))return;const d=performance.now()-held.get(n);held.delete(n);b.classList.remove('on');setTimeout(()=>{if(!held.has(n)){mask&=~(1<<n);flush(true)}},Math.max(0,95-d))};
+ b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('pointerleave',up)}
+$('special').addEventListener('pointerdown',e=>{e.preventDefault();pulse(special)});
+const tell=m=>{if(conn?.open)conn.send(m)};
+document.querySelectorAll('.pick button').forEach(b=>b.addEventListener('click',()=>tell({t:'pick',d:+b.dataset.d})));
+$('start').onclick=()=>tell({t:'start'});$('arena').onclick=()=>tell({t:'arena',d:1});$('swap').onclick=()=>tell({t:'swap'});$('pause').onclick=()=>tell({t:'pause'});
+$('show').onclick=()=>{want=!want;tell({t:'video',on:want});if(!want)$('tv').hidden=true;label()};
+$('go').onclick=connect;$('code').addEventListener('keydown',e=>{if(e.key==='Enter')connect()});
+document.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('visibilitychange',()=>{if(document.hidden){mask=0;axes=[0,0,0,0];flush(true)}else if($('pad').hidden===false)navigator.wakeLock?.request('screen').catch(()=>{})});
+addEventListener('pagehide',()=>{try{peer?.destroy()}catch{}});
+if($('code').value)connect();
+})();
+</script></body></html>

@@ -4,7 +4,7 @@
 'use strict';
 const P=host.Stage.prototype,{min,max,PI,sin,cos,random,exp,hypot}=Math,V=THREE.Vector3,tau=PI*2;
 const F=host.feel={kick:0,lens:0,lines:[],stars:[],boom(w){host.brickBoom?.(w)}};
-const buzz=(view,p)=>{if(!view.steady)try{navigator.vibrate?.(p)}catch{}};
+const buzz=(view,p)=>{for(const i of[0,1])host.Remote?.buzz(i,p);if(!view.steady)try{navigator.vibrate?.(p)}catch{}};
 const hit=P.hit,beat=P.finalBeat,deck=P.deckImpact;
 // The whole arena takes the hit: the deck heaves, every loose brick hops, and
 // rings of bricks erupt outward from the point of impact.

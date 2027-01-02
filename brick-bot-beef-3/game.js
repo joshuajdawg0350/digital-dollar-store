@@ -549,8 +549,8 @@ function hud(){
 function controls(){
  if(reel>=0||transit)return;
  $('finish').hidden=false;
- const local=cfg.mode===1,users=local?[0,1]:[0];
- game.classList.toggle('dual',local);const isTouch=hasTouch();
+ const local=cfg.mode===1,users=(local?[0,1]:[0]).filter(i=>!Remote.seat(i));
+ game.classList.toggle('dual',local&&users.length>1);const isTouch=hasTouch();
  const keyList=device==='pad'&&connected?['LS Walk / run','RS Attacks','LS Flick ↑ jump','LS Flick ↓ sweep','RS ↑ Slam','RS → Punch','RS ↓ Sweep','RS ← Kick']:
  local?['WASD P1','F G R H Attacks','1–4 Kicks','C Guard','Arrows P2','J K U L Attacks','7–0 Kicks','M Guard']:
  ['WASD Move','Double-tap Run','Space Jump','↑ Slam','→ Punch','↓ Sweep','← Kick',cam===2?'Q/E Orbit':'V Camera'];
@@ -814,8 +814,8 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('keyup',e=>{held[e.code]=false;if(!dialog&&!screen()&&reel<0&&!fingers.size)keyboardSticks()});
 function poll(dt){
- try{gamepads=Array.from(navigator.getGamepads?.()||[]).filter(Boolean)}catch{gamepads=[]}connected=!!gamepads.length;
- const gp=gamepads[0],btn=gp?.buttons.map(x=>x.pressed)||[];
+ try{gamepads=Array.from(navigator.getGamepads?.()||[]).filter(Boolean)}catch{gamepads=[]}gamepads=Remote.merge(gamepads);connected=gamepads.some(g=>g&&!g.remote);
+ const gp=gamepads[0]?.remote?null:gamepads[0],btn=gp?.buttons.map(x=>x.pressed)||[];
  if(gp){
    if(btn.some(Boolean)||gp.axes.some(x=>Math.abs(x)>.28))setDevice('pad');
    if(btn[9]&&!wasPad[9]){if(screen()&&!dialog)start();else back()}
@@ -846,7 +846,7 @@ function keyboardSticks(){
 function input(i){
  const gp=gamepads[i],k=keys[i],lever=sticks[i],b=gp?.buttons,now=performance.now()*.001;
  lever.charge(duel.bots[i],duel.bots[1-i]);
- if(gp&&device==='pad'&&!fingers.size){
+ if(gp&&(gp.remote||device==='pad'&&!fingers.size)){
    lever.set('move',gp.axes[0]||0,gp.axes[1]||0,now);
    lever.set('fight',gp.axes[2]||0,gp.axes[3]||0,now);
    if(b[10]?.pressed&&!lever.l3)lever.center('move');
@@ -855,7 +855,7 @@ function input(i){
  }
  const action=lever.read(now);
  let {x,z}=action;
- if(cfg.mode===1&&device==='keys'){lever.set('move',+!!held[k[1]]-!!held[k[0]],+!!held[k[3]]-!!held[k[2]],now);const move=lever.read(now);x=move.x;z=move.z;Object.assign(action,move)}
+ if(cfg.mode===1&&device==='keys'&&!gp?.remote){lever.set('move',+!!held[k[1]]-!!held[k[0]],+!!held[k[3]]-!!held[k[2]],now);const move=lever.read(now);x=move.x;z=move.z;Object.assign(action,move)}
  const c=cos(view.bearing),s=sin(view.bearing);
  const ctrl={...action,x:x*c+z*s,z:-x*s+z*c,...taps[i]};
  if(i===0&&action.run)credit('dash');
@@ -976,12 +976,20 @@ function frame(now){
  const paintDt=dialog?0:state==='lobby'?clamp((now-lastPaint)/1000,0,.12):dt;
  const picture=tourFlow?tourFlow.effect.frame(view,duel,tourFlow.t):
    transit?.switched?transit.effect.frame(view,duel,transit.elapsed):duel;
- view.draw(picture,paintDt,reel>=100?0:cam,state==='tour');lastPaint=now;view.dirty=false;
+ view.draw(picture,paintDt,reel>=100?0:cam,state==='tour');lastPaint=now;view.dirty=false;Remote.paint();Remote.tick(dialog==='result'?'result':state,duel,id=>roster[id]);
 
  if(!dialog)fx.venue(stage,view.t,state==='lobby'?'lobby':state==='tour'?'tour':'fight');
 
 }
 function init(){
+ Remote.init({
+  start(){if(dialog==='result'){const b=$('modal').querySelector('.rowbtn.main')||$('modal').querySelector('.rowbtn');b?.click()}else if(dialog)closeDialog();else if(screen())$('start').click()},
+  mode(){if(cfg.mode!==1&&screen()){cfg.mode=1;refresh()}else if(cfg.mode!==1){cfg.mode=1;lobby();refresh()}},
+  pick(i,d){if(screen()&&!dialog)cycle(i,d)},
+  pause(){if(dialog==='pause')closeDialog();else if(!dialog&&(state==='fight'||state==='ready'))openDialog('pause')},
+  left(){if(!dialog&&(state==='fight'||state==='ready'))openDialog('pause')},
+  controls(){if(!screen()&&state!=='loading'&&!transit){controls();hud()}}
+ });
  syncLayout();view=new Stage();view.quality=cfg.quality===2?.7:1;view.resize();
  $('tour').setAttribute('aria-label','Arena cam');
  const params=new URLSearchParams(location.search);

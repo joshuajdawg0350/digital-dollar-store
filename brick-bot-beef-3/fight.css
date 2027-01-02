@@ -343,3 +343,15 @@ main{--T:max(2cqh,env(safe-area-inset-top));--B:max(2cqh,env(safe-area-inset-bot
 #moveCall b{display:block;color:#fff;font:900 1em/1 Beef,sans-serif;text-transform:uppercase;-webkit-text-stroke:.16em #060a19;paint-order:stroke fill;text-shadow:0 .07em 0 #1464ff}
 #moveCall.hot b{color:#ffdb14;text-shadow:0 .07em 0 #f5480a}
 @keyframes callIn{from{transform:translateX(-50%) scale(1.5)}}
+
+#phones{padding:0 .7em;white-space:nowrap;margin:0 auto 0 8px}
+#remote .qr svg{fill:none;stroke:none}
+#remote{position:absolute;inset:0;z-index:60;display:grid;place-items:center;background:#03050fd1;backdrop-filter:blur(5px)}#remote[hidden]{display:none}
+#remote .card{position:relative;width:min(94%,760px);max-height:96%;overflow:auto;padding:clamp(12px,2.6cqw,26px);border-radius:16px;border:2px solid #37c6ff;background:linear-gradient(#111d4c,#080d22);color:#fff;font:700 clamp(12px,1.9cqw,17px)/1.4 Body,sans-serif}
+#remote h2{margin:0 1.6em .5em 0;color:#ffdb14;font:900 clamp(20px,4cqw,38px)/1 Beef,sans-serif;text-transform:uppercase}
+#remote .body{display:flex;gap:clamp(12px,2.6cqw,26px);align-items:center}#remote .qr{flex:0 0 clamp(128px,31cqw,262px);aspect-ratio:1;border-radius:10px;overflow:hidden;background:#fff}#remote .qr svg{display:block;width:100%;height:100%}
+#remote .side{flex:1;min-width:0}#remote p{margin:0;overflow-wrap:anywhere}#remote .code{margin:.12em 0;color:#ffdb14;font:900 clamp(30px,6.4cqw,62px)/1.1 Beef,sans-serif;letter-spacing:.14em}
+#remote .seats{display:flex;gap:8px}#remote .seat{flex:1;padding:.4em .6em;border-radius:9px;background:#ffffff12;border:1px solid #ffffff2b}#remote .seat.on{background:#1b9e4b;border-color:#7dffad}#remote .seat b{display:block}#remote .seat span{font-size:.84em}
+#remote .say{min-height:1.3em;color:#ffb04a}#remote .go{width:100%;padding:.4em;border:0;border-radius:10px;background:linear-gradient(#ffe84a,#ffae00);color:#0b0f20;font:900 clamp(18px,3cqw,28px)/1.2 Beef,sans-serif;text-transform:uppercase}#remote .go:disabled{opacity:.35}
+#remote .x{position:absolute;right:10px;top:8px;width:42px;height:42px;border:0;background:none;color:#fff;font:700 30px/1 sans-serif}
+@container (max-width:520px){#game:not(.cinematic) #moveCall{bottom:31%}#remote .body{flex-direction:column;text-align:center}#remote .qr{flex-basis:auto;width:200px}}
