@@ -101,7 +101,21 @@ h1{font-size:clamp(23px,4.6vw,34px);line-height:1.18;margin:0 0 8px;text-wrap:ba
 .t img{width:100%;aspect-ratio:1;object-fit:contain;background:#000;display:block}
 .t span{display:block;padding:10px 11px 0;font-size:14.5px;line-height:1.3}.t em{display:block;padding:4px 11px 12px;font-style:normal;font-weight:700;color:var(--price)}
 a:focus-visible,button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
-footer{border-top:1px solid var(--line);margin-top:44px;padding:22px 0 40px;color:var(--soft);font-size:14.5px}"""
+footer{border-top:1px solid var(--line);margin-top:44px;padding:22px 0 40px;color:var(--soft);font-size:14.5px}
+/* Shared catalog and individual-item presentation */
+:root{color-scheme:light;--bg:#fff;--sf:#f6f7f9;--sf2:#fff;--ink:#1e293b;--soft:#64748b;--line:#e2e8f0;--blue:#1d6bff;--price:#1e293b}
+body{font:16px/1.6 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-wrap:break-word}
+.w{max-width:1160px;padding-inline:24px}header{border-bottom:1px solid var(--line);padding:18px 0}.br{font-size:1.05rem;letter-spacing:-.015em}
+h1{font-size:clamp(1.7rem,4.3vw,2.6rem);font-weight:780;letter-spacing:-.035em}h2{font-size:1.4rem;letter-spacing:-.02em}
+.g{gap:32px}.ph img{background:var(--sf);border:1px solid var(--line);border-radius:10px;object-fit:contain}.pr{background:var(--sf);border-radius:10px}.pr b{font-size:2rem;font-weight:800}
+.b{border-radius:7px;min-height:48px;font-size:1rem;border:1px solid var(--line);background:#fff;color:var(--ink)}.b.m{background:var(--blue);color:#fff;border-color:var(--blue)}.b:hover{border-color:var(--blue)}.b.m:hover{background:#1556d3}
+.sold{background:#f1f5f9;color:var(--ink);border:1px solid var(--line);border-radius:7px}
+.t{grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.t a{background:#fff;border:1px solid var(--line);border-radius:10px}.t a:hover{border-color:#a8b8cd;box-shadow:0 2px 12px rgba(30,41,59,.07)}
+.t img{background:var(--sf);padding:10px;object-fit:contain}.t span{font-size:.96rem;font-weight:650;line-height:1.4}.t em{font-weight:800;font-size:1.05rem}
+footer{background:#1e293b;color:#e2e8f0;border-top:3px solid var(--blue);padding:24px;margin:44px -24px 0}footer a{color:#fff}
+@media(min-width:760px){.t{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(min-width:1060px){.t{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:550px){.w{padding-inline:16px}footer{margin-inline:-16px;padding-inline:16px}.g{gap:20px}}@media(max-width:360px){.t{grid-template-columns:1fr}}
+"""
 
 def head(t, desc, url, img, size, extra='', depth='../'):
     return f'''<!DOCTYPE html>
@@ -121,7 +135,7 @@ def head(t, desc, url, img, size, extra='', depth='../'):
 <meta property="og:image:width" content="{size[0]}" />
 <meta property="og:image:height" content="{size[1]}" />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="theme-color" content="#000000" />
+<meta name="theme-color" content="#ffffff" />
 <link rel="icon" type="image/png" href="../assets/j-icon-192.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700;800&display=swap" rel="stylesheet" />
