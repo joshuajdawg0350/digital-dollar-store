@@ -97,7 +97,7 @@ body.riding #hud { opacity: 1; }
 </head>
 <body>
 <canvas id="c" tabindex="0" aria-label="The Wondering Isles ride view"></canvas>
-<a id="back" class="ui" href="https://digitaldollarstore.org/arcade/#floor" aria-label="Back to the Hustle City Arcade">
+<a id="back" class="ui" href="https://digitaldollarstore.org/arcade/" aria-label="Back to the Hustle City Arcade">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg><span>ARCADE</span></a>
 <div id="tr" class="ui">
   <button id="bView" aria-label="Switch camera view (V)" title="Switch view (V)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></button>
@@ -121,7 +121,7 @@ body.riding #hud { opacity: 1; }
 <div id="end" class="ui">
   <h2>Sweet Dreams</h2>
   <div class="stats"><div><b id="endTop">0</b>TOP MPH</div><div><b id="endAlt">0</b>HIGHEST FT</div><div><b id="endMi">5.7</b>MILES</div></div>
-  <div class="btns"><button id="again" class="btn">RIDE AGAIN</button><a class="btn alt" href="https://digitaldollarstore.org/arcade/#floor">BACK TO ARCADE</a></div>
+  <div class="btns"><button id="again" class="btn">RIDE AGAIN</button><a class="btn alt" href="https://digitaldollarstore.org/arcade/">BACK TO ARCADE</a></div>
 </div>
 <div id="load" class="ui"><div class="lt">The Wondering Isles</div><div class="lb"><i id="lbar"></i></div><div id="lmsg">Loading</div></div>
 <script>
@@ -2251,7 +2251,7 @@ const MOBILE = /Android|iPhone|iPad|iPod|Mobile|Silk/i.test(navigator.userAgent)
 const QH = { low: false, dprMax: 2, msaa: 4, levels: 6, blurN: 10, lanterns: 2600, islands: 64, trees: 1.0, puffs: 300, mist: 260, spray: 10 };
 const QL = { low: true, dprMax: 2, msaa: 4, levels: 5, blurN: 6, lanterns: 1200, islands: 42, trees: 0.55, puffs: 140, mist: 120, spray: 6 };
 const Q = (MOBILE || QS.get('q') === 'low') && QS.get('q') !== 'high' ? QL : QH;
-const ARCADE_URL = 'https://digitaldollarstore.org/arcade/#floor';
+const ARCADE_URL = 'https://digitaldollarstore.org/arcade/';
 const $ = (id) => document.getElementById(id);
 
 let renderer, scene, camera, post, ride, sky, sea, ocean, cirrus, sprites, carMeshes = [], whales = [], noiseTex;
