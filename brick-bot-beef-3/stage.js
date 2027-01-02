@@ -64,7 +64,7 @@ class Optics{
      depthBuffer:depth,stencilBuffer:false,type:hdr?T.HalfFloatType:T.UnsignedByteType,
      minFilter:T.LinearFilter,magFilter:T.LinearFilter,generateMipmaps:false
    });
-   const source=this.source=rt(true),bright=this.bright=rt(),soft=this.soft=rt(),glow=this.glow=rt();
+   const source=this.source=rt(true),bright=this.bright=rt(),soft=this.soft=rt(),glow=this.glow=rt(),wideA=this.wideA=rt(),wideB=this.wideB=rt();
    // The extra linear targets only grow during the overlap of two live worlds.
    this.incoming=rt(true);
    const px=this.px=new T.Vector2(),axis=this.axis=new T.Vector2();
@@ -84,7 +84,7 @@ class Optics{
          float saturated=clamp((energy-min(min(rgb.r,rgb.g),rgb.b))*1.4,0.,1.);
          float lower=level-.29*saturated;
          float k=smoothstep(lower-.03,lower+.52,energy);
-         return min(rgb,vec3(4.))*k*(.24+.76*saturated);
+         return min(rgb,vec3(5.))*k*(.5+.5*saturated);
        }
        void main(){
          vec2 s=px*.87;
@@ -100,8 +100,8 @@ class Optics{
          k+=.070270*(texture2D(source,st+axis*3.230769).rgb+texture2D(source,st-axis*3.230769).rgb);
          gl_FragColor=vec4(k,1.);
        }`),
-     composite:pass({base:{value:source.texture},halo:{value:glow.texture},px:{value:px},gain:{value:hdr?.235:.27}},`
-       uniform sampler2D base,halo;
+     composite:pass({base:{value:source.texture},halo:{value:glow.texture},veil:{value:wideB.texture},px:{value:px},gain:{value:hdr?.235:.27}},`
+       uniform sampler2D base,halo,veil;
        uniform vec2 px;
        uniform float gain;
        void main(){
@@ -114,12 +114,15 @@ class Optics{
          vec3 delta=max(max(p.rgb,q.rgb),max(s.rgb,t.rgb))-min(min(p.rgb,q.rgb),min(s.rgb,t.rgb));
          float edge=smoothstep(.055,.57,max(max(delta.x,delta.y),delta.z));
          vec4 image=mix(center,(p+q+s+t)*.25,.55*edge);
-         vec3 aura=texture2D(halo,st).rgb*gain;
+         vec3 aura=texture2D(halo,st).rgb*gain+texture2D(veil,st).rgb*gain*.42;
          // This is the sole display transform. Materials, reflections and
          // glow are blended in linear light before the filmic highlight rolloff.
          float cover=clamp(image.a+max(max(aura.r,aura.g),aura.b),0.,1.);
          gl_FragColor=vec4(max(image.rgb+aura,vec3(0.))/max(.0001,cover),cover);
-         #include <tonemapping_fragment>
+         // ACES, holding hue: plain per-channel ACES bleaches neon toward white.
+         {vec3 c=gl_FragColor.rgb;float pk=max(c.r,max(c.g,c.b));
+          vec3 film=toneMapping(c),held=c/max(pk,.0001)*max(0.,toneMapping(vec3(pk)).g);
+          gl_FragColor.rgb=mix(film,held,.42);}
          #include <colorspace_fragment>
          // The lobby is transparent. Premultiply only after the nonlinear fit.
          gl_FragColor.rgb*=cover;
@@ -241,11 +244,18 @@ class Optics{
      const size=clamp(min(x,y)/165,.64,1.64);
      this.axis.set(size/x,0);soften.uniforms.source.value=this.bright.texture;draw(soften,this.soft);
      this.axis.set(0,size/y);soften.uniforms.source.value=this.soft.texture;draw(soften,this.glow);
+     // Second octave: a broad halo sized to the screen, not to its pixel density.
+     const u2=max(1,Math.ceil(x/4)),v2=max(1,Math.ceil(y/4));this.wideA.setSize(u2,v2);this.wideB.setSize(u2,v2);
+     const reach=max(1,min(u2,v2)/38);
+     this.axis.set(reach/u2,0);soften.uniforms.source.value=this.glow.texture;draw(soften,this.wideA);
+     this.axis.set(0,reach/v2);soften.uniforms.source.value=this.wideA.texture;draw(soften,this.wideB);
+     this.axis.set(2.1*reach/u2,0);soften.uniforms.source.value=this.wideB.texture;draw(soften,this.wideA);
+     this.axis.set(0,2.1*reach/v2);soften.uniforms.source.value=this.wideA.texture;draw(soften,this.wideB);
      draw(composite,prior);
    }finally{r.setRenderTarget(prior)}
  }
  dispose(){
-   for(const rt of [this.source,this.bright,this.soft,this.glow,this.incoming,this.outgoing])rt.dispose();
+   for(const rt of [this.source,this.bright,this.soft,this.glow,this.wideA,this.wideB,this.incoming,this.outgoing])rt.dispose();
    this.flowTex.dispose();
    for(const p of Object.values(this.passes))p.dispose();
    this.quad.geometry.dispose()

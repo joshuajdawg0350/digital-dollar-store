@@ -139,15 +139,18 @@ class Vortex{
   this.glow=new T.InstancedBufferAttribute(new Float32Array(N),1);this.glow.setUsage(T.DynamicDrawUsage);this.geo.setAttribute('glow',this.glow);
   const U=this.melt={glyphs:{value:letters()},time:{value:0},worldA:{value:letters()},worldB:{value:letters()},halfway:{value:0}};
   this.mat=new T.MeshStandardMaterial({roughness:.28,metalness:.03});
-  this.mat.onBeforeCompile=s=>{Object.assign(s.uniforms,U);
+  this.mat.onBeforeCompile=s=>{Object.assign(s.uniforms,U,{sky:{value:window.brickProbe||null}});
    s.vertexShader='attribute float shade,glow;attribute vec2 uvA,uvB;varying float vS,vG,vI,vH;varying vec2 vA,vB;varying vec3 vP,vN;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvS=shade;vH=step(1.5,glow);vG=glow-2.*vH;vA=uvA;vB=uvB;vP=position;vN=normal;vI=float(gl_InstanceID);');
-   s.fragmentShader='varying float vS,vG,vI,vH;varying vec2 vA,vB;varying vec3 vP,vN;uniform sampler2D glyphs,worldA,worldB;uniform float time,halfway;\n'+s.fragmentShader
+   s.fragmentShader='varying float vS,vG,vI,vH;varying vec2 vA,vB;varying vec3 vP,vN;uniform sampler2D glyphs,worldA,worldB,sky;uniform float time,halfway;float vh(vec2 p){p=fract(p*vec2(.1031,.1030)+.17);p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(vh(i),vh(i+vec2(1.,0.)),f.x),mix(vh(i+vec2(0.,1.)),vh(i+vec2(1.,1.)),f.x),f.y);}\n'+s.fragmentShader
     .replace('#include <color_fragment>',`#include <color_fragment>
      vec3 piece=mix(texture2D(worldA,vA).rgb,texture2D(worldB,vB).rgb,vH);
      float pl=max(max(piece.r,piece.g),max(piece.b,.0001));
      // Keep the arena's hue, lift the darks so every brick still reads.
-     diffuseColor.rgb=piece/pl*clamp(.26+pl*.9,.26,.95);`)
-    .replace('#include <opaque_fragment>',`outgoingLight*=.32+.68*vS;
+     diffuseColor.rgb=piece/pl*clamp(.26+pl*.9,.26,.95);
+     {vec3 a=abs(vN);vec2 p=(a.y>a.x&&a.y>a.z?vP.xz:a.x>a.z?vP.zy:vP.xy)*9.+vI;float w=vn(p)+.5*vn(p*3.1)-.75,s=smoothstep(.78,.92,vn(vec2(p.x*.3+p.y*.2,p.y*4.-p.x)));diffuseColor.rgb*=1.+.34*w;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.8+.07,s*.5);}`)
+    .replace('#include <opaque_fragment>',`{vec3 R=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix),W=inverseTransformDirection(normal,viewMatrix);vec4 e=texture2D(sky,vec2(.5+atan(R.z,R.x)*.15915494,.5+asin(clamp(R.y,-1.,1.))*.31830989),1.5),q=texture2D(sky,vec2(.5+atan(W.z,W.x)*.15915494,.5+asin(clamp(W.y,-1.,1.))*.31830989),5.);
+     outgoingLight+=e.rgb*(e.a*12.)*(.03+.22*pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),4.))+.07*diffuseColor.rgb*q.rgb*(q.a*12.);}
+    outgoingLight*=.32+.68*vS;
     {vec3 a=abs(vN);vec2 p=(a.y>a.x&&a.y>a.z?vP.xz:a.x>a.z?vP.zy:vP.xy)*2.5+.5;vec2 c=floor(p);float h=fract(sin(dot(c,vec2(12.98,78.23))+floor(vI+.5)*3.17)*437.58);
      float id=floor(fract(h+floor(time*(1.5+3.*h))*.317)*41.99);vec2 f=clamp(fract(p),.04,.96);
      float ink=texture2D(glyphs,(vec2(mod(id,8.),floor(id/8.+.001))+f)/vec2(8.,6.)).r;

@@ -606,7 +606,7 @@ class SoftStage{
   image(zone){
     let image=this.images[zone];
     if(!image){
-      image=this.images[zone]=new Image();image.src='scene'+zone+'.webp';
+      image=this.images[zone]=new Image();image.src='scene'+zone+'.webp?v=51';
       image.decode?.().catch(()=>{});
     }
     return image;

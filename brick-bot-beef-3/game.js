@@ -221,7 +221,7 @@ function color(el,id){
 }
 function renderPick(){
  $('modeName').textContent=names[cfg.mode];$('arenaName').textContent=arenas[cfg.stage];
- $('backdrop').style.backgroundImage='url(scene'+cfg.stage+'.webp)';
+ $('backdrop').style.backgroundImage='url(scene'+cfg.stage+'.webp?v=51)';
  for(let i of [0,1]){
   const id=cfg.ids[i],f=roster[id],pick=$('pick'+i);color(pick,id);
   game.style.setProperty('--p'+(i+1),f[2]);

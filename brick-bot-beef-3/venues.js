@@ -730,11 +730,11 @@ window.createVenue=function(scene,index=1,renderer=null){
   });
   // Tiled horizon on the inside of a drum. Keeping scene images outside the
   // moving machinery preserves true parallax for the catwalks and rooftops.
-  const farMap=keep(new T.TextureLoader().load('scene'+id+'.webp'));
+  const farMap=keep(new T.TextureLoader().load('scene'+id+'.webp?v=51'));
   farMap.colorSpace=T.SRGBColorSpace;
-  farMap.wrapS=T.MirroredRepeatWrapping;farMap.repeat.x=4;farMap.offset.x=.5;
+  farMap.wrapS=id>5?T.RepeatWrapping:T.MirroredRepeatWrapping;farMap.repeat.x=id>5?3:4;farMap.anisotropy=4;farMap.offset.x=.5;
   const drum=add(geom('CylinderGeometry',84,84,149,112,1,true),
-    basic({map:farMap,color:dam?0xbecfcd:snow?0xadc7ed:0xaeafc4,side:T.BackSide,fog:false}));
+    basic({map:farMap,color:id>5?0xffffff:dam?0xdce8e6:snow?0xc8dcf8:0xd8d8e6,side:T.BackSide,fog:false}));
   // The far background breathes: clouds roll, windows twinkle, searchlights
   // sweep and lightning blooms behind the skyline.
   drum.material.onBeforeCompile=s=>{Object.assign(s.uniforms,skyFx);
@@ -743,7 +743,9 @@ window.createVenue=function(scene,index=1,renderer=null){
      float bn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(bh(i),bh(i+vec2(1,0)),f.x),mix(bh(i+vec2(0,1)),bh(i+vec2(1,1)),f.x),f.y);}
      float cloud(vec2 p){return .5*bn(p)+.27*bn(p*2.1+3.)+.15*bn(p*4.3+7.)+.08*bn(p*8.9);}
     `+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-     {vec2 q=vMapUv;float lum=dot(diffuseColor.rgb,vec3(.3,.55,.15)),h=bh(floor(q*vec2(190.,90.)));
+     {// The plate was graded for a display. Undo that curve once so ACES is applied only once.
+      float pk=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b));diffuseColor.rgb*=.74/max(.3,1.06-.9*pk*pk*pk*pk);
+      vec2 q=vMapUv;${id>5?'q.x*=1.34;':''}float lum=dot(diffuseColor.rgb,vec3(.3,.55,.15)),h=bh(floor(q*vec2(190.,90.)));
       diffuseColor.rgb*=1.+smoothstep(.16,.5,lum)*(.55*sin(bt*(1.3+5.*h)+h*44.)*step(.35,h)+.12);
       float c=cloud(vec2(q.x*7.+bt*.05,q.y*5.-bt*.012)),d=cloud(vec2(q.x*12.-bt*.085,q.y*9.+4.));
       float high=smoothstep(.38,.72,q.y);
@@ -900,7 +902,7 @@ window.createVenue=function(scene,index=1,renderer=null){
       float b=dot(cameraPosition.xz,dir.xz);
       float c=dot(cameraPosition.xz,cameraPosition.xz)-84.*84.;
       vec3 p=cameraPosition+dir*((sqrt(max(0.,b*b-a*c))-b)/a);
-      vec2 st=vec2(atan(-p.x,p.z)*.636619772+.5,(p.y-skyY)/149.+.5);
+      vec2 st=vec2(atan(-p.x,p.z)*${id>5?'.477464829':'.636619772'}+.5,(p.y-skyY)/149.+.5);
       vec3 sky=skyGain*texture2D(skyPlate,st).rgb;
       target=mix(target,p,fog);
       return mix(mix(src,airTint,.32*fog),sky,fog);
@@ -914,6 +916,7 @@ window.createVenue=function(scene,index=1,renderer=null){
         volumeAt=cameraPosition+mvPosition.xyz*mat3(viewMatrix);
       `);
       shader.fragmentShader='varying vec3 volumeAt;\n'+airCode+(distant?veil:'')+'\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+        ${distant?'if(volumeAt.y>.9&&dot(volumeAt.xz,normalize(cameraPosition.xz+vec2(1e-4)))>12.4)discard;':''}
         vec3 endpoint=volumeAt;
         ${distant?'outgoingLight=distanceFog(outgoingLight,endpoint);':''}
         outgoingLight=atmosphere(outgoingLight,endpoint);
@@ -925,11 +928,12 @@ window.createVenue=function(scene,index=1,renderer=null){
       material.onBeforeCompile=shader=>{
         fogPass(shader);
         const sunVars='varying highp vec3 lightGrid; varying highp vec3 localSun;\n';
-        shader.vertexShader=sunVars+'varying vec3 bbbEnds; varying float bbbHeight;\n'+shader.vertexShader
+        shader.uniforms.stadiumRadiance={value:window.brickProbe||null};shader.vertexShader=sunVars+'varying vec3 bbbEnds; varying float bbbHeight; varying vec3 bkS,bkP,bkN; varying float bkR;\n'+shader.vertexShader
           .replace('#include <color_vertex>',` 
              #include <color_vertex>
              lightGrid=floor(instanceColor*(1./64.));
              localSun=position;
+             bkS=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));bkP=position;bkN=normal;bkR=step(.72,length(position.xz));
              vec3 tint=instanceColor-64.*lightGrid;
              vec3 accessCode=floor(tint*.5);
              tint-=2.*accessCode;
@@ -959,18 +963,42 @@ window.createVenue=function(scene,index=1,renderer=null){
           }
         `);
         shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_begin>',direct);
-        shader.fragmentShader=sunVars+shadowCode+'varying vec3 bbbEnds; varying float bbbHeight;\n'+shader.fragmentShader
+        shader.fragmentShader=sunVars+shadowCode+`varying vec3 bbbEnds; varying float bbbHeight; varying vec3 bkS,bkP,bkN; varying float bkR;
+          float bkH(vec2 p){p=fract(p*vec2(.1031,.1030)+.17);p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+          float bkV(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(bkH(i),bkH(i+vec2(1.,0.)),f.x),mix(bkH(i+vec2(0.,1.)),bkH(i+vec2(1.,1.)),f.x),f.y);}
+          vec2 bkTilt=vec2(0.);float bkScuff=0.;
+        `+shader.fragmentShader
           .replace('#include <aomap_fragment>',`
              #include <aomap_fragment>
              float base=bbbEnds.x*(1.-smoothstep(.03,.34,bbbHeight));
              float cap=bbbEnds.y*smoothstep(.69,.98,bbbHeight);
              reflectedLight.indirectDiffuse*=1.-min(.73,.68*(base+cap)+.44*bbbEnds.z);
           `);
+        shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+          {vec3 q=bkP*bkS;bool top=abs(bkN.y)>.6,round=!top&&bkR>.05;
+           vec2 p=top?q.xz:round?vec2(atan(bkP.z,bkP.x)*bkS.x,q.y+bkS.y*.5):vec2(abs(bkN.x)>.6?q.z:q.x,q.y+bkS.y*.5);
+           vec2 c=top?vec2(1.6):vec2(1.6,.62);float row=floor(p.y/c.y);if(!top&&mod(row,2.)>.5)p.x+=.8;
+           vec2 cell=floor(p/c),e=fract(p/c)*c,d=min(e,c-e);float aa=max(.012,.75*(fwidth(p.x)+fwidth(p.y))),fade=1.-smoothstep(.25,.6,aa);
+           float seam=(1.-smoothstep(.018,.03+aa,min(d.x,d.y)))*fade,lip=smoothstep(c.y-.13,c.y-.05,e.y)*(1.-seam)*fade*(top?0.:1.);
+           float tone=bkH(cell+floor(bkS.xy*7.)),wear=bkV(p*2.1)+.5*bkV(p*6.3)-.75,grain=(bkV(p*23.)-.5)*(1.-smoothstep(.03,.12,aa));
+           bkScuff=smoothstep(.72,.9,bkV(vec2(p.x*1.1+p.y*.4,p.y*13.-p.x*2.)))*(1.-smoothstep(.05,.2,aa));
+           vColorFix(diffuseColor.rgb,tone,wear,grain);
+           diffuseColor.rgb*=1.-.66*seam;diffuseColor.rgb+=(.05+.22*diffuseColor.rgb)*lip;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.6+.11,bkScuff*.4);
+           if(top&&min(bkS.x,bkS.z)>.7){vec2 s=fract(q.xz/.8)-.5;float l=length(s),a2=max(.02,aa*.9);float disc=1.-smoothstep(.29,.29+a2,l),rim=disc*smoothstep(.20,.27,l),sh=(1.-smoothstep(.3,.44,length(s-vec2(.07,-.06))))*(1.-disc);
+             diffuseColor.rgb*=1.-.45*sh*fade;diffuseColor.rgb+=(.03+.25*diffuseColor.rgb)*(disc*.4+rim*max(0.,dot(normalize(s+1e-4),vec2(-.8,.6))))*fade;}}`)
+          .replace('void main() {','void vColorFix(inout vec3 k,float tone,float wear,float grain){k*=.80+.38*tone;k*=1.+.34*wear+.22*grain;}\nuniform sampler2D stadiumRadiance;\nvoid main() {');
+        shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`{
+           // Light and mirror the arena's own HDRI.
+           vec3 W=inverseTransformDirection(normal,viewMatrix),R2=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+           vec4 a=texture2D(stadiumRadiance,vec2(.5+atan(W.z,W.x)*.15915494,.5+asin(clamp(W.y,-1.,1.))*.31830989),5.),b=texture2D(stadiumRadiance,vec2(.5+atan(R2.z,R2.x)*.15915494,.5+asin(clamp(R2.y,-1.,1.))*.31830989),1.5+3.*roughnessFactor);
+           float F=.04+.5*pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),4.);
+           outgoingLight+=.25*diffuseColor.rgb*a.rgb*(a.a*12.)+b.rgb*(b.a*12.)*F*(1.-.6*bkScuff);}
+           #include <opaque_fragment>`);
         shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',
           'float roughnessFactor=roughness*texture2D(roughnessMap,vRoughnessMapUv).a;')
       }
     }
-    material.customProgramCacheKey=()=>material===metal?'bbb2_area_key_5':distant?'bbb2_horizon_2':'bbb2_air_1' 
+    material.customProgramCacheKey=()=>material===metal?'bbb3_area_key_6'+(id>5):distant?'bbb2_horizon_3'+(id>5):'bbb2_air_1' 
   }
   const floorMat=keep(new T.ShaderMaterial({
     uniforms:{...floorLight,...horizonUniforms},defines:{ARENA:id},toneMapped:false,
@@ -1000,7 +1028,7 @@ window.createVenue=function(scene,index=1,renderer=null){
         float a=max(.00001,dot(d.xz,d.xz)),b=dot(o.xz,d.xz);
         float c=dot(o.xz,o.xz)-7056.;
         vec3 hit=o+d*((sqrt(max(0.,b*b-a*c))-b)/a);
-        vec2 coord=vec2(atan(-hit.x,hit.z)*.636619772+.5,(hit.y-skyY)/149.+.5);
+        vec2 coord=vec2(atan(-hit.x,hit.z)*${id>5?'.477464829':'.636619772'}+.5,(hit.y-skyY)/149.+.5);
         vec3 farColor=texture2D(skyPlate,coord,.27+7.2*rough*rough).rgb*skyGain;
         return farColor*(1.-smoothstep(.36,.5,abs(coord.y-.5)));
       }
@@ -1087,6 +1115,15 @@ window.createVenue=function(scene,index=1,renderer=null){
                       +texture2D(reflection,u+delta*vec2(-1.,1.))+texture2D(reflection,u+delta*vec2(-1.,1.)));
           float reflectivity=reflectionGain*(.39+.61*rimLight)*(.13+1.36*polish*polish)*smoothstep(.32,.88,n.y);
           ink=ink*(1.-reflectivity*glaze.a)+glaze.rgb*reflectivity;
+        }
+        {
+          vec2 c=vec2(1.24,.62);float row=floor(p.y/c.y);vec2 u=vec2(p.x+mod(row,2.)*.62,p.y),e=fract(u/c)*c,d=min(e,c-e);
+          float aa=max(.008,.8*(fwidth(p.x)+fwidth(p.y))),fade=1.-smoothstep(.12,.34,aa),seam=(1.-smoothstep(.012,.02+aa,min(d.x,d.y)))*fade;
+          vec2 id2=floor(u/c);float tone=fract(sin(dot(id2,vec2(12.99,78.23)))*43758.5);
+          float walk=smoothstep(8.9,9.1,r)*(1.-smoothstep(12.5,12.7,r))*step(.8,n.y);
+          ink*=(.90+.18*tone)*(1.-.36*seam);ink+=ink*.35*smoothstep(c.y-.1,c.y-.03,e.y)*(1.-seam)*fade;
+          vec2 s=fract(p/.62)-.5;float l=length(s),disc=1.-smoothstep(.28,.3+aa,l),sh=(1.-smoothstep(.3,.46,length(s-vec2(.08,-.07))))*(1.-disc);
+          ink*=1.-.5*sh*walk*fade;ink+=(ink*.55+.018)*walk*fade*(disc*.35+disc*smoothstep(.18,.27,l)*max(0.,dot(s,vec2(-.8,.6))*3.4));
         }
         float pulse=0.;
         float activeAge=1.-smoothstep(.15,1.02,impact.z);
@@ -1610,7 +1647,7 @@ window.createVenue=function(scene,index=1,renderer=null){
               float far=clamp(length(waterView)/70.,0.,1.);
               vec3 N=normalize(vec3(-g.x*(1.-.6*far),1.,-g.y*(1.-.6*far))),R=reflect(-V,N);R.y=abs(R.y);
               float F=.03+.97*pow(1.-clamp(dot(N,V),0.,1.),4.);
-              vec2 st=vec2(atan(-R.x,R.z)*.636619772+.5,(wp.y+R.y*84.-skyY)/149.+.5);
+              vec2 st=vec2(atan(-R.x,R.z)*${id>5?'.477464829':'.636619772'}+.5,(wp.y+R.y*84.-skyY)/149.+.5);
               vec3 mirrorSky=texture2D(skyPlate,st,2.2).rgb*skyGain*1.25;
               result=mix(result*(.75+.9*a),mirrorSky,clamp(F*.9,0.,.82));
               result+=sodium*pow(max(0.,dot(R,normalize(vec3(-.62,.34,-.7)))),90.)*1.9;

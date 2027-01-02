@@ -70,7 +70,7 @@ const rims=[[.20,.62,1.05],[1.10,.46,.13],[.62,.44,1.10],[.30,.92,.80],[.62,.80,
 P.arenaLight=function(dt){
  const L=host.brickLight;if(!L||!this.r)return;
  const zone=this.flow&&this.flow.to!==undefined&&this.flow.phase>.35?this.flow.to:this.zone,k=1-exp(-dt*5);
- L.rim.value.lerp(rims[zone]||rims[0],k);L.pool.value+=((zone===3||zone===8?.5:zone===10?.22:0)-L.pool.value)*k;L.time.value+=dt
+ host.setHDRI?.(zone);L.rim.value.lerp(rims[zone]||rims[0],k);L.pool.value+=((zone===3||zone===8?.5:zone===10?.22:0)-L.pool.value)*k;L.time.value+=dt
 };
 P.scatter=function(at,dir,n,force,palette,size=1){
  if(!this.r)n=Math.round(n*.3);

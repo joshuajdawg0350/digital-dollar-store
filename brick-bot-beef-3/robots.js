@@ -31,7 +31,7 @@
   let arenaProbe;
   function stadiumMap(){
     if(arenaProbe)return arenaProbe;
-    const w=256,h=128,bytes=new Uint8Array(w*h*4);
+    const w=128,h=64,bytes=new Uint8Array(w*h*4);
     for(let j=0,i=0;j<h;j++)for(let k=0;k<w;k++){
       const a=2*Math.PI*((k+.5)/w-.5),y=Math.sin(Math.PI*((j+.5)/h-.5));
       const bank=Math.max(0,Math.cos(a*12))**4;
@@ -46,7 +46,7 @@
     }
     const t=arenaProbe=new T.DataTexture(bytes,w,h);
     t.wrapS=T.RepeatWrapping;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;
-    t.generateMipmaps=true;t.needsUpdate=true;return t
+    t.generateMipmaps=true;t.needsUpdate=true;window.brickProbe=t;return t
   }
   // Arena rim color, pool light and clock, shared by fighters and debris.
   const arenaLight=window.brickLight={rim:{value:new T.Color(0x9fc4ff)},pool:{value:0},time:{value:0}};
@@ -85,8 +85,8 @@ vec3 arenaGlow(vec3 n,vec3 v,vec3 base,vec3 viewPos,mat4 vm,vec3 eye){
            vec2(.707107*(position.x+position.z),.408248*(position.x-position.z)+.816497*position.y);
         vStockUV=localCoord*.40322581+fract(vec2(7.19,11.07)*dot(color.rgb,vec3(.93,1.54,1.17)));
       `);
-      s.uniforms.stadiumRadiance={value:stadiumMap()};window.brickLightUniforms(s);
-      s.fragmentShader=poolCode+'uniform sampler2D stadiumRadiance; varying vec4 vMill; varying float vIron; varying vec3 vSurface;\n'+s.fragmentShader
+      s.uniforms.stadiumRadiance={value:stadiumMap()};s.uniforms.codeSheet=window.vortexUniforms().glyphs;window.brickLightUniforms(s);
+      s.fragmentShader=poolCode+'uniform sampler2D stadiumRadiance,codeSheet; float cellHash(vec2 p){p=fract(p*vec2(.1031,.1030)+.17);p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);} float cellNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(cellHash(i),cellHash(i+vec2(1.,0.)),f.x),mix(cellHash(i+vec2(0.,1.)),cellHash(i+vec2(1.,1.)),f.x),f.y);} varying vec4 vMill; varying float vIron; varying vec3 vSurface;\n'+s.fragmentShader
       .replace('#include <metalnessmap_fragment>',`
         #include <metalnessmap_fragment>
         metalnessFactor=0.;
@@ -99,6 +99,34 @@ vec3 arenaGlow(vec3 n,vec3 v,vec3 base,vec3 viewPos,mat4 vm,vec3 eye){
                     *(1.-smoothstep(.02,.065,pixel))*bbProtection;
         diffuseColor.rgb*=1.+.145*lip+.084*bbRoll-.185*seam;
         roughnessFactor-=.012*lip;
+        // Molded ABS: fine grain, drag scratches, worn corners, dust in the joints.
+        vec3 codeGlow=vec3(0.);
+        {
+          vec2 g=vStockUV*31.;float gp=fwidth(g.x)+fwidth(g.y),near=1.-smoothstep(.5,1.6,gp);
+          float grain=cellNoise(g*3.1)-.5,blotch=cellNoise(g*.55)+.5*cellNoise(g*1.3)-.75;
+          float scratch=smoothstep(.80,.93,cellNoise(vec2(g.x*.35+g.y*.16,g.y*7.-g.x*1.9)))*smoothstep(.35,.7,cellNoise(g*.4+7.));
+          diffuseColor.rgb*=1.+bbProtection*(.13*grain*near+.20*blotch);
+          diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.85+vec3(.045),bbProtection*scratch*.5*near);
+          roughnessFactor=clamp(roughnessFactor+bbProtection*(.10*blotch+.16*scratch+.05*grain*near),.13,.8);
+          vec2 hs=abs(vMill.zw);float flatFace=step(.001,vMill.z)*step(.001,vMill.w)*bbProtection;
+          if(flatFace>.5){
+            float chip=smoothstep(.55,.72,cellNoise(g*1.7+hs*40.))*(1.-smoothstep(.012,.05,outer));
+            diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.25+vec3(.05),chip*.6);
+            float id=cellHash(hs*117.3+floor(diffuseColor.rg*3.));
+            if(min(hs.x,hs.y)>.10&&id>.25){
+              // A dark glass inlay with whole glyphs fitted to the brick, raining downward.
+              vec2 inner=hs-.035,n=max(vec2(1.),floor(2.*inner/.205)),q=(vMill.xy+inner)/(2.*inner)*n,c=floor(q),f=fract(q);
+              float pw=max(fwidth(q.x),fwidth(q.y)),on=step(0.,outer-.03);
+              float lane=c.x+floor(hs.x*90.),speed=.55+.5*cellHash(vec2(lane,3.)),run=fract(vSurface.y*.30+poolTime*speed+cellHash(vec2(lane,9.)));
+              float tick=floor(poolTime*(1.5+2.*cellHash(c+4.)));float gid=floor(42.*cellHash(c+vec2(lane,tick)+hs*31.));
+              vec2 gf=mix(vec2(.02),vec2(.98),f);float ink=texture2D(codeSheet,(vec2(mod(gid,8.),floor(gid/8.))+gf)/vec2(8.,6.)).r;
+              ink=mix(smoothstep(.16,.5,ink),.3,smoothstep(.4,.9,pw));
+              float tail=pow(run,2.2),head=smoothstep(.93,.99,run);
+              diffuseColor.rgb*=mix(1.,.13,on*.95);roughnessFactor=mix(roughnessFactor,.16,on);
+              codeGlow=on*ink*(mix(vec3(.03,.40,1.35),vec3(.16,1.0,2.4),tail)*(.75+1.1*tail)+vec3(.9,1.5,2.0)*head);
+            }
+          }
+        }
       `)
       .replace('#include <opaque_fragment>',`
         vec3 bbV=normalize(vViewPosition);
@@ -111,7 +139,9 @@ vec3 arenaGlow(vec3 n,vec3 v,vec3 base,vec3 viewPos,mat4 vm,vec3 eye){
         // the original footprint and energy on emissive faces.
         float scatterR=smoothstep(.145,.585,roughnessFactor);
         float blurR=mix(roughnessFactor*2.,.04+3.85*scatterR,bbProtection);
-        vec4 env=texture2D(stadiumRadiance,envCoord,blurR);
+        vec4 env=texture2D(stadiumRadiance,envCoord,max(0.,blurR-.7));
+        vec3 bbW=inverseTransformDirection(normal,viewMatrix);
+        vec4 wash=texture2D(stadiumRadiance,vec2(.5+atan(bbW.z,bbW.x)*.15915494,.5+asin(clamp(bbW.y,-1.,1.))*.31830989),5.);
         // Dielectric highlights on the bevels and a thin back-lit glow in the
         // original resin pigment. Keep the midtones clear on broad surfaces.
         vec3 key=vec3(.24,.36,.56);
@@ -130,7 +160,7 @@ vec3 arenaGlow(vec3 n,vec3 v,vec3 base,vec3 viewPos,mat4 vm,vec3 eye){
         float line=smoothstep(.65,.87,bbR.y)*(1.-smoothstep(.021*widthR,.073*widthR,abs(abs(bbR.z)-.16)));
         float glossR=1./widthR;
         vec3 shine=vec3(.95,.98,1.)*(.155*softbox+.16*line+.026*bbRoll+.012*lip)*glossR
-              +env.rgb*(env.a*12.)*(.014+.043*fres)*glossR+min(key,vec3(2.))*.19*fres;
+              +env.rgb*(env.a*12.)*(.020+.30*fres)*glossR+min(key,vec3(2.))*.19*fres;
         vec3 thin=diffuseColor.rgb*exp(-vec3(3.6,4.3,4.8)*max(.01,vSurface.z))
                   *min(back,vec3(2.))*(.03+.18*glancing)*bbProtection;
         // The arena fill lights represent broad windows. Screen their
@@ -138,16 +168,16 @@ vec3 arenaGlow(vec3 n,vec3 v,vec3 base,vec3 viewPos,mat4 vm,vec3 eye){
         vec3 fillPart=.36*reflectedLight.directDiffuse;
         outgoingLight-=fillPart*(1.-bbAO);
         outgoingLight=outgoingLight*(1.-.14*bbProtection)+bbAO*(
-          .19*diffuseColor.rgb+thin+shine*(1.-.65*seam));
+          .10*diffuseColor.rgb+.23*diffuseColor.rgb*wash.rgb*(wash.a*12.)+thin+shine*(1.-.65*seam));
         outgoingLight*=mix(1.,bbContact,bbProtection);
         outgoingLight+=bbAO*arenaGlow(normal,bbV,diffuseColor.rgb,vViewPosition,viewMatrix,cameraPosition);
         outgoingLight+=vSurface.x*(diffuseColor.rgb+.022);
         float peak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
         outgoingLight/=1.+.34*max(0.,peak-.68)*bbProtection;
-        outgoingLight+=vSurface.x*diffuseColor.rgb*1.15;
+        outgoingLight+=vSurface.x*diffuseColor.rgb*1.15+codeGlow;
         #include <opaque_fragment>`);
     };
-    m.customProgramCacheKey=()=>'bb_mold_16';
+    m.customProgramCacheKey=()=>'bb_mold_17';
     window.finishPlastic?.(m,T);
     return m;
   }
